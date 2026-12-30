@@ -1,0 +1,118 @@
+import type { Rng } from '../engine/rng.ts';
+import type { RefereeProfile, Tactic } from '../engine/types.ts';
+import type { Player } from './player.ts';
+import type { Report } from './report.ts';
+
+export type Comp = 'l0' | 'l1' | 'cup';
+
+export interface Fixture {
+  id: number;
+  /** matchday index in the season calendar */
+  md: number;
+  comp: Comp;
+  round: number;
+  home: string; away: string;
+  score: [number, number] | null;
+  pens: [number, number] | null;
+  /** compact scorers: side, label, player id, own goal */
+  goals: Array<[0 | 1, string, string, 0 | 1]>;
+  xg: [number, number] | null;
+  gate: number;
+}
+
+export interface Matchday { md: number; kind: 'league' | 'cup'; round: number; day: number; label: string }
+
+/** How an AI manager sees the game. He learns, slowly, and some learn slower than others. */
+export interface Boss {
+  name: string;
+  school: string;
+  bold: number;
+  stubborn: number;
+  /** studies opponents */
+  sly: number;
+  trustsYouth: number;
+  /** formations he believes in, and what experience has taught him about each */
+  belief: Record<string, { v: number; n: number }>;
+  /** recent results against expectation */
+  mood: number;
+  since: number;
+}
+
+export interface Club {
+  id: string; name: string; short: string; nick: string; ground: string; seats: number;
+  colours: [string, string];
+  div: 0 | 1;
+  rep: number;
+  cash: number;
+  squad: string[];
+  tactic: Tactic;
+  xi: string[]; bench: string[];
+  boss: Boss;
+  youth: number; coaching: number; scouting: number;
+  /** last few results, newest last */
+  form: string;
+  history: Array<{ season: number; div: 0 | 1; pos: number; pts: number }>;
+  honours: string[];
+  /** money in and out this season */
+  books: { gate: number; tv: number; prize: number; wages: number; bought: number; sold: number; other: number };
+}
+
+export type Drill = 'balanced' | 'possession' | 'finishing' | 'defending' | 'fitness' | 'setPieces' | 'rest' | 'matchPrep';
+
+export interface Offer {
+  id: number;
+  player: string;
+  from: string; to: string;
+  fee: number;
+  md: number;
+  /** last matchday it can be answered */
+  until: number;
+}
+
+export type MsgKind = 'board' | 'offer' | 'injury' | 'result' | 'market' | 'player' | 'youth' | 'world' | 'cup' | 'award' | 'coach';
+export interface Msg { id: number; season: number; md: number; kind: MsgKind; title: string; body: string; read: boolean; player?: string; club?: string; offer?: number }
+
+export interface ScoutJob { player: string; weeks: number }
+
+export interface SeasonSummary { season: number; champion: string; second: string; cup: string; up: string[]; down: string[]; scorer: [string, string, number]; player: [string, string, number]; mine: { club: string; div: 0 | 1; pos: number; pts: number } }
+
+export interface Goalpost { text: string; target: number; confidence: number; warned: boolean }
+
+export interface World {
+  v: 2;
+  seed: string;
+  rng: Rng;
+  ids: number;
+  serial: number;
+  season: number;
+  /** index into calendar of the next matchday to play */
+  md: number;
+  calendar: Matchday[];
+  me: string;
+  manager: string;
+  clubs: Club[];
+  players: Record<string, Player>;
+  fixtures: Fixture[];
+  cupIn: string[];
+  refs: RefereeProfile[];
+  drill: Drill;
+  board: Goalpost;
+  offers: Offer[];
+  scouts: ScoutJob[];
+  shortlist: string[];
+  inbox: Msg[];
+  past: SeasonSummary[];
+  /** full reports of my recent matches, newest last */
+  reports: Array<{ fixture: number; season: number; report: Report }>;
+  /** what the matchday did to me: 'sacked' forces a job hunt */
+  state: 'playing' | 'sacked' | 'seasonEnd';
+  jobs: string[];
+  summary: SeasonSummary | null;
+  /** matches managed, won, drawn, lost */
+  career: { p: number; w: number; d: number; l: number; honours: string[] };
+  /** players who joined or left me this season, for the board */
+  settings: { autoSubs: boolean };
+}
+
+export const LEAGUE_NAMES = ['First Division', 'Second Division'] as const;
+export const CUP_NAME = 'League Cup';

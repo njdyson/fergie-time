@@ -1,0 +1,232 @@
+/** Making a world, and turning one season into the next. */
+import { chance, gauss, int, makeRng, pick, rand } from '../engine/rng.ts';
+import type { MatchSetup, Pos } from '../engine/types.ts';
+import { clamp } from '../engine/pitch.ts';
+import { blankTrace, makePlayer, price, rate, resetSerial, serialNow, wageFor, type Player } from './player.ts';
+import { makeBoss, makeClubs, levelFor, schoolTactic, shirt, blankBooks } from './clubs.ts';
+import { chooseFormation, clubOf, pickBench, pickEleven, selectSide, sheet, squadOf, bestRole } from './brains.ts';
+import { makeCalendar, makeLeague, seasonName, table, winnerOf } from './season.ts';
+import { makeTactic } from '../engine/roles.ts';
+import { makeName } from './names.ts';
+import { news } from './news.ts';
+import { story, transfer } from './market.ts';
+import { ordinal, seasonTotal } from './week.ts';
+import type { Report } from './report.ts';
+import { CUP_NAME, LEAGUE_NAMES, type Club, type SeasonSummary, type World } from './types.ts';
+
+export function createWorld(seed: string, manager: string): World {
+  const r = makeRng(seed);
+  resetSerial(0);
+  const { clubs, players } = makeClubs(r);
+  for (let i = 0; i < 26; i++) {
+    const p = makePlayer(r, { level: levelFor(0.05 + 0.4 * rand(r)) - 0.02, pos: pick(r, ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as Pos[]), age: int(r, 19, 34) });
+    p.contract = 0; players.push(p);
+  }
+  const refs = Array.from({ length: 14 }, () => { const n = makeName(r, 2); return { name: `${n.first} ${n.last}`, strict: round(clamp(0.5 + gauss(r) * 0.2, 0.08, 0.95)), cards: round(clamp(0.5 + gauss(r) * 0.2, 0.08, 0.95)), generous: round(clamp(0.5 + gauss(r) * 0.24, 0.05, 0.98)) }; });
+  const w: World = {
+    v: 2, seed, rng: r, ids: 1, serial: 0, season: 1, md: 0, calendar: makeCalendar(), me: '', manager, clubs,
+    players: Object.fromEntries(players.map((p) => [p.id, p])), fixtures: [], cupIn: clubs.map((c) => c.id), refs, drill: 'balanced',
+    board: { text: '', target: 8, confidence: 55, warned: false }, offers: [], scouts: [], shortlist: [], inbox: [], past: [], reports: [], state: 'playing', jobs: [], summary: null,
+    career: { p: 0, w: 0, d: 0, l: 0, honours: [] }, settings: { autoSubs: false },
+  };
+  for (const c of clubs) { const f = chooseFormation(r, w, c); c.tactic = schoolTactic(r, c.boss, f); selectSide(w, c); }
+  fixtures(w);
+  w.serial = serialNow();
+  return w;
+}
+const round = (v: number): number => Math.round(v * 100) / 100;
+
+function fixtures(w: World): void {
+  w.fixtures = [];
+  for (const div of [0, 1] as const) {
+    const fs = makeLeague(w.rng, w.clubs.filter((c) => c.div === div), `l${div}`, w.calendar, w.ids);
+    w.ids += fs.length;
+    w.fixtures.push(...fs);
+  }
+}
+
+/** Three friendlies each before anybody is judged: habits, bonds and a first impression. */
+export function friendlies(w: World): MatchSetup[] {
+  const out: MatchSetup[] = [];
+  for (let k = 0; k < 3; k++) {
+    const t = w.clubs.map((c) => ({ c, x: rand(w.rng) })).sort((a, b) => a.x - b.x).map((x) => x.c);
+    for (let i = 0; i < t.length; i += 2) {
+      const [a, b] = [t[i]!, t[i + 1]!];
+      out.push({ seed: `${w.seed}-f${k}-${i}`, home: sheet(w, a, a.tactic, true), away: sheet(w, b, b.tactic, true), referee: w.refs[i % w.refs.length]!, crowd: 0.2 });
+    }
+  }
+  return out;
+}
+export function landFriendlies(w: World, reps: Report[]): void {
+  for (const rep of reps) for (const l of rep.lines) {
+    const p = w.players[l.id];
+    if (!p) continue;
+    p.habits = p.habits.map((h, i) => clamp(h + (l.hab[i]! - h) * 0.8, -1, 1)).map((h) => Math.round(h * 1000) / 1000);
+    for (const k of Object.keys(l.trace) as Array<keyof typeof l.trace>) p.trace[k] = Math.round(p.trace[k] + l.trace[k]);
+    for (const [id, b] of Object.entries(l.bonds)) if (b > 0.2) p.bonds[id] = Math.round(b * 1000) / 1000;
+  }
+}
+
+/** The day you walk in. */
+export function takeCharge(w: World, clubId: string, rename?: { name: string; short: string; colours: [string, string] }): void {
+  const c = clubOf(w, clubId);
+  if (rename) { c.name = rename.name; c.short = rename.short; c.colours = rename.colours; }
+  w.me = clubId;
+  w.state = 'playing'; w.jobs = [];
+  const f = chooseFormation(w.rng, w, c);
+  c.tactic = makeTactic(f);
+  c.xi = pickEleven(squadOf(w, c), c.tactic.slots);
+  c.bench = pickBench(squadOf(w, c), c.xi);
+  c.tactic.slots.forEach((s, i) => { s.role = bestRole(w.players[c.xi[i]!]!, s.pos); });
+  for (const p of squadOf(w, c)) p.known = Math.max(p.known, 0.45);
+  w.offers = []; w.scouts = []; w.reports = [];
+  w.board = target(w, c);
+  news(w, 'board', `Welcome to ${c.name}`, `The board want you to ${w.board.text.toLowerCase()}. You have ${c.cash >= 1000 ? `£${(c.cash / 1000).toFixed(1)}m` : `£${c.cash}k`} to spend and the window is ${w.md < 7 ? 'open' : 'closed'}.`, { club: c.id });
+}
+
+export function target(w: World, c: Club): World['board'] {
+  const rank = w.clubs.filter((x) => x.div === c.div).sort((a, b) => b.rep - a.rep).indexOf(c) + 1;
+  const t: [string, number] = rank <= 1 ? ['Win the league', 1] : rank <= 3 ? [c.div === 0 ? 'Challenge for the title' : 'Win promotion', 3] : rank <= 7 ? ['Finish in the top half', 7] : rank <= 11 ? ['Finish in mid-table', 11] : [c.div === 0 ? 'Avoid relegation' : 'Keep off the bottom', c.div === 0 ? 13 : 14];
+  return { text: t[0], target: t[1], confidence: 55, warned: false };
+}
+
+// ── The end of a season ─────────────────────────────────────────────────────
+
+export function summarise(w: World): SeasonSummary {
+  const t0 = table(w, 0), t1 = table(w, 1);
+  const cup = w.fixtures.find((f) => f.comp === 'cup' && f.round === 4);
+  const all = Object.values(w.players).map((p) => ({ p, s: seasonTotal(p, w.season) })).filter((x) => x.s.apps > 0);
+  const top = all.filter((x) => clubOf(w, x.s.club)?.div === 0).sort((a, b) => b.s.goals - a.s.goals || a.s.mins - b.s.mins)[0];
+  const best = all.filter((x) => x.s.apps >= 18 && clubOf(w, x.s.club)?.div === 0).sort((a, b) => b.s.rating - a.s.rating)[0];
+  const me = clubOf(w, w.me), mt = me.div === 0 ? t0 : t1, pos = mt.findIndex((r) => r.id === me.id) + 1;
+  return {
+    season: w.season, champion: t0[0]!.id, second: t1[0]!.id, cup: cup ? winnerOf(cup) ?? '' : '', up: t1.slice(0, 3).map((r) => r.id), down: t0.slice(-3).map((r) => r.id),
+    scorer: top ? [`${top.p.first} ${top.p.last}`, top.s.club, top.s.goals] : ['', '', 0], player: best ? [`${best.p.first} ${best.p.last}`, best.s.club, best.s.rating] : ['', '', 0],
+    mine: { club: me.id, div: me.div, pos, pts: mt[pos - 1]!.pts },
+  };
+}
+/** Clubs that would have you after the season you have just had. */
+export function offersForMe(w: World): string[] {
+  const s = summarise(w), me = clubOf(w, w.me);
+  const over = w.board.target - s.mine.pos + (s.mine.pos === 1 ? 3 : 0) + (s.cup === w.me ? 3 : 0);
+  if (over < 3) return [];
+  return w.clubs.filter((c) => c.id !== w.me && c.rep > me.rep + 0.04 && c.rep < me.rep + 0.1 + 0.05 * over && c.boss.mood < 0.05).sort((a, b) => b.rep - a.rep).slice(0, 2).map((c) => c.id);
+}
+
+export function nextSeason(w: World): void {
+  const R = w.rng, s = summarise(w);
+  resetSerial(w.serial);
+  w.past.push(s);
+  const me = clubOf(w, w.me);
+  // money and memory
+  for (const div of [0, 1] as const) {
+    table(w, div).forEach((row, i) => {
+      const c = clubOf(w, row.id);
+      c.history.push({ season: w.season, div, pos: i + 1, pts: row.pts });
+      const prize = Math.round((div === 0 ? 6200 : 1900) * (1.25 - (i / 15) * 0.85));
+      c.cash += prize;
+      if (i === 0) { c.honours.push(`${LEAGUE_NAMES[div]} ${seasonName(w.season)}`); if (c.id === w.me) w.career.honours.push(`${LEAGUE_NAMES[div]}, season ${w.season}`); }
+      const deserved = div === 0 ? 1 - 0.52 * (i / 15) : 0.56 - 0.44 * (i / 15);
+      c.rep = Math.round(clamp(c.rep + (deserved - c.rep) * 0.16, 0.05, 1) * 1000) / 1000;
+    });
+  }
+  for (const id of s.up) { const c = clubOf(w, id); c.div = 0; c.rep = clamp(c.rep + 0.04, 0, 1); }
+  for (const id of s.down) { const c = clubOf(w, id); c.div = 1; c.rep = clamp(c.rep - 0.04, 0, 1); if (c.id !== w.me && chance(R, 0.55)) c.boss = makeBoss(R, w.season + 1); }
+  w.season++;
+  w.md = 0;
+  w.inbox = w.inbox.filter((m) => m.season >= w.season - 1).slice(0, 40);
+
+  // people
+  const retired: string[] = [];
+  for (const p of Object.values(w.players)) {
+    const c = w.clubs.find((x) => x.squad.includes(p.id));
+    p.age++; p.growth = {}; p.yellows = 0; p.ban = 0; p.energy = 1; p.injury = Math.max(0, p.injury - 8); p.form = []; p.heat = undefined;
+    for (const k of Object.keys(p.trace) as Array<keyof typeof p.trace>) p.trace[k] = Math.round(p.trace[k] * 0.45);
+    p.content = clamp(p.content + 0.1, 0, 0.8); p.unhappy = p.content < 0.25;
+    p.contract--;
+    if (p.age >= 33 && chance(R, (p.age - 32) * 0.17 + (c ? 0 : 0.35))) {
+      retired.push(p.id);
+      if (c?.id === w.me) news(w, 'player', `${p.first} ${p.last} retires`, `He hangs up his boots at ${p.age}.`, { club: c.id });
+      if (c) drop(c, p.id);
+      delete w.players[p.id];
+      continue;
+    }
+    if (!c) { if (p.age > 22 && chance(R, 0.4)) { delete w.players[p.id]; } continue; }
+    if (p.contract <= 0) {
+      if (c.id === w.me) { drop(c, p.id); p.contract = 0; news(w, 'player', `${p.first} ${p.last} leaves on a free`, 'His contract ran out.', { player: p.id }); }
+      else if (chance(R, rate(p) > levelFor(c.rep) - 0.05 ? 0.92 : 0.5)) { p.contract = int(R, 2, 4); p.wage = Math.max(p.wage, wageFor(p)); } else { drop(c, p.id); p.contract = 0; }
+    }
+    price(p);
+  }
+  for (const p of Object.values(w.players)) for (const id of retired) delete p.bonds[id];
+  // the next generation
+  for (const c of w.clubs) youth(w, c);
+  for (const c of w.clubs) if (c.id !== w.me) restock(w, c);
+  for (const c of w.clubs) {
+    c.form = ''; c.books = blankBooks(); c.boss.mood *= 0.3;
+    c.cash += Math.round((c.div === 0 ? 2200 : 700) + 5200 * c.rep * c.rep);
+    if (c.id === w.me) continue;
+    // reputations change what a club can keep and attract
+    const f = chooseFormation(R, w, c);
+    if (f !== c.tactic.name) c.tactic = schoolTactic(R, c.boss, f);
+    c.coaching = round(clamp(c.coaching + (c.rep - 0.45) * 0.03, 0.1, 1)); c.youth = round(clamp(c.youth + (c.rep - 0.45) * 0.03, 0.1, 1));
+    selectSide(w, c);
+  }
+  while (Object.values(w.players).filter((p) => !w.clubs.some((c) => c.squad.includes(p.id))).length < 18) {
+    const p = makePlayer(R, { level: levelFor(0.05 + 0.4 * rand(R)) - 0.02, pos: pick(R, ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as Pos[]), age: int(R, 19, 33), season: w.season });
+    p.contract = 0; w.players[p.id] = p;
+  }
+  w.calendar = makeCalendar();
+  w.cupIn = w.clubs.map((c) => c.id);
+  w.offers = [];
+  fixtures(w);
+  w.state = 'playing'; w.jobs = []; w.summary = s;
+  const conf = w.board.confidence;
+  w.board = target(w, me); w.board.confidence = clamp(45 + (conf - 45) * 0.4 + (s.mine.pos <= w.board.target ? 8 : 0), 35, 85);
+  news(w, 'board', `Season ${seasonName(w.season)}`, `The board want you to ${w.board.text.toLowerCase()}. ${s.up.includes(w.me) ? 'Promotion has raised everybody\'s sights.' : s.down.includes(w.me) ? 'They expect you to lead the way back.' : `You finished ${ordinal(s.mine.pos)} last time.`}`);
+  w.serial = serialNow();
+}
+const drop = (c: Club, id: string): void => { c.squad = c.squad.filter((x) => x !== id); c.xi = c.xi.map((x) => (x === id ? '' : x)); c.bench = c.bench.filter((x) => x !== id); };
+
+function youth(w: World, c: Club): void {
+  const R = w.rng, n = c.id === w.me ? 3 : 2;
+  const names: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const pos = pick(R, ['GK', 'CB', 'CB', 'LB', 'RB', 'DM', 'CM', 'CM', 'AM', 'LW', 'RW', 'ST', 'ST'] as Pos[]);
+    const p = makePlayer(R, { level: levelFor(c.rep) - 0.115 + gauss(R) * 0.03 + 0.03 * c.youth, pos, age: int(R, 16, 18), homeGrown: 2, season: w.season });
+    // once in a while, one of those
+    const gift = Math.pow(rand(R), 3.2) * (0.13 + 0.1 * c.youth);
+    p.ceiling = clamp(rate(p) + 0.07 + 0.09 * rand(R) + gift, 0.4, 0.92);
+    p.homegrown = true; p.contract = 3; p.known = c.id === w.me ? 0.3 : 0.05; p.joined = w.season;
+    p.num = shirt(R, pos, new Set(squadOf(w, c).map((q) => q.num)));
+    price(p); p.wage = Math.max(1, Math.round(wageFor(p) * 0.4));
+    w.players[p.id] = p; c.squad.push(p.id);
+    if (c.id === w.me) { names.push(`${p.first} ${p.last} (${pos}, ${p.age})`); story(w, p, 'Came through the academy'); }
+  }
+  if (names.length) news(w, 'youth', 'This year\'s academy intake', `${names.join(', ')}. The coaches will know more once they have trained with them.`);
+}
+
+/** AI clubs keep a workable squad. */
+function restock(w: World, c: Club): void {
+  const R = w.rng;
+  let sq = squadOf(w, c);
+  // too many: let the weakest go
+  for (const p of sq.filter((q) => q.age > 21).sort((a, b) => rate(a) - rate(b)).slice(0, Math.max(0, sq.length - 27))) { drop(c, p.id); p.contract = 0; }
+  sq = squadOf(w, c);
+  const need: Array<[Pos[], number]> = [[['GK'], 2], [['CB'], 4], [['LB'], 2], [['RB'], 2], [['DM', 'CM'], 5], [['AM', 'LM', 'RM', 'LW', 'RW'], 5], [['ST'], 3]];
+  for (const [ps, n] of need) {
+    let have = sq.filter((p) => ps.includes(p.pos[0]!)).length;
+    while (have < n) {
+      const free = Object.values(w.players).filter((p) => ps.includes(p.pos[0]!) && p.contract <= 0 && !w.clubs.some((x) => x.squad.includes(p.id)) && rate(p) > levelFor(c.rep) - 0.06).sort((a, b) => rate(b) - rate(a))[0];
+      if (free) transfer(w, free, c, 0, wageFor(free));
+      else {
+        const p = makePlayer(R, { level: levelFor(c.rep) - 0.02 + gauss(R) * 0.02, pos: pick(R, ps), age: int(R, 19, 28), season: w.season });
+        p.num = shirt(R, p.pos[0]!, new Set(squadOf(w, c).map((q) => q.num)));
+        w.players[p.id] = p; c.squad.push(p.id);
+      }
+      have++;
+    }
+  }
+}
+export { CUP_NAME, blankTrace };
+export const ratePlayer = (p: Player): number => rate(p);

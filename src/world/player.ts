@@ -46,6 +46,13 @@ export interface Player extends Squaddie {
   look: number;
   joined: number;
   listed: boolean;
+  /** a habit the coaches are working on, only for my players */
+  coach?: { habit: number; dir: 1 | -1 } | null;
+  /** wants away */
+  unhappy?: boolean;
+  story?: Array<{ s: number; md: number; text: string }>;
+  /** touches by zone, 12 by 8, my players only */
+  heat?: number[];
 }
 
 type P = Partial<Record<SkillKey, number>>;
@@ -153,6 +160,7 @@ export function makePlayer(r: Rng, o: MakeOpts): Player {
   const room = age < 28 ? (28 - age) * 0.02 * (0.35 + 1.3 * rand(r)) : 0;
   p.ceiling = clamp(now + room, now, 0.93);
   price(p);
+  p.wage = wageFor(p);
   return p;
 }
 
@@ -188,5 +196,6 @@ export function price(p: Player): void {
   const base = Math.exp((eff - 0.45) * 13.5) * 900;
   const ageF = p.age <= 21 ? 1.1 : p.age <= 27 ? 1.15 : p.age <= 29 ? 0.9 : p.age <= 31 ? 0.55 : p.age <= 33 ? 0.28 : 0.12;
   p.value = Math.round(base * ageF * (p.pos[0] === 'GK' ? 0.7 : p.pos[0] === 'ST' ? 1.15 : 1) * (0.6 + 0.15 * Math.min(4, p.contract)));
-  p.wage = Math.max(1, Math.round(Math.exp((q - 0.45) * 9) * 7));
 }
+/** What he would expect to be paid, thousands a week. */
+export const wageFor = (p: Player): number => Math.max(1, Math.round(Math.exp((rate(p) - 0.45) * 9) * 7));

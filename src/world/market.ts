@@ -1,0 +1,197 @@
+/** Buying and selling. Rival clubs shop for what they lack, not for what is good. */
+import { chance, pick, rand } from '../engine/rng.ts';
+import type { Pos } from '../engine/types.ts';
+import { clamp } from '../engine/pitch.ts';
+import { price, rate, wageFor, type Player } from './player.ts';
+import { clubOf, levelOf, squadOf, useIn } from './brains.ts';
+import { shirt } from './clubs.ts';
+import { groupOf, type Group } from './style.ts';
+import { news } from './news.ts';
+import type { Club, Offer, World } from './types.ts';
+
+/** Two windows: before round 6, and around the turn of the year. */
+export function windowOpen(w: World): boolean {
+  const d = w.calendar[Math.min(w.md, w.calendar.length - 1)]!;
+  if (w.md >= w.calendar.length) return true;
+  const round = d.kind === 'league' ? d.round : w.calendar[w.md - 1]?.round ?? 0;
+  return round < 6 || (round >= 15 && round < 19);
+}
+export function windowNote(w: World): string {
+  const d = w.calendar[Math.min(w.md, w.calendar.length - 1)]!;
+  const round = d.kind === 'league' ? d.round : w.calendar[w.md - 1]?.round ?? 0;
+  if (windowOpen(w)) return round < 6 ? `Window open until round 6` : `Window open until round 19`;
+  return round < 15 ? 'Window reopens at round 16' : 'Window closed until the summer';
+}
+
+export const clubOfPlayer = (w: World, id: string): Club | null => w.clubs.find((c) => c.squad.includes(id)) ?? null;
+export const wageBill = (w: World, c: Club): number => squadOf(w, c).reduce((s, p) => s + p.wage, 0);
+
+/** What a club would want for him, in thousands. */
+export function asking(w: World, c: Club, p: Player): number {
+  const rank = squadOf(w, c).filter((q) => rate(q) > rate(p)).length;
+  const need = rank < 6 ? 1.55 : rank < 12 ? 1.25 : 0.95;
+  const depth = squadOf(w, c).filter((q) => groupOf(q.pos[0]!) === groupOf(p.pos[0]!)).length;
+  const k = need * (depth <= 2 ? 1.25 : 1) * (p.listed ? 0.78 : 1) * (p.unhappy ? 0.85 : 1) * (p.contract <= 1 ? 0.75 : 1);
+  return Math.round((p.value * k) / 50) * 50;
+}
+/** What he would want to be paid at another club. */
+export function demand(w: World, p: Player, to: Club): number {
+  const from = clubOfPlayer(w, p.id);
+  const step = from ? to.rep - from.rep : 0;
+  return Math.max(1, Math.round(p.wage * clamp(1.12 - 0.5 * step + 0.12 * (p.mind.ego - 0.5), 0.95, 1.7)));
+}
+/** Would he come? Returns the reason he would not. */
+export function refuses(w: World, p: Player, to: Club): string | null {
+  const from = clubOfPlayer(w, p.id);
+  if (!from) return null;
+  const drop = from.rep - to.rep;
+  if (drop > 0.22 + 0.25 * (0.5 - p.mind.ego) + (p.unhappy ? 0.2 : 0) + (p.age > 30 ? 0.15 : 0)) return 'does not want to drop down to your level';
+  if (p.joined === w.season && w.md < 20 && from.id !== w.me) return `has only just joined ${from.name}`;
+  return null;
+}
+
+export function transfer(w: World, p: Player, to: Club, fee: number, wage: number): void {
+  const from = clubOfPlayer(w, p.id);
+  if (from) {
+    from.squad = from.squad.filter((id) => id !== p.id);
+    from.xi = from.xi.map((id) => (id === p.id ? '' : id)); from.bench = from.bench.filter((id) => id !== p.id);
+    from.cash += fee; from.books.sold += fee;
+    for (const q of squadOf(w, from)) delete q.bonds[p.id];
+  }
+  to.squad.push(p.id); to.cash -= fee; to.books.bought += fee;
+  p.wage = wage; p.contract = p.age > 31 ? 2 : 3 + (p.age < 25 ? 1 : 0); p.joined = w.season; p.listed = false; p.unhappy = false; p.content = 0.7; p.bonds = {}; p.coach = null;
+  p.num = shirt(w.rng, p.pos[0]!, new Set(squadOf(w, to).filter((q) => q !== p).map((q) => q.num)));
+  p.morale = clamp(p.morale + 0.15, -1, 1);
+  price(p);
+  w.offers = w.offers.filter((o) => o.player !== p.id);
+  w.shortlist = w.shortlist.filter((id) => id !== p.id);
+  if (to.id === w.me) { p.known = Math.max(p.known, 0.5); story(w, p, from ? `Signed from ${from.name}` : 'Signed on a free'); }
+}
+export function story(w: World, p: Player, text: string): void {
+  (p.story ??= []).push({ s: w.season, md: w.md, text });
+  if (p.story.length > 24) p.story.splice(0, p.story.length - 24);
+}
+
+/** The position a club is lightest in, measured against its own level. */
+export function weakest(w: World, c: Club): { pos: Pos; need: number } {
+  const L = levelOf(w, c), sq = squadOf(w, c);
+  const spots = new Map<Pos, number>();
+  for (const s of c.tactic.slots) spots.set(s.pos, (spots.get(s.pos) ?? 0) + 1);
+  let out: { pos: Pos; need: number } = { pos: 'CM', need: -1 };
+  for (const [pos, n] of spots) {
+    const best = sq.map((p) => useIn({ ...p, energy: 1, form: [], morale: 0 }, pos)).sort((a, b) => b - a).slice(0, n + 1);
+    const mean = best.reduce((a, b) => a + b, 0) / Math.max(1, best.length);
+    const need = L - mean + (best.length < n + 1 ? 0.05 : 0);
+    if (need > out.need) out = { pos, need };
+  }
+  return out;
+}
+
+/** One week of rival clubs doing business. */
+export function marketWeek(w: World): void {
+  if (!windowOpen(w)) return;
+  const R = w.rng;
+  for (const c of w.clubs) {
+    if (c.id === w.me) continue;
+    const sq = squadOf(w, c);
+    // clear the decks
+    if (sq.length > 25) for (const p of sq.filter((q) => q.age > 22).sort((a, b) => rate(a) - rate(b)).slice(0, 2)) p.listed = true;
+    if (!chance(R, 0.3)) continue;
+    const { pos, need } = weakest(w, c);
+    if (need < 0.005 && !chance(R, 0.25)) continue;
+    const budget = Math.min(c.cash * 0.7, c.cash - 600);
+    if (budget < 150) continue;
+    const L = levelOf(w, c);
+    let best: Player | null = null, bv = 0;
+    // look at a sample of the market, as scouts do
+    for (let i = 0; i < 70; i++) {
+      const o = pick(R, w.clubs);
+      if (o.id === c.id || o.squad.length < 20) continue;
+      const p = w.players[pick(R, o.squad)]!;
+      if (groupOf(p.pos[0]!) !== groupOf(pos) || p.injury > 3 || refuses(w, p, c)) continue;
+      const q = rate(p, pos);
+      if (q < L - 0.01) continue;
+      const ask = asking(w, o, p);
+      if (ask > budget) continue;
+      const v = (q - L + 0.04) * 10 + (p.ceiling - q) * 4 * (0.3 + c.boss.trustsYouth) - (p.age > 29 ? (p.age - 29) * 0.09 : 0) - (ask / budget) * 0.25 + (c.boss.school === 'route' && p.height > 1.87 ? 0.06 : 0);
+      if (v > bv) { bv = v; best = p; }
+    }
+    if (!best) continue;
+    const seller = clubOfPlayer(w, best.id)!;
+    const fee = Math.round((asking(w, seller, best) * (0.92 + 0.16 * rand(R))) / 50) * 50;
+    if (seller.id === w.me) {
+      if (w.offers.some((o) => o.player === best!.id) || w.offers.length >= 4) continue;
+      const o: Offer = { id: w.ids++, player: best.id, from: c.id, to: w.me, fee, md: w.md, until: w.md + 2 };
+      w.offers.push(o);
+      news(w, 'offer', `${c.name} bid ${money(fee)} for ${best.first} ${best.last}`, `They need cover at ${pos}. The offer stands until matchday ${o.until + 1}.`, { player: best.id, club: c.id, offer: o.id });
+      continue;
+    }
+    if (fee > c.cash) continue;
+    transfer(w, best, c, fee, demand(w, best, c));
+    if (fee > 9000 || w.shortlist.includes(best.id) || c.div === clubOf(w, w.me).div && fee > 4000) news(w, 'market', `${best.first} ${best.last} joins ${c.name}`, `${money(fee)} from ${seller.name}.`, { player: best.id, club: c.id });
+  }
+  w.offers = w.offers.filter((o) => o.until >= w.md);
+}
+
+/** My move for somebody else's player. */
+export function bid(w: World, id: string, fee: number): { ok: boolean; say: string; counter?: number } {
+  const p = w.players[id]!, me = clubOf(w, w.me), c = clubOfPlayer(w, id);
+  if (!windowOpen(w)) return { ok: false, say: 'The window is closed.' };
+  if (me.squad.length >= 30) return { ok: false, say: 'Your squad is full at 30. Move someone on first.' };
+  if (!c) return sign(w, id, 0);
+  const no = refuses(w, p, me);
+  if (no) return { ok: false, say: `${p.last} ${no}.` };
+  if (fee > me.cash) return { ok: false, say: `You have ${money(me.cash)} to spend.` };
+  if (c.squad.length <= 18) return { ok: false, say: `${c.name} are too short of players to sell.` };
+  const ask = asking(w, c, p);
+  if (fee >= ask * 0.97) return { ok: true, say: `${c.name} accept.` };
+  if (fee >= ask * 0.75) return { ok: false, say: `${c.name} want a little more.`, counter: ask };
+  return { ok: false, say: `${c.name} are not interested at that price.` };
+}
+export function sign(w: World, id: string, fee: number, wage?: number): { ok: boolean; say: string } {
+  const p = w.players[id]!, me = clubOf(w, w.me);
+  const d = demand(w, p, me);
+  if (wage !== undefined && wage < d * 0.96) return { ok: false, say: `${p.last} wants ${money(d)} a week.` };
+  transfer(w, p, me, fee, wage ?? d);
+  return { ok: true, say: `${p.first} ${p.last} signs.` };
+}
+export function answer(w: World, offerId: number, yes: boolean): string {
+  const o = w.offers.find((x) => x.id === offerId);
+  if (!o) return 'That offer has gone.';
+  const p = w.players[o.player]!, buyer = clubOf(w, o.from);
+  w.offers = w.offers.filter((x) => x !== o);
+  if (!yes) {
+    if (p.unhappy || buyer.rep > clubOf(w, w.me).rep + 0.15) { p.content = clamp(p.content - 0.12, 0, 1); return `${p.last} is disappointed. He fancied the move.`; }
+    return `You turn ${buyer.name} away.`;
+  }
+  if (clubOf(w, w.me).squad.length <= 18) return 'You would be left with too few players.';
+  if (buyer.cash < o.fee) return `${buyer.name} can no longer afford it.`;
+  transfer(w, p, buyer, o.fee, demand(w, p, buyer));
+  return `${p.last} leaves for ${buyer.name}. ${money(o.fee)} banked.`;
+}
+export function renew(w: World, id: string): { wage: number; years: number } {
+  const p = w.players[id]!;
+  return { wage: Math.max(p.wage, Math.round(Math.max(p.wage * 1.05, wageFor(p)) * (1.05 + 0.25 * p.mind.ego - 0.15 * p.content + (p.unhappy ? 0.35 : 0)))), years: p.age > 31 ? 1 : p.age > 28 ? 2 : 4 };
+}
+export function agree(w: World, id: string): string {
+  const p = w.players[id]!, d = renew(w, id);
+  if (p.unhappy && p.content < 0.15) return `${p.last} will not discuss it. He wants to leave.`;
+  p.wage = d.wage; p.contract = d.years; p.content = clamp(p.content + 0.12, 0, 1);
+  price(p);
+  return `${p.last} signs for ${d.years} more ${d.years === 1 ? 'season' : 'seasons'}.`;
+}
+export function release(w: World, id: string): string {
+  const me = clubOf(w, w.me), p = w.players[id]!;
+  if (me.squad.length <= 18) return 'You would be left with too few players.';
+  const pay = Math.round(p.wage * 8);
+  me.cash -= pay; me.books.other -= pay;
+  me.squad = me.squad.filter((x) => x !== id); me.xi = me.xi.map((x) => (x === id ? '' : x)); me.bench = me.bench.filter((x) => x !== id);
+  delete w.players[id];
+  return `${p.last} is released. It cost ${money(pay)}.`;
+}
+export function money(k: number): string {
+  const s = k < 0 ? '-' : '', v = Math.abs(k);
+  if (v >= 1000) return `${s}£${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}m`;
+  return `${s}£${Math.round(v)}k`;
+}
+export const GROUPS: Group[] = ['GK', 'CB', 'FB', 'DM', 'CM', 'AM', 'W', 'ST'];
