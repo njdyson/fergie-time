@@ -132,7 +132,7 @@ export function makePlayer(r: Rng, o: MakeOpts): Player {
   for (const k of SKILL_KEYS) {
     const goalie = KEEPER_ONLY.has(k);
     if (goalie && pos !== 'GK') { skills[k] = clamp(0.08 + rand(r) * 0.14, 0.02, 0.3); continue; }
-    let v = o.level + (PROFILE[pos][k] ?? 0) + (kind.s[k] ?? 0) * purity + gauss(r) * 0.062;
+    let v = o.level - (age < 24 ? (24 - age) * 0.011 : 0) + (PROFILE[pos][k] ?? 0) + (kind.s[k] ?? 0) * purity + gauss(r) * 0.062;
     if (age < 22 && (k === 'strength' || k === 'positioning' || k === 'concentration')) v -= (22 - age) * 0.018;
     if (age > 30 && (k === 'pace' || k === 'accel' || k === 'stamina' || k === 'agility')) v -= (age - 30) * 0.022;
     if (age > 29 && (k === 'anticipation' || k === 'positioning' || k === 'vision')) v += (age - 29) * 0.01;
@@ -157,7 +157,7 @@ export function makePlayer(r: Rng, o: MakeOpts): Player {
     form: [], lines: [], trace: blankTrace(), focus: null, growth: {}, content: 0.6, homegrown: false, look: int(r, 0, 1e9), joined: o.season ?? 1, listed: false,
   };
   const now = rate(p);
-  const room = age < 28 ? (28 - age) * 0.02 * (0.35 + 1.3 * rand(r)) : 0;
+  const room = age < 28 ? (28 - age) * 0.0145 * (0.25 + 1.4 * rand(r)) : 0;
   p.ceiling = clamp(now + room, now, 0.93);
   price(p);
   p.wage = wageFor(p);

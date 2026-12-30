@@ -1,12 +1,12 @@
 /** Time passing: results land, bodies mend, boys become men, bills arrive. */
-import { chance, gauss, int, pick, rand } from '../engine/rng.ts';
+import { chance, gauss, int, rand } from '../engine/rng.ts';
 import type { MatchSetup, MindKey, SkillKey } from '../engine/types.ts';
 import { c01, clamp } from '../engine/pitch.ts';
-import { MIND_KEYS, SKILL_KEYS, keySkills, price, rate, type Player, type SeasonLine } from './player.ts';
+import { SKILL_KEYS, keySkills, price, rate, type Player, type SeasonLine } from './player.ts';
 import type { Report } from './report.ts';
 import { clubOf, levelOf, patchSide, reflect, selectSide, setupFor, squadOf } from './brains.ts';
-import { clubOfPlayer, marketWeek, money, story, wageBill } from './market.ts';
-import { makeBoss, schoolTactic } from './clubs.ts';
+import { clubOfPlayer, marketWeek, story, wageBill } from './market.ts';
+import { makeBoss, SCHOOLS, schoolTactic } from './clubs.ts';
 import { CUP_ROUNDS, drawCup, place, table, winnerOf } from './season.ts';
 import { news } from './news.ts';
 import { CUP_NAME, type Club, type Drill, type Fixture, type World } from './types.ts';
@@ -181,7 +181,7 @@ function develop(w: World, c: Club, p: Player, days: number, drill: Drill): void
     const at = keys.indexOf(k);
     const base = at < 0 ? 0.12 : 1.25 - 0.07 * at;
     const w_ = base * (D.up.includes(k) ? 1.7 : D.up.length ? 0.85 : 1) * (p.focus === k ? 2.8 : p.focus && p.focus !== 'rest' ? 0.86 : 1) + 0.25 * Math.min(1.5, does[k] ?? 0);
-    let d = 0.0019 * g * w_ * (0.4 + 1.2 * rand(R));
+    let d = 0.00125 * g * w_ * (0.4 + 1.2 * rand(R));
     if (p.age > 29 && LEGS.includes(k)) d -= 0.00036 * (p.age - 29) * wk * (0.6 + 0.8 * rand(R)) * (1.25 - 0.5 * p.skills.stamina);
     if (p.age > 32 && !WISE.includes(k) && !LEGS.includes(k)) d -= 0.00022 * (p.age - 32) * wk;
     if (p.age > 23 && p.age < 35 && WISE.includes(k)) d += 0.0002 * share * wk * (at >= 0 || k === 'concentration' ? 1 : 0.3);
@@ -296,9 +296,9 @@ function meetAgain(w: World, f: Fixture, rep: Report): void {
     p.known = Math.min(0.8, p.known + 0.03 * (l.mins / 90));
     if (told) continue;
     for (const [id, r] of Object.entries(l.foes)) {
-      if (r > -0.62) continue;
+      if (r > -0.72) continue;
       const mine = w.players[id];
-      if (!mine || !chance(w.rng, 0.5)) continue;
+      if (!mine || !chance(w.rng, 0.3)) continue;
       news(w, 'coach', `${p.last} had the better of ${mine.last}`, `${mine.last} never worked him out, and he will remember it next time they meet.`, { player: mine.id });
       told = true;
       break;
@@ -356,7 +356,6 @@ function dugouts(w: World): void {
     });
   }
 }
-import { SCHOOLS } from './clubs.ts';
 const schoolSay = (c: Club): string => SCHOOLS[c.boss.school]!.say;
 
 function boardMood(w: World): void {
@@ -375,4 +374,3 @@ export function sack(w: World): void {
   w.jobs = [...w.clubs].filter((c) => c.id !== w.me).sort((a, b) => Math.abs(a.rep - (me.rep - 0.15)) - Math.abs(b.rep - (me.rep - 0.15))).slice(0, 8).sort((a, b) => a.boss.mood - b.boss.mood).slice(0, 3).map((c) => c.id);
 }
 export const ordinal = (n: number): string => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
-export { MIND_KEYS, pick, money };

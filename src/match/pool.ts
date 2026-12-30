@@ -1,0 +1,66 @@
+/** Workers, and a queue of matches for them. */
+import type { MatchSetup, MatchState } from '../engine/types.ts';
+import type { Report } from '../world/report.ts';
+import type { Chunk, Glimpse, Op, Outcome } from './live.ts';
+import type { Ask, Tell } from './worker.ts';
+
+type Loose<T> = T extends { id: number } ? Omit<T, 'id'> : never;
+interface Job { ask: Loose<Ask>; ok: (t: Tell) => void; bad: (e: Error) => void }
+
+const make = (): Worker => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+
+class Pool {
+  private free: Worker[] = [];
+  private made = 0;
+  private queue: Job[] = [];
+  private ids = 1;
+  private readonly max = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
+
+  private send(ask: Loose<Ask>, first = false): Promise<Tell> {
+    return new Promise((ok, bad) => { const j = { ask, ok, bad }; if (first) this.queue.unshift(j); else this.queue.push(j); this.pump(); });
+  }
+  private pump(): void {
+    while (this.queue.length) {
+      let w = this.free.pop();
+      if (!w) { if (this.made >= this.max) return; w = make(); this.made++; }
+      const j = this.queue.shift()!, id = this.ids++, wk = w;
+      wk.onmessage = (ev: MessageEvent<Tell>) => {
+        if (ev.data.id !== id) return;
+        this.free.push(wk);
+        if ('error' in ev.data) j.bad(new Error(ev.data.error)); else j.ok(ev.data);
+        this.pump();
+      };
+      wk.onerror = (e) => { wk.terminate(); this.made--; j.bad(new Error(e.message || 'The match engine stopped')); this.pump(); };
+      wk.postMessage({ ...j.ask, id });
+    }
+  }
+  async run(setup: MatchSetup): Promise<Report> { return (await this.send({ do: 'run', setup }) as { report: Report }).report; }
+  async glimpse(from: MatchState | MatchSetup, seed: string, ops: Op[]): Promise<Glimpse> { return (await this.send({ do: 'glimpse', from, seed, ops }) as { glimpse: Glimpse }).glimpse; }
+  /** Drop anything not started yet. */
+  clear(): void { for (const j of this.queue) j.bad(new Error('cancelled')); this.queue = []; }
+}
+let shared: Pool | null = null;
+export const pool = (): Pool => (shared ??= new Pool());
+
+/** The one match you are watching has a worker to itself. */
+export class LiveLink {
+  private w = make();
+  private id = 1;
+  private waiting = new Map<number, (s: MatchState) => void>();
+  private onChunk: (c: Chunk) => void;
+  private onDone: (o: Outcome) => void;
+  constructor(setup: MatchSetup, onChunk: (c: Chunk) => void, onDone: (o: Outcome) => void, onError: (m: string) => void) {
+    this.onChunk = onChunk; this.onDone = onDone;
+    this.w.onmessage = (ev: MessageEvent<Tell>) => {
+      const m = ev.data;
+      if ('chunk' in m) this.onChunk(m.chunk);
+      else if ('outcome' in m) this.onDone(m.outcome);
+      else if ('state' in m) { this.waiting.get(m.id)?.(m.state); this.waiting.delete(m.id); } else if ('error' in m) onError(m.error);
+    };
+    this.w.onerror = (e) => onError(e.message || 'The match engine stopped');
+    this.w.postMessage({ do: 'live', id: this.id++, setup });
+  }
+  change(t: number, ops: Op[]): void { this.w.postMessage({ do: 'change', id: this.id++, t, ops }); }
+  state(t: number): Promise<MatchState> { const id = this.id++; return new Promise((ok) => { this.waiting.set(id, ok); this.w.postMessage({ do: 'state', id, t }); }); }
+  close(): void { this.w.terminate(); }
+}

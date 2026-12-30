@@ -100,7 +100,7 @@ const attacking: Record<Pos, number> = { GK: 0, CB: 0.05, LB: 0.25, RB: 0.25, DM
 /** What a real manager would be muttering about. Once a minute. */
 export function manage(S: MatchState, side: Side): void {
   const T = S.teams[side], R = S.rng;
-  const min = (S.half === 2 ? 45 : 0) + S.clock / 60;
+  const min = S.phase === 'break' ? 45 : (S.half === 2 ? 45 : 0) + S.clock / 60;
   const lead = S.score[side] - S.score[1 - side]!;
   const mine = S.P.slice(from(side), from(side) + 11);
   const men = mine.filter(active).length, them = S.P.slice(from((1 - side) as Side), from((1 - side) as Side) + 11).filter(active).length;
@@ -155,4 +155,36 @@ export function manage(S: MatchState, side: Side): void {
     }
   }
   if (bestOut >= 0) queueSub(S, side, bestOut, bestOn);
+}
+
+// ── The human voice from the touchline ──────────────────────────────────────
+
+export type Talk = 'encourage' | 'demand' | 'calm' | 'praise';
+
+/**
+ * The same words land differently. A nervous boy shrinks when he is shouted
+ * at; a big ego grows. Said too often, none of it means anything.
+ */
+export function talk(S: MatchState, side: Side, kind: Talk, weight = 1): void {
+  const lead = S.score[side] - S.score[1 - side]!;
+  for (let i = from(side), e = i + 11; i < e; i++) {
+    const p = S.P[i]!, m = p.md;
+    if (p.off) continue;
+    let c = 0;
+    if (kind === 'encourage') c = 0.05 + 0.2 * Math.max(0, -p.conf) + 0.1 * (0.6 - m.nerve);
+    else if (kind === 'demand') {
+      c = 0.32 * (m.nerve - 0.42) + 0.12 * (0.5 - m.workRate) + (lead < 0 ? 0.05 : -0.03);
+      p.frus = clamp(p.frus + 0.1 * m.temper, 0, 1);
+      p.runUntil = Math.max(p.runUntil, 0);
+    } else if (kind === 'calm') {
+      p.frus *= 1 - 0.6 * weight;
+      c = 0.05 * (0.6 - m.composure) - 0.04 * Math.max(0, p.conf);
+    } else {
+      // earned praise lifts; unearned praise makes the comfortable more comfortable
+      const good = p.st.goals * 0.4 + p.st.assists * 0.3 + p.conf;
+      c = lead > 0 || good > 0.25 ? 0.1 + 0.05 * m.ego : -0.05 - 0.06 * (0.6 - m.workRate);
+    }
+    p.conf = clamp(p.conf + c * weight, -1, 1);
+  }
+  emit(S, 'tactic', null, null, weight, `talk:${kind}`, -1, -1, side);
 }

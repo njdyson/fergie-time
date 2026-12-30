@@ -183,7 +183,10 @@ export function step(S: MatchState): void {
     if (mine && p.kick) p.urg *= 0.6;
     move(p, mine);
     // closing people down is what really empties the tank
-    if (!phaseDead && (p.act === Act.PRESS || p.act === Act.COVER)) p.energy = Math.max(0.05, p.energy - 0.00006 * (1.5 - p.sk.stamina));
+    if (!phaseDead && p.side !== S.poss && p.pos !== 'GK') {
+      const hunt = S.teams[p.side].tactic.press;
+      p.energy = Math.max(0.05, p.energy - (p.act === Act.PRESS ? 0.00002 + 0.00022 * hunt * hunt : 0.000012 * Math.max(0, hunt - 0.4)) * (1.5 - p.sk.stamina));
+    }
     p.urg = u;
     const v = hyp(p.vx, p.vy);
     if (mine) {

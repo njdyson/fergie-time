@@ -537,7 +537,9 @@ function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
   const b = S.ball, R = S.rng;
   const att = 0.42 * ef(c, 'dribbling') + 0.2 * ef(c, 'technique') + 0.13 * ef(c, 'agility') + 0.12 * ef(c, 'accel') + 0.13 * ef(c, 'strength');
   const def = 0.45 * (ef(d, 'tackling') - 0.55) + 0.5 * ef(d, 'tackling') + 0.17 * ef(d, 'positioning') + 0.13 * ef(d, 'agility') + 0.12 * ef(d, 'strength') + 0.08 * ef(d, 'anticipation');
-  const flying = hyp(d.vx, d.vy) > 4 ? 0.3 : 0;
+  // a man arriving at full tilt is easy to sidestep, and out of the game when he is
+  const rush = c01((hyp(d.vx, d.vy) - 2) / 4.5);
+  const flying = 0.85 * rush;
   const won = chance(R, sig((def - att) * 4.4 + (takeOn ? 0.8 : -0.4) + 0.8 * dugIn(S, d) - flying - 0.18 * (c.conf - d.conf)));
   const box = inOwnBox(S, d);
   d.st.tackles++;
@@ -547,7 +549,7 @@ function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
   if (box) dirty *= 0.3;
   if (d.yellow) dirty *= 0.75;
   if (chance(R, clamp(dirty, 0.006, 0.6))) {
-    const nasty = 0.2 + 0.45 * d.md.aggression * rand(R) + 0.4 * d.frus * d.md.temper + flying * 0.6;
+    const nasty = 0.2 + 0.45 * d.md.aggression * rand(R) + 0.4 * d.frus * d.md.temper + rush * 0.2;
     if (takeOn) { c.st.takeOnsOk++; learnDuel(c, d, true); }
     foul(S, d, c, nasty);
     return true;
@@ -571,7 +573,7 @@ function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
     return true;
   }
   // gone past him
-  d.busy = S.tick + (takeOn ? 9 : 6) + Math.round(4 * (1 - d.sk.agility));
+  d.busy = S.tick + (takeOn ? 9 : 6) + Math.round(4 * (1 - d.sk.agility) + 8 * rush);
   learnDuel(c, d, true);
   if (takeOn) {
     c.st.takeOnsOk++;

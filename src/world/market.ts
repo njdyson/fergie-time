@@ -96,7 +96,7 @@ export function marketWeek(w: World): void {
     const sq = squadOf(w, c);
     // clear the decks
     if (sq.length > 25) for (const p of sq.filter((q) => q.age > 22).sort((a, b) => rate(a) - rate(b)).slice(0, 2)) p.listed = true;
-    if (!chance(R, 0.3)) continue;
+    if (!chance(R, 0.45)) continue;
     const { pos, need } = weakest(w, c);
     if (need < 0.005 && !chance(R, 0.25)) continue;
     const budget = Math.min(c.cash * 0.7, c.cash - 600);
@@ -104,7 +104,7 @@ export function marketWeek(w: World): void {
     const L = levelOf(w, c);
     let best: Player | null = null, bv = 0;
     // look at a sample of the market, as scouts do
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 130; i++) {
       const o = pick(R, w.clubs);
       if (o.id === c.id || o.squad.length < 20) continue;
       const p = w.players[pick(R, o.squad)]!;
