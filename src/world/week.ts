@@ -271,7 +271,7 @@ export function closeMatchday(w: World, results: Array<{ id: number; report: Rep
     }
     rubOff(w, c, days);
     if (c.id === w.me && drill === 'possession') for (const p of squadOf(w, c)) for (const id in p.bonds) p.bonds[id] = r3(Math.min(0.95, p.bonds[id]! + 0.003));
-    const wages = Math.round((wageBill(w, c) * days) / 7), tv = Math.round(((c.div === 0 ? 420 : 200) + 260 * c.rep) * days / 7);
+    const wages = Math.round((wageBill(w, c) * days) / 7), tv = Math.round(((c.div === 0 ? 330 : 250) + 230 * c.rep) * days / 7);
     c.cash += tv - wages; c.books.wages += wages; c.books.tv += tv;
   }
   scouting(w, days);

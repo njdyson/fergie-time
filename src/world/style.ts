@@ -127,7 +127,7 @@ export function title(p: Player, norms: Norms | null): string {
     [m.risk - 0.5, 'Daring'], [0.5 - m.risk, 'Careful'], [m.aggression - 0.5, 'Combative'], [m.creativity - 0.5, 'Inventive'], [m.composure - 0.52, 'Composed'], [m.directness - 0.5, 'Direct'],
     [s.pace - 0.75, 'Lightning'], [m.discipline - 0.52, 'Disciplined'], [0.46 - m.discipline, 'Roaming'],
   ] as Array<[number, string]>).sort((a, b) => b[0] - a[0])[0]!;
-  const r = norms ? readings(p, norms).find((x) => x.z > 0.9 && x.key !== 'high' && x.key !== 'inside' && x.key !== 'short') : undefined;
+  const r = norms ? readings(p, norms).find((x) => x.z > 0.9 && x.key !== 'high' && x.key !== 'inside' && x.key !== 'short' && !((g === 'CB' || g === 'FB') && (x.key === 'shootBox' || x.key === 'shootFar'))) : undefined;
   const byAct: Partial<Record<Key, string>> = { long: 'long passer', through: 'playmaker', switch: 'distributor', cross: 'crosser', carry: 'ball carrier', takeOn: 'dribbler', shootBox: 'finisher', shootFar: 'long-range shooter' };
   const bySkill: Record<Group, Array<[SkillKey, string]>> = {
     GK: [['reflexes', 'shot-stopper'], ['command', 'commander'], ['kicking', 'sweeper']], CB: [['heading', 'stopper'], ['anticipation', 'reader of the game'], ['pace', 'recovery man'], ['passing', 'ball player']],

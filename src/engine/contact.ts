@@ -192,7 +192,10 @@ function deflectWide(S: MatchState, p: MP): void {
 }
 
 /** Defenders near their own goal are set, facing the play and have less grass to cover. */
-function dugIn(S: MatchState, p: MP): number { return c01((40 - fx(S, p.side, p.x)) / 26); }
+function dugIn(S: MatchState, p: MP): number {
+  // and numbers behind the ball make everybody's job easier
+  return c01((40 - fx(S, p.side, p.x)) / 26) * (0.4 + 1.5 * c01((S.teams[p.side].behind - 4.5) / 4.5));
+}
 
 function inOwnBox(S: MatchState, p: MP): boolean {
   return fx(S, p.side, p.x) < 17 && Math.abs(p.y - CY) < 20.5;
@@ -520,7 +523,7 @@ export function duels(S: MatchState): void {
     }
     if (gap > 1.5) continue;
     const behind = Math.cos(Math.atan2(d.y - c.y, d.x - c.x) - c.face) < -0.2;
-    let rate = 0.068 * (0.55 + 0.95 * d.md.aggression) * (d.act === Act.PRESS ? 1.25 : 0.55);
+    let rate = 0.064 * (0.55 + 0.95 * d.md.aggression) * (d.act === Act.PRESS ? 1.25 : 0.55);
     if (behind) rate *= 0.75 - 0.35 * c.sk.strength;
     rate *= 1 - 0.45 * Math.max(0, d.respect[c.idx % 11]!);
     if (d.yellow) rate *= 0.55 + 0.4 * (1 - d.md.discipline);

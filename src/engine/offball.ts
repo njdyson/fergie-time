@@ -32,8 +32,13 @@ export function homeSpot(S: MatchState, p: MP, inPoss: boolean): Pt {
   const depth = 30 - 13 * (t.compact - 0.5) + 4 * (t.press - 0.5);
   const s = slot.oy - 0.5;
   const wid = 40 - 12 * (t.compact - 0.5) + (bx > 60 ? 6 : 0);
-  out.x = T.lineX + slot.ox * depth * clamp(0.62 + bx / 130, 0.62, 1.12);
+  out.x = T.lineX + slot.ox * depth * clamp(0.4 + bx / 84, 0.48, 1.12);
   if (slot.ox > 0.8) out.x = Math.max(out.x, Math.min(bx - 4 + 16 * (t.press - 0.5), T.lineX + depth + 16 * (ment - 0.3)));
+  // near their own goal the midfield gets goal-side of the ball
+  if (slot.ox > 0.15 && slot.ox < 0.8 && bx < 55) {
+    const back = bx - 5 + 9 * slot.ox + 4 * (ment - 0.5) + (bx > 34 ? (bx - 34) * 0.5 : 0);
+    out.x = Math.min(out.x, Math.max(T.lineX + 3.5, back));
+  }
   out.y = CY + s * wid + (by - CY) * (0.6 - 0.14 * slot.ox);
   out.x = clamp(out.x, 2, 88);
   out.y = clamp(out.y, 2, H - 2);
@@ -90,7 +95,10 @@ export function thinkAttack(S: MatchState, p: MP): void {
   const bx = fx(S, side, b.x), by = fy(S, side, b.y);
   const line = offsideLine(S, side);
   const obey = 0.35 + 0.65 * m.discipline;
-  const ment = clamp(t.mentality + T.push, 0, 1);
+  const since = (S.tick - S.turnover) / 10;
+  // the first seconds after winning it, when they are still facing the wrong way
+  const broke = c01(1 - since / 10) * c01((76 - line) / 18);
+  const ment = clamp(t.mentality + T.push + 0.3 * broke, 0, 1);
   const boxy = role.box + 0.25 * (m.ego - 0.5) + (ment - 0.5) * 0.4;
 
   // The ball is wide or close: get in the box.
@@ -115,7 +123,8 @@ export function thinkAttack(S: MatchState, p: MP): void {
     const cFace = Math.cos(c.face) * S.dir[side];
     const want = 0.035 + 0.11 * (role.run * (0.5 + 0.5 * obey) + 0.55 * p.hab[HABIT_INDEX.runBehind]! + 0.35 * (m.directness - 0.5) + 0.35 * (p.sk.pace - 0.5) + 0.35 * (t.direct - 0.5) * obey + 0.3 * (ment - 0.5));
     const room = c01((W - line - 8) / 22);
-    if (chance(R, want * looks * near * room * (0.45 + 0.55 * c01(cFace + 0.5)) * p.wind * (0.4 + 0.6 * p.energy) * (0.6 + 0.8 * m.workRate) * 1.5)) {
+    const spring = 1 + 2 * broke * (0.35 + 0.9 * t.direct);
+    if (chance(R, want * looks * near * room * (0.45 + 0.55 * c01(cFace + 0.5)) * p.wind * (0.4 + 0.6 * p.energy) * (0.6 + 0.8 * m.workRate) * 1.4 * spring)) {
       const cut = CY + (ay - CY) * (0.45 + rand(R) * 0.5);
       p.act = Act.RUN;
       p.runUntil = S.tick + 24;

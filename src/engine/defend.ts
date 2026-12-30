@@ -16,6 +16,11 @@ export function updateLine(S: MatchState, side: Side): void {
   let want = 3 + bx * 0.5 + lever * 26 * c01(bx / 45) + (t.offsideTrap ? 3.5 * c01((bx - 20) / 25) : 0);
   if (bx < 26) want = Math.min(want, Math.max(5.5, bx * 0.62));
   want = clamp(want, 4.5, 56);
+  if (S.tick % 5 === 0) {
+    let n = 0;
+    for (let i = from(side), e = i + 11; i < e; i++) { const p = S.P[i]!; if (!p.off && fx(S, side, p.x) < bx + 1.5) n++; }
+    T.behind += (n - T.behind) * 0.12;
+  }
   T.lineX += clamp(want - T.lineX, t.offsideTrap ? -0.42 : -0.62, t.offsideTrap ? 0.6 : 0.45);
 }
 
@@ -89,14 +94,14 @@ export function assignDefence(S: MatchState, side: Side): void {
     const qx = fx(S, side, q.x);
     if (qx > 62 && !(engage && t.press > 0.6)) continue;
     const near = c01(1 - hyp(q.x - b.x, q.y - b.y) / 30);
-    ins.push({ q, v: threat(S, att, q.x, q.y) + 0.012 * near + (q.act === Act.RUN ? 0.03 : 0) });
+    ins.push({ q, v: threat(S, att, q.x, q.y) + 0.012 * near + (q.act === Act.RUN ? 0.03 : 0) + (q.pos === 'ST' ? 0.008 : 0) });
   }
   ins.sort((x, y) => y.v - x.v);
   const deep = c01((52 - bx) / 32);
   for (const { q } of ins) {
     const qx = fx(S, side, q.x);
     const danger = c01((46 - qx) / 26);
-    const tight = clamp(0.65 * danger + 0.8 * (t.marking - 0.5) + 0.17 + 0.45 * deep, 0, 1);
+    const tight = clamp(0.65 * danger + 0.8 * (t.marking - 0.5) + 0.17 + 0.45 * deep + (q.pos === 'ST' ? 0.14 : 0), 0, 1);
     if (tight < 0.18) continue;
     let bi = -1, bd = 1e9;
     for (let i = s; i < s + 11; i++) {
@@ -105,7 +110,7 @@ export function assignDefence(S: MatchState, side: Side): void {
       if (t.slots[p.slot]!.ox > 0.8 && danger < 0.6) continue;
       const h = homeSpot(S, p, false);
       const px = fx(S, side, p.x);
-      const dd = hyp(p.x - q.x, p.y - q.y) + 0.55 * hyp(h.x - qx, h.y - fy(S, side, q.y)) + Math.max(0, px - qx) * 0.5 - (p.who === q.idx ? 2.5 : 0) - 2 * (p.sk.marking - 0.5);
+      const dd = hyp(p.x - q.x, p.y - q.y) + 0.55 * hyp(h.x - qx, h.y - fy(S, side, q.y)) + Math.max(0, px - qx) * 0.5 - (p.who === q.idx ? 2.5 : 0) - 2 * (p.sk.marking - 0.5) - (q.pos === 'ST' && p.pos === 'CB' ? 2 : 0);
       if (dd < bd) { bd = dd; bi = i; }
     }
     if (bi < 0 || bd > 11 + 13 * tight) continue;
@@ -153,7 +158,7 @@ const lerpTo = (a: number, b: number, t: number): number => a + (b - a) * t;
 function chaseUrg(S: MatchState, p: MP, x: number, y: number, floor: number): number {
   const gap = hyp(x - fx(S, p.side, p.x), y - fy(S, p.side, p.y));
   const recover = fx(S, p.side, p.x) > x + 6 ? 0.2 : 0;
-  return clamp((Math.min(0.64, floor * 0.5 + gap * 0.034) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy), 0.16, 0.8 + 0.2 * deepness(S, p) * c01(gap / 8));
+  return clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.5 + gap * (0.03 + 0.03 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy), 0.16, 0.76 + 0.24 * deepness(S, p) * c01(gap / 10));
 }
 
 /** When the ball is loose, the men who can get there first go. */

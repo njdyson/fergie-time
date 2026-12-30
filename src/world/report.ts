@@ -57,17 +57,17 @@ export function rateLine(l: Omit<Line, 'rating'>, own: number, against: number):
   const s = l.st, gk = l.pos === 'GK';
   const back = l.pos === 'CB' || l.pos === 'LB' || l.pos === 'RB';
   const share = clamp(l.mins / 90, 0.12, 1);
-  let r = 6.35;
+  let r = 6.35 + (l.pos === 'ST' || l.pos === 'AM' || l.pos === 'LW' || l.pos === 'RW' || l.pos === 'LM' || l.pos === 'RM' ? 0.16 : 0);
   r += s.goals * (back ? 1.25 : 1.05) + s.assists * 0.7 + s.keyPasses * 0.12 - s.ownGoals * 1.1;
   r += clamp((s.threat + s.xa * 0.4) * 0.9, -0.5, 0.9);
   r += (s.goals ? 0.1 : -0.35) * clamp(s.xg, 0, 1.6);
   r += clamp(s.takeOnsOk * 0.09 - (s.takeOns - s.takeOnsOk) * 0.06, -0.4, 0.7);
-  r += clamp(s.tacklesOk * 0.09 + s.interceptions * 0.05 + s.blocks * 0.1 + s.clearances * 0.03 + (s.aerialsOk - (s.aerials - s.aerialsOk)) * 0.04, -0.3, 1.25) * (gk ? 0.2 : 1);
+  r += clamp(s.tacklesOk * 0.09 + s.interceptions * 0.05 + s.blocks * 0.1 + s.clearances * 0.03 + (s.aerialsOk - (s.aerials - s.aerialsOk)) * 0.04, -0.3, 1.25) * (gk ? 0.2 : back ? 0.75 : 0.95);
   const lossRate = s.lost / Math.max(8, s.touches);
   r -= clamp((lossRate - 0.16) * 3.2, -0.25, 0.8);
   r -= s.fouls * 0.07 + l.yellow * 0.22 + (l.red ? 1.4 : 0);
   if (gk) r += s.saves * 0.24 + s.claims * 0.05 - against * 0.32 + (against === 0 ? 0.55 : 0);
-  else if (back) r += (against === 0 ? 0.5 : 0) - Math.max(0, against - 1) * 0.2;
+  else if (back) r += (against === 0 ? 0.35 : 0) - Math.max(0, against - 1) * 0.2;
   r += clamp((own - against) * 0.13, -0.45, 0.45) * share;
   return Math.round(clamp(6.2 + (r - 6.2) * (0.45 + 0.55 * share) + MOTM_BONUS, 3, 10) * 10) / 10;
 }

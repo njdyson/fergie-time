@@ -198,4 +198,4 @@ export function price(p: Player): void {
   p.value = Math.round(base * ageF * (p.pos[0] === 'GK' ? 0.7 : p.pos[0] === 'ST' ? 1.15 : 1) * (0.6 + 0.15 * Math.min(4, p.contract)));
 }
 /** What he would expect to be paid, thousands a week. */
-export const wageFor = (p: Player): number => Math.max(1, Math.round(Math.exp((rate(p) - 0.45) * 9) * 7));
+export const wageFor = (p: Player): number => Math.max(1, Math.round(Math.exp((rate(p) - 0.45) * 9) * 4.6));

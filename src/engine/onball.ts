@@ -185,7 +185,7 @@ function fancy(S: MatchState, p: MP, h: Habit): number {
     case 'carry': e += 0.9 * (m.dribble - 0.5) + 0.3 * (m.directness - 0.5) - 0.5 * (t.tempo - 0.5) * obey + r.carry; break;
     case 'takeOn': e += -0.75 + 1.7 * (m.dribble - 0.5) + 0.7 * (m.risk - 0.5) + r.carry + 0.25 * p.conf; break;
     case 'shootBox': e += 0.7 * (m.ego - 0.5) + 0.5 * r.shoot + 0.2 * p.conf; break;
-    case 'shootFar': e += 1.7 * (m.ego - 0.5) + 0.5 * (m.risk - 0.5) + r.shoot + 0.3 * p.conf; break;
+    case 'shootFar': e += 0.3 + 1.7 * (m.ego - 0.5) + 0.5 * (m.risk - 0.5) + r.shoot + 0.3 * p.conf; break;
     case 'hold': e += r.hold - 0.8 * (m.tempo - 0.5) - 0.8 * (t.tempo - 0.5) * obey; break;
     default: break;
   }
@@ -219,7 +219,9 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
   const ax = fx(S, side, bx), ay = fy(S, side, by);
   const lead = S.score[side] - S.score[1 - side]!;
   const heat = occasion(S);
-  const ment = clamp(tac.mentality + T.push, 0, 1);
+  // when they are caught upfield even cautious sides go for it
+  const broke = c01(1 - (S.tick - S.turnover) / 100) * c01((76 - offsideLine(S, side)) / 18);
+  const ment = clamp(tac.mentality + T.push + 0.35 * broke, 0, 1);
   // How much he minds giving it away.
   const lossW = Math.exp(1.5 * (0.5 - m.risk) + 0.9 * (0.5 - ment) * obey + (lead > 0 ? 0.35 : lead < 0 ? -0.3 : 0) * heat * obey + 0.25 * p.conf * -0.6);
   const gainW = 1 + 0.9 * (m.directness - 0.5) + 0.7 * (tac.direct - 0.5) * obey + 0.6 * (ment - 0.5) * obey;

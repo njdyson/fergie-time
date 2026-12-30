@@ -4,6 +4,7 @@ import { runAll } from './pool.ts';
 import { playOut, type Summary } from './play.ts';
 import { labMatch, labTeam } from './setup.ts';
 import type { MatchSetup, MindKey, SkillKey, Tactic } from '../src/engine/types.ts';
+import { SCHOOLS } from '../src/world/clubs.ts';
 import { clamp } from '../src/engine/pitch.ts';
 
 export const job = (m: MatchSetup): Summary => playOut(m);
@@ -23,10 +24,11 @@ const TC: Mod[] = [
   { name: 'focus left', tac: { focus: 'left' } }, { name: 'focus centre', tac: { focus: 'centre' } }, { name: 'trap', tac: { offsideTrap: true } }, { name: 'corners near', tac: { corners: 'near' } }, { name: 'corners short', tac: { corners: 'short' } }, { name: 'corners crowd', tac: { corners: 'crowd' } },
   ...['4-3-3', '4-2-3-1', '3-5-2', '5-3-2', '4-1-4-1', '3-4-3', '4-4-2 diamond'].map((f) => ({ name: f, form: f })),
 ];
+const SCH: Mod[] = [{ name: 'nothing' }, ...Object.entries(SCHOOLS).filter(([k]) => k !== 'plain').map(([k, v]) => ({ name: k, tac: v.t }))];
 if (isMainThread) {
   const what = process.argv[2] ?? 'skills', N = Number(process.argv[3] ?? 60);
   const only = process.argv[4]?.split(',');
-  const mods = (what === 'skills' ? SK : what === 'minds' ? MD : TC).filter((m, i) => !only || i === 0 || only.some((o) => m.name.includes(o)));
+  const mods = (what === 'skills' ? SK : what === 'minds' ? MD : what === 'schools' ? SCH : TC).filter((m, i) => !only || i === 0 || only.some((o) => m.name.includes(o)));
   const args: MatchSetup[] = []; const mirror: number[] = [];
   for (const m of mods) for (let i = 0; i < N; i++) {
     // same squads for every variant, modified side alternates home and away

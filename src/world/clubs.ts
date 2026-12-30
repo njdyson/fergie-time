@@ -47,7 +47,7 @@ export const SCHOOLS: Record<string, { name: string; say: string; t: Partial<Tac
   press: { name: 'Heavy metal', say: 'hunts the ball high up and never lets you settle', t: { press: 0.84, counterPress: 0.86, line: 0.7, tempo: 0.68, direct: 0.55, mentality: 0.6 }, forms: ['4-3-3', '4-2-3-1', '3-4-3', '4-4-2 diamond'] },
   keep: { name: 'Keep-ball', say: 'passes you to death and waits for the gap', t: { direct: 0.16, tempo: 0.4, width: 0.62, line: 0.62, press: 0.6, counterPress: 0.66, mentality: 0.55 }, forms: ['4-3-3', '4-2-3-1', '3-4-3'] },
   route: { name: 'Route one', say: 'gets it forward early and lives off the second ball', t: { direct: 0.88, tempo: 0.62, line: 0.42, press: 0.5, width: 0.45, counterPress: 0.4 }, forms: ['4-4-2', '3-5-2', '5-3-2'] },
-  counter: { name: 'Sit and spring', say: 'gives you the ball, then breaks', t: { line: 0.18, press: 0.24, compact: 0.8, direct: 0.68, tempo: 0.62, mentality: 0.36, counterPress: 0.25 }, forms: ['4-1-4-1', '5-3-2', '4-4-2', '4-2-3-1'] },
+  counter: { name: 'Sit and spring', say: 'gives you the ball, then breaks', t: { line: 0.3, press: 0.42, compact: 0.74, direct: 0.66, tempo: 0.62, mentality: 0.47, counterPress: 0.4 }, forms: ['4-1-4-1', '5-3-2', '4-4-2', '4-2-3-1'] },
   wide: { name: 'Get it wide', say: 'stretches the pitch and fills the box', t: { width: 0.88, direct: 0.5, mentality: 0.58, line: 0.52 }, forms: ['4-4-2', '4-3-3', '3-5-2'] },
   gung: { name: 'We will score one more', say: 'throws men forward and worries later', t: { mentality: 0.78, line: 0.68, press: 0.64, compact: 0.32, tempo: 0.64 }, forms: ['3-4-3', '4-3-3', '4-4-2'] },
   plain: { name: 'Sound football', say: 'does the simple things and picks men on merit', t: {}, forms: ['4-4-2', '4-2-3-1', '4-1-4-1', '4-3-3'] },
@@ -84,10 +84,13 @@ export const levelFor = (rep: number): number => 0.525 + 0.125 * rep;
 
 export function makeSquad(r: Rng, rep: number): Player[] {
   const L = levelFor(rep);
+  const taken = new Set<string>();
   const out = SHAPE.map(([pos, d], i) => {
     const age = i % 6 === 5 ? int(r, 17, 21) : clamp(Math.round(26 + gauss(r) * 4), 18, 36);
     const p = makePlayer(r, { level: L + d + gauss(r) * 0.018 - (age < 21 ? 0.035 : 0), pos, age, homeGrown: 0.5 });
     p.known = 0.12;
+    for (let k = 0; k < 8 && taken.has(p.last); k++) { const n = makeName(r, 0.5); p.first = n.first; p.last = n.last; p.nation = n.nation; p.name = `${n.first[0]}. ${n.last}`; }
+    taken.add(p.last);
     return p;
   });
   const used = new Set<number>();
