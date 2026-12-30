@@ -1,0 +1,218 @@
+/** Striking the ball. Intention goes in, reality comes out. */
+import { chance, gauss, rand } from './rng.ts';
+import { Act, type Habit, type KickKind, type MatchState, type MP, type Side } from './types.ts';
+import {
+  CY, DT, GOAL_HALF, W, c01, clamp, from, fx, fy, hyp, offsideLine, pressureOn, rollLaunch, sig, threat, xgFrom,
+} from './pitch.ts';
+import { ef, steadiness } from './mind.ts';
+import { loft, predict } from './ball.ts';
+import { keeperOf, keeperOut, shotBlockers } from './onball.ts';
+import { emit } from './log.ts';
+
+export const HABIT_OF: Partial<Record<KickKind, Habit>> = {
+  short: 'short', throw: 'short', long: 'long', through: 'through', switch: 'switch', cross: 'cross',
+};
+export const isPass = (k: KickKind | ''): boolean => k === 'short' || k === 'long' || k === 'through' || k === 'switch' || k === 'cross' || k === 'throw' || k === 'headerPass';
+
+function release(S: MatchState, p: MP, kind: KickKind, target: number, believed: number): void {
+  const b = S.ball;
+  b.own = -1; b.hands = 0; b.last = p.idx; b.lastSide = p.side; b.kicker = p.idx; b.kickedAt = S.tick;
+  b.kind = kind; b.target = target; b.fromX = b.x; b.fromY = b.y; b.p = believed; b.xg = 0; b.sp = -1;
+  p.busy = Math.max(p.busy, S.tick + 2);
+  p.kick = null;
+}
+
+function flagOffside(S: MatchState, p: MP): void {
+  const b = S.ball;
+  b.offs = 0;
+  const line = offsideLine(S, p.side);
+  const s = from(p.side);
+  for (let i = s; i < s + 11; i++) {
+    const q = S.P[i]!;
+    if (q === p || q.off) continue;
+    if (fx(S, p.side, q.x) > line + 0.25) b.offs |= 1 << (i - s);
+  }
+}
+
+/** Which foot, and is it the good one. */
+function footCost(p: MP, ang: number): number {
+  const rel = Math.sin(ang - p.face);
+  // rel > 0 means the ball is going to his right in screen terms.
+  const wrong = rel * p.foot < -0.25;
+  return wrong ? 1 + (1 - p.weak) * 0.55 : 1;
+}
+
+export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty: number, who: number, air: boolean, believed: number, first: boolean, deadBall = false): void {
+  const b = S.ball, R = S.rng;
+  const press = deadBall ? 0 : Math.min(1.4, pressureOn(S, p));
+  const dx = tx - b.x, dy = ty - b.y;
+  const d = Math.max(1, hyp(dx, dy));
+  let ang = Math.atan2(dy, dx);
+  const skill = kind === 'cross' ? ef(p, 'crossing')
+    : p.pos === 'GK' && d > 25 ? ef(p, 'kicking')
+      : kind === 'throw' ? 0.75
+        : air ? 0.55 * ef(p, 'passing') + 0.45 * ef(p, 'technique') : ef(p, 'passing');
+  let s = (air ? 0.017 + 0.1 * Math.pow(1 - skill, 1.4) : 0.02 + 0.098 * Math.pow(1 - skill, 1.4)) * steadiness(S, p, press);
+  if (kind === 'cross') s *= 1.35;
+  if (first) s *= 1.45 - 0.35 * ef(p, 'technique');
+  if (!deadBall) s *= footCost(p, ang) * (1.12 - 0.12 * Math.cos(ang - p.face));
+  if (deadBall) s *= 0.8;
+  const mate = who >= 0 ? S.P[who]! : null;
+  if (mate) s *= 1.06 - 0.16 * (p.bonds[mate.id] ?? 0.2);
+  ang += gauss(R) * s;
+  const pace = 1 + gauss(R) * s * 1.7;
+
+  flagOffside(S, p);
+  if (kind === 'throw' || (deadBall && S.restart && (S.restart.kind === 'corner' || S.restart.kind === 'goalKick'))) b.offs = 0;
+  const fromThreat = threat(S, p.side, b.x, b.y);
+  if (air) {
+    const cross = kind === 'cross';
+    const T = kind === 'throw' ? 0.35 + 0.045 * d : cross ? 0.62 + 0.026 * d : kind === 'through' ? 0.85 + 0.034 * d : 0.8 + 0.035 * d;
+    const z1 = cross ? 1.75 : kind === 'throw' ? 0.6 : 0.25;
+    const z0 = kind === 'throw' ? 1.9 : b.z;
+    const l = loft(dx, dy, T, z0, z1);
+    b.z = Math.max(b.z, z0 * 0.99);
+    b.vx = Math.cos(ang) * l.vh * pace; b.vy = Math.sin(ang) * l.vh * pace;
+    b.vz = l.vz * (1 + gauss(R) * s * 1.2);
+    b.curl = cross ? (rand(R) - 0.5) * 0.06 : 0;
+  } else {
+    const va = kind === 'through' ? 3.6 : 8 + 0.11 * d + 1.6 * (S.teams[p.side].tactic.tempo - 0.5);
+    const v = Math.min(29, rollLaunch(d, va)) * pace;
+    b.vx = Math.cos(ang) * v; b.vy = Math.sin(ang) * v; b.vz = 0; b.z = 0; b.curl = 0;
+  }
+  release(S, p, kind, who, believed);
+  p.act = Act.KICK;
+  p.st.passes++;
+  if (first) p.st.firstTime++;
+  if (kind === 'cross') p.st.crosses++;
+  else if (kind === 'through') p.st.through++;
+  else if (kind === 'long') p.st.longBalls++;
+  else if (kind === 'switch') p.st.switches++;
+  b.touched = fromThreat;
+  predict(S);
+  emit(S, kind === 'clear' ? 'clear' : 'pass', p, mate, believed, kind, tx, ty);
+}
+
+export function strikeClear(S: MatchState, p: MP, tx: number, ty: number, header: boolean): void {
+  const b = S.ball, R = S.rng;
+  const d = hyp(tx - b.x, ty - b.y);
+  const reach = header ? 13 + 13 * ef(p, 'heading') : Math.min(d, 34 + 24 * ef(p, p.pos === 'GK' ? 'kicking' : 'strength'));
+  const ang = Math.atan2(ty - b.y, tx - b.x) + gauss(R) * (header ? 0.42 : 0.2);
+  const T = header ? 0.9 + rand(R) * 0.4 : 1.1 + 0.03 * reach;
+  const l = loft(reach, 0, T, b.z, 0);
+  flagOffside(S, p);
+  b.vx = Math.cos(ang) * l.vh; b.vy = Math.sin(ang) * l.vh; b.vz = l.vz; b.curl = 0;
+  release(S, p, 'clear', -1, 0.3);
+  p.act = Act.KICK;
+  p.st.clearances++;
+  predict(S);
+  emit(S, 'clear', p, null, 0, header ? 'header' : '', tx, ty);
+}
+
+export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean, mode: '' | 'free' | 'pen' = ''): void {
+  const b = S.ball, R = S.rng, side = p.side;
+  const gx = S.dir[side] > 0 ? W : 0;
+  const ax = fx(S, side, b.x), ay = fy(S, side, b.y);
+  const press = mode ? 0 : Math.min(1.2, pressureOn(S, p));
+  const d = hyp(gx - b.x, CY - b.y);
+  const blk = mode === 'pen' ? 0 : mode === 'free' ? 1.1 : shotBlockers(S, side, b.x, b.y);
+  const out = keeperOut(S, side, b.x, b.y);
+  const xg = mode === 'pen' ? 0.77 : xgFrom(ax, ay, blk, press, header, out);
+  const boxy = ax > W - 17;
+  const skill = header ? 0.65 * ef(p, 'heading') + 0.35 * ef(p, 'finishing')
+    : mode === 'free' ? 0.5 * ef(p, 'longShots') + 0.5 * ef(p, 'technique')
+      : boxy ? ef(p, 'finishing') : 0.75 * ef(p, 'longShots') + 0.25 * ef(p, 'technique');
+  const st = steadiness(S, p, press * 0.7);
+  let s = (0.042 + 0.185 * Math.pow(1 - skill, 1.25)) * st;
+  if (header) s *= 2.8;
+  else if (first && b.z > 0.35) s *= 1.45 - 0.3 * ef(p, 'technique');
+  else if (first) s *= 1.2 - 0.15 * ef(p, 'technique');
+  if (mode === 'pen') s *= 0.62;
+  if (mode === 'free') s *= 0.85;
+
+  // Where he aims: away from the keeper if he has the head for it.
+  const k = keeperOf(S, (1 - side) as Side);
+  let sideY = rand(R) < 0.5 ? -1 : 1;
+  if (k && mode !== 'pen') {
+    const gap = k.y - (CY + (b.y - CY) * 0.12);
+    if (Math.abs(gap) > 0.25 && chance(R, 0.55 + 0.4 * p.md.composure)) sideY = gap > 0 ? -1 : 1;
+  }
+  const brave = 0.45 + 0.4 * skill;
+  const ty = CY + sideY * (GOAL_HALF - 0.45) * (brave + (1 - brave) * rand(R));
+  const tz = rand(R) < 0.62 ? 0.15 + rand(R) * 0.5 : 0.7 + rand(R) * 1.3;
+  let ang = Math.atan2(ty - b.y, gx - b.x);
+  if (!mode && !header) s *= 0.5 + 0.5 * footCost(p, ang);
+  ang += gauss(R) * s;
+  const v = header ? 10.5 + 6 * ef(p, 'heading') : (mode === 'free' ? 23 : 21) + 9 * (0.5 * ef(p, 'strength') + 0.5 * ef(p, 'longShots')) - (boxy && !mode ? 3 * p.md.composure : 0) + gauss(R) * 1.2;
+  const T = Math.max(0.12, d / (v * 0.93));
+  const l = loft(d, 0, T, Math.max(b.z, 0.05), tz);
+  flagOffside(S, p);
+  if (mode) b.offs = 0;
+  b.z = Math.max(b.z, 0.05);
+  b.vx = Math.cos(ang) * l.vh; b.vy = Math.sin(ang) * l.vh;
+  b.vz = l.vz + gauss(R) * s * v * 0.62 + (header ? 0 : 0.35 * s * v);
+  b.curl = header || mode === 'pen' ? 0 : gauss(R) * 0.035;
+  const passer = b.kicker >= 0 && S.P[b.kicker]!.side === side && b.kicker !== p.idx ? b.kicker : p.ax >= 0 && S.tick < p.ay ? p.ax : -1;
+  release(S, p, header ? 'header' : 'shot', -1, xg);
+  b.xg = xg;
+  p.act = Act.KICK;
+  p.st.shots++; p.st.xg += xg;
+  S.shotFrom = { shooter: p.idx, id: p.id, passer, xg, header, on: false };
+  if (passer >= 0) {
+    const q = S.P[passer]!;
+    q.st.keyPasses++; q.st.xa += xg;
+    emit(S, 'keyPass', q, p, xg);
+  }
+  predict(S);
+  armKeeper(S, mode === 'pen');
+  emit(S, 'shot', p, passer >= 0 ? S.P[passer]! : null, xg, `${header ? 'header' : mode || (boxy ? 'box' : 'far')}`, gx, ty);
+}
+
+/** The keeper reads the flight and we work out whether a hand can get there. */
+export function armKeeper(S: MatchState, pen = false): void {
+  const b = S.ball, P = S.path;
+  const def = (1 - b.lastSide) as Side;
+  const k = keeperOf(S, def);
+  b.sp = -1;
+  if (!k) return;
+  const gx = S.dir[b.lastSide] > 0 ? W : 0;
+  // where it would cross the line
+  let cy = NaN, cz = 0;
+  for (let i = 1; i < P.n; i++) {
+    if ((P.x[i]! - gx) * (P.x[i - 1]! - gx) <= 0) {
+      const f = Math.abs(P.x[i - 1]! - gx) / Math.max(1e-6, Math.abs(P.x[i]! - P.x[i - 1]!));
+      cy = P.y[i - 1]! + (P.y[i]! - P.y[i - 1]!) * f;
+      cz = P.z[i - 1]! + (P.z[i]! - P.z[i - 1]!) * f;
+      break;
+    }
+  }
+  if (Number.isNaN(cy)) return;
+  k.act = Act.DIVE;
+  const onFrame = Math.abs(cy - CY) < GOAL_HALF + 0.35 && cz < 2.75;
+  // nearest approach to the keeper
+  let bd = 1e9, bt = 0, bz = 0, bxx = k.x, byy = k.y;
+  for (let i = 0; i < P.n - 1; i++) {
+    const x0 = P.x[i]!, y0 = P.y[i]!, ddx = P.x[i + 1]! - x0, ddy = P.y[i + 1]! - y0;
+    const l2 = ddx * ddx + ddy * ddy || 1e-6;
+    const f = clamp(((k.x - x0) * ddx + (k.y - y0) * ddy) / l2, 0, 1);
+    const xx = x0 + ddx * f, yy = y0 + ddy * f;
+    if ((xx - gx) * (x0 - gx) < 0) break;
+    const dd = hyp(xx - k.x, yy - k.y);
+    if (dd < bd) { bd = dd; bt = (i + f) * DT; bz = P.z[i]! + (P.z[i + 1]! - P.z[i]!) * f; bxx = xx; byy = yy; }
+  }
+  k.tx = bxx; k.ty = byy; k.urg = 1; k.think = S.tick + 12;
+  if (!onFrame) return;
+  if (S.shotFrom) S.shotFrom.on = Math.abs(cy - CY) < GOAL_HALF && cz < 2.44;
+  const speed = hyp(b.vx, b.vy);
+  const seen = c01(bt * speed / 20);
+  const react = 0.3 - 0.13 * ef(k, 'reflexes') + 0.05 * (1 - seen) * (1 - k.sk.anticipation);
+  const avail = Math.max(0, bt - react);
+  let reach = 1.17 + 0.18 * (k.height - 1.8) * 5 + avail * (3.1 + 1.7 * ef(k, 'agility') + 1.3 * ef(k, 'reflexes'));
+  reach = Math.min(reach, 2.62 + 0.8 * ef(k, 'jumping'));
+  reach += 1.15 * (0.5 * ef(k, 'reflexes') + 0.3 * ef(k, 'agility') + 0.2 * ef(k, 'anticipation') - 0.56);
+  let need = bd + Math.max(0, bz - 1.75) * 0.55;
+  if (bt * speed < 11 && !pen) need *= 1.12 - 0.34 * ef(k, 'oneOnOne');
+  if (pen) { need += rand(S.rng) < 0.52 ? 2.2 : -0.15; reach -= 0.35; }
+  b.sp = sig((reach - need) / 0.24) * (0.9 + 0.1 * ef(k, 'handling')) * (1 - 0.1 * k.frus) * clamp(1.12 - speed * 0.0055, 0.85, 1);
+}
+

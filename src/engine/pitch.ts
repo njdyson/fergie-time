@@ -1,0 +1,162 @@
+import type { MatchState, MP, Side } from './types.ts';
+
+export const W = 105;
+export const H = 68;
+export const CY = 34;
+export const GOAL_HALF = 3.66;
+export const BAR = 2.44;
+/** Seconds per tick. The renderer interpolates between ticks. */
+export const DT = 0.1;
+export const TPS = 10;
+export const G = 9.81;
+/** Quadratic air drag per metre for a football. */
+export const DRAG = 0.0133;
+/** Rolling resistance: a + b v^2 */
+export const ROLL_A = 0.95;
+export const ROLL_B = 0.0115;
+export const BOX_D = 16.5;
+export const BOX_HALF = 20.16;
+
+export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
+export const c01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
+export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+export const sig = (x: number): number => 1 / (1 + Math.exp(-x));
+export const hyp = (x: number, y: number): number => Math.sqrt(x * x + y * y);
+
+/** Attacking frame: x runs from own goal line (0) to the goal being attacked (105). */
+export const fx = (S: MatchState, side: Side, x: number): number => (S.dir[side] > 0 ? x : W - x);
+export const fy = (S: MatchState, side: Side, y: number): number => (S.dir[side] > 0 ? y : H - y);
+
+// ── Threat surface ──────────────────────────────────────────────────────────
+// Rough chance that having the ball here ends in a goal soon. Every decision in
+// the engine is priced in this one currency, so a shot, a pass and a dribble
+// can be compared honestly.
+
+function goalAngle(d: number, lateral: number): number {
+  return Math.atan2(2 * GOAL_HALF * d, d * d + lateral * lateral - GOAL_HALF * GOAL_HALF);
+}
+
+const GRID = new Float64Array((W + 1) * (H + 1));
+for (let x = 0; x <= W; x++) {
+  for (let y = 0; y <= H; y++) {
+    const dx = W - x;
+    const dy = Math.abs(y - CY);
+    const d = Math.sqrt(dx * dx + dy * dy);
+    const ang = goalAngle(Math.max(dx, 0.4), dy);
+    const angle = c01((ang < 0 ? ang + Math.PI : ang) / 0.5);
+    GRID[x * (H + 1) + y] =
+      0.0035 + 0.0105 * (x / W) + 0.013 / (1 + Math.exp((78 - x) / 6)) * (0.75 + 0.25 * angle) + 0.05 * Math.exp(-Math.max(0, d - 7) / 12.5) * (0.55 + 0.45 * angle) +
+      0.19 * Math.exp(-(d * d) / 150) * angle;
+  }
+}
+
+/** Threat in the attacking frame. */
+export function threatF(ax: number, ay: number): number {
+  const x = ax <= 0 ? 0 : ax >= W ? W : (ax + 0.5) | 0;
+  const y = ay <= 0 ? 0 : ay >= H ? H : (ay + 0.5) | 0;
+  return GRID[x * (H + 1) + y]!;
+}
+export function threat(S: MatchState, side: Side, x: number, y: number): number {
+  return S.dir[side] > 0 ? threatF(x, y) : threatF(W - x, H - y);
+}
+/** What it costs to give the ball away here. */
+export function lossAt(S: MatchState, side: Side, x: number, y: number): number {
+  const o = (1 - side) as Side;
+  return threat(S, o, x, y) * 1.6 + 0.0075;
+}
+
+/**
+ * Expected goals for an ordinary finisher from here. Used by players to judge a
+ * shot and by the analysts afterwards. The ball does not consult it.
+ */
+export function xgFrom(ax: number, ay: number, blockers: number, pressure: number, header: boolean, keeperOff: number): number {
+  const dx = Math.max(0.5, W - ax);
+  const dy = Math.abs(ay - CY);
+  const d = Math.sqrt(dx * dx + dy * dy);
+  let ang = goalAngle(dx, dy);
+  if (ang < 0) ang += Math.PI;
+  const z = -0.45 + 1.3 * ang - 0.127 * d - 0.6 * blockers - 0.45 * pressure + (header ? -1.1 : 0) + keeperOff;
+  return sig(z);
+}
+
+/** Distance a rolling ball struck at v0 covers, and the speed left after s metres. */
+export function rollSpeedAt(v0: number, s: number): number {
+  const q = ROLL_A / ROLL_B;
+  const v2 = (v0 * v0 + q) * Math.exp(-2 * ROLL_B * s) - q;
+  return v2 > 0 ? Math.sqrt(v2) : 0;
+}
+/** Launch speed needed to arrive after d metres still moving at va. */
+export function rollLaunch(d: number, va: number): number {
+  const q = ROLL_A / ROLL_B;
+  return Math.sqrt((va * va + q) * Math.exp(2 * ROLL_B * d) - q);
+}
+/** Horizontal launch speed to cover d metres in T seconds through the air. */
+export function airLaunch(d: number, T: number): number {
+  return (Math.exp(DRAG * d) - 1) / (DRAG * T);
+}
+export function airTime(d: number, v0: number): number {
+  return (Math.exp(DRAG * d) - 1) / (DRAG * v0);
+}
+
+// ── Players and space ───────────────────────────────────────────────────────
+
+/** Seconds for a player to get to a point, given how he is already moving. */
+export function reachTime(p: MP, x: number, y: number): number {
+  const dx = x - (p.x + p.vx * 0.3);
+  const dy = y - (p.y + p.vy * 0.3);
+  return 0.22 + Math.sqrt(dx * dx + dy * dy) / (p.vmax * 0.8);
+}
+
+export function dist(a: { x: number; y: number }, b: { x: number; y: number }): number {
+  const dx = a.x - b.x, dy = a.y - b.y;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+export function active(p: MP): boolean {
+  return !p.off;
+}
+
+/** Index range of a side in the player array. */
+export const from = (side: Side): number => (side === 0 ? 0 : 11);
+
+export function nearestOpp(S: MatchState, p: MP): { i: number; d: number } {
+  let best = -1, bd = 1e9;
+  const s = from((1 - p.side) as Side);
+  for (let i = s; i < s + 11; i++) {
+    const q = S.P[i]!;
+    if (q.off) continue;
+    const dx = q.x - p.x, dy = q.y - p.y;
+    const d = dx * dx + dy * dy;
+    if (d < bd) { bd = d; best = i; }
+  }
+  return { i: best, d: Math.sqrt(bd) };
+}
+
+/** How crowded a player is, 0 clear .. ~1.5 swarmed. */
+export function pressureOn(S: MatchState, p: MP): number {
+  let sum = 0;
+  const s = from((1 - p.side) as Side);
+  for (let i = s; i < s + 11; i++) {
+    const q = S.P[i]!;
+    if (q.off || q.down > S.tick) continue;
+    const dx = q.x + q.vx * 0.2 - p.x, dy = q.y + q.vy * 0.2 - p.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < 49) sum += Math.exp(-Math.sqrt(d2) / 1.9);
+  }
+  return sum * 1.6;
+}
+
+/** The offside line for an attacking side, in its attacking frame. */
+export function offsideLine(S: MatchState, attack: Side): number {
+  let a = -1, b = -1;
+  const s = from((1 - attack) as Side);
+  const d = S.dir[attack];
+  for (let i = s; i < s + 11; i++) {
+    const q = S.P[i]!;
+    if (q.off) continue;
+    const ax = d > 0 ? q.x : W - q.x;
+    if (ax > a) { b = a; a = ax; } else if (ax > b) b = ax;
+  }
+  const ball = d > 0 ? S.ball.x : W - S.ball.x;
+  return Math.max(b, ball, W / 2);
+}

@@ -1,0 +1,205 @@
+/** Life without the ball when your side has it. */
+import { chance, rand } from './rng.ts';
+import { Act, HABIT_INDEX, type MatchState, type MP, type Side } from './types.ts';
+import { CY, H, W, c01, clamp, from, fx, fy, hyp, offsideLine, threatF, xgFrom } from './pitch.ts';
+import { ROLES } from './roles.ts';
+
+export interface Pt { x: number; y: number }
+const out: Pt = { x: 0, y: 0 };
+
+/** Where the shape wants him, in his attacking frame. */
+export function homeSpot(S: MatchState, p: MP, inPoss: boolean): Pt {
+  const T = S.teams[p.side], t = T.tactic, slot = t.slots[p.slot]!, r = ROLES[slot.role];
+  const bx = clamp(fx(S, p.side, S.ball.x), 0, W), by = clamp(fy(S, p.side, S.ball.y), 0, H);
+  const ment = clamp(t.mentality + T.push, 0, 1);
+  if (slot.pos === 'GK') {
+    if (inPoss) { out.x = clamp(5 + (bx - 30) * 0.2 + r.up, 4, 26); out.y = CY + (by - CY) * 0.12; return out; }
+    const d = Math.max(4, hyp(bx, by - CY));
+    const off = clamp(1.1 + d * (0.07 + r.up * 0.012) + 1.2 * (p.sk.oneOnOne - 0.5), 0.9, d > 45 ? 16 : 7);
+    out.x = clamp(bx * (off / d), 0.5, 20); out.y = CY + (by - CY) * (off / d);
+    return out;
+  }
+  if (inPoss) {
+    const k = 0.66 - 0.3 * slot.x;
+    out.x = slot.x * W + (bx - 52) * k + r.up * (0.5 + 0.5 * p.md.workRate) + (ment - 0.5) * 16 * (slot.x - 0.08);
+    const s = slot.y - 0.5;
+    out.y = CY + s * H * (0.84 + 0.3 * t.width) + Math.sign(s) * r.wide + (by - CY) * 0.16;
+    out.x = clamp(out.x, 5, 98);
+    out.y = clamp(out.y, 2.5, H - 2.5);
+    return out;
+  }
+  // out of possession
+  const depth = 30 - 13 * (t.compact - 0.5) + 4 * (t.press - 0.5);
+  const s = slot.oy - 0.5;
+  const wid = 40 - 12 * (t.compact - 0.5) + (bx > 60 ? 6 : 0);
+  out.x = T.lineX + slot.ox * depth * clamp(0.62 + bx / 130, 0.62, 1.12);
+  if (slot.ox > 0.8) out.x = Math.max(out.x, Math.min(bx - 4 + 16 * (t.press - 0.5), T.lineX + depth + 16 * (ment - 0.3)));
+  out.y = CY + s * wid + (by - CY) * (0.6 - 0.14 * slot.ox);
+  out.x = clamp(out.x, 2, 88);
+  out.y = clamp(out.y, 2, H - 2);
+  return out;
+}
+
+function openness(S: MatchState, side: Side, x: number, y: number): number {
+  let nd = 1e9;
+  const s = from((1 - side) as Side);
+  for (let i = s; i < s + 11; i++) {
+    const q = S.P[i]!;
+    if (q.off) continue;
+    const dx = q.x + q.vx * 0.4 - x, dy = q.y + q.vy * 0.4 - y;
+    const d = dx * dx + dy * dy;
+    if (d < nd) nd = d;
+  }
+  return 1 - Math.exp(-Math.sqrt(nd) / 4.2);
+}
+
+/** Can the ball get to him from where it is now? */
+function laneClear(S: MatchState, side: Side, x: number, y: number): number {
+  const b = S.ball;
+  const dx = x - b.x, dy = y - b.y;
+  const l2 = dx * dx + dy * dy || 1;
+  let c = 1;
+  const s = from((1 - side) as Side);
+  for (let i = s; i < s + 11; i++) {
+    const q = S.P[i]!;
+    if (q.off) continue;
+    const rx = q.x - b.x, ry = q.y - b.y;
+    const f = (rx * dx + ry * dy) / l2;
+    if (f < 0.05 || f > 1) continue;
+    const px = rx - dx * f, py = ry - dy * f;
+    const lat = Math.sqrt(px * px + py * py);
+    const w = 0.9 + 2.6 * f * Math.sqrt(l2) / 20;
+    if (lat < w) c *= 0.35 + 0.65 * (lat / w);
+  }
+  return c;
+}
+
+export function thinkAttack(S: MatchState, p: MP): void {
+  const R = S.rng, side = p.side, b = S.ball, m = p.md;
+  const T = S.teams[side], t = T.tactic, role = ROLES[t.slots[p.slot]!.role];
+  const flip = S.dir[side] < 0;
+  p.think = S.tick + 4 + Math.round(rand(R) * 4 * (1.4 - p.sk.anticipation));
+  const h = homeSpot(S, p, true);
+  const hx = h.x, hy = h.y;
+  if (p.pos === 'GK') { put(S, p, hx, hy, 0.45, Act.KEEP); return; }
+
+  if (p.act === Act.RUN && p.runUntil > S.tick) { holdLine(S, p); return; }
+
+  const c = b.own >= 0 ? S.P[b.own]! : b.target >= 0 ? S.P[b.target]! : null;
+  const ax = fx(S, side, p.x), ay = fy(S, side, p.y);
+  const bx = fx(S, side, b.x), by = fy(S, side, b.y);
+  const line = offsideLine(S, side);
+  const obey = 0.35 + 0.65 * m.discipline;
+  const ment = clamp(t.mentality + T.push, 0, 1);
+  const boxy = role.box + 0.25 * (m.ego - 0.5) + (ment - 0.5) * 0.4;
+
+  // The ball is wide or close: get in the box.
+  if (bx > 74 && c && boxy > 0.15 && (Math.abs(by - CY) > 11 || bx > 86)) {
+    if (p.act === Act.BOX && chance(R, 0.55)) return;
+    let best = -1, tx = 0, ty = 0;
+    for (let k = 0; k < 7; k++) {
+      const x = W - 4 - rand(R) * 13 * (1.25 - 0.5 * boxy), y = CY + (rand(R) - 0.5) * 18;
+      const wx = flip ? W - x : x, wy = flip ? H - y : y;
+      const dd = hyp(x - ax, y - ay);
+      let v = (xgFrom(x, y, 0.4, 0.3, true, 0) + 0.02) * (0.3 + openness(S, side, wx, wy)) * Math.exp(-dd / 16) * crowd(S, p, wx, wy);
+      if (x > line + 0.3 && x > bx) v *= 0.25;
+      if (v > best) { best = v; tx = x; ty = y; }
+    }
+    if (dGate(R, boxy)) { put(S, p, tx, ty, 0.58 + 0.25 * m.workRate, Act.BOX); return; }
+  }
+
+  // Go in behind?
+  if (c && c !== p && b.hands === 0 && ax > line - 15 && ax < 97 && line < 92 && ax > 40) {
+    const looks = c.kick === null && S.tick - c.gotAt > 1 ? 1 : 0.55;
+    const near = c01(1 - Math.abs(bx - ax) / 46);
+    const cFace = Math.cos(c.face) * S.dir[side];
+    const want = 0.035 + 0.11 * (role.run * (0.5 + 0.5 * obey) + 0.55 * p.hab[HABIT_INDEX.runBehind]! + 0.35 * (m.directness - 0.5) + 0.35 * (p.sk.pace - 0.5) + 0.35 * (t.direct - 0.5) * obey + 0.3 * (ment - 0.5));
+    const room = c01((W - line - 8) / 22);
+    if (chance(R, want * looks * near * room * (0.45 + 0.55 * c01(cFace + 0.5)) * p.wind * (0.4 + 0.6 * p.energy) * (0.6 + 0.8 * m.workRate) * 1.5)) {
+      const cut = CY + (ay - CY) * (0.45 + rand(R) * 0.5);
+      p.act = Act.RUN;
+      p.runUntil = S.tick + 24;
+      const x = Math.min(99, line + 14), y = cut;
+      p.tx = flip ? W - x : x; p.ty = flip ? H - y : y;
+      p.urg = 1;
+      p.ax = -1;
+      holdLine(S, p);
+      return;
+    }
+  }
+
+  // Otherwise look for a pocket.
+  const drop = role.drop + 0.6 * p.hab[HABIT_INDEX.dropShort]! + 0.2 * (m.creativity - 0.5);
+  const roam = Math.max(2.5, role.roam * (1.3 - 0.6 * m.discipline) * (0.7 + 0.6 * m.creativity));
+  let best = -1e9, tx = hx, ty = hy;
+  const defensive = t.slots[p.slot]!.x < 0.35;
+  const near = hyp(bx - ax, by - ay);
+  for (let k = 0; k < 8; k++) {
+    let x: number, y: number;
+    if (k === 0) { x = hx; y = hy; }
+    else if (k === 1) { x = ax; y = ay; }
+    else if (k === 2 && (drop > 0.1 || near < 24) && near < 34) {
+      const a = Math.atan2(ay - by, ax - bx);
+      const dd = 9 + rand(R) * 5;
+      x = bx + Math.cos(a) * dd; y = by + Math.sin(a) * dd;
+    } else {
+      const a = rand(R) * Math.PI * 2, rr = Math.sqrt(rand(R)) * roam;
+      x = hx + Math.cos(a) * rr; y = hy + Math.sin(a) * rr;
+    }
+    x = clamp(x, 3, 100); y = clamp(y, 1.5, H - 1.5);
+    if (x > line - 0.4 && x > bx) x = Math.max(line - 0.6, 30);
+    const wx = flip ? W - x : x, wy = flip ? H - y : y;
+    const db = hyp(x - bx, y - by);
+    const open = openness(S, side, wx, wy);
+    const lane = db < 40 ? laneClear(S, side, wx, wy) : 0.6;
+    const off = hyp(x - hx, y - hy);
+    let v = open * (0.4 + 0.6 * lane) * (0.8 + threatF(x, y) * (defensive ? 4 : 13));
+    // the men around the ball owe him an angle
+    if (near < 26 && db > 6 && db < 24) v += 0.32 * open * lane;
+    v -= (off / (roam + 4)) * (0.22 + 0.32 * m.discipline) * (k === 2 ? 0.7 - 0.5 * clamp(drop, 0, 1) : 1);
+    v -= hyp(x - ax, y - ay) * 0.006 * (1.5 - m.workRate);
+    if (db < 7) v -= (7 - db) * 0.08;
+    v *= crowd(S, p, wx, wy);
+    if (v > best) { best = v; tx = x; ty = y; }
+  }
+  const gap = hyp(tx - ax, ty - ay);
+  const urg = clamp(0.24 + gap * 0.024 + 0.14 * (m.workRate - 0.5) + (tx > ax + 8 ? 0.1 * (0.5 + ment) : 0), 0.18, 0.86);
+  put(S, p, tx, ty, urg * (0.72 + 0.28 * p.energy), Act.SUPPORT);
+}
+
+function dGate(R: MatchState['rng'], boxy: number): boolean { return chance(R, clamp(0.35 + boxy, 0, 0.98)); }
+
+function crowd(S: MatchState, p: MP, x: number, y: number): number {
+  let k = 1;
+  const s = from(p.side);
+  for (let i = s; i < s + 11; i++) {
+    const q = S.P[i]!;
+    if (q === p || q.off) continue;
+    const dx = q.tx - x, dy = q.ty - y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < 49) k *= 0.62 + 0.38 * (Math.sqrt(d2) / 7);
+  }
+  return k;
+}
+
+/** Stay level until it is played, as well as he can judge it. */
+export function holdLine(S: MatchState, p: MP): void {
+  const b = S.ball;
+  p.urg = 1;
+  const played = b.own < 0 && b.lastSide === p.side;
+  if (played) { p.think = S.tick + 3; return; }
+  const line = offsideLine(S, p.side);
+  const ax = fx(S, p.side, p.x);
+  const slack = -0.8 + 0.9 * (p.sk.anticipation - 0.35) - 0.5 * (rand(S.rng) - 0.5) * (1.5 - p.sk.concentration);
+  const speed = Math.max(0, (S.dir[p.side] > 0 ? p.vx : -p.vx));
+  if (ax + speed * 0.35 > line - slack) p.urg = ax > line - slack * 0.3 ? 0.04 : 0.3;
+  p.think = S.tick + 1;
+}
+
+export function put(S: MatchState, p: MP, x: number, y: number, urg: number, act: Act): void {
+  const flip = S.dir[p.side] < 0;
+  p.tx = flip ? W - x : x;
+  p.ty = flip ? H - y : y;
+  p.urg = urg;
+  p.act = act;
+}
