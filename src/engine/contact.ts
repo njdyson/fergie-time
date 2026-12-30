@@ -29,6 +29,7 @@ export function gain(S: MatchState, p: MP, how: 'control' | 'tackle' | 'claim' |
       p.bonds[from_.id] = c01((p.bonds[from_.id] ?? 0.2) + 0.0008 * (1 - (p.bonds[from_.id] ?? 0.2)));
       p.ax = from_.idx; p.ay = S.tick + 90;
       S.passChain++;
+      emit(S, 'got', p, from_, added, b.kind, b.fromX, b.fromY);
       if (b.target >= 0 && S.P[b.target]!.act === Act.RUN && b.target === p.idx) learn(p, 'runBehind', true, 0.4, 2.5);
     } else if (from_.side !== p.side) {
       if (habit) learn(from_, habit, false, b.p, 1.6);
@@ -298,6 +299,7 @@ function creditPass(S: MatchState, p: MP): void {
   if (b.kind === 'cross') q.st.crossesOk++;
   const h = HABIT_OF[b.kind as keyof typeof HABIT_OF];
   if (h) learn(q, h, true, b.p, 3);
+  emit(S, 'got', p, q, 0, b.kind, b.fromX, b.fromY);
   p.ax = q.idx; p.ay = S.tick + 20;
 }
 

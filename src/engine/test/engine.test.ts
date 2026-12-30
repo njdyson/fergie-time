@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest';
+import { createMatch, setTactic, step } from '../match.ts';
+import { queueSub } from '../manager.ts';
+import { shootout } from '../shootout.ts';
+import { FORMATIONS, makeTactic } from '../roles.ts';
+import type { MatchSetup, MatchState, MindKey, SkillKey } from '../types.ts';
+import { labMatch, labTeam } from '../../../lab/setup.ts';
+
+const fresh = (seed = 't1', over: Partial<MatchSetup> = {}): MatchState => createMatch({ ...labMatch(seed, labTeam(`${seed}h`, 0.63, '4-4-2'), labTeam(`${seed}a`, 0.63, '4-3-3')), ...over });
+const run = (S: MatchState, to = 1e9): MatchState => { while (S.phase !== 'end' && S.tick < to) { step(S); S.events.length = 0; S.thoughts.length = 0; } return S; };
+const gist = (S: MatchState): string => JSON.stringify([S.tick, S.score, S.ball, S.P.map((p) => [p.x, p.y, p.energy, p.conf, p.st.passes, p.hab])]);
+
+describe('the engine keeps its promises', () => {
+  it('plays the same match twice from the same seed', () => {
+    expect(gist(run(fresh()))).toBe(gist(run(fresh())));
+  });
+  it('plays a different match from a different seed', () => {
+    expect(gist(run(fresh('t1'), 3000))).not.toBe(gist(run(fresh('t2'), 3000)));
+  });
+  it('can be frozen, stored as text, and picked up again without anyone noticing', () => {
+    const a = run(fresh('t3'), 20000);
+    const b = JSON.parse(JSON.stringify(a)) as MatchState;
+    expect(gist(run(a))).toBe(gist(run(b)));
+  });
+  it('keeps everything finite and on or near the pitch', () => {
+    const S = fresh('t4');
+    while (S.phase !== 'end') {
+      step(S);
+      S.events.length = 0; S.thoughts.length = 0;
+      if (S.tick % 50) continue;
+      for (const p of S.P) {
+        if (p.off) continue;
+        expect(Number.isFinite(p.x + p.y + p.vx + p.vy + p.energy + p.conf)).toBe(true);
+        expect(p.x).toBeGreaterThan(-3); expect(p.x).toBeLessThan(108);
+      }
+      expect(Number.isFinite(S.ball.x + S.ball.y + S.ball.z)).toBe(true);
+    }
+    expect(S.half).toBe(2);
+  });
+  it('obeys the touchline: tactics and substitutions take effect', () => {
+    const S = run(fresh('t5'), 9000);
+    setTactic(S, 0, makeTactic('5-3-2', { line: 0.1 }));
+    const on = S.teams[0].bench[3]!;
+    expect(queueSub(S, 0, 9, on.id)).toBe(true);
+    expect(queueSub(S, 0, 9, on.id)).toBe(false);
+    run(S, 15000);
+    expect(S.P[9]!.id).toBe(on.id);
+    expect(S.benched).toHaveLength(1);
+    expect(S.teams[0].tactic.slots[1]!.role).toBe(makeTactic('5-3-2').slots[1]!.role);
+  });
+  it('accepts every formation', () => {
+    for (const f of Object.keys(FORMATIONS)) {
+      expect(FORMATIONS[f]).toHaveLength(11);
+      const S = createMatch(labMatch(f, labTeam('x', 0.6, f), labTeam('y', 0.6)));
+      run(S, 1500);
+      expect(S.tick).toBe(1500);
+    }
+  });
+  it('settles a shoot-out with a winner', () => {
+    for (let i = 0; i < 40; i++) {
+      const { score, kicks } = shootout(fresh(`so${i}`));
+      expect(score[0]).not.toBe(score[1]);
+      expect(kicks.length).toBeGreaterThanOrEqual(5);
+    }
+  });
+});
+
+/** Same squads and seeds, one thing changed about the home side. */
+function compare(change: { skill?: SkillKey[]; mind?: MindKey[]; by: number }, n: number, read: (S: MatchState) => number): [number, number] {
+  let base = 0, mod = 0;
+  for (let i = 0; i < n; i++) {
+    for (const on of [false, true]) {
+      const h = labTeam(`c${i}`, 0.6, '4-3-3'), a = labTeam(`d${i}`, 0.6);
+      if (on) for (const p of [...h.xi, ...h.bench]) { for (const k of change.skill ?? []) p.skills[k] = Math.min(0.97, p.skills[k] + change.by); for (const k of change.mind ?? []) p.mind[k] = Math.min(0.97, Math.max(0.03, p.mind[k] + change.by)); }
+      const v = read(run(createMatch(labMatch(`e${i}`, h, a))));
+      if (on) mod += v; else base += v;
+    }
+  }
+  return [base / n, mod / n];
+}
+const home = (S: MatchState, f: (p: MatchState['P'][number]['st']) => number): number =>
+  S.P.filter((p) => p.side === 0).reduce((s, p) => s + f(p.st), 0) + S.benched.filter((p) => p.side === 0).reduce((s, p) => s + f(p.st), 0);
+
+describe('who they are shows in how they play', () => {
+  it('gamblers give it away more and try more', () => {
+    const [b, m] = compare({ mind: ['risk'], by: 0.4 }, 4, (S) => home(S, (s) => s.takeOns + s.through));
+    expect(m).toBeGreaterThan(b);
+  }, 60000);
+  it('egos shoot more', () => {
+    const [b, m] = compare({ mind: ['ego'], by: 0.4 }, 5, (S) => home(S, (s) => s.shots));
+    expect(m).toBeGreaterThan(b);
+  }, 60000);
+  it('hot heads in the tackle give away fouls', () => {
+    const [b, m] = compare({ mind: ['aggression'], by: 0.4 }, 5, (S) => home(S, (s) => s.fouls));
+    expect(m).toBeGreaterThan(b);
+  }, 60000);
+  it('better footballers win more than they lose', () => {
+    const all: SkillKey[] = ['pace', 'accel', 'passing', 'technique', 'dribbling', 'finishing', 'tackling', 'marking', 'anticipation', 'positioning', 'vision', 'reflexes', 'handling'];
+    const [b, m] = compare({ skill: all, by: 0.15 }, 6, (S) => S.score[0] - S.score[1]);
+    expect(m).toBeGreaterThan(b);
+  }, 90000);
+});

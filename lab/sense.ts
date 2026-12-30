@@ -25,7 +25,8 @@ const TC: Mod[] = [
 ];
 if (isMainThread) {
   const what = process.argv[2] ?? 'skills', N = Number(process.argv[3] ?? 60);
-  const mods = what === 'skills' ? SK : what === 'minds' ? MD : TC;
+  const only = process.argv[4]?.split(',');
+  const mods = (what === 'skills' ? SK : what === 'minds' ? MD : TC).filter((m, i) => !only || i === 0 || only.some((o) => m.name.includes(o)));
   const args: MatchSetup[] = []; const mirror: number[] = [];
   for (const m of mods) for (let i = 0; i < N; i++) {
     // same squads for every variant, modified side alternates home and away

@@ -84,6 +84,8 @@ export interface Squaddie {
   morale: number;
   /** Understanding with team-mates: id to 0..1. */
   bonds: Record<string, number>;
+  /** Opponents he remembers, -1 (owns him) .. 1 (dreads him). */
+  foes?: Record<string, number>;
 }
 
 export type Pos = 'GK' | 'CB' | 'LB' | 'RB' | 'DM' | 'CM' | 'AM' | 'LM' | 'RM' | 'LW' | 'RW' | 'ST';
@@ -212,6 +214,7 @@ export interface MP {
   weak: number;
   height: number;
   bonds: Record<string, number>;
+  foes: Record<string, number>;
 
   x: number; y: number; vx: number; vy: number;
   /** radians */
@@ -252,6 +255,8 @@ export interface MP {
   yellow: number;
   off: boolean;
   hurt: number;
+  /** tick he came on */
+  since: number;
   st: PlayerStats;
 }
 
@@ -336,7 +341,7 @@ export type EventKind =
   | 'kickoff' | 'goal' | 'ownGoal' | 'shot' | 'save' | 'post' | 'miss' | 'block'
   | 'foul' | 'yellow' | 'red' | 'offside' | 'corner' | 'penalty' | 'penMiss'
   | 'sub' | 'injury' | 'takeOn' | 'tackle' | 'intercept' | 'keyPass' | 'pass' | 'clear' | 'claim'
-  | 'halfTime' | 'fullTime' | 'added' | 'tactic' | 'freeKick' | 'throw' | 'goalKick' | 'aerial' | 'lost' | 'whistle';
+  | 'halfTime' | 'fullTime' | 'added' | 'tactic' | 'freeKick' | 'throw' | 'goalKick' | 'aerial' | 'lost' | 'whistle' | 'got';
 
 export interface MatchEvent {
   t: number;
@@ -398,5 +403,5 @@ export interface MatchState {
   passChain: number;
   /** the shot in flight or just taken, for crediting what happens next */
   shotFrom: { shooter: number; id: string; passer: number; xg: number; header: boolean; on: boolean } | null;
-  benched: Array<{ id: string; side: Side; energy: number; conf: number; hurt: number; yellow: number; off: boolean; hab: number[]; st: PlayerStats; name: string; num: number; pos: Pos; bonds: Record<string, number> }>;
+  benched: Array<{ id: string; side: Side; energy: number; conf: number; hurt: number; yellow: number; off: boolean; hab: number[]; st: PlayerStats; name: string; num: number; pos: Pos; bonds: Record<string, number>; foes: Record<string, number>; from: number }>;
 }

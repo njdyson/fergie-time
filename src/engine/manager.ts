@@ -20,12 +20,12 @@ export function blankStats(): PlayerStats {
 export function toPlayer(q: Squaddie, idx: number, side: Side, slot: number, pos: Pos): MP {
   const p: MP = {
     idx, id: q.id, name: q.name, num: q.num, side, slot, pos, fit: fitFor(q.pos, pos),
-    sk: { ...q.skills }, md: { ...q.mind }, hab: [...q.habits], habStart: [...q.habits], foot: q.foot, weak: q.weakFoot, height: q.height, bonds: { ...q.bonds },
+    sk: { ...q.skills }, md: { ...q.mind }, hab: [...q.habits], habStart: [...q.habits], foot: q.foot, weak: q.weakFoot, height: q.height, bonds: { ...q.bonds }, foes: { ...(q.foes ?? {}) },
     x: 0, y: 0, vx: 0, vy: 0, face: 0, vmax: 8, tx: 0, ty: 0, urg: 0.4,
     energy: q.energy, wind: 1, conf: clamp(q.morale * 0.5, -0.6, 0.6), morale: q.morale, frus: 0, respect: new Array<number>(11).fill(0),
     act: Act.SHAPE, who: -1, job: Act.SHAPE, jobWho: -1, jobX: 0, jobY: 0,
     think: 0, busy: 0, down: 0, runUntil: 0, gotAt: -99, kickAt: -99, kick: null, ax: -1, ay: 0,
-    yellow: 0, off: false, hurt: 0, st: blankStats(),
+    yellow: 0, off: false, hurt: 0, since: 0, st: blankStats(),
   };
   refreshLegs(p);
   return p;
@@ -52,7 +52,14 @@ export function applySubs(S: MatchState): void {
       S.benched.push(shelve(old));
       const p = toPlayer(q, old.idx, side, old.slot, old.pos);
       p.x = 52.5; p.y = H + 0.5; p.tx = old.tx; p.ty = old.ty; p.urg = 0.8; p.act = Act.SETUP;
+      p.since = S.tick;
       S.P[old.idx] = p;
+      // new man, new duel: nobody on the other side knows what he is like yet
+      for (let i = from((1 - side) as Side), e = i + 11; i < e; i++) {
+        const o = S.P[i]!;
+        remember(o, old);
+        meetFor(o, p); meetFor(p, o);
+      }
       T.subs++;
       T.used.push(q.id);
       S.stoppage += 24;
@@ -65,8 +72,16 @@ export function applySubs(S: MatchState): void {
 }
 
 export function shelve(p: MP): MatchState['benched'][number] {
-  return { id: p.id, side: p.side, energy: p.energy, conf: p.conf, hurt: p.hurt, yellow: p.yellow, off: p.off, hab: p.hab, st: p.st, name: p.name, num: p.num, pos: p.pos, bonds: p.bonds };
+  return { id: p.id, side: p.side, energy: p.energy, conf: p.conf, hurt: p.hurt, yellow: p.yellow, off: p.off, hab: p.hab, st: p.st, name: p.name, num: p.num, pos: p.pos, bonds: p.bonds, foes: p.foes, from: p.since };
 }
+
+/** Grudges and scars. Only the ones that left a mark are kept. */
+export function remember(p: MP, foe: MP): void {
+  const r = p.respect[foe.idx % 11]!;
+  if (Math.abs(r) > 0.3) p.foes[foe.id] = Math.round(r * 100) / 100;
+  else delete p.foes[foe.id];
+}
+export function meetFor(p: MP, foe: MP): void { p.respect[foe.idx % 11] = 0.6 * (p.foes[foe.id] ?? 0); }
 
 const worth = (q: Squaddie, pos: Pos): number => {
   const s = q.skills, f = fitFor(q.pos, pos);

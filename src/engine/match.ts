@@ -10,7 +10,7 @@ import { duels, freeTouches } from './contact.ts';
 import { homeSpot, thinkAttack } from './offball.ts';
 import { assignChase, assignDefence, updateLine } from './defend.ts';
 import { checkOut, dangerous, runRestart, setRestart } from './rules.ts';
-import { applySubs, manage, toPlayer } from './manager.ts';
+import { applySubs, manage, meetFor, remember, toPlayer } from './manager.ts';
 import { move, refreshLegs, turn } from './move.ts';
 import { emit } from './log.ts';
 
@@ -34,6 +34,7 @@ export function createMatch(m: MatchSetup): MatchState {
     ref: m.referee, crowd: m.crowd, stoppage: 0, added: -1, path: { from: 0, n: 0, x: [], y: [], z: [] },
     events: [], thoughts: [], danger: [0, 0], passChain: 0, benched: [], shotFrom: null,
   };
+  for (let i = 0; i < 11; i++) for (let j = 11; j < 22; j++) { meetFor(P[i]!, P[j]!); meetFor(P[j]!, P[i]!); }
   // the crowd lifts them out of the tunnel
   for (let i = 0; i < 11; i++) P[i]!.conf = clamp(P[i]!.conf + 0.25 * m.crowd, -1, 1);
   // and the coach journey stays in the legs
@@ -227,6 +228,7 @@ function knock(S: MatchState, p: MP): void {
 
 /** Added time is announced, then interpreted. */
 function whistle(S: MatchState): void {
+  const P = S.P;
   if (S.clock < HALF) return;
   const lead = S.score[0] - S.score[1];
   if (S.added < 0) {
@@ -254,6 +256,7 @@ function whistle(S: MatchState): void {
     startHalf(S, 1);
   } else {
     emit(S, 'fullTime', null);
+    for (let i = 0; i < 11; i++) for (let j = 11; j < 22; j++) { remember(P[i]!, P[j]!); remember(P[j]!, P[i]!); }
     S.phase = 'end';
     S.restart = null;
   }
