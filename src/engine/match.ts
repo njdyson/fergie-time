@@ -35,7 +35,9 @@ export function createMatch(m: MatchSetup): MatchState {
     events: [], thoughts: [], danger: [0, 0], passChain: 0, benched: [], shotFrom: null,
   };
   // the crowd lifts them out of the tunnel
-  for (let i = 0; i < 11; i++) P[i]!.conf = clamp(P[i]!.conf + 0.16 * m.crowd, -1, 1);
+  for (let i = 0; i < 11; i++) P[i]!.conf = clamp(P[i]!.conf + 0.25 * m.crowd, -1, 1);
+  // and the coach journey stays in the legs
+  for (let i = 11; i < 22; i++) P[i]!.energy *= 1 - 0.035 * m.crowd;
   if (rand(S.rng) < 0.5) S.dir = [-1, 1];
   startHalf(S, rand(S.rng) < 0.5 ? 0 : 1);
   return S;

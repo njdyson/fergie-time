@@ -342,7 +342,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     const believed = c01(xg * mine * turn * (first ? 0.85 : 1) * Math.exp(gauss(R) * 0.25 * (1.3 - sk.anticipation)));
     const f = fancy(S, p, box ? 'shootBox' : 'shootFar');
     const urge = 1 + 0.45 * heat * (lead <= 0 ? 1 : 0) * (1 - m.composure);
-    add('shot', -1, gx, CY, true, believed, believed * f * urge * 0.8 - (1 - believed) * 0.011 * lossW);
+    add('shot', -1, gx, CY, true, believed, believed * f * urge * 0.8 - (1 - believed) * 0.0125 * lossW);
   }
 
   // keep it: carry, take him on, hold him off
@@ -434,7 +434,7 @@ function focusPull(S: MatchState, side: Side, y: number, obey: number): number {
   if (f === 'mixed') return 1;
   const ay = fy(S, side, y);
   const inLane = f === 'left' ? ay < 23 : f === 'right' ? ay > 45 : ay > 20 && ay < 48;
-  return inLane ? 1 + 0.32 * obey : 1 - 0.14 * obey;
+  return inLane ? 1 + 0.6 * obey : 1 - 0.22 * obey;
 }
 
 /** His own estimate, coloured by how the duel has gone so far today. */

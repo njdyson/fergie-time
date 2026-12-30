@@ -92,8 +92,8 @@ export const FORMATIONS: Record<string, Slot[]> = {
     ['ST', 'targetMan', 0.73, 0.42], ['ST', 'poacher', 0.75, 0.58],
   ]),
   '5-3-2': f([
-    ['GK', 'keeper', 0.06, 0.5], ['LB', 'fullBack', 0.38, 0.09, 0.02], ['CB', 'stopper', 0.27, 0.29], ['CB', 'stopper', 0.25, 0.5], ['CB', 'stopper', 0.27, 0.71], ['RB', 'fullBack', 0.38, 0.91, 0.02],
-    ['CM', 'boxToBox', 0.5, 0.3], ['DM', 'anchor', 0.43, 0.5], ['CM', 'boxToBox', 0.5, 0.7],
+    ['GK', 'keeper', 0.06, 0.5], ['LB', 'wingBack', 0.45, 0.08, 0.02], ['CB', 'stopper', 0.28, 0.28], ['CB', 'stopper', 0.26, 0.5], ['CB', 'ballPlayer', 0.28, 0.72], ['RB', 'wingBack', 0.45, 0.92, 0.02],
+    ['CM', 'boxToBox', 0.54, 0.3], ['DM', 'anchor', 0.43, 0.5], ['CM', 'carrier', 0.55, 0.7],
     ['ST', 'targetMan', 0.7, 0.42], ['ST', 'poacher', 0.74, 0.58],
   ]),
   '4-1-4-1': f([

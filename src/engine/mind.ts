@@ -6,7 +6,7 @@ import { active, c01, clamp, from } from './pitch.ts';
  * and the size of the moment all show.
  */
 export function ef(p: MP, k: SkillKey): number {
-  return p.sk[k] * (0.76 + 0.24 * p.energy) * (0.72 + 0.28 * p.fit) * (1 + 0.07 * p.conf);
+  return p.sk[k] * (0.72 + 0.28 * p.energy) * (0.72 + 0.28 * p.fit) * (1 + 0.07 * p.conf);
 }
 
 /** How much the occasion weighs, 0 an ordinary moment .. 1 last minute, one goal in it. */
@@ -24,7 +24,8 @@ export function steadiness(S: MatchState, p: MP, press: number): number {
   e *= 1 + heat * (0.5 - p.md.nerve) * 0.75;
   e *= 1 - 0.16 * p.conf + 0.22 * p.frus * (0.4 + p.md.temper);
   e *= 1 + (1 - p.energy) * 0.4;
-  if (p.side === 1) e *= 1 + S.crowd * 0.09 * (1.2 - p.md.nerve);
+  if (p.side === 1) e *= 1 + S.crowd * 0.2 * (1.2 - p.md.nerve);
+  else e *= 1 - S.crowd * 0.05;
   return Math.max(0.55, e);
 }
 

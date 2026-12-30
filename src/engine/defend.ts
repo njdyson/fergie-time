@@ -13,10 +13,10 @@ export function updateLine(S: MatchState, side: Side): void {
   const bx = fx(S, side, S.ball.x);
   const ment = clamp(t.mentality + T.push, 0, 1);
   const lever = 0.75 * (t.line - 0.5) + 0.25 * (ment - 0.5);
-  let want = 3 + bx * 0.5 + lever * 26 * c01(bx / 45);
+  let want = 3 + bx * 0.5 + lever * 26 * c01(bx / 45) + (t.offsideTrap ? 3.5 * c01((bx - 20) / 25) : 0);
   if (bx < 26) want = Math.min(want, Math.max(5.5, bx * 0.62));
   want = clamp(want, 4.5, 56);
-  T.lineX += clamp(want - T.lineX, -0.62, 0.45);
+  T.lineX += clamp(want - T.lineX, t.offsideTrap ? -0.42 : -0.62, t.offsideTrap ? 0.6 : 0.45);
 }
 
 export function assignDefence(S: MatchState, side: Side): void {
@@ -112,7 +112,7 @@ export function assignDefence(S: MatchState, side: Side): void {
     const p = S.P[bi]!;
     taken[bi] = 1;
     // Switching off happens. Concentration decides how often.
-    if (!chance(R, (0.4 + 0.6 * p.sk.concentration) * (0.5 + 0.5 * p.energy)) && p.who === q.idx) continue;
+    if (!chance(R, (0.4 + 0.6 * p.sk.concentration) * (0.25 + 0.75 * p.energy)) && p.who === q.idx) continue;
     const h = homeSpot(S, p, false);
     const d = Math.max(1, hyp(goalX - q.x, CY - q.y));
     const gap = clamp(3.1 - 2.5 * tight - 1.7 * (p.sk.marking - 0.5), 0.5, 3.6);
@@ -122,7 +122,7 @@ export function assignDefence(S: MatchState, side: Side): void {
     const w = clamp(tight * 1.25, 0, 1);
     let tx = lerpTo(h.x, fx(S, side, mx), w), ty = lerpTo(h.y, fy(S, side, my), w);
     const back = t.slots[p.slot]!.ox < 0.12;
-    if (back && t.offsideTrap && q.act === Act.RUN && bx > 30 && chance(R, 0.75)) tx = Math.max(tx, T.lineX + 0.6);
+    if (back && t.offsideTrap && q.act === Act.RUN && bx > 26 && chance(R, 0.35 + 0.6 * p.sk.concentration)) tx = Math.max(tx, T.lineX + 1.6);
     else if (back && bx > 30) tx = Math.min(tx, T.lineX + 7);
     put(S, p, clamp(tx, 1, 90), clamp(ty, 1, H - 1), chaseUrg(S, p, tx, ty, q.act === Act.RUN ? 1 : 0.62 + 0.3 * danger), Act.MARK);
     p.who = q.idx;
@@ -153,7 +153,7 @@ const lerpTo = (a: number, b: number, t: number): number => a + (b - a) * t;
 function chaseUrg(S: MatchState, p: MP, x: number, y: number, floor: number): number {
   const gap = hyp(x - fx(S, p.side, p.x), y - fy(S, p.side, p.y));
   const recover = fx(S, p.side, p.x) > x + 6 ? 0.2 : 0;
-  return clamp((Math.min(0.64, floor * 0.5 + gap * 0.034) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy), 0.16, 1);
+  return clamp((Math.min(0.64, floor * 0.5 + gap * 0.034) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy), 0.16, 0.8 + 0.2 * deepness(S, p) * c01(gap / 8));
 }
 
 /** When the ball is loose, the men who can get there first go. */

@@ -95,7 +95,7 @@ export function manage(S: MatchState, side: Side): void {
   const late = clamp((min - 58) / 32, 0, 1);
   if (lead < 0) push = late * (0.24 + 0.36 * T.bold) + (lead <= -2 ? 0.06 : 0) + (min > 84 ? 0.14 : 0);
   else if (lead === 0) push = late * 0.2 * (T.bold - 0.35);
-  else push = -late * (0.2 + 0.2 * (1 - T.bold)) * (lead === 1 ? 1 : 0.6);
+  else push = -late * (0.12 + 0.2 * (1 - T.bold)) * (lead === 1 ? 1 : 0.6);
   if (men < them) push -= 0.12 * (them - men) * (lead < 0 && min > 75 ? 0.2 : 1);
   if (Math.abs(push - T.push) > 0.12) emit(S, 'tactic', null, null, push, push > T.push ? 'pushes on' : 'drops off', -1, -1, side);
   T.push = push;

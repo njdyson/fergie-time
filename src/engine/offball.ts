@@ -163,7 +163,7 @@ export function thinkAttack(S: MatchState, p: MP): void {
     if (v > best) { best = v; tx = x; ty = y; }
   }
   const gap = hyp(tx - ax, ty - ay);
-  const urg = clamp(0.24 + gap * 0.024 + 0.14 * (m.workRate - 0.5) + (tx > ax + 8 ? 0.1 * (0.5 + ment) : 0), 0.18, 0.86);
+  const urg = clamp(0.22 + gap * 0.023 + 0.14 * (m.workRate - 0.5) + (tx > ax + 8 ? 0.1 * (0.5 + ment) : 0), 0.18, 0.86);
   put(S, p, tx, ty, urg * (0.72 + 0.28 * p.energy), Act.SUPPORT);
 }
 
@@ -190,7 +190,7 @@ export function holdLine(S: MatchState, p: MP): void {
   if (played) { p.think = S.tick + 3; return; }
   const line = offsideLine(S, p.side);
   const ax = fx(S, p.side, p.x);
-  const slack = -0.8 + 0.9 * (p.sk.anticipation - 0.35) - 0.5 * (rand(S.rng) - 0.5) * (1.5 - p.sk.concentration);
+  const slack = -1.2 + 0.9 * (p.sk.anticipation - 0.35) - 0.5 * (rand(S.rng) - 0.5) * (1.5 - p.sk.concentration);
   const speed = Math.max(0, (S.dir[p.side] > 0 ? p.vx : -p.vx));
   if (ax + speed * 0.35 > line - slack) p.urg = ax > line - slack * 0.3 ? 0.04 : 0.3;
   p.think = S.tick + 1;
