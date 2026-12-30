@@ -1,0 +1,120 @@
+/**
+ * Keeping a career safe. Everything is written to this device first; if you are
+ * signed in it goes to the server as well. Any failure is reported, never swallowed.
+ */
+import { signal } from '@preact/signals';
+import type { World } from '../world/types.ts';
+import { clubOf } from '../world/brains.ts';
+import { place, seasonName } from '../world/season.ts';
+
+export interface Slot { id: string; manager: string; club: string; colours: [string, string]; short: string; season: string; line: string; savedAt: number }
+interface Row extends Slot { data: Uint8Array }
+
+export type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved'; at: number; cloud: boolean } | { kind: 'failed'; why: string };
+export const saveState = signal<SaveState>({ kind: 'idle' });
+export const account = signal<string | null>(localStorage.getItem('ft-account'));
+
+// ── Packing ─────────────────────────────────────────────────────────────────
+
+async function squeeze(data: Uint8Array<ArrayBuffer>, how: 'zip' | 'unzip'): Promise<Uint8Array<ArrayBuffer>> {
+  const s = how === 'zip' ? new CompressionStream('gzip') : new DecompressionStream('gzip');
+  return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(s)).arrayBuffer());
+}
+export async function pack(w: World): Promise<Uint8Array<ArrayBuffer>> { return squeeze(new TextEncoder().encode(JSON.stringify({ app: 'fergie-time', format: 2, world: w })), 'zip'); }
+export async function unpack(data: Uint8Array): Promise<World> {
+  const copy = new Uint8Array(data.byteLength); copy.set(data);
+  const o = JSON.parse(new TextDecoder().decode(await squeeze(copy, 'unzip'))) as { app?: string; format?: number; world?: World };
+  if (o.app !== 'fergie-time' || !o.world) throw new Error('This is not a Fergie Time save.');
+  if (o.format !== 2) throw new Error(`This save is from another version of the game (format ${o.format}).`);
+  return o.world;
+}
+
+// ── This device ─────────────────────────────────────────────────────────────
+
+let dbp: Promise<IDBDatabase> | null = null;
+const db = (): Promise<IDBDatabase> => (dbp ??= new Promise((ok, bad) => {
+  const r = indexedDB.open('fergie-time', 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore('careers', { keyPath: 'id' }); };
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => { dbp = null; bad(r.error ?? new Error('This browser will not let the game store anything.')); };
+}));
+async function tx<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const d = await db();
+  return new Promise((ok, bad) => { const t = d.transaction('careers', mode), q = f(t.objectStore('careers')); t.oncomplete = () => ok(q.result); t.onerror = () => bad(t.error ?? new Error('Storage error')); t.onabort = () => bad(t.error ?? new Error('Storage is full')); });
+}
+export async function listSlots(): Promise<Slot[]> {
+  const rows = await tx('readonly', (s) => s.getAll() as IDBRequest<Row[]>);
+  return rows.map(({ data: _d, ...s }) => s).sort((a, b) => b.savedAt - a.savedAt);
+}
+export async function loadSlot(id: string): Promise<World> {
+  const r = await tx('readonly', (s) => s.get(id) as IDBRequest<Row | undefined>);
+  if (!r) throw new Error('That career is no longer on this device.');
+  return unpack(r.data);
+}
+export async function dropSlot(id: string): Promise<void> { await tx('readwrite', (s) => s.delete(id)); }
+
+function describe(id: string, w: World): Slot {
+  const c = clubOf(w, w.me);
+  return { id, manager: w.manager, club: c.name, short: c.short, colours: c.colours, season: seasonName(w.season), line: `${['First', 'Second'][c.div]} Division, ${place(w, c.id)}${['th', 'st', 'nd', 'rd'][place(w, c.id) % 100 > 10 && place(w, c.id) % 100 < 14 ? 0 : place(w, c.id) % 10] ?? 'th'}`, savedAt: Date.now() };
+}
+
+let busy = false, again: (() => void) | null = null;
+/** Write the career. Calls that arrive while one is running are folded into the next. */
+export async function save(id: string, w: World): Promise<void> {
+  if (busy) { again = () => { void save(id, w); }; return; }
+  busy = true;
+  saveState.value = { kind: 'saving' };
+  try {
+    const data = await pack(w), slot = describe(id, w);
+    await tx('readwrite', (s) => s.put({ ...slot, data }));
+    let cloud = false;
+    if (account.value) {
+      const res = await fetch('/api/career', { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'X-Career': encodeURIComponent(JSON.stringify(slot)) }, body: data }).catch(() => null);
+      if (res?.status === 401) { setAccount(null); throw new Error('Saved on this device, but you have been signed out, so the server copy is out of date. Sign in again from the title screen.'); }
+      if (!res?.ok) throw new Error('Saved on this device, but the server copy failed. It will be tried again at the next save.');
+      cloud = true;
+    }
+    saveState.value = { kind: 'saved', at: Date.now(), cloud };
+  } catch (e) {
+    saveState.value = { kind: 'failed', why: e instanceof Error ? e.message : String(e) };
+  } finally {
+    busy = false;
+    const n = again; again = null; n?.();
+  }
+}
+
+// ── The server ──────────────────────────────────────────────────────────────
+
+function setAccount(name: string | null): void { account.value = name; if (name) localStorage.setItem('ft-account', name); else localStorage.removeItem('ft-account'); }
+async function call(path: string, body: unknown): Promise<{ teamName?: string }> {
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+  if (!r) throw new Error('The server did not answer. You can still play on this device.');
+  const j = await r.json().catch(() => ({})) as { error?: string; teamName?: string };
+  if (!r.ok) throw new Error(j.error === 'Validation failed' ? 'Use a name of up to 50 letters and a password of at least 4.' : j.error ?? 'The server refused. You can still play on this device.');
+  return j;
+}
+export async function signIn(name: string, password: string, fresh: boolean): Promise<void> {
+  await call(fresh ? '/api/auth/register' : '/api/auth/login', { teamName: name, password });
+  setAccount(name);
+}
+export async function signOut(): Promise<void> { setAccount(null); await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null); }
+/** The career kept on the server, if there is one. */
+export async function cloudSlot(): Promise<Slot | null> {
+  if (!account.value) return null;
+  const r = await fetch('/api/career/info').catch(() => null);
+  if (r?.status === 401) { setAccount(null); return null; }
+  if (!r?.ok) return null;
+  return (await r.json() as { slot: Slot | null }).slot;
+}
+export async function loadCloud(): Promise<World> {
+  const r = await fetch('/api/career').catch(() => null);
+  if (!r?.ok) throw new Error('The server copy could not be read.');
+  return unpack(new Uint8Array(await r.arrayBuffer()));
+}
+
+export async function exportFile(w: World): Promise<void> {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([await pack(w)]));
+  a.download = `${clubOf(w, w.me).short.toLowerCase()}-${seasonName(w.season).replace('/', '-')}-md${w.md + 1}.fergie`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}

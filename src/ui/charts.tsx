@@ -1,0 +1,121 @@
+/** Charts. One axis each, hover on everything, and a table or labels behind every picture. */
+import { useRef, useState } from 'preact/hooks';
+import type { ComponentChildren, JSX } from 'preact';
+import type { Report, ShotNote } from '../world/report.ts';
+import { minuteLabel } from '../world/report.ts';
+import type { Side } from '../engine/types.ts';
+
+export const Key = ({ of }: { of: Array<[string, string]> }): JSX.Element => <div class="row wrap small mist" style="gap:16px">{of.map(([c, l]) => <span key={l} class="row" style="gap:6px"><i style={{ width: 10, height: 10, borderRadius: 3, background: c }} />{l}</span>)}</div>;
+
+function useTip(): { tip: JSX.Element | null; show: (e: MouseEvent | FocusEvent, c: ComponentChildren) => void; hide: () => void; box: { current: HTMLDivElement | null } } {
+  const box = useRef<HTMLDivElement>(null);
+  const [t, set] = useState<{ x: number; y: number; c: ComponentChildren } | null>(null);
+  return {
+    box, hide: () => set(null),
+    show: (e, c) => { const r = box.current!.getBoundingClientRect(); const m = e.target as Element, b = m.getBoundingClientRect(); const x = 'clientX' in e ? e.clientX - r.left : b.left + b.width / 2 - r.left, y = 'clientY' in e ? e.clientY - r.top : b.top - r.top; set({ x: Math.min(Math.max(x, 70), r.width - 70), y, c }); },
+    tip: t ? <div class="small" style={{ position: 'absolute', left: t.x, top: t.y - 10, transform: 'translate(-50%,-100%)', background: 'var(--ink)', color: '#0a1028', padding: '5px 10px', borderRadius: 4, pointerEvents: 'none', zIndex: 5, whiteSpace: 'nowrap', fontWeight: 600 }}>{t.c}</div> : null,
+  };
+}
+
+const Marks = ({ x0 = 0, x1 = 105 }: { x0?: number; x1?: number }): JSX.Element => (
+  <g fill="none" stroke="var(--seat-2)" stroke-width="0.35">
+    <rect x={x0} y="0" width={x1 - x0} height="68" />{x0 < 52 && <path d="M52.5 0V68" />}{x0 < 44 && <circle cx="52.5" cy="34" r="9.15" />}
+    {x0 < 1 && <path d="M0 13.84h16.5v40.32H0M0 24.84h5.5v18.32H0" />}<path d="M105 13.84H88.5v40.32H105M105 24.84h-5.5v18.32h5.5" /><path d="M88.5 26.7a9.15 9.15 0 0 0 0 14.6" /><circle cx="94" cy="34" r="0.4" fill="var(--seat-2)" />
+  </g>
+);
+const OUT: Record<ShotNote['out'], string> = { goal: 'Goal', save: 'Saved', miss: 'Off target', block: 'Blocked', post: 'Woodwork' };
+
+/** Both teams on one pitch: yours attack to the right, theirs to the left. */
+export function ShotMap({ r, us, names }: { r: Report; us: Side; names: [string, string] }): JSX.Element {
+  const { tip, show, hide, box } = useTip();
+  return (
+    <div class="col" style="gap:8px">
+      <Key of={[['var(--us)', names[us]!], ['var(--them)', names[1 - us]!]]} />
+      <div ref={box} style="position:relative">
+        <svg viewBox="-2 -2 109 72" width="100%" role="img" aria-label="Every shot in the match, larger for better chances">
+          <Marks />
+          {[...r.shots].sort((a, b) => b.xg - a.xg).map((s, i) => {
+            const mine = s.side === us, x = mine ? s.x : 105 - s.x, y = mine ? s.y : 68 - s.y, rad = 0.9 + Math.sqrt(s.xg) * 3.1, c = mine ? 'var(--us)' : 'var(--them)', g = s.out === 'goal';
+            const say = `${s.min}' ${s.name}. ${OUT[s.out]}, ${Math.round(s.xg * 100)}% chance`;
+            return <g key={i} tabindex={0} onMouseMove={(e) => show(e, say)} onFocus={(e) => show(e, say)} onMouseLeave={hide} onBlur={hide}><circle cx={x} cy={y} r={Math.max(rad + 0.8, 2.4)} fill="transparent" /><circle cx={x} cy={y} r={rad} fill={g ? c : 'color-mix(in oklab, ' + c + ' 28%, var(--stand))'} stroke={g ? '#fff' : c} stroke-width={g ? 0.6 : 0.4} />{g && <path d={`M${x - rad * 0.4} ${y}h${rad * 0.8}M${x} ${y - rad * 0.4}v${rad * 0.8}`} stroke="#fff" stroke-width="0.5" />}</g>;
+          })}
+        </svg>
+        {tip}
+      </div>
+      <p class="tiny haze">Bigger circles were better chances. Filled with a cross means it went in.</p>
+    </div>
+  );
+}
+
+/** Who was on top, minute by minute. Above the line is you. */
+export function FlowChart({ r, us, names }: { r: Report; us: Side; names: [string, string] }): JSX.Element {
+  const { tip, show, hide, box } = useTip();
+  const f = r.flow.map((_, i) => { const w = r.flow.slice(Math.max(0, i - 1), i + 2); return (w.reduce((a, b) => a + b, 0) / w.length) * (us === 0 ? 1 : -1); });
+  const n = f.length, top = Math.max(0.25, ...f.map(Math.abs)), bw = 100 / n;
+  const half = r.goals.find((g) => g.min > 45)?.t ?? Infinity;
+  void half;
+  return (
+    <div class="col" style="gap:8px">
+      <Key of={[['var(--us)', `${names[us]} on top`], ['var(--them)', `${names[1 - us]} on top`]]} />
+      <div ref={box} style="position:relative">
+        <svg viewBox="0 0 100 34" width="100%" preserveAspectRatio="none" height="130" role="img" aria-label="Balance of threat through the match">
+          {f.map((v, i) => { const h = (Math.abs(v) / top) * 14.5; return <g key={i} onMouseMove={(e) => show(e, `Minute ${i + 1}: ${Math.abs(v) < 0.03 ? 'even' : `${names[v > 0 ? us : 1 - us]} on top`}`)} onMouseLeave={hide}><rect x={i * bw} y="0" width={bw} height="34" fill="transparent" /><rect x={i * bw + bw * 0.12} y={v > 0 ? 17 - h : 17} width={bw * 0.76} height={Math.max(0.15, h)} fill={v > 0 ? 'var(--us)' : 'var(--them)'} /></g>; })}
+          <path d="M0 17H100" stroke="var(--haze)" stroke-width="0.8" vector-effect="non-scaling-stroke" />
+        </svg>
+        {r.goals.map((g, i) => <span key={i} title={`${g.label}' ${g.name}`} style={{ position: 'absolute', left: `${(Math.min(g.t, r.ticks) / 600 / n) * 100}%`, top: g.side === us ? -2 : 'auto', bottom: g.side === us ? 'auto' : -2, transform: 'translateX(-50%)', width: 11, height: 11, borderRadius: '50%', background: '#fff', border: '2px solid var(--stand)' }} />)}
+        {tip}
+      </div>
+      <p class="tiny haze">White dots are goals.</p>
+    </div>
+  );
+}
+
+/** Where they stood on average and who found whom. */
+export function PassNet({ r, side, colour }: { r: Report; side: Side; colour: string }): JSX.Element {
+  const { tip, show, hide, box } = useTip();
+  const men = r.lines.filter((l) => l.side === side && l.started && l.st.nPos > 0).map((l) => ({ l, x: l.st.sumX / l.st.nPos, y: l.st.sumY / l.st.nPos }));
+  const at = new Map(men.map((m) => [m.l.id, m])), links = r.links.filter((k) => at.has(k.a) && at.has(k.b)), most = Math.max(6, ...links.map((k) => k.n));
+  return (
+    <div ref={box} style="position:relative">
+      <svg viewBox="-2 -2 109 72" width="100%" role="img" aria-label="Average positions and passing links">
+        <Marks />
+        {links.filter((k) => k.n >= 5).map((k) => { const a = at.get(k.a)!, b = at.get(k.b)!; return <g key={k.a + k.b} onMouseMove={(e) => show(e, `${a.l.name} and ${b.l.name}: ${k.n} passes`)} onMouseLeave={hide}><path d={`M${a.x} ${a.y}L${b.x} ${b.y}`} stroke="transparent" stroke-width="3" /><path d={`M${a.x} ${a.y}L${b.x} ${b.y}`} stroke={colour} stroke-opacity={0.25 + 0.6 * (k.n / most)} stroke-width={0.3 + 2 * (k.n / most)} stroke-linecap="round" /></g>; })}
+        {men.map((m) => <g key={m.l.id} onMouseMove={(e) => show(e, `${m.l.name}: ${m.l.st.touches} touches, ${m.l.st.passesOk} of ${m.l.st.passes} passes`)} onMouseLeave={hide}><circle cx={m.x} cy={m.y} r="2.7" fill={colour} stroke="var(--stand)" stroke-width="0.7" /><text x={m.x} y={m.y + 0.95} text-anchor="middle" font-size="2.7" font-weight="750" fill="#fff">{m.l.num}</text><text x={m.x} y={m.y + 5.4} text-anchor="middle" font-size="2.3" fill="var(--mist)">{m.l.name.replace(/^\S+\s/, '')}</text></g>)}
+      </svg>
+      {tip}
+    </div>
+  );
+}
+
+/** Where a player gets the ball. Attacking left to right. */
+export function HeatMap({ heat }: { heat: number[] }): JSX.Element {
+  const top = Math.max(1, ...heat);
+  return (
+    <svg viewBox="-1 -1 107 70" width="100%" role="img" aria-label="Where he receives the ball">
+      {heat.map((v, i) => (v ? <rect key={i} x={Math.floor(i / 8) * 8.75 + 0.2} y={(i % 8) * 8.5 + 0.2} width="8.35" height="8.1" rx="0.8" fill="var(--us)" opacity={0.1 + 0.85 * Math.sqrt(v / top)}><title>{v} touches</title></rect> : null))}
+      <Marks />
+    </svg>
+  );
+}
+
+/** What he does on the ball against others in his position. The centre line is the norm. */
+export function Fingerprint({ of }: { of: Array<{ key: string; label: string; v: number }> }): JSX.Element {
+  return (
+    <div class="col" style="gap:7px" role="img" aria-label="How often he does each thing compared with others in his position">
+      {of.map((x) => (
+        <div key={x.key} style="display:grid;grid-template-columns:128px 1fr;gap:12px;align-items:center" title={`${x.label}: ${x.v > 0.62 ? 'much more than most' : x.v > 0.54 ? 'more than most' : x.v < 0.38 ? 'much less than most' : x.v < 0.46 ? 'less than most' : 'about the norm'}`}>
+          <span class="small mist">{x.label}</span>
+          <div style="position:relative;height:14px"><i style="position:absolute;left:0;right:0;top:6px;height:2px;background:var(--seat);border-radius:1px" /><i style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--haze)" /><i style={{ position: 'absolute', top: 4, height: 6, borderRadius: 3, background: x.v >= 0.5 ? 'var(--us)' : 'var(--third)', left: `${Math.min(x.v, 0.5) * 100}%`, width: `${Math.abs(x.v - 0.5) * 100}%` }} /><i style={{ position: 'absolute', top: 2, width: 10, height: 10, marginLeft: -5, borderRadius: 5, left: `${x.v * 100}%`, background: x.v >= 0.5 ? 'var(--us)' : 'var(--third)', border: '2px solid var(--stand)', boxSizing: 'content-box', marginTop: -2 }} /></div>
+        </div>
+      ))}
+      <div style="display:grid;grid-template-columns:128px 1fr;gap:12px" class="tiny haze"><span /><span class="row between"><span>Less than most</span><span>More than most</span></span></div>
+    </div>
+  );
+}
+
+/** Two numbers, back to back. */
+export function Versus({ a, b, label, show }: { a: number; b: number; label: string; show?: (v: number) => string }): JSX.Element {
+  const t = a + b || 1, s = show ?? ((v: number) => String(v));
+  return <div class="versus num"><b class="r">{s(a)}</b><div class="lab"><span>{label}</span><div class="bars" aria-hidden="true"><i style={{ width: `${(100 * a) / t}%` }} /><i style={{ width: `${(100 * b) / t}%` }} /></div></div><b>{s(b)}</b></div>;
+}
+export { minuteLabel };

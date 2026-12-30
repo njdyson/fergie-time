@@ -1,0 +1,134 @@
+/** One world, one revision counter, and everything the screens are allowed to do to it. */
+import { signal } from '@preact/signals';
+import type { World } from '../world/types.ts';
+import { createWorld, friendlies, landFriendlies, nextSeason, offersForMe, summarise, takeCharge } from '../world/world.ts';
+import { closeMatchday, openMatchday, type Today } from '../world/week.ts';
+import { clubOf } from '../world/brains.ts';
+import { normsOf, type Norms } from '../world/style.ts';
+import type { Report } from '../world/report.ts';
+import { pool } from '../match/pool.ts';
+import { loadSlot, save, saveState } from './saves.ts';
+import type { Club, Fixture } from '../world/types.ts';
+
+export type Page = 'home' | 'team' | 'league' | 'market' | 'club';
+export type Mode = 'title' | 'start' | 'game' | 'match' | 'summer' | 'sacked';
+export const mode = signal<Mode>('title');
+export const page = signal<Page>('home');
+export const tab = signal<Record<string, string>>({});
+export const rev = signal(0);
+export const sheets = signal<Array<{ kind: 'player' | 'club'; id: string }>>([]);
+export const toast = signal<{ text: string; bad?: boolean; n: number } | null>(null);
+/** a long job, with how far along it is */
+export const working = signal<{ text: string; done: number; of: number } | null>(null);
+
+let world: World | null = null;
+let slot = '';
+export const W = (): World => { void rev.value; return world!; };
+export const hasWorld = (): boolean => world !== null;
+export const me = (): Club => clubOf(W(), W().me);
+
+let normsAt = '', norms: Norms | null = null;
+export function theNorms(): Norms {
+  const w = W(), k = `${w.seed}${w.season}.${w.md}`;
+  if (!norms || k !== normsAt) { norms = normsOf(Object.values(w.players)); normsAt = k; }
+  return norms;
+}
+
+let timer = 0;
+/** Change something, redraw, and save soon after. */
+export function act<T>(f: (w: World) => T): T {
+  const r = f(world!);
+  rev.value++;
+  clearTimeout(timer);
+  timer = window.setTimeout(saveNow, 1200);
+  return r;
+}
+export function saveNow(): void { clearTimeout(timer); if (world && slot && mode.value !== 'start') void save(slot, world); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && saveState.value.kind !== 'saving') saveNow(); });
+
+export function say(text: string, bad = false): void {
+  const n = Date.now(); toast.value = { text, bad, n };
+  window.setTimeout(() => { if (toast.value?.n === n) toast.value = null; }, bad ? 7000 : 3800);
+}
+export const go = (p: Page, t?: string): void => { page.value = p; if (t) tab.value = { ...tab.value, [p]: t }; sheets.value = []; window.scrollTo(0, 0); };
+export const openPlayer = (id: string): void => { sheets.value = [...sheets.value, { kind: 'player', id }]; };
+export const openClub = (id: string): void => { sheets.value = [...sheets.value, { kind: 'club', id }]; };
+export const closeSheet = (): void => { sheets.value = sheets.value.slice(0, -1); };
+
+// ── Beginning ───────────────────────────────────────────────────────────────
+
+let warm: Promise<void> | null = null;
+/** Build the world. Everybody plays three friendlies in the background while you choose a club. */
+export function begin(seed: string, manager: string): void {
+  const w = createWorld(seed, manager);
+  world = w; norms = null;
+  slot = `c${Date.now().toString(36)}`;
+  const games = friendlies(w);
+  working.value = null;
+  let done = 0;
+  preseason.value = { done: 0, of: games.length };
+  warm = Promise.all(games.map((g) => pool().run(g).then((r) => { preseason.value = { done: ++done, of: games.length }; return r; }))).then((reps) => { if (world === w) { landFriendlies(w, reps); norms = null; rev.value++; } preseason.value = null; });
+  warm.catch((e: unknown) => { preseason.value = null; say(e instanceof Error ? e.message : 'The match engine did not start.', true); });
+  rev.value++;
+}
+export const preseason = signal<{ done: number; of: number } | null>(null);
+export async function takeJob(club: string, rename?: { name: string; short: string; colours: [string, string] }): Promise<void> {
+  if (warm) { await warm.catch(() => undefined); warm = null; }
+  act((w) => takeCharge(w, club, rename));
+  mode.value = 'game'; go('home');
+  saveNow();
+}
+export async function resume(id: string): Promise<void> { adopt(await loadSlot(id), id); }
+export function adopt(w: World, id: string): void {
+  world = w; slot = id; norms = null; rev.value++;
+  mode.value = w.state === 'sacked' ? 'sacked' : w.state === 'seasonEnd' ? 'summer' : 'game';
+  go('home');
+}
+export function quit(): void { saveNow(); mode.value = 'title'; sheets.value = []; }
+
+// ── Matchdays ───────────────────────────────────────────────────────────────
+
+export const nextFixture = (w: World): Fixture | null => w.fixtures.find((f) => f.md === w.md && !f.score && (f.home === w.me || f.away === w.me)) ?? null;
+/** What Continue will do. */
+export function nextUp(w: World): { label: string; match: boolean } {
+  if (nextFixture(w)) return { label: 'Go to the match', match: true };
+  return { label: w.calendar[w.md]?.kind === 'cup' ? 'Let the cup round play' : 'Continue', match: false };
+}
+
+/** Play every fixture today except, if asked, my own. */
+export function playOthers(day: Today, skip: number | null, each?: (id: number, r: Report) => void): Promise<Array<{ id: number; report: Report }>> {
+  return Promise.all(day.setups.filter((s) => s.id !== skip).map(async (s) => { const report = await pool().run(s.setup); each?.(s.id, report); return { id: s.id, report }; }));
+}
+
+let last: { mine: number | null; games: number[]; md: number } | null = null;
+export const lastDay = (): typeof last => last;
+export function land(day: Today, results: Array<{ id: number; report: Report }>): void {
+  const w = world!;
+  last = { mine: day.mine?.id ?? null, games: day.fixtures.map((f) => f.id), md: w.md };
+  closeMatchday(w, results);
+  rev.value++;
+  saveNow();
+}
+export function afterDay(): void {
+  const w = world!;
+  mode.value = w.state === 'sacked' ? 'sacked' : w.state === 'seasonEnd' ? 'summer' : 'game';
+  go('home');
+}
+
+/** A matchday I have no part in. */
+export async function sitOut(): Promise<void> {
+  const w = world!, day = openMatchday(w);
+  working.value = { text: `${w.calendar[w.md]!.label}`, done: 0, of: day.setups.length };
+  try {
+    const res = await playOthers(day, null, () => { working.value = { ...working.value!, done: working.value!.done + 1 }; });
+    land(day, res);
+  } finally { working.value = null; }
+  afterDay();
+}
+
+export const seasonSummary = () => summarise(W());
+export const jobOffers = (): string[] => offersForMe(W());
+export function newSeason(jobAt?: string): void {
+  act((w) => { nextSeason(w); if (jobAt) takeCharge(w, jobAt); });
+  norms = null; mode.value = 'game'; go('home'); saveNow();
+}
