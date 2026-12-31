@@ -3,6 +3,7 @@ import { chance, rand } from './rng.ts';
 import { Act, HABIT_INDEX, type MatchState, type MP, type Side } from './types.ts';
 import { CY, H, W, c01, clamp, from, fx, fy, hyp, offsideLine, threatF, xgFrom } from './pitch.ts';
 import { ROLES } from './roles.ts';
+import { learn } from './mind.ts';
 
 export interface Pt { x: number; y: number }
 const out: Pt = { x: 0, y: 0 };
@@ -88,7 +89,11 @@ export function thinkAttack(S: MatchState, p: MP): void {
   const hx = h.x, hy = h.y;
   if (p.pos === 'GK') { put(S, p, hx, hy, 0.45, Act.KEEP); return; }
 
-  if (p.act === Act.RUN && p.runUntil > S.tick) { holdLine(S, p); return; }
+  if (p.act === Act.RUN) {
+    if (p.runUntil > S.tick) { holdLine(S, p); return; }
+    // all that way and nobody looked up
+    learn(p, 'runBehind', false, 0.1, 1.2);
+  }
 
   const c = b.own >= 0 ? S.P[b.own]! : b.target >= 0 ? S.P[b.target]! : null;
   const ax = fx(S, side, p.x), ay = fy(S, side, p.y);

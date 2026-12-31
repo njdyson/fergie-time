@@ -8,6 +8,7 @@ import { keeperOf, keeperOut, shotBlockers, spotValue } from './onball.ts';
 import { HABIT_OF, armKeeper, isPass, strikeClear, strikeShot } from './kick.ts';
 import { emit } from './log.ts';
 import { foul, offside } from './rules.ts';
+import { homeSpot } from './offball.ts';
 
 // ── Winning and losing the ball ─────────────────────────────────────────────
 
@@ -30,7 +31,9 @@ export function gain(S: MatchState, p: MP, how: 'control' | 'tackle' | 'claim' |
       p.ax = from_.idx; p.ay = S.tick + 90;
       S.passChain++;
       emit(S, 'got', p, from_, added, b.kind, b.fromX, b.fromY);
-      if (b.target >= 0 && S.P[b.target]!.act === Act.RUN && b.target === p.idx) learn(p, 'runBehind', true, 0.4, 2.5);
+      if (b.target >= 0 && S.P[b.target]!.act === Act.RUN && b.target === p.idx) learn(p, 'runBehind', true, 0.1, 1.6);
+      // he came short for it: did he find room there?
+      else if (how === 'control' && p.pos !== 'GK' && hyp(p.x - b.fromX, p.y - b.fromY) < 20 && homeSpot(S, p, true).x - fx(S, p.side, p.x) > 5) learn(p, 'dropShort', pressureOn(S, p) < 0.45, 0.6, 1.2);
     } else if (from_.side !== p.side) {
       if (habit) learn(from_, habit, false, b.p, 1.6);
       from_.st.lost++;
@@ -38,7 +41,7 @@ export function gain(S: MatchState, p: MP, how: 'control' | 'tackle' | 'claim' |
       annoy(from_, 0.018);
       if (b.target >= 0) {
         const t = S.P[b.target]!;
-        if (t.act === Act.RUN) learn(t, 'runBehind', false, 0.4, 1);
+        if (t.act === Act.RUN) learn(t, 'runBehind', false, 0.1, 1.2);
         annoy(t, 0.01);
       }
       if (how === 'control') {
@@ -227,7 +230,7 @@ function meet(S: MatchState, p: MP, d: number, z: number): boolean {
       const edge = 0.9 * (ef(q, 'marking') - 0.55) + 0.45 * ef(q, 'marking') + 0.3 * ef(q, 'anticipation') + 0.25 * ef(q, 'strength') - 0.4 * ef(p, 'strength') - 0.35 * ef(p, 'technique') - 0.25 * ef(p, 'agility');
       const own = 0.36 * dugIn(S, q);
       if (chance(R, clamp((0.46 + own) * (1 - o.d / 2.3) + 0.6 * edge, 0.03, 0.85))) {
-        if (chance(R, 0.1 + 0.14 * q.md.aggression - 0.1 * q.sk.marking)) { creditPass(S, p); foul(S, q, p, 0.2); return true; }
+        if (chance(R, (0.1 + 0.14 * q.md.aggression - 0.1 * q.sk.marking) * (inOwnBox(S, q) ? 0.45 : 1))) { creditPass(S, p); foul(S, q, p, 0.2); return true; }
         q.st.interceptions++;
         lift(q, 0.03); annoy(p, 0.03);
         p.busy = S.tick + 4;
@@ -347,7 +350,7 @@ function aerial(S: MatchState, lead: MP, z: number): void {
         p.busy = S.tick + 5;
         if (p.side !== best.side) {
           p.st.aerials++;
-          if (chance(R, 0.05 + 0.07 * p.md.aggression * S.ref.strict)) { foul(S, p, best, 0.25); return; }
+          if (chance(R, (0.05 + 0.07 * p.md.aggression * S.ref.strict) * (inOwnBox(S, p) ? 0.45 : 1))) { foul(S, p, best, 0.25); return; }
         }
       }
     }
@@ -540,13 +543,13 @@ function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
   // a man arriving at full tilt is easy to sidestep, and out of the game when he is
   const rush = c01((hyp(d.vx, d.vy) - 2) / 4.5);
   const flying = 0.85 * rush;
-  const won = chance(R, sig((def - att) * 4.4 + (takeOn ? 0.8 : -0.4) + 0.8 * dugIn(S, d) - flying - 0.18 * (c.conf - d.conf)));
+  const won = chance(R, sig((def - att) * 4.4 + (takeOn ? 1 : -0.4) + 0.8 * dugIn(S, d) - flying - 0.18 * (c.conf - d.conf)));
   const box = inOwnBox(S, d);
   d.st.tackles++;
   if (takeOn) c.st.takeOns++;
   // mistimed?
   let dirty = (won ? 0.035 : 0.24) + 0.2 * (d.md.aggression - 0.35) + 0.22 * d.frus * d.md.temper - 0.13 * ef(d, 'tackling') + 0.06 * (1 - d.energy) + 0.08 * (S.ref.strict - 0.5);
-  if (box) dirty *= 0.3;
+  if (box) dirty *= 0.2;
   if (d.yellow) dirty *= 0.75;
   if (chance(R, clamp(dirty, 0.006, 0.6))) {
     const nasty = 0.2 + 0.45 * d.md.aggression * rand(R) + 0.4 * d.frus * d.md.temper + rush * 0.2;

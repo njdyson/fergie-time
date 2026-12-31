@@ -344,7 +344,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     const believed = c01(xg * mine * turn * (first ? 0.85 : 1) * Math.exp(gauss(R) * 0.25 * (1.3 - sk.anticipation)));
     const f = fancy(S, p, box ? 'shootBox' : 'shootFar');
     const urge = 1 + 0.45 * heat * (lead <= 0 ? 1 : 0) * (1 - m.composure);
-    add('shot', -1, gx, CY, true, believed, believed * f * urge * 0.8 - (1 - believed) * 0.0125 * lossW);
+    add('shot', -1, gx, CY, true, believed, believed * f * urge * 0.75 - (1 - believed) * 0.0125 * lossW);
   }
 
   // keep it: carry, take him on, hold him off

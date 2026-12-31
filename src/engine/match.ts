@@ -2,7 +2,7 @@
 import { chance, gauss, makeRng, rand } from './rng.ts';
 import { Act, type MatchSetup, type MatchState, type MP, type Side, type Tactic, type TeamSheet, type TeamState } from './types.ts';
 import { CY, DT, H, W, active, c01, clamp, from, fx, hyp, nearestOpp, pressureOn, threat } from './pitch.ts';
-import { settle } from './mind.ts';
+import { learn, settle } from './mind.ts';
 import { integrate, newBall, predict } from './ball.ts';
 import { decide, type Option } from './onball.ts';
 import { strikeClear, strikePass, strikeShot } from './kick.ts';
@@ -96,6 +96,9 @@ function act(S: MatchState, p: MP, o: Option, press: number, first: boolean): vo
     case 'clear': strikeClear(S, p, o.x, o.y, false); return;
     default: {
       const wind = first ? 0 : o.kind === 'shot' ? 1 + (rand(R) < 0.5 ? 1 : 0) : o.air ? 2 : 1;
+      // he kept it and still has it
+      if (p.act === Act.CARRY) learn(p, 'carry', true, 0.85, 1);
+      else if (p.act === Act.HOLD && press > 0.25) learn(p, 'hold', true, 0.85, 0.8);
       p.kick = { kind: o.kind, x: o.x, y: o.y, z: o.air ? 1 : 0, who: o.who, p: o.p, first };
       p.kickAt = S.tick + wind;
       p.act = Act.KICK;
