@@ -8,7 +8,7 @@ The match runs at ten ticks a second for a full ninety minutes and stoppages, ab
 
 1. The man on the ball acts, or finishes the kick he had started. Anyone close enough may challenge him.
 2. If the ball is free it moves: gravity, air drag, bounce, rolling friction. Whoever it reaches may touch it.
-3. The defending side shares out its jobs, about three times a second. Team-mates of the man on the ball think again, each at his own moment.
+3. Everyone without the ball thinks again, each at his own moment. Sharp men look up more often.
 4. Everyone moves. A player has a top speed, acceleration and momentum, so he cannot turn on the spot at a sprint.
 5. Once a second, moods settle, legs tire and the odd muscle goes. Once a minute, each manager has a look.
 6. The referee checks the time.
@@ -56,13 +56,16 @@ During a match he also carries confidence, frustration, tired legs and a running
 
 `src/engine/offball.ts`, `src/engine/defend.ts`
 
-- **In possession** each player weighs holding his place, showing for the ball, running behind, or getting into the box. Role, tactics and discipline set where his place is; character sets how often he leaves it.
-- **Out of possession** the side keeps sharing out jobs: who presses, who covers, who picks up which runner, where the line is. How well each man does his job depends on him.
+The same currency runs through everything, so nobody is told what to do.
+
+- **In possession** each player compares spots: his place, short for the ball, a pocket nearby, the space behind, the box. Each is worth the chance of getting the ball there times the danger of having it there, less what it costs his legs and the shape. Role, tactics and discipline set where his place is; character sets how often he leaves it.
+- **Out of possession** each man prices the same few jobs by how much they would take off the other side's chance of a goal: go to the ball, get behind the man who has, pick somebody up, or keep his place. He discounts what a team-mate is already doing. A unit appears when they read each other well, and a hole appears when they do not. Only the height of the back line is set for the whole side.
+- **First-time finishes and headers** go through the same choice as any other ball.
 - **Runners try to stay onside** as well as they can judge the line.
 
 ## Tactics
 
-The levers do not add bonuses. Each moves something real, and costs something:
+The levers do not add bonuses. Each moves men or changes what they value, and costs something. There is no scripted drain for pressing: hard running and sharp turns cost energy whoever does them, and tired men are worse at everything.
 
 | Lever | Changes | Costs |
 |---|---|---|
@@ -93,6 +96,10 @@ The first version had 735 passing tests and 90% of its league matches finished 0
 
 ```bash
 npm run lab -- 160           # forty measurements against real football
+npm run lab:audit effects 600 # what is each skill, trait and setting worth, does it show, and does one plan beat them all?
+npm run lab:audit dials 600  # how much of each setting is too much?
+npm run lab:audit plans 600  # does a plan pay more against the side it is meant for?
+node --import tsx lab/who.ts # who is doing what without the ball, and how fast
 npm run lab:sense            # does each skill, trait and lever make a difference?
 npm run lab:styles -- 40     # every style of play against every other
 npm run lab:season           # play a whole season with the real engine

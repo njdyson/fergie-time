@@ -56,6 +56,23 @@ describe('the engine keeps its promises', () => {
       expect(S.tick).toBe(1500);
     }
   });
+  it('asks the keeper before it gives the goal, however hard the shot', () => {
+    for (const vx of [18, 26, 34]) {
+      const S = run(fresh('t6'), 3000);
+      while (S.phase !== 'play') step(S);
+      const b = S.ball, side = 0, to = S.dir[side], goal = to > 0 ? 105 : 0, k = S.P.find((p) => p.side === 1 && p.pos === 'GK')!;
+      const shot = (sp: number): number => {
+        const T = structuredClone(S), was = T.score[side], q = T.P[k.idx]!;
+        // he is a metre off his line and the ball will be past both in one tick
+        q.x = q.tx = goal - to; q.y = q.ty = 34; q.vx = q.vy = 0;
+        Object.assign(T.ball, { ...b, own: -1, kicker: 9, last: 9, lastSide: side, kind: 'shot', x: goal - to * 1.6, y: 34, z: 0.3, vx: vx * to, vy: 0, vz: 0, curl: 0, sp, offs: 0, hands: 0, kickedAt: T.tick - 9 });
+        step(T); step(T);
+        return T.score[side] - was;
+      };
+      expect(shot(1)).toBe(0);
+      expect(shot(0)).toBe(1);
+    }
+  });
   it('settles a shoot-out with a winner', () => {
     for (let i = 0; i < 40; i++) {
       const { score, kicks } = shootout(fresh(`so${i}`));
