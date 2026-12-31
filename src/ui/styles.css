@@ -118,6 +118,7 @@ tr.line td { border-bottom: 1px solid var(--lamp); } tr.dangerline td { border-b
 /* somebody on the staff, talking to you */
 .says { margin-top: 12px; padding: 12px 15px; border-radius: 3px 10px 10px 10px; background: var(--steel); display: grid; gap: 6px; max-width: 68ch; }
 .dots::after { content: "..."; animation: dots 1.4s infinite; } @keyframes dots { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+.figures table { font-size: 0.86rem; } .figures th, .figures td { padding: 5px 6px; } .figures th:first-child, .figures td:first-child { padding-left: 0; } .figures th { white-space: normal; vertical-align: bottom; }
 .more { margin-top: 12px; } .more > summary { cursor: pointer; color: var(--mist); font-size: 0.9rem; padding: 4px 0; } .more > summary:hover { color: var(--ink); }
 
 /* ── Sheets and notices ─────────────────────────────────── */

@@ -27,6 +27,10 @@ One thing to know about the engine: a hard shot can cross the line in the same t
 
 Vision is different. The engine audit found no measurable effect on matches, so there is nothing for a drill to find until the engine makes more of it.
 
+## Words and numbers
+
+A scout talks in words only: `verdict` never quotes a number. Everything he measured is one tap away under "What he saw" (`figures`): the player at his club, pictured in our side, our own man in the same fixtures and the usual man in the position, with how many matches or attempts each comes from.
+
 ## Does he get it right?
 
 `npm run lab:scouts -- "a brief"` plays each man in our side for about 13 more matches he has not seen. Measured in one world after 8 matchdays, one go of trials. Figures are spreads above a usual man in the position.

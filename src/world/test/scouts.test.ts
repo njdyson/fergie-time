@@ -4,7 +4,7 @@ import { clubOf, squadOf } from '../brains.ts';
 import { rate } from '../player.ts';
 import type { Report } from '../report.ts';
 import { runMatch } from '../run.ts';
-import { busyScouts, endBrief, evidence, field, follow, freeScout, giveBrief, landTests, landTrials, learned, looks, SCOUTS, testsFor, trialsFor, TRIED } from '../scouting.ts';
+import { busyScouts, endBrief, field, figures, follow, freeScout, giveBrief, landTests, landTrials, learned, looks, SCOUTS, testsFor, trialsFor, TRIED, verdict } from '../scouting.ts';
 import { fade, mark, matchesIn, noteDown, usual, type Row } from '../seen.ts';
 import { cameOff, runDrill } from '../drills.ts';
 import { scoutNo } from '../staff.ts';
@@ -87,7 +87,10 @@ describe('scouts', () => {
     for (const f of b.finds) expect(b.trials[f.player]).toBeDefined();
     for (const id of b.ours) expect(b.trials[id]).toBeDefined();
     expect(w.inbox[0]!.player).toBe(b.finds[0]!.player);
-    expect(w.inbox[0]!.body).not.toMatch(/NaN|undefined/);
+    expect(w.inbox[0]!.body).not.toMatch(/\d|NaN|undefined/);
+    const f = figures(w, b, b.finds[0]!.player);
+    expect(b.want).toContain(f.lines[0]!.k); expect(f.lines.every((l) => ![l.club, l.side, l.ours, l.usual].some((v) => v && /NaN|undefined|Infinity/.test(v)))).toBe(true);
+    expect(f.lines[0]!.side).not.toBeNull(); expect(f.lines[0]!.ours).not.toBeNull(); expect(f.matches.side).toBeGreaterThan(1);
     expect(landTrials(w, 99999, reps)).toBeNull();
   }, 60_000);
 
@@ -99,10 +102,13 @@ describe('scouts', () => {
     expect(as(0.9)).toBeGreaterThan(as(0.4) + 0.06); expect(as(0.9)).toBe(as(0.9));
     const go = runDrill({ kind: 'beat', man, times: 5 });
     expect(runDrill({ kind: 'beat', man, times: 2, from: 3 })).toEqual(go.slice(3));
-    expect(evidence(w, b, t[0]!.id, 'finishes')).toBe('has not shown me enough yet');
+    expect(figures(w, b, t[0]!.id).drills).toEqual([]);
     landTests(w, b.id, t.map((x) => ({ k: x.k, id: x.id, v: x.man.skills.finishing })));
     expect(testsFor(w, b)).toEqual([]);
-    expect(evidence(w, b, b.finds[0]!.player, 'finishes')).toMatch(/puts away \d+% of his shots/);
+    const top = b.finds[0]!, f = figures(w, b, top.player);
+    expect(f.drills[0]).toMatchObject({ k: 'finishes', side: `${(100 * w.players[top.player]!.skills.finishing).toFixed(1)}%` });
+    // he talks in words, and leaves the numbers to the figures
+    expect(verdict(w, b, top)).toMatch(/^For finishing, he is /); expect(verdict(w, b, top)).not.toMatch(/\d|NaN|undefined/);
   }, 30_000);
 
   it('learns more about a man who plays', () => { expect(learned(0.5, 7, 90)).toBeGreaterThan(2 * learned(0.5, 7, 0)); });
