@@ -1,7 +1,8 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { act, go, me, nextFixture, openPlayer, say, theNorms, W } from './store.ts';
-import { ClubLink, Crest, Dialog, Face, list, money, Pips, PlayerLink, Rate, status } from './kit.tsx';
+import { ClubLink, Crest, Dialog, Face, list, money, Pips, PlayerLink, Rate, StaffFace, status } from './kit.tsx';
+import { JOB_NAME, staffById } from '../world/staff.ts';
 import { clubOf, available, schoolOf, squadOf } from '../world/brains.ts';
 import { CUP_ROUNDS, place, table } from '../world/season.ts';
 import { answer } from '../world/market.ts';
@@ -63,11 +64,15 @@ function Inbox(): JSX.Element {
       {ms.length === 0 && <p class="empty">Nothing yet. News, offers and problems will turn up here.</p>}
       <ul class="list">{ms.map((m) => <li key={m.id}>
         <button style="width:100%" aria-expanded={open === m.id} onClick={() => read(m)}><span class="row"><i style={{ width: '8px', height: '8px', borderRadius: '4px', flex: 'none', background: m.read ? 'transparent' : 'var(--trail)' }} /><b class="grow" style={m.read ? 'font-weight:560;color:var(--mist)' : ''}>{m.title}</b><span class="tiny haze nowrap">{m.season === w.season ? `Matchday ${m.md + 1}` : 'Last season'}</span></span></button>
-        {(open === m.id || (m.offer && w.offers.some((o) => o.id === m.offer))) && <div class="col" style="padding:6px 0 4px 18px"><p class="note">{m.body}</p><div class="row wrap">{m.player && w.players[m.player] && <button class="btn small" onClick={() => openPlayer(m.player!)}>See {w.players[m.player]!.last}</button>}{m.offer && <OfferButtons id={m.offer} />}</div></div>}
+        {(open === m.id || (m.offer && w.offers.some((o) => o.id === m.offer))) && <div class="col" style="padding:6px 0 4px 18px"><Letter m={m} /><div class="row wrap">{m.player && w.players[m.player] && <button class="btn small" onClick={() => openPlayer(m.player!)}>See {w.players[m.player]!.last}</button>}{m.offer && <OfferButtons id={m.offer} />}</div></div>}
       </li>)}</ul>
       {w.inbox.length > 9 && <button class="btn quiet small" onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show older messages'}</button>}
     </section>
   );
+}
+function Letter({ m }: { m: Msg }): JSX.Element {
+  const s = staffById(W(), m.from);
+  return s ? <div class="row top"><StaffFace s={s} size={40} /><div><p class="note">{m.body}</p><p class="small haze">{s.first} {s.last}, {JOB_NAME[s.job].toLowerCase()}</p></div></div> : <p class="note">{m.body}</p>;
 }
 export function OfferButtons({ id }: { id: number }): JSX.Element | null {
   const w = W(), o = w.offers.find((x) => x.id === id), [sure, setSure] = useState(false);

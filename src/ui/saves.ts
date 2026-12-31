@@ -5,6 +5,7 @@
 import { signal } from '@preact/signals';
 import type { World } from '../world/types.ts';
 import { dealFaces } from '../world/faces.ts';
+import { fillStaff } from '../world/staff.ts';
 import { clubOf } from '../world/brains.ts';
 import { place, seasonName } from '../world/season.ts';
 
@@ -29,6 +30,7 @@ export async function unpack(data: Uint8Array): Promise<World> {
   if (o.app !== 'fergie-time' || !o.world) throw new Error('This is not a Fergie Time save.');
   if (o.format !== 2) throw new Error(`This save is from another version of the game (format ${o.format}).`);
   dealFaces(o.world);
+  fillStaff(o.world);
   return o.world;
 }
 

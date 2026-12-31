@@ -8,6 +8,7 @@ import type { Nation } from './names.ts';
 import type { Player } from './player.ts';
 import type { World } from './types.ts';
 import { LIBRARY } from './faces.data.ts';
+import { STAFF_LIBRARY } from './stafffaces.data.ts';
 
 export type FaceGroup = 'north' | 'south' | 'black' | 'mixed' | 'maghreb' | 'asia' | 'desi';
 export const FACE_GROUPS: FaceGroup[] = ['north', 'south', 'black', 'mixed', 'maghreb', 'asia', 'desi'];
@@ -63,6 +64,21 @@ export function dealFaces(w: World): void {
   }
   w.faces = [...used].sort((a, b) => a - b);
 }
+// ── The staff ───────────────────────────────────────────────────────────────
+
+/** Older men, drawn for the staff and never worn by a player. One picture each, so a man is the age he looks. */
+const staffMen = STAFF_LIBRARY.split(' ').map((x) => ({ group: FACE_GROUPS[x.charCodeAt(0) - 65]!, age: Number(x.slice(1)) }));
+export const STAFF_FACES = staffMen.length;
+/** Somebody this career has not met, of the right kind if there is one. If you have worked with them all, a face comes round again. */
+export function staffFace(w: World, s: Pick<Player, 'nation' | 'first' | 'last' | 'look'>): { face: number; age: number } {
+  const met = new Set(w.staffFaces ?? []), g = faceGroup(s), all = staffMen.map((_, i) => i), free = all.filter((i) => !met.has(i));
+  const from = [[g], NEXT[g], FACE_GROUPS].map((gs) => free.filter((i) => gs.includes(staffMen[i]!.group))).find((xs) => xs.length) ?? all;
+  const face = from[Math.floor(roll(s.look, 3) * from.length)]!;
+  w.staffFaces = [...met.add(face)];
+  return { face, age: staffMen[face]!.age };
+}
+export const staffPortrait = (face: number): string => `/staff/${face}.webp`;
+
 /** Which picture to show, or null for a man the library had no room for. */
 export function portrait(p: Pick<Player, 'face' | 'age'>): string | null {
   const m = p.face === undefined ? undefined : men[p.face];

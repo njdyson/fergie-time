@@ -14,23 +14,26 @@ const LAYOUT = [
 const ORDER = ['row 1: men 1 and 2, row 2: men 3 and 4, row 3: men 5 and 6, row 4: men 7 and 8', 'row 1: men 1 to 3, row 2: men 4 to 6, row 3: men 7 to 9, row 4: men 10 to 12', 'row 1: men 1 to 6, row 2: men 7 to 12, row 3: men 13 to 18, row 4: men 19 to 24'];
 /** Men on a sheet, by the youngest age drawn. */
 export const PER_SHEET = [8, 12, 24];
-export const words = (men, style, first = 0) => `A contact sheet of official football club headshots, 6 columns by 4 rows, exactly 24 pictures: count FOUR full rows of six, none left empty. Every cell is exactly the same square size, edge to edge, no gaps, no borders, no text, no numbers, no logos.
-${LAYOUT[first]} are strangers who share a team, NOT one face with different haircuts. Cover their hair and you must still tell all of them apart at a glance: draw each skull, jaw width, chin length, nose, eye spacing, ears and mouth exactly as described below, pushed a quarter further than life. Head outlines must differ: some long and thin, some round, some square. No handsome model faces and no shared square jaw. Some are plain, some odd-looking, some striking.
+export const words = (men, style, first = 0) => page(`${LAYOUT[first]} are strangers who share a team`, ORDER[first], men.map((m, i) => `${i + 1}. ${describe(m, i, first)}`), style);
+/** The rules every sheet follows, whoever is on it. */
+export const page = (who, order, lines, style) => `A contact sheet of official football club headshots, 6 columns by 4 rows, exactly 24 pictures: count FOUR full rows of six, none left empty. Every cell is exactly the same square size, edge to edge, no gaps, no borders, no text, no numbers, no logos.
+${who}, NOT one face with different haircuts. Cover their hair and you must still tell all of them apart at a glance: draw each skull, jaw width, chin length, nose, eye spacing, ears and mouth exactly as described below, pushed a quarter further than life. Head outlines must differ: some long and thin, some round, some square. No handsome model faces and no shared square jaw. Some are plain, some odd-looking, some striking.
 Every man is an invented ordinary person. Nobody resembles any real footballer or celebrity.
 ${STYLES[style]}
 Framing identical in every cell: head and top of shoulders, head upright and centred, whole hair visible with a little space above, eyes at 42 percent of the cell height, face about 42 percent of the cell width, looking straight at the camera. Expressions differ from man to man as described; most men are not smiling.
 Every man wears the same plain bright pure green (#00d040) crew-neck football shirt with no badge. Background in every cell is the same flat plain slate blue (#66779a), evenly lit, no shadow.
-The men, in order (${ORDER[first]}):
-${men.map((m, i) => `${i + 1}. ${describe(m, i, first)}`).join('\n')}`;
+The men, in order (${order}):
+${lines.join('\n')}`;
 let turn = 0;
 /** Thrown when the account has no money left, so the caller can stop and carry on another day. */
 export class Broke extends Error {}
-export async function draw(men, style, out, log = 'usage.log', quality = 'medium', first = 0) {
+export const draw = (men, style, out, log = 'usage.log', quality = 'medium', first = 0) => ask(words(men, style, first), out, log, quality);
+export async function ask(prompt, out, log = 'usage.log', quality = 'medium') {
   for (let go = 0; go < 8; go++) {
     // the account allows twenty pictures a minute
     const wait = turn - Date.now(); turn = Math.max(turn, Date.now()) + 3200; if (wait > 0) await new Promise((f) => setTimeout(f, wait));
     const t = Date.now();
-    const r = await fetch('https://api.openai.com/v1/images/generations', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.OPENAI_API_KEY ?? 'sk-placeholder'}` }, body: JSON.stringify({ model: 'gpt-image-2.6-flare', prompt: words(men, style, first), size: '1536x1024', quality, n: 1 }) });
+    const r = await fetch('https://api.openai.com/v1/images/generations', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.OPENAI_API_KEY ?? 'sk-placeholder'}` }, body: JSON.stringify({ model: 'gpt-image-2.6-flare', prompt, size: '1536x1024', quality, n: 1 }) });
     const j = await r.json().catch(() => ({})), b = j.data?.[0]?.b64_json, u = j.usage;
     const cost = u ? (u.output_tokens * 30 + u.input_tokens * 5) / 1e6 : 0;
     appendFileSync(log, `${JSON.stringify({ out, status: r.status, cost, s: (Date.now() - t) / 1000, error: j.error?.message?.slice(0, 200), code: j.error?.code })}\n`);
