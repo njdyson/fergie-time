@@ -192,9 +192,9 @@ function deflectWide(S: MatchState, p: MP): void {
   const b = S.ball, R = S.rng;
   noteCutOut(S, p);
   const out = -S.dir[p.side];
-  const near = fx(S, p.side, b.x) < 24;
-  const a = near && chance(R, 0.62) ? Math.atan2((b.y > CY ? 1 : -1) * (0.3 + rand(R)), out * (1.2 + rand(R))) : Math.atan2(b.y > CY ? 1 : -1, (rand(R) - 0.5) * 1.6);
-  const v = 7 + rand(R) * 6;
+  const near = fx(S, p.side, b.x) < 27;
+  const a = near && chance(R, 0.74) ? Math.atan2((b.y > CY ? 1 : -1) * (0.3 + rand(R)), out * (1.2 + rand(R))) : Math.atan2(b.y > CY ? 1 : -1, (rand(R) - 0.5) * 1.6);
+  const v = near ? 7 + rand(R) * 6 : 4 + rand(R) * 6;
   b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.vz = rand(R) * 4; b.curl = 0;
   b.own = -1; b.last = p.idx; b.lastSide = p.side; b.kicker = -1; b.kind = ''; b.target = -1; b.offs = 0; b.sp = -1; b.xg = 0;
   p.st.clearances++; p.st.touches++;
@@ -288,7 +288,7 @@ function meet(S: MatchState, p: MP, d: number, z: number): boolean {
 function clearIt(S: MatchState, p: MP): void {
   const side = p.side, cx = clamp(fx(S, side, p.x) + 42, 0, W - 8);
   if (S.poss !== side) { S.poss = side; S.turnover = S.tick; S.passChain = 0; }
-  strikeClear(S, p, S.dir[side] > 0 ? cx : W - cx, clamp(p.y + (p.y < CY ? -12 : 12), 3, H - 3), false);
+  strikeClear(S, p, S.dir[side] > 0 ? cx : W - cx, clamp(p.y + (p.y < CY ? -12 : 12), 7, H - 7), false);
 }
 
 /** A pass that is struck first time never gets controlled, but it still found him. */
@@ -477,10 +477,10 @@ function block(S: MatchState, p: MP): void {
     emit(S, 'block', p, q, sh.xg);
   }
   const a = Math.atan2(b.vy, b.vx);
-  const through = chance(R, 0.3);
+  const through = chance(R, 0.22);
   const skew = !through && chance(R, 0.72);
   const na = through ? a + gauss(R) * 0.35 : skew ? a + (rand(R) < 0.5 ? 1 : -1) * (0.7 + 0.5 * rand(R)) : a + Math.PI + gauss(R) * 0.9;
-  const v = hyp(b.vx, b.vy) * (through ? 0.6 : skew ? 0.55 : 0.28);
+  const v = hyp(b.vx, b.vy) * (through ? 0.6 : skew ? 0.66 : 0.28);
   b.vx = Math.cos(na) * v; b.vy = Math.sin(na) * v; b.vz = rand(R) * 4;
   const xg = b.xg, shooterSide = (1 - p.side) as Side;
   b.own = -1; b.last = p.idx; b.lastSide = p.side; b.kicker = -1; b.kind = ''; b.target = -1; b.offs = 0; b.sp = -1; b.xg = 0;
@@ -523,7 +523,7 @@ export function duels(S: MatchState): void {
     if (inOwnBox(S, d)) rate *= 0.8;
     // No need to dive in while he is in front of you. Once he is going past, it is now or never, unless a mate is behind you.
     const going = c01((fx(S, c.side, c.x + c.vx * 0.4) - fx(S, c.side, d.x) + 1.2) / 1.6);
-    rate *= 0.12 + 4.2 * going * (1 - 0.6 * covered(S, d, c));
+    rate *= 0.12 + 3.3 * going * (1 - 0.6 * covered(S, d, c));
     if (chance(R, rate) && challenge(S, d, c, false)) return;
   }
 }
@@ -548,7 +548,7 @@ function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
   // a man arriving at full tilt is easy to sidestep, and out of the game when he is
   const rush = c01((hyp(d.vx, d.vy) - 2) / 4.5);
   const flying = 1.8 * rush;
-  const won = chance(R, sig((def - att) * 5.4 + (takeOn ? 1.7 : -0.5) - flying - 0.18 * (c.conf - d.conf)));
+  const won = chance(R, sig((def - att) * 5.4 + (takeOn ? 1.82 : -0.6) - flying - 0.18 * (c.conf - d.conf)));
   const box = inOwnBox(S, d);
   d.st.tackles++;
   if (takeOn) c.st.takeOns++;
@@ -573,7 +573,7 @@ function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
     c.kick = null;
     if (chance(R, 0.5 + 0.25 * d.sk.technique)) { gain(S, d, 'tackle'); return true; }
     const edge = c.y < 9 || c.y > H - 9;
-    const a = edge && chance(R, 0.3) ? (c.y < CY ? -1 : 1) * (0.9 + rand(R) * 1.3) : rand(R) * Math.PI * 2, v = 2.5 + rand(R) * (edge ? 7 : 5);
+    const a = edge && chance(R, 0.15) ? (c.y < CY ? -1 : 1) * (0.9 + rand(R) * 1.3) : rand(R) * Math.PI * 2, v = 2.5 + rand(R) * (edge ? 7 : 5);
     b.own = -1; b.last = d.idx; b.lastSide = d.side; b.kicker = -1; b.kind = ''; b.offs = 0; b.target = -1;
     b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.vz = 0; b.z = 0;
     d.busy = S.tick + 2;

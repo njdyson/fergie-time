@@ -270,7 +270,8 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
       const va = 8 + 0.11 * d + 2.6 * (tac.tempo - 0.5);
       const v0 = Math.min(27, rollLaunch(d, va));
       const tf = d / (v0 * 0.86);
-      const lx = clamp(q.x + q.vx * tf * 0.75, 1, W - 1), ly = clamp(q.y + q.vy * tf * 0.75, 1, H - 1);
+      const edge = 1 + 0.08 * Math.max(0, d - 12);
+      const lx = clamp(q.x + q.vx * tf * 0.75, 1, W - 1), ly = clamp(q.y + q.vy * tf * 0.75, edge, H - edge);
       const rt = reachTime(q, lx, ly) - 0.22;
       const lane = laneOdds(S, side, bx, by, lx, ly, v0, rt, blur);
       const dd = hyp(lx - bx, ly - by);
@@ -316,7 +317,8 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
       if (rand(R) < see2) {
         const Tf = crossing ? 0.62 + 0.026 * d : 0.8 + 0.035 * d;
         const ahead = crossing ? 0.8 : 0.6;
-        const lx = clamp(q.x + q.vx * Tf * ahead, 1.5, W - 1.5), ly = clamp(q.y + q.vy * Tf * ahead, 1.5, H - 1.5);
+        const lx = clamp(q.x + q.vx * Tf * ahead, 1.5, W - 1.5), // a long ball drifts, so he keeps it clear of the touchline
+          rim = crossing ? 1.5 : 1.5 + 0.09 * d, ly = clamp(q.y + q.vy * Tf * ahead, rim, H - rim);
         const rt = reachTime(q, lx, ly) - 0.15;
         const ok0 = airOdds(S, side, q, lx, ly, Tf, rt, d);
         const skill = crossing ? ef(p, 'crossing') : p.pos === 'GK' ? ef(p, 'kicking') : 0.5 * passSkill + 0.5 * ef(p, 'technique');
@@ -415,7 +417,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     const L = lossAt(S, side, S.dir[side] > 0 ? cx : W - cx, by);
     const nervy = 1 + press * (0.9 - m.composure);
     const u = 0.3 * 0.006 - 0.6 * L * lossW + 0.0012 * (nervy - 1) - (hands ? 0.002 : 0);
-    add('clear', -1, S.dir[side] > 0 ? cx : W - cx, clamp(by + (by < CY ? -9 : 9) + gauss(R) * 6, 4, H - 4), true, 0.3, u);
+    add('clear', -1, S.dir[side] > 0 ? cx : W - cx, clamp(by + (by < CY ? -9 : 9) + gauss(R) * 6, 7, H - 7), true, 0.3, u);
   }
 
   if (n === 0) add('hold', -1, p.x, p.y, false, 0.5, 0);

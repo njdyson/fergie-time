@@ -17,7 +17,8 @@ const mod = new URL('./play.ts', import.meta.url).href;
 const forms = Object.keys(FORMATIONS);
 const args = Array.from({ length: N }, (_, i) => {
   const r = makeRng(`rl${i}`);
-  const lv = (): number => 0.56 + rand(r) * 0.14;
+  // as good, and as unevenly matched, as the sides that meet in a season (measured: mean 0.658, gap between opponents 0.036)
+  const league = 0.502 + rand(r) * 0.09, lv = (): number => league + rand(r) * 0.09;
   const style = () => ({ press: 0.25 + rand(r) * 0.5, line: 0.3 + rand(r) * 0.4, tempo: 0.3 + rand(r) * 0.4, direct: 0.3 + rand(r) * 0.4, width: 0.3 + rand(r) * 0.4, mentality: 0.35 + rand(r) * 0.3 });
   return labMatch(`m${i}`, labTeam(`h${i}`, lv(), pick(r, forms), style()), labTeam(`a${i}`, lv(), pick(r, forms), style()));
 });
