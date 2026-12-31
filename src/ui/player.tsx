@@ -7,7 +7,8 @@ import { HABIT_ASK, habitAsk } from './team.tsx';
 import { OfferButtons } from './home.tsx';
 import { agree, asking, bid, clubOfPlayer, demand, refuses, release, renew, sign, windowNote, windowOpen } from '../world/market.ts';
 import { fingerprint, lessons, nature, natureSeen, readings, title } from '../world/style.ts';
-import { seasonTotal, SCOUTS } from '../world/week.ts';
+import { seasonTotal } from '../world/week.ts';
+import { busyScouts, follow, SCOUTS } from '../world/scouting.ts';
 import { seasonName } from '../world/season.ts';
 import { nationName } from '../world/names.ts';
 import { keySkills, type Player } from '../world/player.ts';
@@ -87,7 +88,7 @@ function Theirs({ p }: { p: Player }): JSX.Element {
       <div class="row wrap">
         <button class="btn main" disabled={!open || !!no} onClick={() => setDeal(true)}>{c ? 'Make an offer' : 'Sign him'}</button>
         <button class="btn" onClick={() => act((x) => { x.shortlist = listed ? x.shortlist.filter((i) => i !== p.id) : [...x.shortlist, p.id]; })}>{listed ? 'Take off shortlist' : 'Add to shortlist'}</button>
-        <button class="btn" disabled={p.known > 0.84} onClick={() => { if (!scouting && w.scouts.length >= SCOUTS) { say(`All ${SCOUTS} scouts are out. Call one back first.`, true); return; } act((x) => { x.scouts = scouting ? x.scouts.filter((s) => s.player !== p.id) : [...x.scouts, { player: p.id, weeks: 0 }]; }); }}>{scouting ? 'Call the scout back' : p.known > 0.84 ? 'Fully scouted' : 'Send a scout'}</button>
+        <button class="btn" disabled={p.known > 0.84} onClick={() => { if (!scouting && busyScouts(w) >= SCOUTS) { say(`All ${SCOUTS} scouts are busy. Call one back first.`, true); return; } act((x) => { if (scouting) x.scouts = x.scouts.filter((s) => s.player !== p.id); else follow(x, p.id); }); }}>{scouting ? 'Call the scout back' : p.known > 0.84 ? 'Fully scouted' : 'Send a scout'}</button>
       </div>
       <p class="small mist">{no ? `${p.last} ${no}.` : !open ? `${windowNote(w)}.` : c ? `They might ask around ${money(Math.round(asking(w, c, p) / 100) * 100)}. He would want about ${money(demand(w, p, my))} a week. You have ${money(my.cash)}.` : `He would want about ${money(demand(w, p, my))} a week.`}</p>
       {deal && <Deal p={p} close={() => setDeal(false)} />}

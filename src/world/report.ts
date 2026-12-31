@@ -6,6 +6,7 @@ import type { MatchEvent, MatchState, PlayerStats, Pos, Side } from '../engine/t
 import { clamp, CY, fx, fy, H, W } from '../engine/pitch.ts';
 import { blankTrace, type Trace } from './player.ts';
 import type { SpotKick } from '../engine/shootout.ts';
+import { legsOf, type Legs, type Notes } from './watch.ts';
 
 export interface Line {
   id: string; name: string; num: number; pos: Pos; side: Side;
@@ -14,6 +15,8 @@ export interface Line {
   st: PlayerStats; hab: number[]; bonds: Record<string, number>; foes: Record<string, number>; trace: Trace;
   /** where he received it, 12 by 8, attacking left to right */
   heat: number[];
+  /** his running, as noted from the stand. Missing from reports saved before scouts took notes. */
+  legs?: Legs;
 }
 export interface GoalNote { min: number; label: string; side: Side; id: string; name: string; assist: string; own: boolean; pen: boolean; header: boolean; xg: number; t: number }
 export interface ShotNote { t: number; min: number; side: Side; id: string; name: string; x: number; y: number; xg: number; out: 'goal' | 'save' | 'miss' | 'block' | 'post'; how: string }
@@ -84,7 +87,7 @@ export function traceOf(s: PlayerStats, box: number, far: number): Trace {
 }
 
 /** `flow` holds one sample of threat difference per 600 ticks, gathered by whoever ran the match. */
-export function makeReport(S: MatchState, events: readonly MatchEvent[], flow: number[], so: { score: [number, number]; kicks: SpotKick[] } | null): Report {
+export function makeReport(S: MatchState, events: readonly MatchEvent[], flow: number[], so: { score: [number, number]; kicks: SpotKick[] } | null, notes: Notes = {}): Report {
   const half = halfAt(events);
   const goals: GoalNote[] = [], shots: ShotNote[] = [], moments: Moment[] = [];
   const links = new Map<string, Link>();
@@ -157,6 +160,7 @@ export function makeReport(S: MatchState, events: readonly MatchEvent[], flow: n
     const base: Omit<Line, 'rating'> = {
       id: p.id, name: p.name, num: p.num, pos: p.pos, side: p.side, mins: Math.max(1, Math.round((until - since) / 600)), started: since === 0, off: until < S.tick, sub,
       energy: p.energy, conf: p.conf, hurt: p.hurt, yellow: p.yellow, red: reds.has(p.id), st: p.st, hab: p.hab, bonds: p.bonds, foes: p.foes, trace: traceOf(p.st, Math.max(0, p.st.shots - f), f), heat: heat.get(p.id) ?? [],
+      ...(notes[p.id] ? { legs: legsOf(notes[p.id]!) } : {}),
     };
     const own = S.score[p.side], opp = S.score[(1 - p.side) as Side];
     lines.push({ ...base, rating: rateLine(base, own, opp) });

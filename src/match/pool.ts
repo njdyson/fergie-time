@@ -13,6 +13,9 @@ class Pool {
   private free: Worker[] = [];
   private made = 0;
   private queue: Job[] = [];
+  /** work nobody is waiting for: it runs only when the queue is empty, on half the workers */
+  private spare: Job[] = [];
+  private idle = 0;
   private ids = 1;
   private readonly max = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
 
@@ -20,23 +23,27 @@ class Pool {
     return new Promise((ok, bad) => { const j = { ask, ok, bad }; if (first) this.queue.unshift(j); else this.queue.push(j); this.pump(); });
   }
   private pump(): void {
-    while (this.queue.length) {
+    while (this.queue.length || (this.spare.length && this.idle < Math.max(1, Math.floor(this.max / 2)))) {
       let w = this.free.pop();
       if (!w) { if (this.made >= this.max) return; w = make(); this.made++; }
-      const j = this.queue.shift()!, id = this.ids++, wk = w;
+      const slow = !this.queue.length, j = (slow ? this.spare : this.queue).shift()!, id = this.ids++, wk = w;
+      if (slow) this.idle++;
       wk.onmessage = (ev: MessageEvent<Tell>) => {
         if (ev.data.id !== id) return;
         this.free.push(wk);
+        if (slow) this.idle--;
         if ('error' in ev.data) j.bad(new Error(ev.data.error)); else j.ok(ev.data);
         this.pump();
       };
-      wk.onerror = (e) => { wk.terminate(); this.made--; j.bad(new Error(e.message || 'The match engine stopped')); this.pump(); };
+      wk.onerror = (e) => { wk.terminate(); this.made--; if (slow) this.idle--; j.bad(new Error(e.message || 'The match engine stopped')); this.pump(); };
       wk.postMessage({ ...j.ask, id });
     }
   }
   async run(setup: MatchSetup): Promise<Report> { return (await this.send({ do: 'run', setup }) as { report: Report }).report; }
+  /** The same, but it gives way to everything else and survives `clear`. */
+  background(setup: MatchSetup): Promise<Report> { return new Promise((ok, bad) => { this.spare.push({ ask: { do: 'run', setup }, ok: (t) => ok((t as { report: Report }).report), bad }); this.pump(); }); }
   async glimpse(from: MatchState | MatchSetup, seed: string, ops: Op[]): Promise<Glimpse> { return (await this.send({ do: 'glimpse', from, seed, ops }) as { glimpse: Glimpse }).glimpse; }
-  /** Drop anything not started yet. */
+  /** Drop anything not started yet, apart from background work. */
   clear(): void { for (const j of this.queue) j.bad(new Error('cancelled')); this.queue = []; }
 }
 let shared: Pool | null = null;

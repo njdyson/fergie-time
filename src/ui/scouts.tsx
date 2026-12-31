@@ -1,0 +1,97 @@
+/** Telling the scouts what we need, and reading what they found. */
+import { useState } from 'preact/hooks';
+import type { JSX } from 'preact';
+import { act, say, scoutsAt, theNorms, W, workScouts } from './store.ts';
+import { ClubLink, Face, Level, list, Meter, money, PlayerLink, plural, PosTag } from './kit.tsx';
+import { asking, GROUPS } from '../world/market.ts';
+import { readBrief, type Limits, type Reading } from '../world/brief.ts';
+import { busyScouts, endBrief, evidence, field, freeScout, giveBrief, GOES, marksOf, SCOUTS, verdict, wanted, type Brief, type Find } from '../world/scouting.ts';
+import { LOOKS, matchesIn, rank, traitsFor, type Trait } from '../world/seen.ts';
+import { title, type Group } from '../world/style.ts';
+
+const JOB: Record<Group, string> = { GK: 'Keeper', CB: 'Centre back', FB: 'Full back', DM: 'Holding midfielder', CM: 'Central midfielder', AM: 'Attacking midfielder', W: 'Wide player', ST: 'Striker' };
+const TRY = ['A full back who can get up and down the line quickly all game and not tire', 'A tall centre half who is good in the air, under £2m', 'A young winger who beats his man and makes chances'];
+
+/** Which scout this is. The one place his name and face go. */
+export const ScoutTag = ({ n }: { n: number }): JSX.Element => <span class="tag">Scout {n + 1}</span>;
+
+const limitWords = (l: Limits): Array<[keyof Limits, string]> => ([
+  ['maxAge', l.maxAge && `${l.maxAge} or younger`], ['minAge', l.minAge && `${l.minAge} or older`], ['fee', l.fee !== undefined && `up to ${money(l.fee)}`], ['wage', l.wage !== undefined && `wants up to ${money(l.wage)} a week`],
+  ['tall', l.tall && `${l.tall.toFixed(2)}m or taller`], ['foot', l.foot && (l.foot > 0 ? 'right footed' : 'left footed')], ['free', l.free && 'without a club'], ['sale', l.sale && 'could be available'],
+] as Array<[keyof Limits, string | false | undefined]>).filter((x): x is [keyof Limits, string] => !!x[1]);
+
+export function Scouts(): JSX.Element {
+  const w = W(), bs = w.briefs ?? [];
+  return (
+    <div class="cols two">
+      <div class="stack"><Ask />{[...bs].reverse().map((b) => <Report key={b.id} b={b} />)}</div>
+      <section class="panel"><header><h2>Following one player</h2><span class="small mist num">{busyScouts(w)} of {SCOUTS} scouts busy</span></header>
+        <ul class="list">{w.scouts.map((s, i) => { const p = w.players[s.player]; return p && <li key={s.player} class="row"><Face p={p} size={44} /><span class="grow"><PlayerLink p={p} full /><div class="small mist">{p.pos[0]}, {p.age}</div></span><ScoutTag n={s.scout ?? i} /><div style="width:64px"><Meter v={p.known} colour="var(--us)" label="How well we know him" /></div></li>; })}</ul>
+        {!w.scouts.length && <p class="empty">Nobody. Send a scout from a player's profile to get to know him. He learns most in the weeks the player gets a game.</p>}
+      </section>
+    </div>
+  );
+}
+
+function Ask(): JSX.Element {
+  const w = W(), [text, setText] = useState(''), [r, setR] = useState<Reading | null>(null), free = freeScout(w), full = busyScouts(w) >= SCOUTS || free < 0;
+  const hear = (t: string): void => { setText(t); setR(t.trim().length > 2 ? readBrief(t) : null); };
+  const flip = (k: Trait): void => { if (r) setR({ ...r, assumed: false, want: r.want.includes(k) ? r.want.filter((x) => x !== k) : [...r.want, k] }); };
+  const place = (g: Group): void => { if (r) { const can = traitsFor(g); setR({ ...r, group: g, pos: null, want: r.want.filter((k) => can.includes(k)) }); } };
+  const drop = (k: keyof Limits): void => { if (r) { const limits = { ...r.limits }; delete limits[k]; setR({ ...r, limits }); } };
+  const n = r?.group ? field(w, r).length : 0, ls = r ? limitWords(r.limits) : [];
+  return (
+    <section class="panel lit col"><header style="margin-bottom:0"><h2>What do we need?</h2>{!full && <ScoutTag n={free} />}</header>
+      <label class="field"><span>Say it in your own words</span><textarea rows={2} value={text} placeholder={TRY[0]} onInput={(e) => hear(e.currentTarget.value)} /></label>
+      {!r && <div class="row wrap">{TRY.map((t) => <button key={t} class="btn small" style="white-space:normal;text-align:left" onClick={() => hear(t)}>{t}</button>)}</div>}
+      {r && <>
+        <div class="row wrap" style="align-items:flex-end;gap:14px"><label class="field" style="flex:0 1 220px"><span>Position</span><select value={r.group ?? ''} onChange={(e) => place(e.currentTarget.value as Group)}>{!r.group && <option value="">Which position?</option>}{GROUPS.map((g) => <option key={g} value={g}>{g === r.group && r.pos ? wanted(r)[0]!.toUpperCase() + wanted(r).slice(1) : JOB[g]}</option>)}</select></label>
+          {ls.map(([k, t]) => <button key={k} class="btn small" aria-label={`Remove limit: ${t}`} onClick={() => drop(k)}>{t} <span class="haze">×</span></button>)}</div>
+        {r.group && <div class="col" style="gap:6px"><span class="small mist">{r.assumed ? 'You did not say what he should be good at, so I would look for these. Tap to change.' : 'He should be a man who does this. Tap to change.'}</span><div class="row wrap" style="gap:7px">{traitsFor(r.group).map((k) => <button key={k} class="btn small" aria-pressed={r.want.includes(k)} onClick={() => flip(k)}>{LOOKS[k].name}</button>)}</div></div>}
+        {r.cannot.length > 0 && <p class="small amber">I can't judge {r.cannot.join('; or ')}.</p>}
+        {r.lost.length > 0 && <p class="small amber">I did not follow: {r.lost.map((x) => `"${x}"`).join(', ')}.</p>}
+        {!r.group && <p class="small amber">Tell me which position you mean.</p>}
+        <div class="row wrap between"><span class="small mist" role="status">{r.group ? (n ? `${plural(n, 'player')} would come and could do a job at our level.` : 'Nobody fits those limits. Loosen one.') : ''}</span>
+          <button class="btn main" disabled={full || !r.group || !r.want.length || !n} onClick={() => { const b = act((x) => giveBrief(x, r)); if (b) { workScouts(); setText(''); setR(null); say(`Scout ${b.scout + 1} is on it.`); } }}>{full ? 'All three scouts are busy' : 'Send him looking'}</button></div>
+      </>}
+    </section>
+  );
+}
+
+/** Where a mark sits between the weakest and the best in the position. */
+const place01 = (z: number): number => Math.max(0.03, Math.min(0.97, 0.5 + z / 5));
+const DOING = (b: Brief, at: { done: number; of: number } | undefined): string => (at ? 'Picturing his men in our side' : b.goes >= GOES ? 'He has seen enough, and keeps the list up to date' : b.goes ? 'Will look again after the next round' : 'Going through what he has seen');
+
+function Report({ b }: { b: Brief }): JSX.Element {
+  const w = W(), at = scoutsAt.value[b.id], [open, setOpen] = useState<string | null>(null), ls = limitWords(b.limits), ours = b.ours.map((id) => marksOf(w, b, id)).filter((x): x is Find => !!x);
+  return (
+    <section class="panel"><header><h2>{wanted(b)[0]!.toUpperCase() + wanted(b).slice(1)}</h2><ScoutTag n={b.scout} /></header>
+      <p class="note">{b.text ? `"${b.text}"` : ''}</p>
+      <p class="small mist" style="margin-top:6px">Looking for: {list(b.want.map((k) => LOOKS[k].name.toLowerCase()))}{ls.length ? `. Must be: ${list(ls.map((x) => x[1]))}` : ''}.</p>
+      <div class="row wrap between" style="margin-top:8px"><span class="small haze" role="status">{DOING(b, at)}{at ? '' : '.'}</span>{at && <div style="width:120px"><Meter v={at.done / at.of} colour="var(--lamp)" label="Progress" /></div>}<button class="btn quiet small" onClick={() => act((x) => endBrief(x, b.id))}>Call him off</button></div>
+      {!b.finds.length ? <p class="empty">{at || b.due ? 'No names yet.' : 'Nobody he has seen fits. He will look again after the next round, or you can call him off and loosen the brief.'}</p>
+        : <ul class="list" style="margin-top:6px">{b.finds.map((f, i) => <Man key={f.player} b={b} f={f} first={i === 0 && !!b.trials[f.player]} ours={ours} open={(open ?? b.finds[0]!.player) === f.player} flip={() => setOpen((open ?? b.finds[0]!.player) === f.player ? '' : f.player)} />)}</ul>}
+      {ours.length > 0 && b.finds.length > 0 && <p class="tiny haze" style="margin-top:10px">The white line on each bar is {list(ours.map((o) => w.players[o.player]!.last))}, who {ours.length > 1 ? 'play' : 'plays'} there for us now. The middle of the bar is a usual man in that position.</p>}
+    </section>
+  );
+}
+
+function Man({ b, f, first, ours, open, flip }: { b: Brief; f: Find; first: boolean; ours: Find[]; open: boolean; flip: () => void }): JSX.Element | null {
+  const w = W(), p = w.players[f.player], nm = theNorms();
+  if (!p) return null;
+  const c = w.clubs.find((x) => x.squad.includes(p.id)), tried = !!b.trials[p.id], mine = c?.id === w.me, listed = w.shortlist.includes(p.id), n = Math.round(matchesIn(p.seen));
+  // the man he would replace: same flank if we have one there
+  const him = ours.find((o) => w.players[o.player]!.pos[0] === p.pos[0]) ?? ours[0];
+  return (
+    <li><button style="width:100%" aria-expanded={open} onClick={flip}><span class="row"><Face p={p} size={52} /><span class="grow"><b>{p.first} {p.last}</b> <PosTag pos={p.pos[0]!} /> {first && <span class="tag good">First choice</span>}{!tried && <span class="tag">Watched only</span>}{mine && <span class="tag good">Ours now</span>}<div class="small mist">{title(p, nm)}, {p.age}{c ? `, ${c.name}` : ', no club'}</div></span><span class="col" style="gap:1px;text-align:right"><Level p={p} /><span class="small mist num nowrap">{c ? money(asking(w, c, p)) : 'Free'}</span></span></span></button>
+      {open && <div class="col" style="padding:10px 0 4px">
+        <p class="note">{tried ? verdict(w, b, f) : 'I have only watched him for his own club. I will picture him in our side after the next round.'}</p>
+        <div class="col" style="gap:9px">{f.marks.map((m) => { const o = him?.marks.find((x) => x.k === m.k); return <div key={m.k}><div class="row between small"><b>{LOOKS[m.k].name}</b><span class="mist" style="text-align:right">{rank(m.z)}{m.sure < 0.5 ? ', but it is early to say' : ''}</span></div>
+          <div style="position:relative;height:7px;border-radius:4px;background:var(--seat);margin:4px 0" role="img" aria-label={`${LOOKS[m.k].name}: ${rank(m.z)}${o ? `. ${w.players[him!.player]!.last} is ${rank(o.z)}` : ''}`}><i style={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: '4px', width: `${place01(m.z) * 100}%`, background: 'var(--us)', opacity: 0.45 + 0.55 * m.sure }} />{o && <i style={{ position: 'absolute', top: '-3px', bottom: '-3px', width: '2px', left: `${place01(o.z) * 100}%`, background: 'var(--ink)' }} />}</div>
+          <div class="tiny haze">He {evidence(w, b, p.id, m.k)}.{o && tried && b.trials[him!.player] ? ` ${w.players[him!.player]!.last} ${evidence(w, b, him!.player, m.k)}.` : ''}</div></div>; })}</div>
+        <p class="tiny haze">Seen in {plural(n, 'full match', 'full matches')} for {c ? <ClubLink c={c} /> : 'his last club'}{tried ? ', then pictured in our side against teams from our division' : ''}.</p>
+        <div class="row wrap"><PlayerLink p={p} full /><button class="btn small" onClick={() => act((x) => { x.shortlist = listed ? x.shortlist.filter((i) => i !== p.id) : [...x.shortlist, p.id]; })}>{listed ? 'Take off shortlist' : 'Add to shortlist'}</button></div>
+      </div>}
+    </li>
+  );
+}

@@ -4,14 +4,14 @@ import type { ComponentChildren, JSX } from 'preact';
 import type { Pos, RoleId, SkillKey } from '../engine/types.ts';
 import type { Club } from '../world/types.ts';
 import type { Player } from '../world/player.ts';
-import { rate } from '../world/player.ts';
+import { guess } from '../world/player.ts';
 import { clubOfPlayer, money } from '../world/market.ts';
 import { ROLES } from '../engine/roles.ts';
 import { inkOn } from '../match/pitchview.ts';
 import { portrait } from '../world/faces.ts';
 import { openClub, openPlayer, W } from './store.ts';
 
-export { money };
+export { guess, money };
 
 const hash = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
@@ -79,15 +79,6 @@ export function useSort<T>(rows: T[], cols: Sorter<T>[], first: string, down = t
 
 // ── Knowing a player ────────────────────────────────────────────────────────
 
-/** What we think a number is. The less we know him, the wider and the less centred the guess. */
-export function guess(p: Player, k: SkillKey | 'level' | 'ceiling'): { lo: number; hi: number; mid: number } {
-  const v = k === 'level' ? rate(p) : k === 'ceiling' ? p.ceiling : p.skills[k];
-  const w = Math.max(0, 1 - p.known / 0.95) * (k === 'level' ? 0.1 : k === 'ceiling' ? 0.17 : 0.24) + (k === 'ceiling' && p.age < 24 ? 0.03 : 0);
-  if (w < 0.012) return { lo: v, hi: v, mid: v };
-  const lean = ((hash(p.id + k) % 1000) / 1000 - 0.5) * 0.8;
-  const mid = Math.min(0.99, Math.max(0.01, v + lean * w));
-  return { lo: Math.max(0.01, mid - w * 0.6), hi: Math.min(0.99, mid + w * 0.6), mid };
-}
 export function Level({ p }: { p: Player }): JSX.Element {
   W(); // redraw when the world changes: the player object itself stays the same
   const g = guess(p, 'level'), a = Math.round(g.lo * 100), b = Math.round(g.hi * 100);

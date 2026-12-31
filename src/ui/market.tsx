@@ -3,10 +3,10 @@ import type { JSX } from 'preact';
 import { act, me, openPlayer, rev, tab, theNorms, W } from './store.ts';
 import { ClubLink, Face, guess, Level, Meter, money, PlayerLink, PosTag, promise, Tabs, useSort, type Sorter } from './kit.tsx';
 import { OfferButtons } from './home.tsx';
+import { Scouts } from './scouts.tsx';
 import { asking, GROUPS, refuses, wageBill, windowNote } from '../world/market.ts';
 import { groupOf, title, type Group } from '../world/style.ts';
 import { clubOf } from '../world/brains.ts';
-import { SCOUTS } from '../world/week.ts';
 import type { Player } from '../world/player.ts';
 import type { Club } from '../world/types.ts';
 
@@ -16,8 +16,8 @@ export function Market(): JSX.Element {
   return (
     <>
       <div class="row between wrap"><h1>Transfer market</h1><span class="mist">{windowNote(w)}. <b class="num" style="color:var(--ink)">{money(c.cash)}</b> to spend, wages {money(wageBill(w, c))} a week.</span></div>
-      <Tabs of={[['find', 'Find a player'], ['list', 'Shortlist and scouts'], ['offers', 'Offers', w.offers.length]]} value={t} onPick={(k) => { tab.value = { ...tab.value, market: k }; }} />
-      {t === 'find' ? <Find /> : t === 'list' ? <Shortlist /> : <Offers />}
+      <Tabs of={[['find', 'Find a player'], ['scouts', 'Scouts', (w.briefs ?? []).length], ['list', 'Shortlist', w.shortlist.length], ['offers', 'Offers', w.offers.length]]} value={t} onPick={(k) => { tab.value = { ...tab.value, market: k }; }} />
+      {t === 'find' ? <Find /> : t === 'scouts' ? <Scouts /> : t === 'list' ? <Shortlist /> : <Offers />}
     </>
   );
 }
@@ -47,10 +47,7 @@ function Find(): JSX.Element {
 function Shortlist(): JSX.Element {
   const w = W(), nm = theNorms(), row = (id: string, right: JSX.Element): JSX.Element | null => { const p = w.players[id]; if (!p) return null; const c = w.clubs.find((x) => x.squad.includes(id)); return <li key={id} class="row"><Face p={p} size={44} /><PosTag pos={p.pos[0]!} /><span class="grow"><PlayerLink p={p} full /><div class="small mist clip">{title(p, nm)}, {p.age}{c ? `, ${c.name}` : ''}. {promise(p)}.</div></span><span class="hide-s"><Level p={p} /></span>{right}</li>; };
   return (
-    <div class="cols two">
-      <section class="panel"><header><h2>Shortlist</h2></header><ul class="list">{w.shortlist.map((id) => row(id, <button class="btn quiet small" onClick={() => act((x) => { x.shortlist = x.shortlist.filter((i) => i !== id); })}>Remove</button>))}</ul>{!w.shortlist.length && <p class="empty">Players you add from their profile will wait here.</p>}</section>
-      <section class="panel lit"><header><h2>Scouts</h2><span class="small mist num">{w.scouts.length} of {SCOUTS} out</span></header><ul class="list">{w.scouts.map((s) => row(s.player, <div style="width:92px"><Meter v={w.players[s.player]?.known ?? 0} colour="var(--us)" label="How well we know him" /></div>))}</ul>{!w.scouts.length && <p class="empty">All your scouts are at home. Send one from a player's profile and you will learn his character as well as his numbers.</p>}</section>
-    </div>
+    <section class="panel"><header><h2>Shortlist</h2></header><ul class="list">{w.shortlist.map((id) => row(id, <button class="btn quiet small" onClick={() => act((x) => { x.shortlist = x.shortlist.filter((i) => i !== id); })}>Remove</button>))}</ul>{!w.shortlist.length && <p class="empty">Players you add from their profile will wait here.</p>}</section>
   );
 }
 
