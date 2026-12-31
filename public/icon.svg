@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<defs><linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26357c"/><stop offset="1" stop-color="#080d20"/></linearGradient>
-<radialGradient id="g" cx=".5" cy="1.05" r=".75"><stop offset="0" stop-color="#2f9d4c"/><stop offset="1" stop-color="#2f9d4c" stop-opacity="0"/></radialGradient>
-<filter id="b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="13"/></filter></defs>
-<rect width="512" height="512" rx="104" fill="url(#n)"/><rect width="512" height="512" rx="104" fill="url(#g)"/>
-<g transform="translate(256 256) scale(1) translate(-256 -256)">
-<rect x="34" y="104" width="444" height="304" rx="58" fill="none" stroke="#63eef3" stroke-width="20" opacity=".75" filter="url(#b)"/>
-<rect x="34" y="104" width="444" height="304" rx="58" fill="#060a1c" stroke="#63eef3" stroke-width="20"/>
-<g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="42"><g stroke="#ff9a1f" opacity=".7" filter="url(#b)"><path d="M92 256h108M146 202v108"/><path d="M392 178h-62q-44 0-44 44v70q0 44 44 44h28q44 0 44-44v-4q0-44-44-44h-72"/></g><g stroke="#ffc061"><path d="M92 256h108M146 202v108"/><path d="M392 178h-62q-44 0-44 44v70q0 44 44 44h28q44 0 44-44v-4q0-44-44-44h-72"/></g></g></g></svg>
+<defs><linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3b88"/><stop offset="1" stop-color="#0a1028"/></linearGradient>
+<linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a5fafc"/><stop offset="1" stop-color="#35c9d6"/></linearGradient>
+<filter id="b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter></defs>
+<rect width="512" height="512" rx="104" fill="url(#n)"/>
+<g transform="translate(256 256) scale(0.96) translate(-256 -256)">
+<g><rect x="222" y="34" width="68" height="52" rx="16" fill="url(#c)"/><path d="M398 118l30 30" stroke="#63eef3" stroke-width="40" stroke-linecap="round"/>
+<circle cx="256" cy="288" r="172" fill="none" stroke="#63eef3" stroke-width="44" opacity=".55" filter="url(#b)"/>
+<circle cx="256" cy="288" r="172" fill="#0b1230" stroke="url(#c)" stroke-width="42"/>
+<path d="M256 288L256.0 160.0A128 128 0 0 1 369.0 227.9z" fill="#ffc061"/>
+<path d="M256 288L363.7 230.7" stroke="#fff" stroke-width="26" stroke-linecap="round"/><circle cx="256" cy="288" r="26" fill="#fff"/></g></g></svg>
