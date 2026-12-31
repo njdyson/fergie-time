@@ -35,7 +35,7 @@ export function Training(): JSX.Element {
 const SAID: Record<Drill, string> = { balanced: 'a bit of everything', possession: 'passing', finishing: 'finishing', defending: 'one against one', fitness: 'sprints', setPieces: 'crosses and headers', matchPrep: 'a practice match', rest: 'rest' };
 /** What the coach has to say about his plan. */
 export function coachSays(w: World, t: Thinking): string[] {
-  const g = w.ground!, sq = squadOf(w, me()).filter((p) => p.injury <= 0), eleven = me().xi.map((id) => w.players[id]!).filter((p) => p && p.injury <= 0), weary = eleven.filter((p) => (p.now ?? p.energy) < t.sit), free = g.days - 1, own = (g.mine ?? w.standing?.[free] ?? []).filter(Boolean).length, out: string[] = [];
+  const g = w.ground!, sq = squadOf(w, me()).filter((p) => p.injury <= 0), eleven = me().xi.map((id) => w.players[id]!).filter((p) => p && p.injury <= 0), weary = eleven.filter((p) => (p.now ?? p.energy) < 0.55), free = g.days - 1, own = (g.mine ?? w.standing?.[free] ?? []).filter(Boolean).length, out: string[] = [];
   const work = t.week.filter((d) => d.drill !== 'rest'), theme = t.first ? SAID[t.first] : '';
   if (own >= free) out.push('This is your week, boss. I will run it as you want it.');
   else if (free <= 3) out.push(work.length ? 'It is a quick turnaround, so the ones who are tired rest and the others train.' : 'It is a quick turnaround. I would give them all the time off.');

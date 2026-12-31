@@ -55,7 +55,7 @@ Our own last session is kept in the save as the squad was that day, so any drill
 | 29 to 32 | -0.07 | -0.08 |
 | 33 and over | -0.66 | -0.65 |
 
-Over two whole seasons from the same start, the average first division side went from 68.9 to 70.3 (70.7 before) and the second from 63.3 to 65.2 (65.0 before). Habits stayed as varied as they were.
+Over two whole seasons the average first division side went from 68.9 to 70.4 and the second from 63.7 to 64.9. Under the old formula both ended within 0.3 of that. Habits stayed as varied as they were.
 
 `npm run lab:growth` shows what people try and how long training takes. When the engine changes how often things come off, check this table again.
 
