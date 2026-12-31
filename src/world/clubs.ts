@@ -47,7 +47,7 @@ export const SCHOOLS: Record<string, { name: string; say: string; t: Partial<Tac
   press: { name: 'Heavy metal', say: 'hunts the ball high up and never lets you settle', t: { press: 0.84, counterPress: 0.86, line: 0.7, tempo: 0.68, direct: 0.55, mentality: 0.6 }, forms: ['4-3-3', '4-2-3-1', '3-4-3', '4-4-2 diamond'] },
   keep: { name: 'Keep-ball', say: 'passes you to death and waits for the gap', t: { direct: 0.16, tempo: 0.4, width: 0.62, line: 0.62, press: 0.6, counterPress: 0.66, mentality: 0.55 }, forms: ['4-3-3', '4-2-3-1', '3-4-3'] },
   route: { name: 'Route one', say: 'gets it forward early and lives off the second ball', t: { direct: 0.88, tempo: 0.62, line: 0.42, press: 0.5, width: 0.45, counterPress: 0.4 }, forms: ['4-4-2', '3-5-2', '5-3-2'] },
-  counter: { name: 'Sit and spring', say: 'gives you the ball, then breaks', t: { line: 0.3, press: 0.42, compact: 0.74, direct: 0.66, tempo: 0.62, mentality: 0.47, counterPress: 0.4 }, forms: ['4-1-4-1', '5-3-2', '4-4-2', '4-2-3-1'] },
+  counter: { name: 'Sit and spring', say: 'gives you the ball, then breaks', t: { line: 0.39, press: 0.45, compact: 0.68, direct: 0.66, tempo: 0.62, mentality: 0.47, counterPress: 0.4 }, forms: ['4-1-4-1', '5-3-2', '4-4-2', '4-2-3-1'] },
   wide: { name: 'Get it wide', say: 'stretches the pitch and fills the box', t: { width: 0.88, direct: 0.5, mentality: 0.58, line: 0.52 }, forms: ['4-4-2', '4-3-3', '3-5-2'] },
   gung: { name: 'We will score one more', say: 'throws men forward and worries later', t: { mentality: 0.74, line: 0.62, press: 0.62, compact: 0.42, tempo: 0.62 }, forms: ['3-4-3', '4-3-3', '4-4-2'] },
   plain: { name: 'Sound football', say: 'does the simple things and picks men on merit', t: {}, forms: ['4-4-2', '4-2-3-1', '4-1-4-1', '4-3-3'] },
