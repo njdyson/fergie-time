@@ -530,8 +530,8 @@ function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
   const def = 0.45 * (ef(d, 'tackling') - 0.55) + 0.5 * ef(d, 'tackling') + 0.17 * ef(d, 'positioning') + 0.13 * ef(d, 'agility') + 0.12 * ef(d, 'strength') + 0.08 * ef(d, 'anticipation');
   // a man arriving at full tilt is easy to sidestep, and out of the game when he is
   const rush = c01((hyp(d.vx, d.vy) - 2) / 4.5);
-  const flying = 1.2 * rush;
-  const won = chance(R, sig((def - att) * 5.4 + (takeOn ? 1.6 : -0.7) - flying - 0.18 * (c.conf - d.conf)));
+  const flying = 1.8 * rush;
+  const won = chance(R, sig((def - att) * 5.4 + (takeOn ? 1.7 : -0.5) - flying - 0.18 * (c.conf - d.conf)));
   const box = inOwnBox(S, d);
   d.st.tackles++;
   if (takeOn) c.st.takeOns++;

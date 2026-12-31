@@ -222,8 +222,8 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
   const heat = occasion(S);
   const ment = clamp(tac.mentality + T.push, 0, 1);
   // How much he minds giving it away.
-  const lossW = Math.exp(1.5 * (0.5 - m.risk) + 0.9 * (0.15 - ment) * obey + (lead > 0 ? 0.35 : lead < 0 ? -0.3 : 0) * heat * obey + 0.25 * p.conf * -0.6);
-  const gainW = 1.12 + 0.6 * (m.directness - 0.5) + 0.2 * (tac.direct - 0.5) * obey + 0.6 * (ment - 0.15) * obey;
+  const lossW = Math.exp(1.5 * (0.5 - m.risk) + 0.8 * (0 - ment) * obey + (lead > 0 ? 0.35 : lead < 0 ? -0.3 : 0) * heat * obey + 0.25 * p.conf * -0.6);
+  const gainW = 1.12 + 0.6 * (m.directness - 0.5) + 0.2 * (tac.direct - 0.5) * obey + 0.45 * ment * obey;
   const here = spotValue(S, side, p.x, p.y);
   const worth = (v: number): number => (v > here ? here + (v - here) * gainW : v);
   const vis = ef(p, 'vision') * (1 - 0.35 * Math.min(1, press) * (1.1 - m.composure));

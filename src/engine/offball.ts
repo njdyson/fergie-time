@@ -22,27 +22,27 @@ export function homeSpot(S: MatchState, p: MP, inPoss: boolean): Pt {
   }
   if (inPoss) {
     const k = 0.66 - 0.3 * slot.x;
-    out.x = slot.x * W + (bx - 52) * k + r.up * (0.5 + 0.5 * p.md.workRate) + (ment - 0.5) * 26 * (slot.x + 0.2);
+    out.x = slot.x * W + (bx - 52) * k + r.up * (0.5 + 0.5 * p.md.workRate) + (ment - 0.45) * 30 * (slot.x + 0.2);
     const s = slot.y - 0.5;
     out.y = CY + s * H * (0.84 + 0.3 * t.width) + Math.sign(s) * r.wide + (by - CY) * 0.16;
     // where we want to play is where we put our men
-    if (t.focus === 'centre') out.y = CY + (out.y - CY) * 0.78;
+    if (t.focus === 'centre') out.y = CY + (out.y - CY) * 0.84;
     else if (t.focus !== 'mixed') out.y += (t.focus === 'left' ? -8 : 8) * c01((slot.x - 0.15) / 0.25);
     out.x = clamp(out.x, 5, 98);
     out.y = clamp(out.y, 2.5, H - 2.5);
     return out;
   }
   // out of possession
-  const depth = 30 - 13 * (t.compact - 0.5) + 18 * (t.press - 0.5);
+  const depth = 27.5 - 8 * (t.compact - 0.5) + 26 * (t.press - 0.5);
   const s = slot.oy - 0.5;
-  const wid = 40 - 12 * (t.compact - 0.5) + (bx > 60 ? 6 : 0);
+  const wid = 37 - 26 * (t.compact - 0.5) + (bx > 60 ? 6 : 0);
   out.x = T.lineX + slot.ox * depth * clamp(0.4 + bx / 84, 0.48, 1.12);
   if (slot.ox > 0.8) out.x = Math.max(out.x, Math.min(bx - 4 + 16 * (t.press - 0.5), T.lineX + depth + 16 * (ment - 0.3)));
   // a side that is not hunting leaves its forwards up the pitch: a man less to defend with, and somewhere to hit when they win it
   if (slot.ox > 0.8) out.x = Math.max(out.x, Math.min(48, bx + 9 + 40 * (0.55 - t.press)));
   // near their own goal the midfield gets goal-side of the ball
   if (slot.ox > 0.15 && slot.ox < 0.8 && bx < 55) {
-    const back = bx - 5 + 9 * slot.ox + 22 * (ment - 0.5) + (bx > 34 ? (bx - 34) * 0.5 : 0);
+    const back = bx - 5 + 9 * slot.ox + 4 + 34 * (ment - 0.5) + (bx > 34 ? (bx - 34) * 0.5 : 0);
     out.x = Math.min(out.x, Math.max(T.lineX + 3.5, back));
   }
   out.y = CY + s * wid + (by - CY) * (0.6 - 0.14 * slot.ox);
@@ -116,7 +116,7 @@ export function thinkAttack(S: MatchState, p: MP): void {
   const near = hyp(bx - ax, by - ay);
   const legs = 0.0001 * (1.7 - 1.4 * m.workRate) * (1.7 - p.energy);
   const blur = 0.16 * (1.4 - p.sk.anticipation);
-  const forward = Math.exp(1.4 * (ment - 0.35) * obey);
+  const forward = Math.exp((ment - 0.15) * obey);
   let best = -1e9, tx = hx, ty = hy, act = Act.SUPPORT as Act;
   const weigh = (kind: Act, x: number, y: number, get: number, worth: number, cost: number): void => {
     const wx = flip ? W - x : x, wy = flip ? H - y : y;

@@ -84,7 +84,7 @@ export function thinkDefend(S: MatchState, p: MP): void {
     const fresh = c01(1 - (S.tick - S.turnover) / 60);
     // however patient the plan, nobody stands off a man in front of their own goal
     const go = t.press + (Math.max(t.press, 0.7) - t.press) * c01((44 - fx(S, side, b.x)) / 18);
-    const told = Math.exp((2.7 * (go - 0.07) + 2.4 * (t.counterPress - 0.35) * fresh + 2 * ROLES[slot.role].press) * obey);
+    const told = Math.exp((1.4 * (go + 0.45) + 1.4 * (t.counterPress + 0.05) * fresh + 2 * ROLES[slot.role].press) * obey);
     const keen = Math.exp(1.1 * (m.aggression - 0.5) + 0.5 * (m.workRate - 0.5) - 0.8 * Math.max(0, p.respect[carrier.idx % 11]!) - (p.yellow ? 0.25 : 0));
     // stop them there, and have it ourselves this close to their goal
     const prize = danger[carrier.idx]! * 0.9 + threat(S, side, cx, cy) * 0.12;
@@ -130,7 +130,7 @@ export function steer(S: MatchState, p: MP): void {
       const bite = clamp(0.34 + 0.24 * t.press + 0.35 * (p.md.aggression - 0.5) + c01((60 - bx) / 20) * 0.7, 0, 1);
       const stand = clamp(dist(p, { x: cx, y: cy }) > 7 ? 2.2 : wary * 0.5 + 3 * (1 - bite) * (1 - 0.6 * deepness(S, p)), 0.1, 3.6);
       p.tx = cx + ux * stand; p.ty = cy + uy * stand;
-      p.urg = clamp(0.78 + 0.14 * t.press + 0.24 * (p.md.workRate - 0.5) + 0.22 * deepness(S, p), 0.45, 1) * (0.7 + 0.3 * p.wind);
+      p.urg = clamp(0.8 + 0.1 * t.press + 0.24 * (p.md.workRate - 0.5) + 0.22 * deepness(S, p), 0.45, 1) * (0.7 + 0.3 * p.wind);
     } else {
       const back = 6.2 - 2.4 * Math.max(t.press, deepness(S, p));
       p.tx = cx + ux * back + (p.x - cx) * 0.12; p.ty = cy + uy * back + (p.y - cy) * 0.12;

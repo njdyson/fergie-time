@@ -3,7 +3,7 @@ import { DT, clamp, hyp } from './pitch.ts';
 
 /** Top speed right now. */
 export function refreshLegs(p: MP): void {
-  p.vmax = (7.42 + 1.45 * p.sk.pace) * (0.86 + 0.14 * p.energy) * (0.9 + 0.1 * p.wind) * (1 - 0.35 * p.hurt);
+  p.vmax = (7.42 + 1.45 * p.sk.pace) * (0.86 + 0.14 * p.energy) * (0.8 + 0.2 * p.wind) * (1 - 0.35 * p.hurt);
 }
 
 /** Bodies have mass: nobody turns on a sixpence at full tilt. */
@@ -30,7 +30,7 @@ export function move(p: MP, holdBall: boolean): void {
   p.st.dist += m;
   const f = v / p.vmax;
   if (v > 7) p.st.sprint += m;
-  p.energy = Math.max(0.05, p.energy - (0.0000035 + 0.000095 * f * f * f * f * f + 0.000004 * f + 0.000016 * Math.min(need, lim)) * (1.4 - 0.72 * p.sk.stamina));
+  p.energy = Math.max(0.05, p.energy - (0.0000015 + 0.00019 * f * f * f * f * f + 0.000002 * f + 0.000012 * Math.min(need, lim)) * (1.4 - 0.72 * p.sk.stamina));
   p.wind = clamp(p.wind + (f > 0.78 ? -0.011 * (1.1 - 0.6 * p.sk.stamina) : 0.0052 * (0.74 + 0.6 * p.sk.stamina)), 0, 1);
 }
 

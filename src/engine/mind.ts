@@ -6,7 +6,7 @@ import { active, c01, clamp, from } from './pitch.ts';
  * and the size of the moment all show.
  */
 export function ef(p: MP, k: SkillKey): number {
-  return p.sk[k] * (0.68 + 0.32 * p.energy) * (0.72 + 0.28 * p.fit) * (1 + 0.07 * p.conf);
+  return p.sk[k] * (0.6 + 0.4 * p.energy) * (0.72 + 0.28 * p.fit) * (1 + 0.07 * p.conf);
 }
 
 /** How much the occasion weighs, 0 an ordinary moment .. 1 last minute, one goal in it. */
