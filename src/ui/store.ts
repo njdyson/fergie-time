@@ -52,12 +52,13 @@ export function saveNow(): void { clearTimeout(timer); if (world && slot && mode
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && saveState.value.kind !== 'saving') saveNow(); });
 
 // film goes to the server once the career it belongs to is there
-effect(() => { const s = saveState.value; if (s.kind === 'saved' && s.cloud && world && slot) void syncFilm(slot, world.season); });
+const sendFilm = (): void => { const s = saveState.value; if (s.kind === 'saved' && s.cloud && world && slot) void syncFilm(slot, world.season); };
+effect(sendFilm);
 /** Keep the goals and the best chances of a match I was at. */
 export function keepFilm(reels: Array<{ card: Card; reel: Reel }>): void {
-  if (reels.length) keep(slot, world!.season, reels).catch((e: unknown) => say(`The match is safe, but the film of its goals could not be kept: ${e instanceof Error ? e.message : String(e)}`, true));
+  if (reels.length) keep(slot, world!.season, reels).then(sendFilm).catch((e: unknown) => say(`The match is safe, but the film of its goals could not be kept: ${e instanceof Error ? e.message : String(e)}`, true));
 }
-export const discardFilm = (xs: Card[]): Promise<void> => discard(slot, xs);
+export const discardFilm = (xs: Card[]): Promise<void> => discard(slot, xs).then(sendFilm);
 export async function exportCareer(): Promise<void> { await exportFile(world!, await takeAll(slot).catch(() => [])); }
 export async function importCareer(data: Uint8Array): Promise<void> {
   const { world: w, film } = await unpackFile(data), id = `c${Date.now().toString(36)}`;
