@@ -10,7 +10,7 @@ A browser football management game. Start with [README.md](README.md), then [doc
 
 ## Working on it
 
-- `npm run dev` runs the game, `npm test` runs every test (about 30 seconds), `npx tsc --noEmit` checks types. Run the engine tests alone if the machine is busy: vitest can report a timeout that is not a real failure.
+- `npm run dev` runs the game, `npm test` runs every test (about a minute), `npx tsc --noEmit` checks types. Run the engine tests alone if the machine is busy: vitest can report a timeout that is not a real failure.
 - After changing the engine, run `npm run lab` and compare with the tables in `docs/ENGINE.md`. Passing tests do not prove it still looks like football.
 - Imports only go one way: `engine` knows nothing of `world`, and `world` nothing of `match` or `ui`. The table is in the README.
 - A match must give the same result from the same team sheets and seed. Use the seeded generator in `src/engine/rng.ts`, never `Math.random`, in `engine` and `world`.
@@ -23,4 +23,4 @@ Pushing to `main` deploys to the live site within a couple of minutes (`.github/
 
 ## Player faces
 
-1,803 invented men, enough for about ten seasons of a career. Nobody's face is used twice in one career, and players get a silhouette once the faces run out. Adding more is described in [tools/faces/README.md](tools/faces/README.md); it costs money on an image account, about half a cent a man, so ask first. Never reorder or remove men: saves remember them by number.
+1,803 invented men, enough for about ten seasons of a career. Nobody's face is used twice in one career, and players get a silhouette once the faces run out. The manager's staff have 95 pictures of their own, aged 35 to 70, in `public/staff`. Adding more is described in [tools/faces/README.md](tools/faces/README.md); it costs money on an image account, about half a cent a man, so ask first. Never reorder or remove men: saves remember them by number.

@@ -2,7 +2,7 @@
 import { useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { Focus, Tactic } from '../engine/types.ts';
-import { imagine, judge, speak, type Imagine, type Plan, type Scene, type Speech, type Verdict } from '../match/advice.ts';
+import { figures, imagine, judge, speak, type Figures, type Imagine, type Plan, type Scene, type Speech, type Verdict } from '../match/advice.ts';
 import { assistantOf } from '../world/staff.ts';
 import { StaffFace } from './kit.tsx';
 import { say, W } from './store.ts';
@@ -24,19 +24,19 @@ export const during = (t: Tactic): Plan[] => [
 ];
 
 export interface Question { plans: Plan[]; scene: Scene; turn: number; /** the same question gets the same answer */ key: string; play: () => Promise<Imagine> }
-interface Answer { plans: Plan[]; scene: Scene; base: Tactic | null; verdict: Verdict | null; speech: Speech | null; taken: string | null }
-let told: { key: string; verdict: Verdict; speech: Speech } | null = null;
+interface Answer { plans: Plan[]; scene: Scene; base: Tactic | null; verdict: Verdict | null; speech: Speech | null; nums: Figures | null; taken: string | null }
+let told: { key: string; verdict: Verdict; speech: Speech; nums: Figures } | null = null;
 
 export function useAdvice(): { state: Answer | null; ask: (q: Question, base?: Tactic) => void; take: (p: Plan) => void } {
   const [state, set] = useState<Answer | null>(null), turn = useRef(0);
   const ask = (q: Question, base: Tactic | null = null): void => {
-    const s = assistantOf(W()), id = ++turn.current, start = { plans: q.plans, scene: q.scene, base, verdict: null, speech: null, taken: null };
-    if (told?.key === q.key) { set({ ...start, verdict: told.verdict, speech: told.speech }); return; }
+    const s = assistantOf(W()), id = ++turn.current, start = { plans: q.plans, scene: q.scene, base, verdict: null, speech: null, nums: null, taken: null };
+    if (told?.key === q.key) { set({ ...start, verdict: told.verdict, speech: told.speech, nums: told.nums }); return; }
     set(start);
     void q.play().then((play) => imagine(q.plans, play, q.scene, s)).then((seen) => {
-      const verdict = judge(q.plans, seen, q.scene, s), speech = speak(verdict, q.plans, q.scene, s, q.turn);
-      told = { key: q.key, verdict, speech };
-      if (turn.current === id) set({ ...start, verdict, speech });
+      const verdict = judge(q.plans, seen, q.scene, s), speech = speak(verdict, q.plans, q.scene, s, q.turn), nums = figures(seen, q.scene, verdict.pick);
+      told = { key: q.key, verdict, speech, nums };
+      if (turn.current === id) set({ ...start, verdict, speech, nums });
     }).catch((e: Error) => { if (turn.current !== id) return; set(null); if (e.message !== 'cancelled') say(e.message, true); });
   };
   return { state, ask, take: (p) => set((x) => (x ? { ...x, taken: p.name } : x)) };
@@ -64,6 +64,25 @@ export function Advice({ a, use, again, old }: { a: ReturnType<typeof useAdvice>
           <ul class="list">{sp.others.map((o) => { const p = x!.plans[o.plan]!; return <li key={p.key} class="row between"><div><b>{p.name}</b><div class="small mist">{o.text}</div></div>{p.tactic && <button class="btn small" onClick={() => go(p)}>Do this</button>}</li>; })}</ul>
         </details>
       </>}
+      {x?.nums && x.verdict && <Numbers f={x.nums} plans={x.plans} sc={x.scene} pick={x.verdict.pick} />}
     </section>
+  );
+}
+
+const pc = (v: number): string => `${Math.round(v * 100)}%`;
+/** Everything he went on. He gives the overview; this is for judging it yourself. */
+function Numbers({ f, plans, sc, pick }: { f: Figures; plans: Plan[]; sc: Scene; pick: number }): JSX.Element {
+  const live = sc.minute > 0, theirs = <table class="figs"><thead><tr><th>Their chances</th><th class="r">xG</th></tr></thead><tbody>{f.theirs.map((p) => <tr key={p.id}><td>{sc.names[p.id]}</td><td class="r">{p.xg.toFixed(2)}</td></tr>)}</tbody></table>;
+  return (
+    <details class="more"><summary>See the figures</summary>
+      <table class="figs"><thead><tr><th>Plan</th><th class="r">Win</th><th class="r">{sc.knockout ? 'Level' : 'Draw'}</th><th class="r">Lose</th><th class="r">xG</th><th class="r">Against</th><th class="r">Legs</th></tr></thead>
+        <tbody>{f.plans.map((p) => <tr key={p.plan}><td><b>{plans[p.plan]!.name}</b><div class="tiny haze">{p.plan ? `${p.gain >= 0 ? '+' : '-'}${Math.abs(p.gain).toFixed(2)} points, give or take ${p.give.toFixed(2)}` : 'What the others are measured against'}. {p.matches} matches.</div></td><td class="r">{pc(p.win)}</td><td class="r">{pc(p.level)}</td><td class="r">{pc(p.lose)}</td><td class="r">{p.made.toFixed(2)}</td><td class="r">{p.allowed.toFixed(2)}</td><td class="r">{pc(p.legs)}</td></tr>)}</tbody></table>
+      <p class="tiny haze">Averages {live ? `for the rest of the match, from ${sc.score[0]}-${sc.score[1]} after ${sc.minute} minutes` : 'for the whole match'}. xG is expected goals: how many the chances were worth. Legs is what our men have left with twenty minutes to go{sc.minute >= 70 ? ', or at the end from here' : ''}. If the give or take is bigger than the gain, it could be luck.</p>
+      <h3 style="margin-top:14px">If we {plans[pick]!.name[0]!.toLowerCase() + plans[pick]!.name.slice(1)}</h3>
+      <div class="pair">
+        <table class="figs"><thead><tr><th>Our men</th><th class="r">xG</th><th class="r">Legs</th></tr></thead><tbody>{f.ours.map((p) => <tr key={p.id}><td>{sc.names[p.id]}{p.legs === null && <span class="haze"> (sub)</span>}</td><td class="r">{p.xg.toFixed(2)}</td><td class="r">{p.legs === null ? '' : pc(p.legs)}</td></tr>)}</tbody></table>
+        {theirs}
+      </div>
+    </details>
   );
 }

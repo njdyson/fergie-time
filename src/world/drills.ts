@@ -71,7 +71,7 @@ const clamp1 = (x: number): number => Math.max(0, Math.min(1, x));
 /** One on one with a keeper, 7 to 17 metres out. */
 function shot(S: MatchState, s: MP, k: MP, r: Rng, saver: boolean): Try {
   put(s, 88 + 10 * rand(r), 24 + 20 * rand(r)); give(S, s);
-  // three metres out: nearer, and a hard shot can cross the line in the same tick it reaches him, before the engine asks if he saved it
+  // three metres out, about where a keeper waits
   put(k, 102, 34 + (s.y - 34) * 0.12);
   s.face = Math.atan2(34 - s.y, 105 - s.x);
   strikeShot(S, s, false, false);

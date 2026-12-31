@@ -17,10 +17,13 @@ The men already in the game are never drawn, changed or renumbered. Raise the nu
 
 Look at every sheet and at `pairs.png` before building. Some sheets come back with the wrong number of men: delete those and draw them again. The checks do not catch everything.
 
+## The manager's staff
+
+`node staff.mjs $F 0.5` draws 96 older men, 35 to 70, for assistants, coaches and scouts: four sheets of 24, one picture a man, about twenty cents in all. Add `words` to the end to see the first request without spending anything. Behind a proxy, Node needs `NODE_USE_ENV_PROXY=1`. `python staff.py $F ../../public/staff ../../src/world/stafffaces.data.ts` then cut them out and wrote down how old each man looks. This has been done: 95 are in the game (one was too like another), and players never wear them.
+
 ## Good to know
 
 - `library/` holds what the next batch needs: every man's description (`plan.json`), his bones (`bones.json`) and the measurements of his finished face (`measured.npz`). The painted sheets themselves are not kept.
 - Saves remember a man by his number, so men are only ever added to the end.
 - The library is sized for about ten seasons, taking the most men of each kind that any of eight test careers needed. After that, players without a face get a plain silhouette until more are added.
-- `STAFF_FACES` in `src/world/faces.ts` lists 43 older-looking men kept back for the manager's staff. Players only get one when every other face has gone.
 - Men who start older only have the pictures they need: one if they start past thirty, two if they start in their prime.

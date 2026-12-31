@@ -1,11 +1,11 @@
 /** Bodies meeting the ball, and each other. */
 import { chance, gauss, rand } from './rng.ts';
-import { Act, type MatchState, type MP, type Side } from './types.ts';
-import { CY, W, c01, clamp, dist, from, fx, fy, hyp, nearestOpp, pressureOn, sig, threat, xgFrom, H } from './pitch.ts';
+import { Act, type BallState, type MatchState, type MP, type Side } from './types.ts';
+import { CY, W, c01, clamp, dist, from, fx, fy, hyp, nearestOpp, pressureOn, sig, threat, H } from './pitch.ts';
 import { annoy, ef, learn, learnDuel, lift, steadiness } from './mind.ts';
 import { loft, predict } from './ball.ts';
-import { keeperOf, keeperOut, shotBlockers, spotValue } from './onball.ts';
-import { HABIT_OF, armKeeper, isPass, strikeClear, strikeShot } from './kick.ts';
+import { keeperOf, decide, decideHeader } from './onball.ts';
+import { HABIT_OF, armKeeper, isPass, strikeClear, strikePass, strikeShot } from './kick.ts';
 import { emit } from './log.ts';
 import { foul, offside } from './rules.ts';
 import { homeSpot } from './offball.ts';
@@ -103,22 +103,30 @@ function spill(S: MatchState, p: MP, keep: number, spread: number, pop: number):
 
 const C: Array<{ p: MP; d: number; f: number; z: number }> = [];
 
+/**
+ * The keeper's big moment. A hard shot covers two metres a tick, so this is
+ * asked before anyone looks at whether the ball has crossed the line.
+ */
+export function keeperMoment(S: MatchState): boolean {
+  const b = S.ball;
+  if (b.sp < 0) return false;
+  const k = keeperOf(S, (1 - b.lastSide) as Side);
+  if (!k || (k.tx - b.x) * b.vx + (k.ty - b.y) * b.vy > 0) return false;
+  const p = b.sp;
+  b.sp = -1;
+  if (rand(S.rng) >= p) return false;
+  // he meets it where he reached it, not where it would have ended up
+  if (b.x <= 0 || b.x >= W) { b.x = clamp(k.tx, 0.1, W - 0.1); b.y = clamp(k.ty, 0.1, H - 0.1); }
+  save(S, k);
+  return true;
+}
+
 /** A free ball has just moved from (x0,y0,z0). Does anyone get a piece of it? */
 export function freeTouches(S: MatchState, x0: number, y0: number, z0: number): void {
   const b = S.ball, R = S.rng;
   const ddx = b.x - x0, ddy = b.y - y0;
   const l2 = ddx * ddx + ddy * ddy || 1e-6;
   const isShot = b.kind === 'shot' || b.kind === 'header';
-
-  // the keeper's big moment
-  if (b.sp >= 0) {
-    const k = keeperOf(S, (1 - b.lastSide) as Side);
-    if (k && (k.tx - b.x) * b.vx + (k.ty - b.y) * b.vy <= 0) {
-      const p = b.sp;
-      b.sp = -1;
-      if (rand(R) < p) { save(S, k); return; }
-    }
-  }
 
   C.length = 0;
   for (let i = 0; i < 22; i++) {
@@ -131,7 +139,7 @@ export function freeTouches(S: MatchState, x0: number, y0: number, z0: number): 
     const f = clamp((rx * ddx + ry * ddy) / l2, 0, 1);
     const d = hyp(rx - ddx * f, ry - ddy * f);
     const z = z0 + (b.z - z0) * f;
-    let reach = (p.side === b.lastSide || b.kind === '' || b.kind === 'clear' ? 0.85 : 0.84 + 0.2 * dugIn(S, p)) + 0.2 * p.sk.agility + (i === b.target ? 0.25 : 0);
+    let reach = (p.side === b.lastSide || b.kind === '' || b.kind === 'clear' ? 0.85 : 0.88) + 0.2 * p.sk.agility + (i === b.target ? 0.25 : 0);
     let top = p.height + 0.18 + 0.5 * p.sk.jumping;
     if (p.pos === 'GK' && inOwnBox(S, p)) { reach = 1.35 + 0.4 * p.sk.command; top = 2.75; }
     if (isShot) reach = 0.68 + 0.28 * p.sk.positioning;
@@ -156,7 +164,7 @@ export function freeTouches(S: MatchState, x0: number, y0: number, z0: number): 
   if (isShot) {
     for (const c of C) {
       if (hyp(c.p.x - b.fromX, c.p.y - b.fromY) < 0.7) continue;
-      if (chance(R, 0.46 + 0.25 * c.p.sk.positioning + 0.15 * c.p.md.aggression)) { block(S, c.p); return; }
+      if (chance(R, 0.41 + 0.25 * c.p.sk.positioning + 0.15 * c.p.md.aggression)) { block(S, c.p); return; }
       c.p.busy = S.tick + 5;
     }
     return;
@@ -194,12 +202,6 @@ function deflectWide(S: MatchState, p: MP): void {
   predict(S);
 }
 
-/** Defenders near their own goal are set, facing the play and have less grass to cover. */
-function dugIn(S: MatchState, p: MP): number {
-  // and numbers behind the ball make everybody's job easier
-  return c01((40 - fx(S, p.side, p.x)) / 26) * (0.4 + 1.5 * c01((S.teams[p.side].behind - 4.5) / 4.5));
-}
-
 function inOwnBox(S: MatchState, p: MP): boolean {
   return fx(S, p.side, p.x) < 17 && Math.abs(p.y - CY) < 20.5;
 }
@@ -228,9 +230,8 @@ function meet(S: MatchState, p: MP, d: number, z: number): boolean {
     const q = o.i >= 0 ? S.P[o.i]! : null;
     if (q && o.d < 1.9 && q.busy <= S.tick && q.down <= S.tick) {
       const edge = 0.9 * (ef(q, 'marking') - 0.55) + 0.45 * ef(q, 'marking') + 0.3 * ef(q, 'anticipation') + 0.25 * ef(q, 'strength') - 0.4 * ef(p, 'strength') - 0.35 * ef(p, 'technique') - 0.25 * ef(p, 'agility');
-      const own = 0.36 * dugIn(S, q);
-      if (chance(R, clamp((0.46 + own) * (1 - o.d / 2.3) + 0.6 * edge, 0.03, 0.85))) {
-        if (chance(R, (0.1 + 0.14 * q.md.aggression - 0.1 * q.sk.marking) * (inOwnBox(S, q) ? 0.45 : 1))) { creditPass(S, p); foul(S, q, p, 0.2); return true; }
+      if (chance(R, clamp(0.5 * (1 - o.d / 2.3) + 0.6 * edge, 0.03, 0.85))) {
+        if (chance(R, (0.1 + 0.14 * q.md.aggression - 0.1 * q.sk.marking) * (inOwnBox(S, q) ? 0.12 : 1))) { creditPass(S, p); foul(S, q, p, 0.2); return true; }
         q.st.interceptions++;
         lift(q, 0.03); annoy(p, 0.03);
         p.busy = S.tick + 4;
@@ -244,22 +245,17 @@ function meet(S: MatchState, p: MP, d: number, z: number): boolean {
       }
     }
   }
-  // first-time finish
-  if (gd < 17 && p.pos !== 'GK') {
-    const blk = shotBlockers(S, p.side, b.x, b.y);
-    const xg = xgFrom(ax, ay, blk, press, false, keeperOut(S, p.side, b.x, b.y));
-    const now = xg * (0.65 + 0.7 * ef(p, 'finishing')) * Math.exp(0.7 * (p.md.ego - 0.5) + 0.6 * p.hab[7]!);
-    const later = spotValue(S, p.side, b.x, b.y) * (1.05 - 0.45 * Math.min(1, press));
-    if (chance(R, sig((now - later) / 0.035 - 0.6 + press))) {
+  // near goal there is no time to admire it: hit it, lay it off, or bring it down?
+  if (gd < 18 && p.pos !== 'GK' && (mine || b.kind === '')) {
+    const { opt } = decide(S, p, true);
+    if (opt.kind !== 'hold' && opt.kind !== 'carry' && opt.kind !== 'takeOn' && opt.kind !== 'clear') {
       // did he connect
-      if (chance(R, 0.94 - Math.max(0, vr - 9) * 0.02 * (1.3 - p.sk.technique) - z * 0.12)) {
-        creditPass(S, p);
-        S.poss = p.side;
-        strikeShot(S, p, false, true);
-        return true;
-      }
-      p.busy = S.tick + 5;
-      return false;
+      if (!chance(R, 0.94 - Math.max(0, vr - 9) * 0.02 * (1.3 - p.sk.technique) - z * 0.12)) { p.busy = S.tick + 5; return false; }
+      creditPass(S, p);
+      S.poss = p.side;
+      if (opt.kind === 'shot') strikeShot(S, p, false, true);
+      else strikePass(S, p, opt.kind, opt.x, opt.y, opt.who, opt.air, opt.p, true);
+      return true;
     }
   }
   if (mine || b.kind === '' || b.kind === 'clear') {
@@ -271,7 +267,7 @@ function meet(S: MatchState, p: MP, d: number, z: number): boolean {
     return true;
   }
   // cutting out their pass
-  const read = clamp(0.93 + 0.22 * dugIn(S, p) + 0.75 * (0.55 * ef(p, 'anticipation') + 0.45 * ef(p, 'positioning') - 0.5) - 0.036 * Math.max(0, vr - 6) - 0.35 * d, 0.06, 0.95);
+  const read = clamp(0.95 + 0.75 * (0.55 * ef(p, 'anticipation') + 0.45 * ef(p, 'positioning') - 0.5) - 0.036 * Math.max(0, vr - 6) - 0.35 * d, 0.06, 0.95);
   if (chance(R, read)) {
     if (chance(R, clamp(1.02 - 0.024 * Math.max(0, vr - 7) * (1.3 - p.sk.technique), 0.3, 0.98))) {
       gain(S, p, 'control');
@@ -319,7 +315,7 @@ function aerial(S: MatchState, lead: MP, z: number): void {
     if (p.off || p.busy > S.tick || p.down > S.tick || (i === b.kicker && S.tick - b.kickedAt < 5)) continue;
     const gk = p.pos === 'GK' && inOwnBox(S, p);
     const top = gk ? 2.8 : p.height + 0.18 + 0.5 * p.sk.jumping;
-    if (hyp(p.x - b.x, p.y - b.y) < (gk ? 1.9 : 1.5) && z <= top + 0.12) up.push(p);
+    if (hyp(p.x - b.x, p.y - b.y) < (gk ? 1.9 : 1) && z <= top + 0.12) up.push(p);
   }
   if (!up.includes(lead)) up.push(lead);
   const both = up.some((p) => p.side === 0) && up.some((p) => p.side === 1);
@@ -337,12 +333,13 @@ function aerial(S: MatchState, lead: MP, z: number): void {
     }
   }
   let best = up[0]!, bs = -9;
+  const top: [number, number] = [-9, -9];
   for (const p of up) {
-    let s = 0.42 * ef(p, 'heading') + 0.34 * ef(p, 'jumping') + (p.height - 1.8) * 1.9 + 0.24 * p.sk.strength + 0.14 * p.sk.anticipation
+    let s = 0.72 * ef(p, 'heading') + 0.36 * ef(p, 'jumping') + (p.height - 1.8) * 1.9 + 0.24 * p.sk.strength + 0.14 * p.sk.anticipation + attackingIt(b, p)
       - 0.18 * hyp(p.x - b.x, p.y - b.y) + 0.06 * p.md.aggression + gauss(R) * 0.15;
     if (p.pos === 'GK' && inOwnBox(S, p)) s += 0.22 + 0.5 * p.sk.command;
-    else if (p.side !== b.lastSide && fx(S, p.side, p.x) < 45) s += 0.4; // facing it, running onto it
     if (s > bs) { bs = s; best = p; }
+    if (s > top[p.side]) top[p.side] = s;
   }
   if (both) {
     for (const p of up) {
@@ -350,7 +347,7 @@ function aerial(S: MatchState, lead: MP, z: number): void {
         p.busy = S.tick + 5;
         if (p.side !== best.side) {
           p.st.aerials++;
-          if (chance(R, (0.05 + 0.07 * p.md.aggression * S.ref.strict) * (inOwnBox(S, p) ? 0.45 : 1))) { foul(S, p, best, 0.25); return; }
+          if (chance(R, (0.05 + 0.07 * p.md.aggression * S.ref.strict) * (inOwnBox(S, p) ? 0.12 : 1))) { foul(S, p, best, 0.25); return; }
         }
       }
     }
@@ -365,44 +362,35 @@ function aerial(S: MatchState, lead: MP, z: number): void {
     punch(S, p);
     return;
   }
+  // he got up first, but with another man in his face it may come off anywhere
+  if (both && !chance(R, sig((bs - top[(1 - p.side) as Side] - 0.42) / 0.14))) {
+    if (fx(S, p.side, p.x) < 17 && chance(R, 0.8)) { deflectWide(S, p); return; }
+    spill(S, p, 0.45, 0.9, 1);
+    return;
+  }
   headIt(S, p, both);
+}
+
+/** Running onto a ball you can see beats waiting for one with your back to it. */
+function attackingIt(b: BallState, p: MP): number {
+  const v = hyp(b.vx, b.vy) || 1, ux = -b.vx / v, uy = -b.vy / v;
+  return 0.24 * (Math.cos(p.face) * ux + Math.sin(p.face) * uy) + 0.05 * clamp(p.vx * ux + p.vy * uy, -3, 5);
 }
 
 function headIt(S: MatchState, p: MP, contested: boolean): void {
   const b = S.ball, R = S.rng, side = p.side;
-  const ax = fx(S, side, b.x), ay = fy(S, side, b.y);
-  const gd = hyp(W - ax, ay - CY);
-  const press = Math.min(1.2, pressureOn(S, p));
-  const wasTheirs = b.lastSide !== side;
-  if (gd < 15 && ax < W - 0.8) {
-    const xg = xgFrom(ax, ay, shotBlockers(S, side, b.x, b.y) * 0.5, press, true, keeperOut(S, side, b.x, b.y));
-    if (xg > 0.03 && chance(R, clamp(0.3 + xg * 5 + 0.3 * (p.md.ego - 0.5), 0.3, 0.97))) {
-      creditPass(S, p);
-      S.poss = side;
-      strikeShot(S, p, true, true);
-      return;
-    }
-  }
+  const ax = fx(S, side, b.x), wasTheirs = b.lastSide !== side;
+  const { opt, press } = decideHeader(S, p);
   if (wasTheirs) noteCutOut(S, p); else creditPass(S, p);
-  if (ax < 30 && (contested || wasTheirs)) {
-    if (S.poss !== side) { S.poss = side; S.turnover = S.tick; S.passChain = 0; }
-    const cx = clamp(ax + 18, 0, W);
-    if (ax < 16 && contested && chance(R, 0.55)) { deflectWide(S, p); return; }
-    strikeClear(S, p, S.dir[side] > 0 ? cx : W - cx, clamp(b.y + (b.y < CY ? -10 : 10) * (0.4 + rand(R)), 2, H - 2), true);
+  if (S.poss !== side) { S.poss = side; S.turnover = S.tick; S.passChain = 0; }
+  if (opt.kind === 'header') { strikeShot(S, p, true, true); return; }
+  if (opt.kind === 'clear') {
+    // under a challenge it often skids off and behind
+    if (ax < 16 && contested && chance(R, 0.8 - 0.45 * ef(p, 'heading'))) { deflectWide(S, p); return; }
+    strikeClear(S, p, opt.x, opt.y, true);
     return;
   }
-  // knock it to someone
-  let best: MP | null = null, bv = -1;
-  for (let i = from(side), e = i + 11; i < e; i++) {
-    const q = S.P[i]!;
-    if (q === p || q.off || q.pos === 'GK') continue;
-    const d = dist(p, q);
-    if (d < 3 || d > 19) continue;
-    const v = spotValue(S, side, q.x, q.y) * (1 - 0.022 * d) + 0.004 * Math.min(1, nearestOpp(S, q).d / 5) + rand(R) * 0.006 * (1.3 - p.sk.vision);
-    if (v > bv) { bv = v; best = q; }
-  }
-  if (S.poss !== side) { S.poss = side; S.turnover = S.tick; S.passChain = 0; }
-  const tx = best ? best.x + best.vx * 0.7 : b.x + S.dir[side] * 8, ty = best ? best.y + best.vy * 0.7 : b.y;
+  const best = opt.who >= 0 ? S.P[opt.who]! : null, tx = opt.x, ty = opt.y;
   const d = Math.max(2, hyp(tx - b.x, ty - b.y));
   const a = Math.atan2(ty - b.y, tx - b.x) + gauss(R) * (0.09 + 0.2 * (1 - ef(p, 'heading'))) * steadiness(S, p, press);
   const l = loft(d, 0, 0.5 + 0.035 * d, b.z, 0.2);
@@ -526,7 +514,7 @@ export function duels(S: MatchState): void {
     }
     if (gap > 1.5) continue;
     const behind = Math.cos(Math.atan2(d.y - c.y, d.x - c.x) - c.face) < -0.2;
-    let rate = 0.064 * (0.55 + 0.95 * d.md.aggression) * (d.act === Act.PRESS ? 1.25 : 0.55);
+    let rate = 0.0235 * (0.55 + 0.95 * d.md.aggression) * (d.act === Act.PRESS ? 1.25 : 0.55);
     if (behind) rate *= 0.75 - 0.35 * c.sk.strength;
     rate *= 1 - 0.45 * Math.max(0, d.respect[c.idx % 11]!);
     if (d.yellow) rate *= 0.55 + 0.4 * (1 - d.md.discipline);
@@ -542,14 +530,14 @@ function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
   const def = 0.45 * (ef(d, 'tackling') - 0.55) + 0.5 * ef(d, 'tackling') + 0.17 * ef(d, 'positioning') + 0.13 * ef(d, 'agility') + 0.12 * ef(d, 'strength') + 0.08 * ef(d, 'anticipation');
   // a man arriving at full tilt is easy to sidestep, and out of the game when he is
   const rush = c01((hyp(d.vx, d.vy) - 2) / 4.5);
-  const flying = 0.85 * rush;
-  const won = chance(R, sig((def - att) * 4.4 + (takeOn ? 1 : -0.4) + 0.8 * dugIn(S, d) - flying - 0.18 * (c.conf - d.conf)));
+  const flying = 1.8 * rush;
+  const won = chance(R, sig((def - att) * 5.4 + (takeOn ? 1.7 : -0.5) - flying - 0.18 * (c.conf - d.conf)));
   const box = inOwnBox(S, d);
   d.st.tackles++;
   if (takeOn) c.st.takeOns++;
   // mistimed?
   let dirty = (won ? 0.035 : 0.24) + 0.2 * (d.md.aggression - 0.35) + 0.22 * d.frus * d.md.temper - 0.13 * ef(d, 'tackling') + 0.06 * (1 - d.energy) + 0.08 * (S.ref.strict - 0.5);
-  if (box) dirty *= 0.2;
+  if (box) dirty *= 0.1;
   if (d.yellow) dirty *= 0.75;
   if (chance(R, clamp(dirty, 0.006, 0.6))) {
     const nasty = 0.2 + 0.45 * d.md.aggression * rand(R) + 0.4 * d.frus * d.md.temper + rush * 0.2;
@@ -568,7 +556,7 @@ function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
     c.kick = null;
     if (chance(R, 0.5 + 0.25 * d.sk.technique)) { gain(S, d, 'tackle'); return true; }
     const edge = c.y < 9 || c.y > H - 9;
-    const a = edge && chance(R, 0.6) ? (c.y < CY ? -1 : 1) * (0.9 + rand(R) * 1.3) : rand(R) * Math.PI * 2, v = 2.5 + rand(R) * (edge ? 7 : 5);
+    const a = edge && chance(R, 0.3) ? (c.y < CY ? -1 : 1) * (0.9 + rand(R) * 1.3) : rand(R) * Math.PI * 2, v = 2.5 + rand(R) * (edge ? 7 : 5);
     b.own = -1; b.last = d.idx; b.lastSide = d.side; b.kicker = -1; b.kind = ''; b.offs = 0; b.target = -1;
     b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.vz = 0; b.z = 0;
     d.busy = S.tick + 2;

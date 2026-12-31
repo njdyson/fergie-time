@@ -24,6 +24,8 @@ export interface Scene {
   minute: number;
   /** ids of my men on the pitch, and of theirs */
   ours: string[]; theirs: string[];
+  /** everybody on my team sheet, bench included */
+  squad: string[];
   names: Record<string, string>;
 }
 
@@ -66,11 +68,11 @@ export interface Verdict {
 
 const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
 /** Mean difference between two plans over the evenings both were played on, and how many standard errors that is. */
-function versus(a: number[], b: number[]): { d: number; z: number } {
+function versus(a: number[], b: number[]): { d: number; z: number; se: number } {
   const n = Math.min(a.length, b.length), ds = Array.from({ length: n }, (_, i) => a[i]! - b[i]!), d = mean(ds);
-  if (n < 3) return { d, z: 0 };
+  if (n < 3) return { d, z: 0, se: Infinity };
   const se = Math.sqrt(ds.reduce((s, x) => s + (x - d) ** 2, 0) / (n - 1) / n);
-  return { d, z: d / Math.max(se, 1e-6) };
+  return { d, z: d / Math.max(se, 1e-6), se };
 }
 const few = (rate: number): number[] => { const out = [Math.exp(-rate)]; for (let k = 1; k < 10; k++) out.push((out[k - 1]! * rate) / k); return out; };
 /**
@@ -78,10 +80,15 @@ const few = (rate: number): number[] => { const out = [Math.exp(-rate)]; for (le
  * go in. That steadies it: one evening tells you as much as five results would.
  */
 export function worth(lead: number, us: number, them: number, knockout: boolean): number {
-  const a = few(us), b = few(them);
-  let v = 0;
-  for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) { const d = lead + i - j; v += a[i]! * b[j]! * (d > 0 ? 3 : d === 0 ? (knockout ? 1.5 : 1) : 0); }
-  return v;
+  const o = odds(lead, us, them);
+  return 3 * o.win + (knockout ? 1.5 : 1) * o.level;
+}
+/** How often chances like these win it, leave it level or lose it. */
+export function odds(lead: number, us: number, them: number): { win: number; level: number; lose: number } {
+  const a = few(us), b = few(them), o = { win: 0, level: 0, lose: 0 };
+  for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) { const d = lead + i - j; o[d > 0 ? 'win' : d === 0 ? 'level' : 'lose'] += a[i]! * b[j]!; }
+  const all = o.win + o.level + o.lose;
+  return { win: o.win / all, level: o.level / all, lose: o.lose / all };
 }
 const sign = (x: { d: number; z: number }, least: number): number => (Math.abs(x.d) >= least && Math.abs(x.z) >= 1.3 ? Math.sign(x.d) : 0);
 
@@ -99,13 +106,38 @@ export function judge(plans: Plan[], seen: Glimpse[][], sc: Scene, s: Staff): Ve
     return { made: f((g) => g.xg[me], 0.12), allowed: f((g) => g.xg[it]!, 0.12), legs: f(fresh, 0.02) };
   });
   const mine = seen[pick]!, legs = sc.ours.map((id) => ({ id, v: mean(mine.filter((g) => id in g.legs).map((g) => g.legs[id]!)) }));
-  const main = (ids: string[]): string | null => {
-    const t = ids.map((id) => ({ id, v: mean(mine.map((g) => g.by[id] ?? 0)) })).sort((a, b) => b.v - a.v), all = t.reduce((a, x) => a + x.v, 0);
-    return t[0] && all > 0.25 && t[0].v > 0.3 * all && t[0].v > 1.35 * (t[1]?.v ?? 0) ? t[0].id : null;
+  const main = (us: boolean): string | null => {
+    const t = shooters(mine, sc, us), all = t.reduce((a, x) => a + x.v, 0);
+    return t[0] && (us ? sc.ours : sc.theirs).includes(t[0].id) && all > 0.25 && t[0].v > 0.3 * all && t[0].v > 1.35 * (t[1]?.v ?? 0) ? t[0].id : null;
   };
-  return { pick, rival, sure, hope: mean(pts[pick]!), change, spent: legs.filter((x) => x.v > 0 && x.v < SPENT).sort((a, b) => a.v - b.v).slice(0, 2).map((x) => x.id), danger: main(sc.theirs), hero: main(sc.ours) };
+  return { pick, rival, sure, hope: mean(pts[pick]!), change, spent: legs.filter((x) => x.v > 0 && x.v < SPENT).sort((a, b) => a.v - b.v).slice(0, 2).map((x) => x.id), danger: main(false), hero: main(true) };
 }
 const SPENT = 0.5;
+/** Who the chances fell to on one side, substitutes too, most first. */
+function shooters(gs: Glimpse[], sc: Scene, us: boolean): Array<{ id: string; v: number }> {
+  const ids = [...new Set(gs.flatMap((g) => Object.keys(g.by)))].filter((id) => sc.squad.includes(id) === us);
+  return ids.map((id) => ({ id, v: mean(gs.map((g) => g.by[id] ?? 0)) })).sort((a, b) => b.v - a.v);
+}
+
+/** The numbers under his advice, for a manager who would sooner judge for himself. */
+export interface Figures {
+  plans: Array<{ plan: number; matches: number; win: number; level: number; lose: number; made: number; allowed: number; /** what our men have left, 0 to 1 */ legs: number; /** points a match against what we do now, and how far out that could easily be */ gain: number; give: number }>;
+  /** under the plan he picked: expected goals a match, substitutes too, and what our men on the pitch have left */
+  ours: Array<{ id: string; xg: number; legs: number | null }>;
+  theirs: Array<{ id: string; xg: number }>;
+}
+export function figures(seen: Glimpse[][], sc: Scene, pick: number): Figures {
+  const me = sc.side, it = 1 - me, lead = sc.score[me] - sc.score[it]!, avg = (gs: Glimpse[], f: (g: Glimpse) => number): number => mean(gs.map(f));
+  const left = (gs: Glimpse[], id: string): number => mean(gs.filter((g) => id in g.legs).map((g) => g.legs[id]!)), pts = seen.map((gs) => gs.map((g) => worth(lead, g.xg[me], g.xg[it]!, sc.knockout)));
+  const best = seen[pick]!, mine = shooters(best, sc, true).map((x) => ({ id: x.id, xg: x.v })), quiet = sc.ours.filter((id) => !mine.some((x) => x.id === id)).map((id) => ({ id, xg: 0 }));
+  return {
+    plans: seen.map((gs, plan) => {
+      const o = gs.map((g) => odds(lead, g.xg[me], g.xg[it]!)), v = versus(pts[plan]!, pts[0]!);
+      return { plan, matches: gs.length, win: mean(o.map((x) => x.win)), level: mean(o.map((x) => x.level)), lose: mean(o.map((x) => x.lose)), made: avg(gs, (g) => g.xg[me]), allowed: avg(gs, (g) => g.xg[it]!), legs: mean(sc.ours.map((id) => left(gs, id)).filter((x) => x > 0)), gain: plan ? v.d : 0, give: plan ? 2 * v.se : 0 };
+    }),
+    ours: [...mine, ...quiet].map((x) => ({ ...x, legs: sc.ours.includes(x.id) ? left(best, x.id) : null })), theirs: shooters(best, sc, false).map((x) => ({ id: x.id, xg: x.v })),
+  };
+}
 
 // ── How he puts it ──────────────────────────────────────────────────────────
 
