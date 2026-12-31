@@ -209,7 +209,7 @@ export function armKeeper(S: MatchState, pen = false): void {
   const avail = Math.max(0, bt - react);
   let reach = 1.61 + 0.18 * (k.height - 1.8) * 5 + avail * (3.1 + 1.7 * ef(k, 'agility') + 1.3 * ef(k, 'reflexes'));
   reach = Math.min(reach, 2.62 + 0.8 * ef(k, 'jumping'));
-  reach += 1.15 * (0.5 * ef(k, 'reflexes') + 0.3 * ef(k, 'agility') + 0.2 * ef(k, 'anticipation') - 0.56);
+  reach += 1.15 * (0.5 * ef(k, 'reflexes') + 0.3 * ef(k, 'agility') + 0.2 * ef(k, 'anticipation') - 0.62);
   let need = bd + Math.max(0, bz - 1.75) * 0.55;
   if (bt * speed < 11 && !pen) need *= 1.12 - 0.34 * ef(k, 'oneOnOne');
   if (pen) { need += rand(S.rng) < 0.52 ? 2.2 : -0.15; reach -= 0.35; }

@@ -6,7 +6,7 @@ import { learn, settle } from './mind.ts';
 import { integrate, newBall, predict } from './ball.ts';
 import { decide, type Option } from './onball.ts';
 import { strikeClear, strikePass, strikeShot } from './kick.ts';
-import { duels, freeTouches } from './contact.ts';
+import { duels, freeTouches, keeperMoment } from './contact.ts';
 import { homeSpot, thinkAttack } from './offball.ts';
 import { assignChase, steer, thinkDefend, updateLine } from './defend.ts';
 import { checkOut, dangerous, runRestart, setRestart } from './rules.ts';
@@ -38,7 +38,7 @@ export function createMatch(m: MatchSetup): MatchState {
   // the crowd lifts them out of the tunnel
   for (let i = 0; i < 11; i++) P[i]!.conf = clamp(P[i]!.conf + 0.25 * m.crowd, -1, 1);
   // and the coach journey stays in the legs
-  for (let i = 11; i < 22; i++) P[i]!.energy *= 1 - 0.035 * m.crowd;
+  for (let i = 11; i < 22; i++) P[i]!.energy *= 1 - 0.025 * m.crowd;
   if (rand(S.rng) < 0.5) S.dir = [-1, 1];
   startHalf(S, rand(S.rng) < 0.5 ? 0 : 1);
   return S;
@@ -157,7 +157,7 @@ export function step(S: MatchState): void {
       const x0 = b.x, y0 = b.y, z0 = b.z;
       if (S.path.n === 0 || t - S.path.from >= S.path.n - 2) predict(S);
       integrate(b);
-      if (!checkOut(S, x0, y0, z0)) freeTouches(S, x0, y0, z0);
+      if (!keeperMoment(S) && !checkOut(S, x0, y0, z0)) freeTouches(S, x0, y0, z0);
     }
     if (S.phase === 'play') {
       const def = (1 - S.poss) as Side;

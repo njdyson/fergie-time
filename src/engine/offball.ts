@@ -174,7 +174,7 @@ export function thinkAttack(S: MatchState, p: MP): void {
   }
   if (act === Act.BOX) { put(S, p, tx, ty, 0.58 + 0.25 * m.workRate, Act.BOX); return; }
   const gap = hyp(tx - ax, ty - ay);
-  const urg = clamp(0.2 + gap * 0.021 + 0.14 * (m.workRate - 0.5) + (tx > ax + 8 ? 0.1 * (0.5 + ment) : 0), 0.18, 0.86);
+  const urg = clamp(0.18 + gap * 0.019 + 0.14 * (m.workRate - 0.5) + (tx > ax + 8 ? 0.1 * (0.5 + ment) : 0), 0.18, 0.86);
   put(S, p, tx, ty, urg * (0.72 + 0.28 * p.energy), Act.SUPPORT);
 }
 

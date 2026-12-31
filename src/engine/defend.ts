@@ -37,7 +37,7 @@ function readDanger(S: MatchState, att: Side, carrier: MP | null): void {
     const x = q.x + q.vx * 0.7, y = q.y + q.vy * 0.7;
     const there = q === carrier ? 1 : 0.8 * Math.exp(-hyp(x - b.x, y - b.y) / 34);
     // in front of goal one touch is enough
-    danger[i] = (threat(S, att, x, y) + 0.35 * xgFrom(fx(S, att, x), fy(S, att, y), 0.3, 0.3, true, 0)) * there;
+    danger[i] = (threat(S, att, x, y) + 0.5 * xgFrom(fx(S, att, x), fy(S, att, y), 0.3, 0.3, true, 0)) * there;
   }
 }
 
@@ -67,7 +67,7 @@ export function thinkDefend(S: MatchState, p: MP): void {
   readDanger(S, att, carrier);
   const h = homeSpot(S, p, false), hx = fx(S, side, h.x), hy = fy(S, side, h.y);
   const obey = 0.35 + 0.65 * m.discipline;
-  const blur = 0.75 * (1.15 - sk.positioning);
+  const blur = 1.2 * (1.1 - sk.positioning);
   // what his place is worth, and what it costs his legs to leave it
   const hole = (threat(S, att, hx, hy) * 0.3 + 0.0011) * (0.45 + 1.1 * m.discipline) * (1.6 - 1.2 * t.marking);
   const effort = 0.00022 * (1.7 - 1.4 * m.workRate) * (1.7 - p.energy) * (1.5 - 0.5 * p.wind);
@@ -82,7 +82,7 @@ export function thinkDefend(S: MatchState, p: MP): void {
     const cx = carrier.x + carrier.vx * 0.35, cy = carrier.y + carrier.vy * 0.35;
     const near = Math.exp(-Math.max(0, reachTime(p, cx, cy) - 0.5) / 1.5);
     const fresh = c01(1 - (S.tick - S.turnover) / 60);
-    const told = Math.exp((3.4 * (t.press - 0.05) + 2.4 * (t.counterPress - 0.35) * fresh + 2 * ROLES[slot.role].press) * obey);
+    const told = Math.exp((2.7 * (t.press - 0.07) + 2.4 * (t.counterPress - 0.35) * fresh + 2 * ROLES[slot.role].press) * obey);
     const keen = Math.exp(1.1 * (m.aggression - 0.5) + 0.5 * (m.workRate - 0.5) - 0.8 * Math.max(0, p.respect[carrier.idx % 11]!) - (p.yellow ? 0.25 : 0));
     // stop them there, and have it ourselves this close to their goal
     const prize = danger[carrier.idx]! * 0.9 + threat(S, side, cx, cy) * 0.12;
@@ -98,7 +98,7 @@ export function thinkDefend(S: MatchState, p: MP): void {
     if (hyp(q.x - p.x, q.y - p.y) > 26) continue;
     const near = Math.exp(-Math.max(0, reachTime(p, q.x, q.y) - 0.6) / 1.6);
     const told = Math.exp(1.6 * (t.marking - 0.5) * obey);
-    weigh(Act.MARK, i, danger[i]! * 0.95 * near * mine(S, p, q, Act.MARK, q.x, q.y) * told * Math.exp(blur * gauss(R)) - price(q.x, q.y));
+    weigh(Act.MARK, i, danger[i]! * 0.95 * near * mine(S, p, q, Act.MARK, q.x, q.y) * told * Math.exp(1.2 * (1.1 - sk.marking) * gauss(R)) - price(q.x, q.y));
   }
   p.act = act; p.who = who;
   steer(S, p);
@@ -140,7 +140,7 @@ export function steer(S: MatchState, p: MP): void {
     const near = c01((46 - fx(S, side, q.x)) / 26);
     const d = Math.max(1, hyp(goal - q.x, CY - q.y));
     const tight = clamp(0.35 + 0.55 * near + 0.5 * (t.marking - 0.5), 0.1, 1);
-    const gap = clamp(3 - 2.1 * tight - 2 * (p.sk.marking - 0.5), 0.45, 3.8);
+    const gap = clamp(3 - 2.1 * tight - 3.4 * (p.sk.marking - 0.5), 0.45, 3.8);
     const mx = q.x + q.vx * 0.35 + ((goal - q.x) / d) * gap + (b.x - q.x) * 0.045, my = q.y + q.vy * 0.35 + ((CY - q.y) / d) * gap + (b.y - q.y) * 0.06;
     let tx = fx(S, side, mx);
     const ty = fy(S, side, my), back = t.slots[p.slot]!.ox < 0.12;
@@ -150,7 +150,7 @@ export function steer(S: MatchState, p: MP): void {
     return;
   }
   // the undisciplined wander; the naive stand in the wrong place; tired minds do both
-  const drift = (1 - p.md.discipline) * 3 + (1 - p.sk.positioning) * 5 + (1 - p.sk.concentration) * 3 * (1.6 - p.energy);
+  const drift = (1 - p.md.discipline) * 3 + (1 - p.sk.positioning) * 9 + (1 - p.sk.concentration) * 3 * (1.6 - p.energy);
   const x = hx + Math.sin(S.tick * 0.011 + p.idx * 2.1) * drift * 0.5, y = hy + Math.cos(S.tick * 0.013 + p.idx * 1.7) * drift * 0.5;
   put(S, p, x, y, chaseUrg(S, p, x, y, 0.42), Act.SHAPE);
   p.who = -1;

@@ -182,11 +182,11 @@ function fancy(S: MatchState, p: MP, h: Habit): number {
     case 'long': e += 0.7 * (m.directness - 0.5) + 0.3 * (m.risk - 0.5) + 1.5 * (t.direct - 0.5) * obey + r.long * obey; break;
     case 'through': e += -0.3 + 1.1 * (m.creativity - 0.5) + 0.6 * (m.risk - 0.5) + 0.5 * (t.direct - 0.5) * obey + r.through * obey; break;
     case 'switch': e += 0.6 * (m.creativity - 0.5) + 0.7 * (t.width - 0.5) * obey; break;
-    case 'cross': e += -0.35 + r.cross * obey + 0.7 * (t.width - 0.5) * obey + 0.3 * (m.directness - 0.5); break;
+    case 'cross': e += -0.5 + r.cross * obey + 0.7 * (t.width - 0.5) * obey + 0.3 * (m.directness - 0.5); break;
     case 'carry': e += 0.9 * (m.dribble - 0.5) + 0.3 * (m.directness - 0.5) - 0.5 * (t.tempo - 0.5) * obey + r.carry * obey; break;
-    case 'takeOn': e += -1.05 + 1.7 * (m.dribble - 0.5) + 0.7 * (m.risk - 0.5) + r.carry * obey + 0.25 * p.conf; break;
+    case 'takeOn': e += -1.3 + 1.7 * (m.dribble - 0.5) + 0.7 * (m.risk - 0.5) + r.carry * obey + 0.25 * p.conf; break;
     case 'shootBox': e += 0.7 * (m.ego - 0.5) + 0.5 * r.shoot * obey + 0.2 * p.conf; break;
-    case 'shootFar': e += 0.3 + 1.7 * (m.ego - 0.5) + 0.5 * (m.risk - 0.5) + r.shoot * obey + 0.3 * p.conf; break;
+    case 'shootFar': e += 0.5 + 1.7 * (m.ego - 0.5) + 0.5 * (m.risk - 0.5) + r.shoot * obey + 0.3 * p.conf; break;
     case 'hold': e += r.hold * obey - 0.8 * (m.tempo - 0.5) - 0.8 * (t.tempo - 0.5) * obey; break;
     default: break;
   }
@@ -223,7 +223,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
   const ment = clamp(tac.mentality + T.push, 0, 1);
   // How much he minds giving it away.
   const lossW = Math.exp(1.5 * (0.5 - m.risk) + 0.9 * (0.15 - ment) * obey + (lead > 0 ? 0.35 : lead < 0 ? -0.3 : 0) * heat * obey + 0.25 * p.conf * -0.6);
-  const gainW = 1 + 0.9 * (m.directness - 0.5) + 0.4 * (tac.direct - 0.5) * obey + 0.6 * (ment - 0.15) * obey;
+  const gainW = 1.12 + 0.6 * (m.directness - 0.5) + 0.2 * (tac.direct - 0.5) * obey + 0.6 * (ment - 0.15) * obey;
   const here = spotValue(S, side, p.x, p.y);
   const worth = (v: number): number => (v > here ? here + (v - here) * gainW : v);
   const vis = ef(p, 'vision') * (1 - 0.35 * Math.min(1, press) * (1.1 - m.composure));
@@ -251,12 +251,12 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     const off = !noOffside && qx > offX + 0.35 && qx > W / 2;
     const bond = p.bonds[q.id] ?? 0.2;
     // Does he even see it?
-    let see = 0.26 + 0.95 * vis + 0.13 * facing + 0.25 * (bond - 0.2) - Math.max(0, d - 16) * 0.012;
+    let see = 0.1 + 1.25 * vis + 0.13 * facing + 0.25 * (bond - 0.2) - Math.max(0, d - 16) * 0.012;
     if (d < 13) see += 0.35;
     if (restart) see += 0.4;
     if (q.act === Act.RUN) see += 0.12 + 0.3 * (vis - 0.4);
     const seen = rand(R) < see;
-    const blur = gauss(R) * 0.13 * (1.35 - vis);
+    const blur = gauss(R) * 0.24 * (1.1 - vis);
     const foot = footCost(p, Math.atan2(dy, dx));
     // Offside men are usually spotted.
     if (off && rand(R) < 0.72 + 0.27 * sk.anticipation) continue;
@@ -284,7 +284,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     // through ball into the space he is attacking
     if (q.pos !== 'GK' && !off && qx > 38 && restart !== 'throw' && restart !== 'corner' && qx < 97 && d < 48) {
       const running = q.act === Act.RUN;
-      let seeT = -0.12 + 0.85 * vis + 0.12 * facing + (running ? 0.28 : -0.12) + 0.25 * (bond - 0.2) - Math.max(0, d - 20) * 0.01;
+      let seeT = -0.34 + 1.25 * vis + 0.12 * facing + (running ? 0.28 : -0.12) + 0.25 * (bond - 0.2) - Math.max(0, d - 20) * 0.01;
       if (first) seeT -= 0.1;
       if (rand(R) < seeT) {
         const hx = S.dir[side] > 0 ? W : 0;
@@ -344,7 +344,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     const believed = c01(xg * mine * turn * (first ? 0.85 : 1) * Math.exp(gauss(R) * 0.25 * (1.3 - sk.anticipation)));
     const f = fancy(S, p, box ? 'shootBox' : 'shootFar');
     const urge = 1 + 0.45 * heat * (lead <= 0 ? 1 : 0) * (1 - m.composure);
-    add('shot', -1, gx, CY, true, believed, believed * f * urge * 0.75 - (1 - believed) * 0.021 * lossW);
+    add('shot', -1, gx, CY, true, believed, believed * f * urge * 0.7 - (1 - believed) * 0.018 * lossW);
   }
 
   // or simply bring it under control
@@ -427,7 +427,7 @@ export function decideHeader(S: MatchState, p: MP): Choice {
   const gd = hyp(W - ax, ay - CY);
   if (gd < 18 && ax < W - 0.8) {
     const xg = c01(xgFrom(ax, ay, shotBlockers(S, side, b.x, b.y) * 0.5, press, true, keeperOut(S, side, b.x, b.y)) * (0.5 + 0.9 * head));
-    add('header', -1, flip ? 0 : W, CY, true, xg, xg * fancy(S, p, 'shootBox') - (1 - xg) * 0.016);
+    add('header', -1, flip ? 0 : W, CY, true, xg, xg * fancy(S, p, 'shootBox') - (1 - xg) * 0.026);
   }
   for (let i = from(side), e = i + 11; i < e; i++) {
     const q = S.P[i]!;

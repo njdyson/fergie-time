@@ -3,14 +3,14 @@ import { DT, clamp, hyp } from './pitch.ts';
 
 /** Top speed right now. */
 export function refreshLegs(p: MP): void {
-  p.vmax = (7.2 + 1.8 * p.sk.pace) * (0.86 + 0.14 * p.energy) * (0.9 + 0.1 * p.wind) * (1 - 0.35 * p.hurt);
+  p.vmax = (7.42 + 1.45 * p.sk.pace) * (0.86 + 0.14 * p.energy) * (0.9 + 0.1 * p.wind) * (1 - 0.35 * p.hurt);
 }
 
 /** Bodies have mass: nobody turns on a sixpence at full tilt. */
 export function move(p: MP, holdBall: boolean): void {
   const dx = p.tx - p.x, dy = p.ty - p.y;
   const d = hyp(dx, dy);
-  const acc = (3.9 + 2.5 * p.sk.accel) * (0.75 + 0.25 * p.energy);
+  const acc = (4.5 + 1.55 * p.sk.accel) * (0.75 + 0.25 * p.energy);
   const brake = acc * 1.45;
   let want = p.vmax * p.urg * (holdBall ? 0.62 + 0.2 * p.sk.dribbling : 1);
   want = Math.min(want, Math.sqrt(2 * brake * 0.8 * d), d / DT);
@@ -19,7 +19,7 @@ export function move(p: MP, holdBall: boolean): void {
   let ax = wx - p.vx, ay = wy - p.vy;
   const need = hyp(ax, ay);
   const slowing = want < hyp(p.vx, p.vy);
-  const lim = (slowing ? brake : acc) * (0.85 + 0.3 * p.sk.agility) * DT;
+  const lim = (slowing ? brake : acc) * (0.92 + 0.19 * p.sk.agility) * DT;
   if (need > lim) { ax *= lim / need; ay *= lim / need; }
   p.vx += ax; p.vy += ay;
   p.x = clamp(p.x + p.vx * DT, -2.5, 107.5);
@@ -30,8 +30,8 @@ export function move(p: MP, holdBall: boolean): void {
   p.st.dist += m;
   const f = v / p.vmax;
   if (v > 7) p.st.sprint += m;
-  p.energy = Math.max(0.05, p.energy - (0.0000035 + 0.00013 * f * f * f * f * f + 0.000004 * f + 0.000016 * Math.min(need, lim)) * (1.95 - 1.65 * p.sk.stamina));
-  p.wind = clamp(p.wind + (f > 0.78 ? -0.011 * (1.35 - p.sk.stamina) : 0.0052 * (0.5 + p.sk.stamina)), 0, 1);
+  p.energy = Math.max(0.05, p.energy - (0.0000035 + 0.00011 * f * f * f * f * f + 0.000004 * f + 0.000016 * Math.min(need, lim)) * (1.6 - 1.05 * p.sk.stamina));
+  p.wind = clamp(p.wind + (f > 0.78 ? -0.011 * (1.1 - 0.6 * p.sk.stamina) : 0.0052 * (0.74 + 0.6 * p.sk.stamina)), 0, 1);
 }
 
 export function turn(p: MP, to: number, rate = 0.75): void {
