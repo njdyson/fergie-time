@@ -16,10 +16,11 @@ import { runMatch } from '../src/world/run.ts';
 import { createWorld, friendlies, landFriendlies, takeCharge } from '../src/world/world.ts';
 import { closeMatchday, openMatchday } from '../src/world/week.ts';
 import { readBrief } from '../src/world/brief.ts';
-import { field, giveBrief, landTrials, rankFinds, trialsFor, wanted, TRIED, type Trial } from '../src/world/scouting.ts';
+import { field, giveBrief, landTests, landTrials, testsFor, rankFinds, trialsFor, wanted, TRIED, type Trial } from '../src/world/scouting.ts';
 import { addRows, LOOKS, mark, matchesIn, measure, rowOf, shiftsOf, traitsFor, usual, type Row } from '../src/world/seen.ts';
 import { groupOf, type Group } from '../src/world/style.ts';
 import { rate } from '../src/world/player.ts';
+import { cameOff, runDrill } from '../src/world/drills.ts';
 import type { World } from '../src/world/types.ts';
 
 export const job = (m: MatchSetup): Report => runMatch(m);
@@ -56,6 +57,8 @@ if (isMainThread) {
     const g = b.group!, nm = (id: string): string => `${w.players[id]!.last} (${w.players[id]!.pos[0]}, ${(100 * rate(w.players[id]!)).toFixed(0)})`;
     const pool = field(w, b).filter((p) => matchesIn(p.seen) >= 1);
     console.log(wanted(b), b.want.join(', '), JSON.stringify(b.limits), `${pool.length} men could be asked`);
+    const ts = testsFor(w, b);
+    if (ts.length) landTests(w, b.id, ts.map((t) => ({ k: t.k, id: t.id, v: cameOff(runDrill(t)) })));
     const paper = b.finds.map((f) => f.player);
     const t: Trial[] = trialsFor(w, b), t0 = performance.now(), reps = await play(t.map((x) => x.setup));
     console.log(`${t.length} practice matches in ${((performance.now() - t0) / 1000).toFixed(0)}s`);

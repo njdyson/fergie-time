@@ -1,4 +1,5 @@
 /** Workers, and a queue of matches for them. */
+import type { DrillAsk, Try } from '../world/drills.ts';
 import type { MatchSetup, MatchState } from '../engine/types.ts';
 import type { Report } from '../world/report.ts';
 import type { Chunk, Glimpse, Op, Outcome } from './live.ts';
@@ -41,7 +42,10 @@ class Pool {
   }
   async run(setup: MatchSetup): Promise<Report> { return (await this.send({ do: 'run', setup }) as { report: Report }).report; }
   /** The same, but it gives way to everything else and survives `clear`. */
-  background(setup: MatchSetup): Promise<Report> { return new Promise((ok, bad) => { this.spare.push({ ask: { do: 'run', setup }, ok: (t) => ok((t as { report: Report }).report), bad }); this.pump(); }); }
+  background(setup: MatchSetup): Promise<Report> { return this.later({ do: 'run', setup }).then((t) => (t as { report: Report }).report); }
+  /** A drill, also in the background. */
+  drill(ask: DrillAsk): Promise<Try[]> { return this.later({ do: 'drill', ask }).then((t) => (t as { tries: Try[] }).tries); }
+  private later(ask: Loose<Ask>): Promise<Tell> { return new Promise((ok, bad) => { this.spare.push({ ask, ok, bad }); this.pump(); }); }
   async glimpse(from: MatchState | MatchSetup, seed: string, ops: Op[]): Promise<Glimpse> { return (await this.send({ do: 'glimpse', from, seed, ops }) as { glimpse: Glimpse }).glimpse; }
   /** Forget the imagined matches nobody has started on. Real ones stay in the queue. */
   clear(): void { const idle = this.queue.filter((j) => j.ask.do === 'glimpse'); this.queue = this.queue.filter((j) => j.ask.do !== 'glimpse'); for (const j of idle) j.bad(new Error('cancelled')); }

@@ -31,6 +31,7 @@ export async function unpack(data: Uint8Array): Promise<World> {
   if (o.format !== 2) throw new Error(`This save is from another version of the game (format ${o.format}).`);
   dealFaces(o.world);
   fillStaff(o.world);
+  for (const b of o.world.briefs ?? []) b.tests ??= {};
   return o.world;
 }
 

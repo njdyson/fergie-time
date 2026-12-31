@@ -4,8 +4,9 @@ import { clubOf, squadOf } from '../brains.ts';
 import { rate } from '../player.ts';
 import type { Report } from '../report.ts';
 import { runMatch } from '../run.ts';
-import { busyScouts, endBrief, field, follow, freeScout, giveBrief, landTrials, learned, looks, SCOUTS, trialsFor, TRIED } from '../scouting.ts';
+import { busyScouts, endBrief, evidence, field, follow, freeScout, giveBrief, landTests, landTrials, learned, looks, SCOUTS, testsFor, trialsFor, TRIED } from '../scouting.ts';
 import { fade, mark, matchesIn, noteDown, usual, type Row } from '../seen.ts';
+import { cameOff, runDrill } from '../drills.ts';
 import { scoutNo } from '../staff.ts';
 import type { World } from '../types.ts';
 import { createWorld, friendlies, landFriendlies, takeCharge } from '../world.ts';
@@ -25,7 +26,9 @@ describe('reading a brief', () => {
   });
   it('says what it cannot judge and what it did not follow', () => {
     const r = readBrief('a clinical striker with a cool haircut');
-    expect(r.cannot[0]).toMatch(/finishing/); expect(r.lost).toEqual(['cool haircut']); expect(r.assumed).toBe(true);
+    expect(r.want).toEqual(['finishes']); expect(r.lost).toEqual(['cool haircut']);
+    const v = readBrief('a playmaker with vision'); expect(v.cannot[0]).toMatch(/vision/);
+    expect(readBrief('winger with good delivery').want).toEqual(['delivers']); expect(readBrief('winger who gets crosses in').want).toEqual(['crosses']);
     expect(readBrief('somebody fast').group).toBeNull();
   });
 });
@@ -87,6 +90,19 @@ describe('scouts', () => {
     expect(w.inbox[0]!.body).not.toMatch(/NaN|undefined/);
     expect(landTrials(w, 99999, reps)).toBeNull();
   }, 60_000);
+
+  it('drills everyone the same way when matches cannot settle it', () => {
+    const w = fresh(), b = giveBrief(w, readBrief('a clinical striker'))!, t = testsFor(w, b), field_ = field(w, b);
+    expect(t.length).toBeGreaterThanOrEqual(field_.length);
+    // one man, with only his finishing changed
+    const man = structuredClone(t[0]!.man), as = (v: number): number => { man.skills.finishing = v; return cameOff(runDrill({ kind: 'shoot', man, times: 600 })); };
+    expect(as(0.9)).toBeGreaterThan(as(0.4) + 0.06); expect(as(0.9)).toBe(as(0.9));
+    const go = runDrill({ kind: 'beat', man, times: 5 });
+    expect(runDrill({ kind: 'beat', man, times: 2, from: 3 })).toEqual(go.slice(3));
+    landTests(w, b.id, t.map((x) => ({ k: x.k, id: x.id, v: x.man.skills.finishing })));
+    expect(testsFor(w, b)).toEqual([]);
+    expect(evidence(w, b, b.finds[0]!.player, 'finishes')).toMatch(/in every hundred/);
+  }, 30_000);
 
   it('learns more about a man who plays', () => { expect(learned(0.5, 7, 90)).toBeGreaterThan(2 * learned(0.5, 7, 0)); });
   it('opens a career saved before scouts took notes', () => {

@@ -6,8 +6,9 @@
  * A quality is only here if matches really show it. `settles` is how many
  * matches it takes before half of what you see is the man and not the day,
  * measured by comparing odd and even matches (`npm run lab:scouts`). Things that
- * never settle are left out: finishing, shot stopping, crossing accuracy, vision, leadership.
+ * never settle are left out, or tested in a drill instead: finishing, shot stopping, crossing accuracy.
  */
+import type { DrillKind } from './drills.ts';
 import type { Line } from './report.ts';
 import type { Player } from './player.ts';
 import { groupOf, type Group } from './style.ts';
@@ -46,11 +47,11 @@ export const fade = (p: Player): void => { if (p.seen) p.seen = p.seen.map((v) =
 
 // ── Qualities ───────────────────────────────────────────────────────────────
 
-export const TRAITS = ['quick', 'upDown', 'lasts', 'works', 'wins', 'reads', 'air', 'safe', 'forward', 'creates', 'crosses', 'beats', 'carries', 'longBall', 'chances', 'farShot', 'clean', 'claims'] as const;
+export const TRAITS = ['quick', 'upDown', 'lasts', 'works', 'wins', 'reads', 'air', 'safe', 'forward', 'creates', 'crosses', 'beats', 'carries', 'longBall', 'chances', 'farShot', 'clean', 'claims', 'finishes', 'stops', 'delivers'] as const;
 export type Trait = (typeof TRAITS)[number];
 
 interface Part { of: (t: Tally) => number | null; settles: number; by?: Partial<Record<Group, number>> }
-interface Look { name: string; groups: Group[]; parts: Part[]; say: (t: Tally) => string }
+interface Look { name: string; groups: Group[]; parts: Part[]; say: (t: Tally) => string; /** judged by a drill, not from matches */ drill?: { kind: DrillKind; settles: number; tell: (v: number) => string } }
 const per90 = (c: Col) => (t: Tally): number => (t[c] / t.m) * 90;
 const ratio = (a: Col, b: Col, least: number) => (t: Tally): number | null => (t[b] < least ? null : t[a] / t[b]);
 const minus = (f: (t: Tally) => number | null) => (t: Tally): number | null => { const v = f(t); return v === null ? null : -v; };
@@ -77,6 +78,9 @@ export const LOOKS: Record<Trait, Look> = {
   farShot: { name: 'Shoots from range', groups: ['CM', 'AM', 'W', 'ST'], parts: [{ of: per90('far'), settles: 5, by: { CM: 10 } }], say: (t) => `has ${n1(per90('far')(t))} shots a match from distance` },
   clean: { name: 'Stays out of trouble', groups: ['CB', 'DM', 'CM', 'AM', 'W'], parts: [{ of: minus(per90('fouls')), settles: 7 }], say: (t) => `gives away ${n1(per90('fouls')(t))} fouls a match` },
   claims: { name: 'Comes for crosses', groups: ['GK'], parts: [{ of: per90('claims'), settles: 2 }], say: (t) => `claims ${n1(per90('claims')(t))} balls a match` },
+  finishes: { name: 'Finishes well', groups: ['CM', 'AM', 'W', 'ST'], parts: [], say: () => '', drill: { kind: 'shoot', settles: 18, tell: (v) => `scores ${Math.round(100 * v)} in every hundred shots against an ordinary keeper` } },
+  stops: { name: 'Stops shots', groups: ['GK'], parts: [], say: () => '', drill: { kind: 'save', settles: 18, tell: (v) => `keeps out ${Math.round(100 * v)} in every hundred shots on target` } },
+  delivers: { name: 'Accurate crosses', groups: ['FB', 'CM', 'W'], parts: [], say: () => '', drill: { kind: 'cross', settles: 3, tell: (v) => `puts ${Math.round(100 * v)} in every hundred crosses where a team-mate could reach them` } },
 };
 export const sayOf = (k: Trait, r: Row): string => LOOKS[k].say(tally(r));
 /** One part of a quality as a bare number, for the lab. */

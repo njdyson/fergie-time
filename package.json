@@ -17,7 +17,8 @@
     "lab:styles": "node --import tsx lab/matrix.ts",
     "lab:sense": "node --import tsx lab/sense.ts",
     "lab:twins": "node --import tsx lab/twins.ts",
-    "lab:scouts": "node --import tsx lab/scouts.ts"
+    "lab:scouts": "node --import tsx lab/scouts.ts",
+    "lab:drills": "node --import tsx lab/drills.ts"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

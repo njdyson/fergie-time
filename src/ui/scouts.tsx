@@ -61,7 +61,7 @@ function Ask(): JSX.Element {
 
 /** Where a mark sits between the weakest and the best in the position. */
 const place01 = (z: number): number => Math.max(0.03, Math.min(0.97, 0.5 + z / 5));
-const DOING = (b: Brief, at: { done: number; of: number } | undefined): string => (at ? 'Picturing his men in our side' : b.goes >= GOES ? 'He has seen enough, and keeps the list up to date' : b.goes ? 'Will look again after the next round' : 'Going through what he has seen');
+const DOING = (b: Brief, at: { done: number; of: number; drill: boolean } | undefined): string => (at ? at.drill ? 'Testing everyone who fits' : 'Picturing his men in our side' : b.goes >= GOES ? 'He has seen enough, and keeps the list up to date' : b.goes ? 'Will look again after the next round' : 'Going through what he has seen');
 
 function Report({ b }: { b: Brief }): JSX.Element {
   const w = W(), at = scoutsAt.value[b.id], [open, setOpen] = useState<string | null>(null), ls = limitWords(b.limits), ours = b.ours.map((id) => marksOf(w, b, id)).filter((x): x is Find => !!x);
@@ -89,7 +89,7 @@ function Man({ b, f, first, ours, open, flip }: { b: Brief; f: Find; first: bool
         <p class="note">{tried ? verdict(w, b, f) : 'I have only watched him for his own club. I will picture him in our side after the next round.'}</p>
         <div class="col" style="gap:9px">{f.marks.map((m) => { const o = him?.marks.find((x) => x.k === m.k); return <div key={m.k}><div class="row between small"><b>{LOOKS[m.k].name}</b><span class="mist" style="text-align:right">{rank(m.z)}{m.sure < 0.5 ? ', but it is early to say' : ''}</span></div>
           <div style="position:relative;height:7px;border-radius:4px;background:var(--seat);margin:4px 0" role="img" aria-label={`${LOOKS[m.k].name}: ${rank(m.z)}${o ? `. ${w.players[him!.player]!.last} is ${rank(o.z)}` : ''}`}><i style={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: '4px', width: `${place01(m.z) * 100}%`, background: 'var(--us)', opacity: 0.45 + 0.55 * m.sure }} />{o && <i style={{ position: 'absolute', top: '-3px', bottom: '-3px', width: '2px', left: `${place01(o.z) * 100}%`, background: 'var(--ink)' }} />}</div>
-          <div class="tiny haze">He {evidence(w, b, p.id, m.k)}.{o && tried && b.trials[him!.player] ? ` ${w.players[him!.player]!.last} ${evidence(w, b, him!.player, m.k)}.` : ''}</div></div>; })}</div>
+          <div class="tiny haze">He {evidence(w, b, p.id, m.k)}.{o && (LOOKS[m.k].drill ? b.tests[m.k]?.[him!.player] !== undefined : tried && b.trials[him!.player]) ? ` ${w.players[him!.player]!.last} ${evidence(w, b, him!.player, m.k)}.` : ''}</div></div>; })}</div>
         <p class="tiny haze">Seen in {plural(n, 'full match', 'full matches')} for {c ? <ClubLink c={c} /> : 'his last club'}{tried ? ', then pictured in our side against teams from our division' : ''}.</p>
         <div class="row wrap"><PlayerLink p={p} full /><button class="btn small" onClick={() => act((x) => { x.shortlist = listed ? x.shortlist.filter((i) => i !== p.id) : [...x.shortlist, p.id]; })}>{listed ? 'Take off shortlist' : 'Add to shortlist'}</button></div>
       </div>}

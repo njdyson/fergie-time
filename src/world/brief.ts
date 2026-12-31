@@ -44,6 +44,9 @@ const JOBS: Array<[RegExp, Trait[]]> = [
   [/\btarget m[ae]n\b/, ['air']], [/\b(poachers?|goal ?scorers?)\b/, ['chances']], [/\boverlapping\b/, ['upDown']], [/\bwing(?: |-)?backs?\b/, ['upDown']],
 ];
 const ASKS: Array<[RegExp, Trait]> = [
+  [/\b((?:good |great |lethal |natural )?finish(?:es|er|ing)?|clinical|deadly|lethal|prolific|accurate shoot(?:er|ing)|(?:puts?|tucks?) (?:them|it|his chances) away|takes? (?:his|their) chances)\b/, 'finishes'],
+  [/\b(shot(?: |-)?stopp(?:er|ing)|sav(?:e|es|ing)(?: shots)?|stops? shots|reflexes)\b/, 'stops'],
+  [/\b(accurate cross(?:es|er|ing)|cross(?:es)? (?:accurately|well)|good (?:crosses|crosser|crossing|delivery)|quality (?:crosses|crossing|delivery)|deliver(?:y|s|ies)?|picks? out (?:a |his )?(?:man|team-?mates?))\b/, 'delivers'],
   [/\b(up and down|up & down|get(?:s|ting)? (?:up|forward)(?: and (?:get )?back)?|gets? back|bombs? (?:on|forward)|overlaps?|both ways|end to end|marauding|support(?:s|ing)? the attack|track(?:s|ing)? back)\b/, 'upDown'],
   [/\b((?:not|never|doesn'?t|don'?t|won'?t|without) (?:get )?tir(?:e|es|ing|ed)|all (?:game|match|day|afternoon)|(?:full |for )?(?:the )?(?:full |whole )?(?:90|ninety)(?: minutes?)?|stamina|engines?|whole (?:game|match)|last(?:s|ing)? the (?:game|match|distance|pace)|tireless|endurance|legs|keeps? (?:going|running)|fit(?:ness)?|energy|energetic)\b/, 'lasts'],
   [/\b(quick(?:ly|er|est)?|fast(?:er|est)?|pac[ey]y?|rapid|speed(?:y)?|sprinter|lightning|not slow|isn'?t slow)\b/, 'quick'],
@@ -54,7 +57,7 @@ const ASKS: Array<[RegExp, Trait]> = [
   [/\b(keeps? (?:hold of )?(?:the ball|it\b|possession)|safe on the ball|tidy|(?:good|comfortable|calm|composed) (?:on|with) the ball|pass(?:es|er|ing)?(?: well| accurately)?|(?:doesn'?t|never|don'?t) (?:loses?|gives?) (?:the ball|it)(?: away)?|technical(?:ly)?)\b/, 'safe'],
   [/\b(progressive|pass(?:es|ing)? (?:it )?forwards?|ball(?: |-)playing|break(?:s|ing)? (?:the )?lines?|(?:play|start|build)(?:s|ing)? (?:it |attacks )?(?:out )?from (?:the back|deep)|moves? (?:it|the ball) forward)\b/, 'forward'],
   [/\b(creat(?:e|es|ive|or|ing)(?: chances)?|(?:make|sets? up|making)s? (?:chances|goals)|assists?|killer (?:pass|ball)(?:es)?|key pass(?:es)?|through balls?|unlocks?(?: defen[cs]es| teams)?)\b/, 'creates'],
-  [/\b(cross(?:es|er|ing)?|deliver(?:y|s|ies)?|balls? into the box)\b/, 'crosses'],
+  [/\b(cross(?:es|er|ing)?|balls? into the box)\b/, 'crosses'],
   [/\b(beat(?:s|ing)? (?:a |his |their )?(?:man|men|players?|defenders?)|dribbl(?:e|es|er|ing)|takes? (?:people|men|players|defenders) on|tak(?:e|es|ing) on (?:people|men|players|defenders)|trick(?:y|s|ster)|skil(?:l)?ful|one on ones?)\b/, 'beats'],
   [/\b(carr(?:y|ies|ying)(?: the ball| it)?|runs? with (?:the ball|it)|driv(?:e|es|ing) (?:forward|at))\b/, 'carries'],
   [/\b(long (?:balls?|pass(?:es|ing|er)?|range pass(?:es|ing)?|kick(?:s|ing)?)|switch(?:es)?(?: the)? play|direct pass(?:es|ing)?)\b/, 'longBall'],
@@ -64,9 +67,6 @@ const ASKS: Array<[RegExp, Trait]> = [
   [/\b(claims?(?: crosses)?|comes? (?:out )?for (?:crosses|the ball)|commands?(?:ing)?(?: (?:his|the) (?:box|area))?|dominat(?:es|ing) (?:his|the) (?:box|area)|catch(?:es)? crosses)\b/, 'claims'],
 ];
 const CANNOT: Array<[RegExp, string]> = [
-  [/\b(shot(?: |-)?stopp(?:er|ing)|sav(?:e|es|ing)(?: shots)?|stops? shots|reflexes)\b/, 'shot stopping, because one season of saves says more about the shots than the keeper'],
-  [/\b(finish(?:es|er|ing)?|clinical|deadly|prolific|composed in front of goal|takes? (?:his|their) chances)\b/, 'finishing, because it takes several seasons of shots to tell it from luck'],
-  [/\b(accurate cross(?:es|ing)|cross(?:es)? accurate(?:ly)?|good crosses|quality delivery)\b/, 'how accurate a cross is, because it depends more on who is in the box'],
   [/\b(vision)\b/, 'vision, though he can count the chances a man makes'],
   [/\b(leader(?:ship)?|captain|character|personality|attitude|mentality|professional|loyal|temperament|bottle|winner)\b/, 'character, which shows on the training ground and not from the stand'],
   [/\b(injur(?:y|ies|ed)(?:(?: |-)(?:prone|free))?|never injured)\b/, 'who will stay free of injury'],
@@ -74,7 +74,7 @@ const CANNOT: Array<[RegExp, string]> = [
   [/\b(strong(?:er)?|strength|physical(?:ly)?|powerful|holds? (?:it|the ball) up|hold(?: |-)up)\b/, 'strength on its own. Ask for headers or tackles won instead'],
 ];
 /** What the job usually needs, if he only named the position. */
-export const NEEDS: Record<Group, Trait[]> = { GK: ['claims', 'safe'], CB: ['wins', 'air'], FB: ['upDown', 'wins'], DM: ['wins', 'safe'], CM: ['safe', 'forward'], AM: ['creates', 'chances'], W: ['beats', 'creates'], ST: ['chances', 'quick'] };
+export const NEEDS: Record<Group, Trait[]> = { GK: ['stops', 'claims'], CB: ['wins', 'air'], FB: ['upDown', 'wins'], DM: ['wins', 'safe'], CM: ['safe', 'forward'], AM: ['creates', 'chances'], W: ['beats', 'creates'], ST: ['chances', 'finishes'] };
 
 const FILLER = new Set(('a an the and or but we i you us our he him his they them their it its who that this which some someone somebody man men lad boy guy player players footballer need needs needed want wants wanted would like looking look for find get gets got me my can could should must will be is are was has have had with to of in on at from by up down as so very really quite pretty more most much many lot lots plenty also too then if not no do does just please good great decent better best new another real proper kind sort type side team squad club line touchline flank wing byline pitch game match play plays playing able well around about over under than per week year years old age aged fee cost costs price worth million budget any one two here there when while during late early long time ideally preferably maybe perhaps hopefully especially both ball all every always still even only out off back forward around into through without scout signing sign buy bring first eleven starter start put give gives make makes sure enough bit little that\'s who\'s he\'s i\'d we\'re').split(' '));
 
@@ -116,7 +116,7 @@ export function readBrief(text: string): Reading {
     if (idle) continue;
     for (const [re, why] of CANNOT) if (re.test(c)) { if (!out.cannot.includes(why)) out.cannot.push(why); c = cut(c, re); }
     // the longer phrases first: "shoots from range" is not "scores", "long passing" is not "passing"
-    for (const k of ['farShot', 'longBall', 'forward', 'lasts', 'upDown', ...ASKS.map((a) => a[1])] as Trait[]) for (const [re, key] of ASKS) {
+    for (const k of ['finishes', 'delivers', 'farShot', 'longBall', 'forward', 'lasts', 'upDown', ...ASKS.map((a) => a[1])] as Trait[]) for (const [re, key] of ASKS) {
       if (key !== k || !re.test(c)) continue;
       if (!out.want.includes(key)) out.want.push(key);
       c = cut(c, re);

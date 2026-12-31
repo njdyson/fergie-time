@@ -11,7 +11,21 @@ Trials never touch the career's own dice. Work still to do is saved with the car
 
 ## What a scout may judge
 
-`npm run lab:scouts` compares odd and even matches. A quality is offered only for positions where the two agree. Finishing, shot stopping, crossing accuracy and vision do not settle within a season, so he says he cannot judge them.
+`npm run lab:scouts` compares odd and even matches. A quality is offered only for positions where the two agree. Finishing, shot stopping and crossing accuracy do not settle within a season, so matches cannot judge them.
+
+They are tested instead (`src/world/drills.ts`, which coaching and training share). Everyone who could be asked gets the same attempts from the same spots, struck and saved by the real engine against an ordinary opponent. A scout with a better `eye` watches more of them, from about 100 to 320. `npm run lab:drills` compares that with 1,500 other attempts. Over 60 men per drill:
+
+| Drill | Weakest, middle, best | Agreement after 100 | After 200 |
+|---|---|---|---|
+| Shots scored | 10%, 18%, 26% | 0.97 | 0.98 |
+| Shots on target saved | 71%, 81%, 91% | 0.95 | 0.98 |
+| Crosses a team-mate could reach | 47%, 71%, 99% | 0.99 | 0.99 |
+
+The same file has drills for passing, taking a man on, tackling and sprinting. Scouts judge those from matches, which show them well enough. Each attempt also carries a `quality`, which leaves the luck out and settles sooner.
+
+One thing to know about the engine: a hard shot can cross the line in the same tick it reaches a keeper standing close to it, and then goes in without the save being tried. In 40 matches, 40 of 127 goals from shots on target were ones the engine had given the keeper a better than 90% chance of saving. The drills stand him three metres out so this hardly matters there.
+
+Vision is different. The engine audit found no measurable effect on matches, so there is nothing for a drill to find until the engine makes more of it.
 
 ## Does he get it right?
 

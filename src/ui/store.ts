@@ -6,7 +6,8 @@ import { closeMatchday, openMatchday, type Today } from '../world/week.ts';
 import { clubOf } from '../world/brains.ts';
 import { normsOf, type Norms } from '../world/style.ts';
 import type { Report } from '../world/report.ts';
-import { landTrials, trialsFor } from '../world/scouting.ts';
+import { landTests, landTrials, testsFor, trialsFor } from '../world/scouting.ts';
+import { cameOff } from '../world/drills.ts';
 import { pool } from '../match/pool.ts';
 import { loadSlot, save, saveState } from './saves.ts';
 import type { Club, Fixture } from '../world/types.ts';
@@ -139,7 +140,7 @@ export function newSeason(jobAt?: string): void {
 // ── Scouts at work ──────────────────────────────────────────────────────────
 
 /** how far along each brief is, by brief id */
-export const scoutsAt = signal<Record<number, { done: number; of: number }>>({});
+export const scoutsAt = signal<Record<number, { done: number; of: number; drill: boolean }>>({});
 /**
  * Let the scouts picture their men in our side, behind whatever else is going on.
  * What is still to do is kept in the save, so closing the game loses nothing.
@@ -147,15 +148,22 @@ export const scoutsAt = signal<Record<number, { done: number; of: number }>>({})
 export function workScouts(): void {
   const w = world;
   if (!w || !w.me || mode.value === 'start' || mode.value === 'title') return;
-  for (const b of w.briefs ?? []) {
-    if (!b.due || scoutsAt.value[b.id]) continue;
-    const id = b.id, games = b.finds.length ? trialsFor(w, b) : [];
-    if (!games.length) { act(() => { b.due = false; }); continue; }
-    const at = (done: number | null): void => { const { [id]: _, ...rest } = scoutsAt.value; scoutsAt.value = done === null ? rest : { ...rest, [id]: { done, of: games.length } }; };
-    let done = 0;
-    at(0);
-    Promise.all(games.map(async (g) => { const report = await pool().background(g.setup); if (world === w) at(++done); return { men: g.men, report }; }))
-      .then((res) => { if (world === w) { at(null); act((x) => landTrials(x, id, res)); } })
-      .catch((e: unknown) => { if (world === w) { at(null); act(() => { b.due = false; }); say(e instanceof Error ? `The scout could not finish: ${e.message}` : 'The scout could not finish.', true); } });
-  }
+  for (const b of w.briefs ?? []) if (b.due && !scoutsAt.value[b.id]) void work(w, b.id);
+}
+async function work(w: World, id: number): Promise<void> {
+  const brief = () => (world === w ? w.briefs?.find((b) => b.id === id) : undefined);
+  const at = (now: { done: number; of: number; drill: boolean } | null): void => { if (world !== w) return; const { [id]: _, ...rest } = scoutsAt.value; scoutsAt.value = now ? { ...rest, [id]: now } : rest; };
+  /** do them all, keeping count */
+  const all = <T, R>(xs: T[], drill: boolean, f: (x: T) => Promise<R>): Promise<R[]> => { let done = 0; at({ done, of: xs.length, drill }); return Promise.all(xs.map(async (x) => { const r = await f(x); at({ done: ++done, of: xs.length, drill }); return r; })); };
+  try {
+    const tests = testsFor(w, brief()!);
+    if (tests.length) { const res = await all(tests, true, async (t) => ({ k: t.k, id: t.id, v: cameOff(await pool().drill(t)) })); if (!brief()) return; act((x) => landTests(x, id, res)); }
+    const b = brief()!, games = b.finds.length ? trialsFor(w, b) : [];
+    if (!games.length) { act(() => { b.due = false; }); return; }
+    const res = await all(games, false, async (g) => ({ men: g.men, report: await pool().background(g.setup) }));
+    if (brief()) act((x) => landTrials(x, id, res));
+  } catch (e) {
+    const b = brief();
+    if (b) { act(() => { b.due = false; }); say(e instanceof Error ? `The scout could not finish: ${e.message}` : 'The scout could not finish.', true); }
+  } finally { at(null); }
 }
