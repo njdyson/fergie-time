@@ -6,9 +6,9 @@ import { learn, settle } from './mind.ts';
 import { integrate, newBall, predict } from './ball.ts';
 import { decide, type Option } from './onball.ts';
 import { strikeClear, strikePass, strikeShot } from './kick.ts';
-import { duels, freeTouches } from './contact.ts';
+import { duels, freeTouches, keeperMoment } from './contact.ts';
 import { homeSpot, thinkAttack } from './offball.ts';
-import { assignChase, assignDefence, updateLine } from './defend.ts';
+import { assignChase, steer, thinkDefend, updateLine } from './defend.ts';
 import { checkOut, dangerous, runRestart, setRestart } from './rules.ts';
 import { applySubs, manage, meetFor, remember, toPlayer } from './manager.ts';
 import { move, refreshLegs, turn } from './move.ts';
@@ -19,7 +19,7 @@ const HALF = 45 * 60;
 function team(sheet: TeamSheet, side: Side): TeamState {
   return {
     id: sheet.id, name: sheet.name, side, tactic: structuredClone(sheet.tactic), bench: sheet.bench, subs: 0, pendingSubs: [],
-    auto: sheet.autoManage, bold: sheet.managerBoldness, lineX: 30, behind: 8, nextManage: 600, poss: 0, push: 0, used: [],
+    auto: sheet.autoManage, bold: sheet.managerBoldness, lineX: 30, nextManage: 600, poss: 0, push: 0, used: [],
   };
 }
 
@@ -38,7 +38,7 @@ export function createMatch(m: MatchSetup): MatchState {
   // the crowd lifts them out of the tunnel
   for (let i = 0; i < 11; i++) P[i]!.conf = clamp(P[i]!.conf + 0.25 * m.crowd, -1, 1);
   // and the coach journey stays in the legs
-  for (let i = 11; i < 22; i++) P[i]!.energy *= 1 - 0.035 * m.crowd;
+  for (let i = 11; i < 22; i++) P[i]!.energy *= 1 - 0.03 * m.crowd;
   if (rand(S.rng) < 0.5) S.dir = [-1, 1];
   startHalf(S, rand(S.rng) < 0.5 ? 0 : 1);
   return S;
@@ -157,13 +157,18 @@ export function step(S: MatchState): void {
       const x0 = b.x, y0 = b.y, z0 = b.z;
       if (S.path.n === 0 || t - S.path.from >= S.path.n - 2) predict(S);
       integrate(b);
-      if (!checkOut(S, x0, y0, z0)) freeTouches(S, x0, y0, z0);
+      if (!keeperMoment(S) && !checkOut(S, x0, y0, z0)) freeTouches(S, x0, y0, z0);
     }
     if (S.phase === 'play') {
       const def = (1 - S.poss) as Side;
       updateLine(S, 0); updateLine(S, 1);
       if (b.own < 0 && t % 2 === 0) assignChase(S);
-      if (t % 3 === 0) assignDefence(S, def);
+      for (let i = from(def), e = i + 11; i < e; i++) {
+        const p = P[i]!;
+        if (p.off) continue;
+        if (p.pos !== 'GK' && t >= p.think && p.act !== Act.CHASE) thinkDefend(S, p);
+        else if (t % 2 === 0) steer(S, p);
+      }
       const s = from(S.poss);
       for (let i = s; i < s + 11; i++) {
         const p = P[i]!;
@@ -185,11 +190,6 @@ export function step(S: MatchState): void {
     const mine = i === b.own;
     if (mine && p.kick) p.urg *= 0.6;
     move(p, mine);
-    // closing people down is what really empties the tank
-    if (!phaseDead && p.side !== S.poss && p.pos !== 'GK') {
-      const hunt = S.teams[p.side].tactic.press;
-      p.energy = Math.max(0.05, p.energy - (p.act === Act.PRESS ? 0.00002 + 0.00022 * hunt * hunt : 0.000012 * Math.max(0, hunt - 0.4)) * (1.5 - p.sk.stamina));
-    }
     p.urg = u;
     const v = hyp(p.vx, p.vy);
     if (mine) {

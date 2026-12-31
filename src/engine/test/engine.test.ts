@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createMatch, setTactic, step } from '../match.ts';
 import { queueSub } from '../manager.ts';
 import { shootout } from '../shootout.ts';
@@ -9,6 +9,9 @@ import { labMatch, labTeam } from '../../../lab/setup.ts';
 const fresh = (seed = 't1', over: Partial<MatchSetup> = {}): MatchState => createMatch({ ...labMatch(seed, labTeam(`${seed}h`, 0.63, '4-4-2'), labTeam(`${seed}a`, 0.63, '4-3-3')), ...over });
 const run = (S: MatchState, to = 1e9): MatchState => { while (S.phase !== 'end' && S.tick < to) { step(S); S.events.length = 0; S.thoughts.length = 0; } return S; };
 const gist = (S: MatchState): string => JSON.stringify([S.tick, S.score, S.ball, S.P.map((p) => [p.x, p.y, p.energy, p.conf, p.st.passes, p.hab])]);
+
+// whole matches block the thread; let the test runner hear from us in between
+afterEach(() => new Promise<void>((ok) => { setTimeout(ok, 20); }));
 
 describe('the engine keeps its promises', () => {
   it('plays the same match twice from the same seed', () => {
@@ -45,7 +48,8 @@ describe('the engine keeps its promises', () => {
     expect(queueSub(S, 0, 9, on.id)).toBe(false);
     run(S, 15000);
     expect(S.P[9]!.id).toBe(on.id);
-    expect(S.benched).toHaveLength(1);
+    // the other side may have lost a man to injury meanwhile
+    expect(S.benched.filter((p) => p.side === 0)).toHaveLength(1);
     expect(S.teams[0].tactic.slots[1]!.role).toBe(makeTactic('5-3-2').slots[1]!.role);
   });
   it('accepts every formation', () => {
@@ -55,6 +59,30 @@ describe('the engine keeps its promises', () => {
       run(S, 1500);
       expect(S.tick).toBe(1500);
     }
+  });
+  it('asks the keeper before it gives the goal, however hard the shot', () => {
+    for (const vx of [18, 26, 34]) {
+      const S = run(fresh('t6'), 3000);
+      while (S.phase !== 'play') step(S);
+      const b = S.ball, side = 0, to = S.dir[side], goal = to > 0 ? 105 : 0, k = S.P.find((p) => p.side === 1 && p.pos === 'GK')!;
+      const shot = (sp: number): number => {
+        const T = structuredClone(S), was = T.score[side], q = T.P[k.idx]!;
+        // he is a metre off his line and the ball will be past both in one tick
+        q.x = q.tx = goal - to; q.y = q.ty = 34; q.vx = q.vy = 0;
+        Object.assign(T.ball, { ...b, own: -1, kicker: 9, last: 9, lastSide: side, kind: 'shot', x: goal - to * 1.6, y: 34, z: 0.3, vx: vx * to, vy: 0, vz: 0, curl: 0, sp, offs: 0, hands: 0, kickedAt: T.tick - 9 });
+        step(T); step(T);
+        return T.score[side] - was;
+      };
+      expect(shot(1)).toBe(0);
+      expect(shot(0)).toBe(1);
+    }
+  });
+  it('copes with a man at the very top of his game', () => {
+    const m = labMatch('t7', labTeam('t7h', 0.63), labTeam('t7a', 0.63));
+    for (const p of m.home.xi) { for (const k of Object.keys(p.skills) as SkillKey[]) p.skills[k] = 1; p.morale = 1; }
+    const S = run(createMatch(m), 20000);
+    expect(S.P.every((p) => p.hab.every(Number.isFinite) && Number.isFinite(p.x))).toBe(true);
+    expect(Number.isFinite(S.ball.x)).toBe(true);
   });
   it('settles a shoot-out with a winner', () => {
     for (let i = 0; i < 40; i++) {

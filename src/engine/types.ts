@@ -328,8 +328,6 @@ export interface TeamState {
   bold: number;
   /** metres from own goal, smoothed */
   lineX: number;
-  /** men between ball and own goal, smoothed */
-  behind: number;
   nextManage: number;
   poss: number;
   /** current push from the auto manager or bench, added to mentality */

@@ -15,7 +15,7 @@ export const job = (m: MatchSetup & { me: Side }): Out => {
   while (S.phase !== 'end') {
     step(S);
     if (S.turnover !== last) { last = S.turnover; wonAt = fx(S, S.poss, S.ball.x); add(S.poss === me ? 'poss for' : 'poss agst'); if (S.poss === me && S.phase === 'play') { add('won n'); add('won x', wonAt); } }
-    if (S.phase === 'play' && S.tick % 10 === 0 && S.poss === op && fx(S, me, S.ball.x) < 32) { add('def n'); add('behind', S.teams[me].behind); add('line', S.teams[me].lineX); }
+    if (S.phase === 'play' && S.tick % 10 === 0 && S.poss === op && fx(S, me, S.ball.x) < 32) { add('def n'); add('behind', S.P.filter((p) => p.side === me && !p.off && p.pos !== 'GK' && fx(S, me, p.x) < fx(S, me, S.ball.x)).length); add('line', S.teams[me].lineX); }
     for (const e of S.events) {
       const s = e.side === me ? 'for' : 'agst';
       if (e.kind === 'shot') { add(`xg ${s}`, e.v); add(`shots ${s}`); if (S.tick - S.turnover < 120) { add(`fast xg ${s}`, e.v); } }
