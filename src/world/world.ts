@@ -3,7 +3,7 @@ import { chance, gauss, int, makeRng, pick, rand } from '../engine/rng.ts';
 import type { MatchSetup, Pos } from '../engine/types.ts';
 import { clamp } from '../engine/pitch.ts';
 import { dealFaces } from './faces.ts';
-import { blankTrace, makePlayer, price, rate, resetSerial, serialNow, wageFor, type Player } from './player.ts';
+import { asSeen, blankTrace, makePlayer, price, rate, resetSerial, serialNow, wageFor, type Player } from './player.ts';
 import { makeBoss, makeClubs, levelFor, schoolTactic, shirt, blankBooks } from './clubs.ts';
 import { chooseFormation, clubOf, pickBench, pickEleven, selectSide, sheet, squadOf, bestRole } from './brains.ts';
 import { makeCalendar, makeLeague, seasonName, table, winnerOf } from './season.ts';
@@ -12,6 +12,7 @@ import { fullName, makeName, settleName } from './names.ts';
 import { trainNow } from './growing.ts';
 import { news } from './news.ts';
 import { fade, noteDown } from './seen.ts';
+import { turnPage } from './numbers.ts';
 import { coachOf, hireStaff } from './staff.ts';
 import { commonLesson, takeHome } from './learning.ts';
 import { story, transfer } from './market.ts';
@@ -88,10 +89,12 @@ export function takeCharge(w: World, clubId: string, rename?: { name: string; sh
   w.state = w.md >= w.calendar.length ? 'seasonEnd' : 'playing'; w.jobs = [];
   const f = chooseFormation(w.rng, w, c);
   c.tactic = makeTactic(f);
-  c.xi = pickEleven(squadOf(w, c), c.tactic.slots);
-  c.bench = pickBench(squadOf(w, c), c.xi);
-  c.tactic.slots.forEach((s, i) => { s.role = bestRole(w.players[c.xi[i]!]!, s.pos); });
   for (const p of squadOf(w, c)) p.known = Math.max(p.known, 0.45);
+  // picked by people who can only judge what they see
+  const seen = squadOf(w, c).map(asSeen);
+  c.xi = pickEleven(seen, c.tactic.slots);
+  c.bench = pickBench(seen, c.xi);
+  c.tactic.slots.forEach((s, i) => { s.role = bestRole(seen.find((p) => p.id === c.xi[i])!, s.pos); });
   w.offers = []; w.scouts = []; w.briefs = []; w.reports = [];
   hireStaff(w, c);
   w.board = target(w, c);
@@ -149,6 +152,7 @@ export function nextSeason(w: World): void {
   for (const id of s.down) { const c = clubOf(w, id); c.div = 1; c.rep = clamp(c.rep - 0.04, 0, 1); if (c.id !== w.me && chance(R, 0.55)) c.boss = makeBoss(R, w.season + 1); }
   w.season++;
   w.md = 0;
+  turnPage(w);
   w.inbox = w.inbox.filter((m) => m.season >= w.season - 1).slice(0, 40);
 
   // people

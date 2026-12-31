@@ -10,7 +10,7 @@ import { clubOf } from '../world/brains.ts';
 import type { Player } from '../world/player.ts';
 import type { Club } from '../world/types.ts';
 
-const GN: Record<Group, string> = { GK: 'Keepers', CB: 'Centre backs', FB: 'Full backs', DM: 'Holding midfielders', CM: 'Central midfielders', AM: 'Attacking midfielders', W: 'Wide players', ST: 'Strikers' };
+export const GN: Record<Group, string> = { GK: 'Keepers', CB: 'Centre backs', FB: 'Full backs', DM: 'Holding midfielders', CM: 'Central midfielders', AM: 'Attacking midfielders', W: 'Wide players', ST: 'Strikers' };
 export function Market(): JSX.Element {
   const w = W(), t = tab.value.market ?? 'find', c = me();
   return (
