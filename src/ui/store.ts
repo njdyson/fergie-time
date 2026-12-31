@@ -75,7 +75,7 @@ export const preseason = signal<{ done: number; of: number } | null>(null);
 export async function takeJob(club: string, rename?: { name: string; short: string; colours: [string, string] }): Promise<void> {
   if (warm) { await warm.catch(() => undefined); warm = null; }
   act((w) => takeCharge(w, club, rename));
-  mode.value = 'game'; go('home');
+  mode.value = W().state === 'seasonEnd' ? 'summer' : 'game'; go('home');
   saveNow();
 }
 export async function resume(id: string): Promise<void> { adopt(await loadSlot(id), id); }

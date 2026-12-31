@@ -6,7 +6,8 @@ import { Board, Levers, moveSlot, RolePick } from './tactics.tsx';
 import { Versus } from './charts.tsx';
 import { PostMatch, type Before } from './postmatch.tsx';
 import { compName, dangerMan, oldScores } from './home.tsx';
-import { available, clubOf, prepare, schoolOf, setupFor, squadOf } from '../world/brains.ts';
+import { available, clubOf, prepare, schoolOf, setupFor, squadOf, useIn } from '../world/brains.ts';
+import { fitFor } from '../engine/roles.ts';
 import { openMatchday, type Today } from '../world/week.ts';
 import type { Report } from '../world/report.ts';
 import type { Club, Fixture } from '../world/types.ts';
@@ -71,7 +72,7 @@ function Preview({ f, watch, setWatch, kick, changed }: { f: Fixture; watch: Wat
   return (
     <main class="page" style="max-width:1180px">
       <div class="row between wrap"><button class="btn quiet" onClick={() => { mode.value = 'game'; }}>Back to the office</button><span class="mist">{compName(f)}</span></div>
-      <div class="row wrap" style="gap:22px;justify-content:center;text-align:center"><Head c={clubOf(w, f.home)} /><span class="wide haze" style="font-size:1.6rem">v</span><Head c={clubOf(w, f.away)} /></div>
+      <div class="versus"><Head c={clubOf(w, f.home)} /><span class="wide haze" style="font-size:1.6rem">v</span><Head c={clubOf(w, f.away)} /></div>
       <div class="cols two">
         <div class="stack">
           <section class="panel lit"><header><h2>What we know about them</h2></header>
@@ -103,7 +104,7 @@ function Preview({ f, watch, setWatch, kick, changed }: { f: Fixture; watch: Wat
     </main>
   );
 }
-const Head = ({ c }: { c: Club }): JSX.Element => <div class="col" style="align-items:center;gap:6px;min-width:150px"><Crest club={c} size={78} /><h1 style="font-size:1.5rem">{c.name}</h1></div>;
+const Head = ({ c }: { c: Club }): JSX.Element => <div class="col" style="align-items:center;gap:6px;min-width:0"><Crest club={c} size={78} /><h1>{c.name}</h1></div>;
 
 function Assistant({ plans, each, ask, use, verb = 'Use this' }: { plans: Plan[]; each: number; ask: (p: Plan[], n: number, tell: (f: Forecast[]) => void) => Promise<Forecast[]>; use: (p: Plan) => void; verb?: string }): JSX.Element {
   const [f, set] = useState<Forecast[] | null>(null), [busy, setBusy] = useState(false);
@@ -180,7 +181,8 @@ function Live({ s, h, a, side, kits, live, day, finish, busy, f }: { s: Session;
             {pane === 'stats' && sm && <><Numbers s={s} h={h} a={a} /><h3 style="margin:20px 0 4px">Elsewhere</h3><Elsewhere s={s} live={live} day={day} /></>}
             {pane === 'team' && sm && <Men s={s} side={side} />}
             {pane === 'plan' && sm && <Planner s={s} side={side} />}
-            {pane === 'help' && <div style="margin:10px -18px 0"><Assistant key={Math.floor(s.seen / 3000)} plans={[{ key: 'now', name: 'Carry on', tactic: null }, { key: 'go', name: 'Go for it', tactic: bend(s.plan, { mentality: 0.3, line: 0.15, tempo: 0.15, press: 0.15 }) }, { key: 'shut', name: 'Shut the door', tactic: bend(s.plan, { mentality: -0.3, line: -0.25, compact: 0.2, tempo: -0.15 }) }]} each={12} ask={(p, n, tell) => s.forecast(p, n, tell)} verb="Do it" use={(p) => { if (p.tactic) { s.plan = structuredClone(p.tactic); s.send([{ kind: 'tactic', side, tactic: structuredClone(p.tactic) }]); say(`${p.name}. The message is on its way.`); setPane('feed'); } }} /></div>}
+            {pane === 'help' && s.stage === 'full' && <p class="note" style="padding-top:14px">It is over. Nothing left to forecast.</p>}
+            {pane === 'help' && s.stage !== 'full' && <div style="margin:10px -18px 0"><Assistant key={Math.floor(s.seen / 3000)} plans={[{ key: 'now', name: 'Carry on', tactic: null }, { key: 'go', name: 'Go for it', tactic: bend(s.plan, { mentality: 0.3, line: 0.15, tempo: 0.15, press: 0.15 }) }, { key: 'shut', name: 'Shut the door', tactic: bend(s.plan, { mentality: -0.3, line: -0.25, compact: 0.2, tempo: -0.15 }) }]} each={12} ask={(p, n, tell) => s.forecast(p, n, tell)} verb="Do it" use={(p) => { if (p.tactic) { s.plan = structuredClone(p.tactic); s.send([{ kind: 'tactic', side, tactic: structuredClone(p.tactic) }]); say(`${p.name}. The message is on its way.`); setPane('feed'); } }} /></div>}
           </div>
         </aside>
       </div>
@@ -226,11 +228,12 @@ function Men({ s, side }: { s: Session; side: Side }): JSX.Element {
   const w = W(), sm = s.sample()!, off = side * 11, men = sm.men.slice(off, off + 11), sheet = side === 0 ? s.setup.home : s.setup.away, [out, setOut] = useState<string | null>(null);
   const on = new Set(sm.men.map((m) => m.id)), came = new Set(s.tape.events.filter((e) => e.kind === 'sub' && e.t <= s.t).flatMap((e) => [e.id, e.qid])), asked = s.asked.filter((x) => !came.has(x.on)), left = 5 - s.tape.events.filter((e) => e.kind === 'sub' && e.t <= s.t && e.side === side).length - asked.length;
   const bench = sheet.bench.filter((q) => !on.has(q.id) && !came.has(q.id) && !asked.some((x) => x.on === q.id)), o = men.find((m) => m.id === out);
+  const suits = (id: string, slot: number): number => { const p = w.players[id]; return p ? useIn(p, s.plan.slots[slot]!.pos) : 0; };
   return (
     <div style="padding-top:8px">
       <p class="small mist">{left > 0 ? `${plural(left, 'change')} left. Press a player to take him off.` : 'You have made all your changes.'}</p>
       <ul class="list">{men.map((m, i) => { const st = heart(m), p = asked.find((x) => x.out === m.id); return <li key={m.id} style="padding:5px 0"><button class="row" style="width:100%" disabled={m.off || left <= 0 || !!p || s.stage === 'full'} aria-expanded={out === m.id} onClick={() => setOut(out === m.id ? null : m.id)}><PosTag pos={s.plan.slots[i]!.pos} /><span class="grow" style="min-width:0"><b class="clip" style="font-weight:620;display:block">{m.name}{m.yellow ? <span title="Booked" style="display:inline-block;width:8px;height:11px;background:var(--amber);border-radius:1px;margin-left:6px" /> : null}{m.goals ? <span class="tiny good"> {plural(m.goals, 'goal')}</span> : null}</b>{p ? <span class="tiny amber">Coming off for {nameOf(s, p.on)}</span> : st ? <span class={`tiny ${st.c}`}>{st.t}</span> : null}</span><span style="width:44px"><Meter v={m.energy} label="Energy" /></span><Rate v={m.rating} /></button>
-        {o && out === m.id && <div class="col" style="gap:4px;padding:6px 0 4px 40px"><span class="small mist">Who comes on?</span>{bench.map((q) => { const pl = w.players[q.id]; return <button key={q.id} class="btn small" style="justify-content:flex-start" onClick={() => { s.sub(m.id, q.id); setOut(null); }}><PosTag pos={q.pos[0]!} />{q.name}<span class="grow" />{pl && <span class="tiny mist">{Math.round(pl.energy * 100)}%</span>}</button>; })}{!bench.length && <span class="small haze">Nobody left on the bench.</span>}</div>}</li>; })}</ul>
+        {o && out === m.id && <div class="col" style="gap:4px;padding:6px 0 4px 40px"><span class="small mist">Who comes on?</span>{[...bench].sort((x, y) => suits(y.id, i) - suits(x.id, i)).map((q) => { const pl = w.players[q.id], odd = fitFor(q.pos, s.plan.slots[i]!.pos) < 0.5; return <button key={q.id} class="btn small" style="justify-content:flex-start" onClick={() => { s.sub(m.id, q.id); setOut(null); }}><PosTag pos={q.pos[0]!} />{q.name}{odd && <span class="tiny amber">out of position</span>}<span class="grow" />{pl && <span class="tiny mist">{Math.round(pl.energy * 100)}%</span>}</button>; })}{!bench.length && <span class="small haze">Nobody left on the bench.</span>}</div>}</li>; })}</ul>
       {asked.length > 0 && <p class="small amber">Changes are made when the ball next goes dead.</p>}
     </div>
   );

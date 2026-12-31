@@ -24,10 +24,10 @@ export function Market(): JSX.Element {
 interface Row { p: Player; c: Club | null; ask: number }
 
 function Find(): JSX.Element {
-  const w = W(), my = me(), [q, setQ] = useState(''), [g, setG] = useState<Group | ''>(''), [max, setMax] = useState(0), [age, setAge] = useState(0), [will, setWill] = useState(true), [sale, setSale] = useState(false), [n, setN] = useState(40);
+  const w = W(), my = me(), [q, setQ] = useState(''), [g, setG] = useState<Group | ''>(''), [max, setMax] = useState(-1), [age, setAge] = useState(0), [will, setWill] = useState(true), [sale, setSale] = useState(false), [n, setN] = useState(40);
   const all = useMemo(() => { const own = new Map<string, Club>(); for (const c of w.clubs) for (const id of c.squad) own.set(id, c); return Object.values(w.players).filter((p) => own.get(p.id)?.id !== w.me).map((p): Row => { const c = own.get(p.id) ?? null; return { p, c, ask: c ? asking(w, c, p) : 0 }; }); }, [w, rev.value]);
   const s = q.trim().toLowerCase();
-  const found = all.filter(({ p, c, ask }) => (!g || p.pos.some((x) => groupOf(x) === g)) && (!max || ask <= max) && (!age || p.age <= age) && (!s || `${p.first} ${p.last} ${c?.name ?? ''}`.toLowerCase().includes(s)) && (!sale || p.listed || !c || p.unhappy || p.contract <= 1) && (!will || !c || !refuses(w, p, my)));
+  const found = all.filter(({ p, c, ask }) => (!g || p.pos.some((x) => groupOf(x) === g)) && (!max || ask <= (max < 0 ? Math.max(1, my.cash) : max)) && (!age || p.age <= age) && (!s || `${p.first} ${p.last} ${c?.name ?? ''}`.toLowerCase().includes(s)) && (!sale || p.listed || !c || p.unhappy || p.contract <= 1) && (!will || !c || !refuses(w, p, my)));
   const cols: Sorter<Row>[] = [{ key: 'pos', label: 'Pos', get: (r) => r.p.pos[0]! }, { key: 'name', label: 'Name', get: (r) => r.p.last }, { key: 'club', label: 'Club', hide: true, get: (r) => r.c?.name ?? '' }, { key: 'age', label: 'Age', r: true, get: (r) => r.p.age }, { key: 'level', label: 'Level', r: true, get: (r) => guess(r.p, 'level').mid }, { key: 'known', label: 'Known', hide: true, get: (r) => r.p.known }, { key: 'wage', label: 'Wage', r: true, hide: true, get: (r) => r.p.wage }, { key: 'ask', label: 'Likely price', r: true, get: (r) => r.ask }];
   const { rows, head } = useSort(found, cols, 'level'), nm = theNorms();
   return (
@@ -35,7 +35,7 @@ function Find(): JSX.Element {
       <section class="panel"><div class="row wrap" style="align-items:flex-end;gap:14px">
         <label class="field" style="flex:1 1 180px"><span>Name or club</span><input type="search" value={q} onInput={(e) => setQ(e.currentTarget.value)} /></label>
         <label class="field" style="flex:0 1 190px"><span>Position</span><select value={g} onChange={(e) => setG(e.currentTarget.value as Group | '')}><option value="">Any</option>{GROUPS.map((x) => <option key={x} value={x}>{GN[x]}</option>)}</select></label>
-        <label class="field" style="flex:0 1 150px"><span>Price up to</span><select value={max} onChange={(e) => setMax(Number(e.currentTarget.value))}><option value={0}>Any</option><option value={Math.max(1, my.cash)}>What we have</option>{[500, 1000, 2500, 5000, 10000, 25000].map((x) => <option key={x} value={x}>{money(x)}</option>)}</select></label>
+        <label class="field" style="flex:0 1 150px"><span>Price up to</span><select value={max} onChange={(e) => setMax(Number(e.currentTarget.value))}><option value={0}>Any</option><option value={-1}>What we have</option>{[500, 1000, 2500, 5000, 10000, 25000].map((x) => <option key={x} value={x}>{money(x)}</option>)}</select></label>
         <label class="field" style="flex:0 1 110px"><span>Age up to</span><select value={age} onChange={(e) => setAge(Number(e.currentTarget.value))}><option value={0}>Any</option>{[19, 21, 23, 26, 29].map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
         <label class="check" style="min-height:38px"><input type="checkbox" checked={will} onChange={(e) => setWill(e.currentTarget.checked)} />Would join us</label><label class="check" style="min-height:38px"><input type="checkbox" checked={sale} onChange={(e) => setSale(e.currentTarget.checked)} />Could be available</label>
       </div></section>

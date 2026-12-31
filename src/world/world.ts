@@ -9,6 +9,7 @@ import { makeCalendar, makeLeague, seasonName, table, winnerOf } from './season.
 import { makeTactic } from '../engine/roles.ts';
 import { makeName } from './names.ts';
 import { news } from './news.ts';
+import { commonLesson, takeHome } from './learning.ts';
 import { story, transfer } from './market.ts';
 import { ordinal, seasonTotal } from './week.ts';
 import type { Report } from './report.ts';
@@ -58,10 +59,11 @@ export function friendlies(w: World): MatchSetup[] {
   return out;
 }
 export function landFriendlies(w: World, reps: Report[]): void {
+  const common = commonLesson(w.players, reps);
   for (const rep of reps) for (const l of rep.lines) {
     const p = w.players[l.id];
     if (!p) continue;
-    p.habits = p.habits.map((h, i) => clamp(h + (l.hab[i]! - h) * 0.8, -1, 1)).map((h) => Math.round(h * 1000) / 1000);
+    p.habits = takeHome(p, l, common, 0.8);
     for (const k of Object.keys(l.trace) as Array<keyof typeof l.trace>) p.trace[k] = Math.round(p.trace[k] + l.trace[k]);
     for (const [id, b] of Object.entries(l.bonds)) if (b > 0.2) p.bonds[id] = Math.round(b * 1000) / 1000;
   }
@@ -72,7 +74,7 @@ export function takeCharge(w: World, clubId: string, rename?: { name: string; sh
   const c = clubOf(w, clubId);
   if (rename) { c.name = rename.name; c.short = rename.short; c.colours = rename.colours; }
   w.me = clubId;
-  w.state = 'playing'; w.jobs = [];
+  w.state = w.md >= w.calendar.length ? 'seasonEnd' : 'playing'; w.jobs = [];
   const f = chooseFormation(w.rng, w, c);
   c.tactic = makeTactic(f);
   c.xi = pickEleven(squadOf(w, c), c.tactic.slots);

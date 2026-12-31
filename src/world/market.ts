@@ -4,7 +4,7 @@ import type { Pos } from '../engine/types.ts';
 import { clamp } from '../engine/pitch.ts';
 import { price, rate, wageFor, type Player } from './player.ts';
 import { clubOf, levelOf, squadOf, useIn } from './brains.ts';
-import { shirt } from './clubs.ts';
+import { levelFor, shirt } from './clubs.ts';
 import { groupOf, type Group } from './style.ts';
 import { news } from './news.ts';
 import type { Club, Offer, World } from './types.ts';
@@ -46,6 +46,7 @@ export function refuses(w: World, p: Player, to: Club): string | null {
   if (!from) return null;
   const drop = from.rep - to.rep;
   if (drop > 0.22 + 0.25 * (0.5 - p.mind.ego) + (p.unhappy ? 0.2 : 0) + (p.age > 30 ? 0.15 : 0)) return 'does not want to drop down to your level';
+  if (to.rep - from.rep < 0.15 && rate(p) - levelFor(to.rep) > 0.14 + 0.1 * (0.5 - p.mind.ego) && p.age < 32) return 'is waiting for a bigger club than yours';
   if (p.joined === w.season && w.md < 20 && from.id !== w.me) return `has only just joined ${from.name}`;
   return null;
 }

@@ -152,6 +152,9 @@ tr.line td { border-bottom: 1px solid var(--lamp); } tr.dangerline td { border-b
 aside .subnav { gap: 15px; font-size: 0.93rem; }
 .clip .link { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 
+.versus { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 22px; align-items: center; text-align: center; max-width: 720px; margin: 0 auto; width: 100%; }
+.versus h1 { font-size: 1.5rem; }
+
 /* ── Title ──────────────────────────────────────────────── */
 .title { min-height: 100vh; position: relative; display: grid; align-items: end; background: #0a1030 url(/stadium.webp) center 30% / cover no-repeat; } .title::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(6, 10, 30, 0.94) 0%, rgba(6, 10, 30, 0.72) 38%, rgba(6, 10, 30, 0.05) 74%); }
 .title .in { position: relative; padding: clamp(20px, 5vw, 64px); width: min(620px, 100%); display: grid; gap: 22px; } .title h1 { font-size: clamp(3rem, 8vw, 5.8rem); font-stretch: 125%; font-weight: 860; line-height: 0.88; letter-spacing: -0.035em; } .title h1 em { font-style: normal; color: var(--lamp); text-shadow: 0 0 36px color-mix(in oklab, var(--lamp) 60%, transparent); }
@@ -165,5 +168,6 @@ aside .subnav { gap: 15px; font-size: 0.93rem; }
   .hide-s { display: none !important; } .sheet { padding: 0 16px 60px; } .sheet .bar { margin: 0 -16px; padding: 8px 16px; } .toast { bottom: 76px; }
   .arena { grid-template-columns: minmax(0, 1fr); } .arena aside { border-left: 0; border-top: 1px solid var(--seat); max-height: none; position: static; } .pitchbox { min-height: 0; aspect-ratio: 1.28; flex: none; } .score { padding: 8px 12px; gap: 10px; } .score .side { font-size: 0.95rem; gap: 7px; } .score .now b { font-size: 1.6rem; } .controls { padding: 8px 12px; gap: 6px; } .controls .btn { padding-left: 10px; padding-right: 10px; } .controls .grow { display: none; }
 }
+@media (max-width: 600px) { .hide-xs { display: none !important; } table .face { display: none; } td, th { padding-left: 6px; padding-right: 6px; } .versus { gap: 10px; } .versus h1, .versus .wide { font-size: 1.15rem; } }
 @media (min-width: 961px) { .hide-l { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } .goalflash { animation: none; } }

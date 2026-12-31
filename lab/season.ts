@@ -1,6 +1,6 @@
-/** npm run lab:season -- [seasons]: play whole seasons and see what sort of world comes out. */
+/** npm run lab:season -- [seasons]: play whole seasons and see what sort of world comes out. Optional seed, and a file to keep the world in. */
 import { runAll } from './pool.ts';
-import type { MatchSetup } from '../src/engine/types.ts';
+import { HABITS, type MatchSetup } from '../src/engine/types.ts';
 import type { Report } from '../src/world/report.ts';
 import { runMatch } from '../src/world/run.ts';
 import { createWorld, friendlies, landFriendlies, nextSeason, summarise, takeCharge } from '../src/world/world.ts';
@@ -45,7 +45,9 @@ if (isMainThread) {
     console.log(w.inbox.slice(0, 14).map((m) => `  - ${m.title}: ${m.body}`).join('\n'));
     const text = JSON.stringify(w);
     console.log('save bytes', text.length, 'inbox', w.inbox.length, 'injured', Object.values(w.players).filter((p) => p.injury > 0).length);
-    if (s === seasons - 1) writeFileSync('/tmp/claude-0/s/878064312572/scratchpad/world.json', text);
+    if (process.argv[4] && s === seasons - 1) writeFileSync(process.argv[4], text);
+    const pro = w.clubs.flatMap((c) => squadOf(w, c)).filter((p) => seasonTotal(p, w.season).apps > 10);
+    console.log('habits, regulars, mean (spread):', HABITS.map((h, i) => { const xs = pro.map((p) => p.habits[i]!), m = xs.reduce((a, b) => a + b, 0) / xs.length; return `${h} ${m.toFixed(2)} (${Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length).toFixed(2)})`; }).join(', '));
     nextSeason(w);
     console.log('levels', lv(0), '|', lv(1));
   }

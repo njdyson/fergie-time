@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { closeSheet, go, hasWorld, me, mode, nextUp, page, sheets, sitOut, toast, W, working, type Page } from './store.ts';
 import { saveState } from './saves.ts';
@@ -89,4 +89,4 @@ function Sheets(): JSX.Element | null {
     </>
   );
 }
-export { useState };
+

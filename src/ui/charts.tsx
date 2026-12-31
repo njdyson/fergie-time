@@ -52,8 +52,6 @@ export function FlowChart({ r, us, names }: { r: Report; us: Side; names: [strin
   const { tip, show, hide, box } = useTip();
   const f = r.flow.map((_, i) => { const w = r.flow.slice(Math.max(0, i - 1), i + 2); return (w.reduce((a, b) => a + b, 0) / w.length) * (us === 0 ? 1 : -1); });
   const n = f.length, top = Math.max(0.25, ...f.map(Math.abs)), bw = 100 / n;
-  const half = r.goals.find((g) => g.min > 45)?.t ?? Infinity;
-  void half;
   return (
     <div class="col" style="gap:8px">
       <Key of={[['var(--us)', `${names[us]} on top`], ['var(--them)', `${names[1 - us]} on top`]]} />

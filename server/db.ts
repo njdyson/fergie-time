@@ -5,7 +5,7 @@ import path from 'node:path';
 
 let db: DatabaseType | null = null;
 
-const DATA_DIR = path.join(import.meta.dirname, '..', 'data');
+export const DATA_DIR = process.env.DATA_DIR ?? path.join(import.meta.dirname, '..', 'data');
 const DB_PATH = path.join(DATA_DIR, 'fergie-time.db');
 
 export function getDb(): DatabaseType {
@@ -26,6 +26,17 @@ export function getDb(): DatabaseType {
       version INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+  `);
+  // version two: each account keeps several careers, stored as the game packed them
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS careers (
+      account INTEGER NOT NULL REFERENCES saves(id) ON DELETE CASCADE,
+      id TEXT NOT NULL,
+      slot TEXT NOT NULL,
+      data BLOB NOT NULL,
+      saved_at INTEGER NOT NULL,
+      PRIMARY KEY (account, id)
     )
   `);
 

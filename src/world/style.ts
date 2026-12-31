@@ -94,8 +94,8 @@ const NATURE: Record<MindKey, [string, string]> = {
   workRate: ['Picks his moments to run', 'Never stops running'],
   discipline: ['Wanders where he fancies', 'Holds his position'],
   aggression: ['Pulls out of the fifty-fifties', 'Goes in hard'],
-  tempo: ['Likes to slow it down', 'Plays at a hundred miles an hour'],
-  composure: ['Can be rushed into mistakes', 'Has all the time in the world'],
+  tempo: ['Likes to slow it down', 'Moves it on before you can close him'],
+  composure: ['Can be rushed into mistakes', 'Calm with a man on his back'],
   nerve: ['Shrinks when it matters most', 'Made for the big moment'],
   temper: ['Nothing ruffles him', 'Short fuse'],
 };

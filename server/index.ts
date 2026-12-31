@@ -2,24 +2,27 @@ import express from 'express';
 import cookieSession from 'cookie-session';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { getDb } from './db.js';
+import { DATA_DIR, getDb } from './db.js';
+import { sessionKey } from './secret.js';
 import { healthRouter } from './routes/health.js';
 import { authRouter } from './routes/auth.js';
-import { gamesRouter } from './routes/games.js';
+import { careersRouter } from './routes/careers.js';
 
 const app = express();
 
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '50kb' }));
 
 app.use(cookieSession({
   name: 'session',
-  keys: [process.env.SESSION_SECRET ?? 'fergie-time-dev-key'],
-  maxAge: 24 * 60 * 60 * 1000,
+  keys: [sessionKey(DATA_DIR)],
+  maxAge: 60 * 24 * 60 * 60 * 1000,
+  sameSite: 'lax',
 }));
 
 app.use(healthRouter);
 app.use(authRouter);
-app.use(gamesRouter);
+app.use(careersRouter);
+app.use('/api', (_req, res) => { res.status(404).json({ error: 'No such thing' }); });
 
 // Serve static frontend in production
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -27,6 +30,13 @@ const distPath = path.join(__dirname, '..', 'dist');
 app.use(express.static(distPath));
 app.get('/{*splat}', (_req, res) => {
   res.sendFile(path.join(distPath, 'index.html'));
+});
+
+// anything that went wrong, said plainly
+app.use((err: Error & { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  const status = err.status ?? 500;
+  if (status >= 500) console.error(err);
+  res.status(status).json({ error: status === 413 ? 'Too large' : status < 500 ? 'Bad request' : 'The server had a problem' });
 });
 
 // Initialize database on startup

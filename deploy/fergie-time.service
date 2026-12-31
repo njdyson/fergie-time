@@ -10,7 +10,7 @@
 #   journalctl -u fergie-time -f
 #
 # Adjust User and WorkingDirectory to match your VPS setup.
-# Set SESSION_SECRET to a random string for production security.
+# The server makes its own cookie key in data/session.key. Set SESSION_SECRET to override it.
 
 [Unit]
 Description=Fergie Time Football Manager
@@ -25,7 +25,6 @@ Restart=on-failure
 RestartSec=5
 Environment=NODE_ENV=production
 Environment=PORT=3001
-# Environment=SESSION_SECRET=replace-with-random-secret
 
 [Install]
 WantedBy=multi-user.target

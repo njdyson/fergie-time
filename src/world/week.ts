@@ -9,6 +9,7 @@ import { clubOfPlayer, marketWeek, story, wageBill } from './market.ts';
 import { makeBoss, SCHOOLS, schoolTactic } from './clubs.ts';
 import { CUP_ROUNDS, drawCup, place, table, winnerOf } from './season.ts';
 import { news } from './news.ts';
+import { commonLesson, takeHome, type Common } from './learning.ts';
 import { CUP_NAME, type Club, type Drill, type Fixture, type World } from './types.ts';
 
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
@@ -65,7 +66,7 @@ export function seasonTotal(p: Player, season: number): SeasonLine {
 
 const HURTS: Array<[string, number, number]> = [['a dead leg', 1, 1], ['a twisted ankle', 1, 3], ['a tight hamstring', 1, 3], ['a knock to the knee', 2, 4], ['a pulled calf', 2, 5], ['a torn hamstring', 4, 8], ['a broken metatarsal', 6, 10], ['knee ligament damage', 10, 24]];
 
-function applyReport(w: World, f: Fixture, rep: Report): void {
+function applyReport(w: World, f: Fixture, rep: Report, common: Common): void {
   f.score = rep.score; f.pens = rep.pens; f.xg = rep.xg;
   f.goals = rep.goals.map((g) => [g.side, g.label, g.id, g.own ? 1 : 0]);
   const teams = [clubOf(w, f.home), clubOf(w, f.away)] as const;
@@ -74,7 +75,7 @@ function applyReport(w: World, f: Fixture, rep: Report): void {
     if (!p) continue;
     const c = teams[l.side], own = rep.score[l.side], opp = rep.score[1 - l.side]!;
     const me = c.id === w.me;
-    p.habits = l.hab.map(r3);
+    p.habits = takeHome(p, l, common);
     for (const [id, b] of Object.entries(l.bonds)) if (b > 0.2 && c.squad.includes(id)) p.bonds[id] = r3(b);
     const foes = Object.entries({ ...(p.foes ?? {}), ...l.foes }).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6);
     p.foes = Object.fromEntries(foes);
@@ -245,12 +246,13 @@ export function closeMatchday(w: World, results: Array<{ id: number; report: Rep
   const played: Fixture[] = [];
   const mins = new Map<string, number>();
   const busy = new Set<string>();
+  const common = commonLesson(w.players, results.map((r) => r.report));
   for (const { id, report } of results) {
     const f = w.fixtures.find((x) => x.id === id);
     if (!f || f.score) continue;
     // a man who was banned has now served one
     for (const cid of [f.home, f.away]) { busy.add(cid); for (const p of squadOf(w, clubOf(w, cid))) if (p.ban > 0) p.ban--; }
-    applyReport(w, f, report);
+    applyReport(w, f, report, common);
     for (const l of report.lines) mins.set(l.id, l.mins);
     played.push(f);
     if (f.home === w.me || f.away === w.me) { w.reports.push({ fixture: f.id, season: w.season, report }); if (w.reports.length > 3) w.reports.shift(); }
@@ -281,7 +283,8 @@ export function closeMatchday(w: World, results: Array<{ id: number; report: Rep
   boardMood(w);
   const nd = w.calendar[w.md];
   if (nd && nd.kind === 'cup') { const ties = drawCup(w, nd.round); const t = ties.find((f) => f.home === w.me || f.away === w.me); if (t) { const o = clubOf(w, t.home === w.me ? t.away : t.home); news(w, 'cup', `${CUP_NAME} ${CUP_ROUNDS[nd.round]}: ${o.name} ${nd.round === 4 ? 'at the national stadium' : t.home === w.me ? 'at home' : 'away'}`, `They are in the ${o.div === 0 ? 'First' : 'Second'} Division.`, { club: o.id }); } }
-  if (!nd) w.state = 'seasonEnd';
+  // sacked on the last day still means sacked: the summer waits until there is a new job
+  if (!nd && w.state !== 'sacked') w.state = 'seasonEnd';
 }
 
 /** Old scores: tell the manager when a duel is becoming a story. */

@@ -26,8 +26,8 @@ function Table({ div }: { div: 0 | 1 }): JSX.Element {
   const w = W(), t = table(w, div);
   return (
     <section class="panel flush"><div class="scroll"><table>
-      <thead><tr><th class="r">#</th><th>Club</th><th class="r">P</th><th class="r">W</th><th class="r">D</th><th class="r">L</th><th class="r hide-s">For</th><th class="r hide-s">Agst</th><th class="r">GD</th><th class="r">Pts</th><th class="hide-s">Form</th></tr></thead>
-      <tbody>{t.map((r, i) => { const c = clubOf(w, r.id); return <tr key={r.id} class={`${r.id === w.me ? 'mine' : ''} ${div === 1 && i === 2 ? 'line' : ''} ${div === 0 && i === 12 ? 'dangerline' : ''}`}><td class="r">{i + 1}</td><td><span class="row"><Crest club={c} size={24} /><ClubLink c={c} /></span></td><td class="r">{r.p}</td><td class="r">{r.w}</td><td class="r">{r.d}</td><td class="r">{r.l}</td><td class="r hide-s">{r.f}</td><td class="r hide-s">{r.a}</td><td class="r">{r.gd > 0 ? `+${r.gd}` : r.gd}</td><td class="r"><b>{r.pts}</b></td><td class="hide-s"><Pips form={c.form} /></td></tr>; })}</tbody>
+      <thead><tr><th class="r">#</th><th>Club</th><th class="r">P</th><th class="r hide-xs">W</th><th class="r hide-xs">D</th><th class="r hide-xs">L</th><th class="r hide-s">For</th><th class="r hide-s">Agst</th><th class="r">GD</th><th class="r">Pts</th><th class="hide-s">Form</th></tr></thead>
+      <tbody>{t.map((r, i) => { const c = clubOf(w, r.id); return <tr key={r.id} class={`${r.id === w.me ? 'mine' : ''} ${div === 1 && i === 2 ? 'line' : ''} ${div === 0 && i === 12 ? 'dangerline' : ''}`}><td class="r">{i + 1}</td><td><span class="row"><Crest club={c} size={24} /><ClubLink c={c} /></span></td><td class="r">{r.p}</td><td class="r hide-xs">{r.w}</td><td class="r hide-xs">{r.d}</td><td class="r hide-xs">{r.l}</td><td class="r hide-s">{r.f}</td><td class="r hide-s">{r.a}</td><td class="r">{r.gd > 0 ? `+${r.gd}` : r.gd}</td><td class="r"><b>{r.pts}</b></td><td class="hide-s"><Pips form={c.form} /></td></tr>; })}</tbody>
     </table></div><p class="tiny haze" style="padding:10px 20px 14px">{div === 0 ? 'The bottom three go down.' : 'The top three go up.'}</p></section>
   );
 }

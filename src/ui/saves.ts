@@ -69,8 +69,10 @@ export async function save(id: string, w: World): Promise<void> {
     await tx('readwrite', (s) => s.put({ ...slot, data }));
     let cloud = false;
     if (account.value) {
-      const res = await fetch('/api/career', { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'X-Career': encodeURIComponent(JSON.stringify(slot)) }, body: data }).catch(() => null);
+      const res = await fetch(`/api/careers/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'X-Career': encodeURIComponent(JSON.stringify(slot)) }, body: data }).catch(() => null);
       if (res?.status === 401) { setAccount(null); throw new Error('Saved on this device, but you have been signed out, so the server copy is out of date. Sign in again from the title screen.'); }
+      if (res?.status === 409) throw new Error('Saved on this device. The server already keeps as many careers as it can for you. Delete one from the title screen.');
+      if (res?.status === 413) throw new Error('Saved on this device, but the server refuses files this large.');
       if (!res?.ok) throw new Error('Saved on this device, but the server copy failed. It will be tried again at the next save.');
       cloud = true;
     }
@@ -90,7 +92,7 @@ async function call(path: string, body: unknown): Promise<{ teamName?: string }>
   const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
   if (!r) throw new Error('The server did not answer. You can still play on this device.');
   const j = await r.json().catch(() => ({})) as { error?: string; teamName?: string };
-  if (!r.ok) throw new Error(j.error === 'Validation failed' ? 'Use a name of up to 50 letters and a password of at least 4.' : j.error ?? 'The server refused. You can still play on this device.');
+  if (!r.ok) throw new Error(r.status === 400 ? 'Use a name of up to 50 letters and a password of at least 4.' : r.status === 409 ? 'That name is taken.' : r.status === 401 ? 'That name and password do not match.' : j.error ?? 'The server refused. You can still play on this device.');
   return j;
 }
 export async function signIn(name: string, password: string, fresh: boolean): Promise<void> {
@@ -98,19 +100,20 @@ export async function signIn(name: string, password: string, fresh: boolean): Pr
   setAccount(name);
 }
 export async function signOut(): Promise<void> { setAccount(null); await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null); }
-/** The career kept on the server, if there is one. */
-export async function cloudSlot(): Promise<Slot | null> {
-  if (!account.value) return null;
-  const r = await fetch('/api/career/info').catch(() => null);
-  if (r?.status === 401) { setAccount(null); return null; }
-  if (!r?.ok) return null;
-  return (await r.json() as { slot: Slot | null }).slot;
+/** The careers kept on the server. */
+export async function cloudSlots(): Promise<Slot[]> {
+  if (!account.value) return [];
+  const r = await fetch('/api/careers').catch(() => null);
+  if (r?.status === 401) { setAccount(null); return []; }
+  if (!r?.ok) return [];
+  return (await r.json() as { slots: Slot[] }).slots;
 }
-export async function loadCloud(): Promise<World> {
-  const r = await fetch('/api/career').catch(() => null);
+export async function loadCloud(id: string): Promise<World> {
+  const r = await fetch(`/api/careers/${id}`).catch(() => null);
   if (!r?.ok) throw new Error('The server copy could not be read.');
   return unpack(new Uint8Array(await r.arrayBuffer()));
 }
+export async function dropCloud(id: string): Promise<void> { const r = await fetch(`/api/careers/${id}`, { method: 'DELETE' }).catch(() => null); if (!r?.ok) throw new Error('The server copy could not be deleted.'); }
 
 export async function exportFile(w: World): Promise<void> {
   const a = document.createElement('a');

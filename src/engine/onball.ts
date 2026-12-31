@@ -383,7 +383,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     if (opp && o.d < 6 && o.d > 0.8 && opp.busy <= S.tick) {
       const ox = fx(S, side, opp.x) - ax;
       if (ox > -0.6) {
-        const win = takeOnOdds(S, p, opp);
+        const win = takeOnOdds(p, opp);
         const a = Math.atan2(opp.y - p.y, opp.x - p.x);
         let best = -1, btx = 0, bty = 0;
         for (const w of [-0.6, 0.6]) {
@@ -440,11 +440,10 @@ function focusPull(S: MatchState, side: Side, y: number, obey: number): number {
 }
 
 /** His own estimate, coloured by how the duel has gone so far today. */
-export function takeOnOdds(S: MatchState, p: MP, d: MP): number {
+export function takeOnOdds(p: MP, d: MP): number {
   const att = 0.5 * ef(p, 'dribbling') + 0.2 * ef(p, 'technique') + 0.15 * ef(p, 'agility') + 0.15 * ef(p, 'accel');
   const def = 0.5 * ef(d, 'tackling') + 0.2 * ef(d, 'positioning') + 0.15 * ef(d, 'agility') + 0.15 * ef(d, 'strength');
   const flying = hyp(d.vx, d.vy) > 4 ? 0.25 : 0;
-  void S;
   return sig((att - def) * 4.2 - 0.2 + flying - 0.9 * p.respect[d.idx % 11]!);
 }
 
