@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { account, cloudSlots, dropCloud, dropSlot, listSlots, loadCloud, saveState, signIn, signOut, unpack, type Slot } from './saves.ts';
-import { adopt, mode, resume, say } from './store.ts';
+import { account, cloudSlots, dropCloud, dropSlot, listSlots, loadCloud, saveState, signIn, signOut, type Slot } from './saves.ts';
+import { adopt, importCareer, mode, resume, say } from './store.ts';
+import { dropFilm } from './cupboard.ts';
 import { Crest, Dialog } from './kit.tsx';
 
 const ago = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
@@ -12,7 +13,7 @@ export function Title(): JSX.Element {
   const look = (): void => { listSlots().then(set).catch((e: Error) => { set([]); say(`${e.message} Your career will not be kept on this device.`, true); }); void cloudSlots().then(setCloud); };
   useEffect(look, [account.value, saveState.value]);
   const open = async (f: () => Promise<void>): Promise<void> => { setBusy(true); try { await f(); } catch (e) { say((e as Error).message, true); } setBusy(false); };
-  const readFile = async (e: Event): Promise<void> => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) await open(async () => adopt(await unpack(new Uint8Array(await f.arrayBuffer())), `c${Date.now().toString(36)}`)); };
+  const readFile = async (e: Event): Promise<void> => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) await open(async () => importCareer(new Uint8Array(await f.arrayBuffer()))); };
   // server copies worth showing: ones this device does not have, or has an older version of
   const away = cloud.filter((c) => !slots?.some((s) => s.id === c.id && s.savedAt >= c.savedAt - 1000));
   return (
@@ -31,7 +32,7 @@ export function Title(): JSX.Element {
         </div>
       </div>
       {ask === 'sign' && <SignIn close={() => setAsk(null)} />}
-      {kill && <Dialog title={`Delete ${kill.s.club}?`} onClose={() => setKill(null)}><p class="note">{kill.s.manager}'s career will be removed from {kill.cloud ? 'the server' : 'this device'}. This cannot be undone.</p><div class="row end"><button class="btn quiet" onClick={() => setKill(null)}>Keep it</button><button class="btn warn" onClick={() => { const k = kill; setKill(null); void open(async () => { await (k.cloud ? dropCloud(k.s.id) : dropSlot(k.s.id)); look(); }); }}>Delete career</button></div></Dialog>}
+      {kill && <Dialog title={`Delete ${kill.s.club}?`} onClose={() => setKill(null)}><p class="note">{kill.s.manager}'s career will be removed from {kill.cloud ? 'the server' : 'this device'}. This cannot be undone.</p><div class="row end"><button class="btn quiet" onClick={() => setKill(null)}>Keep it</button><button class="btn warn" onClick={() => { const k = kill; setKill(null); void open(async () => { await (k.cloud ? dropCloud(k.s.id) : dropSlot(k.s.id)); if (!k.cloud) await dropFilm(k.s.id).catch(() => undefined); look(); }); }}>Delete career</button></div></Dialog>}
     </main>
   );
 }

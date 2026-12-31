@@ -4,6 +4,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { app } from '../index.js';
 import { closeDb, getDb } from '../db.js';
 import { MAX_CAREERS } from './careers.js';
+import { MAX_FILM } from './film.js';
 
 const wipe = (): void => { getDb().exec("DELETE FROM saves WHERE team_name LIKE 'tcar-%'"); };
 beforeEach(wipe);
@@ -41,5 +42,25 @@ describe('careers on the server', () => {
     for (let i = 0; i < MAX_CAREERS; i++) expect((await put(a, `n${i}`, gzipSync(`career number ${i} here`))).status).toBe(200);
     expect((await put(a, 'more', gzipSync('one too many here'))).status).toBe(409);
     expect((await put(a, 'n0', gzipSync('but an old one is fine'))).status).toBe(200);
+  });
+  it('keeps film with its career, hands it back whole, and lets it go when the career goes', async () => {
+    const a = await signed('tcar-e'), b = await signed('tcar-f'), film = gzipSync('twenty-two men and a ball');
+    const tin = (card: object, data: Buffer): Buffer => { const c = Buffer.from(JSON.stringify(card)), n = Buffer.alloc(4); n.writeUInt32BE(c.length); return Buffer.concat([n, c, data]); };
+    const send = (who: typeof a, key: string, body: Buffer) => who.put(`/api/careers/x/film/${key}`).set('Content-Type', 'application/octet-stream').send(body);
+    const card = { match: '1-7', part: 'goals', season: 1, home: { name: 'Señor' } }, good = tin(card, film);
+    expect((await send(a, '1-7-goals', good)).status).toBe(404);
+    await put(a, 'x', gzipSync('the career itself')); await put(b, 'x', gzipSync('somebody else entirely'));
+    expect((await request(app).get('/api/careers/x/film')).status).toBe(401);
+    expect((await send(a, '1-7-goals', good)).status).toBe(200); expect((await send(a, '1-7-goals', good)).status).toBe(200);
+    expect((await send(a, '1-8-goals', good)).status).toBe(400);
+    expect((await send(a, '1-7-goals', tin(card, Buffer.from('this is not a gzip file')))).status).toBe(400);
+    expect((await send(a, '1-7-goals', Buffer.alloc(MAX_FILM + 1))).status).toBe(413);
+    expect((await a.get('/api/careers/x/film')).body.cards).toEqual([card]);
+    const got = await a.get('/api/careers/x/film/1-7-goals').buffer(true).parse((r, cb) => { const xs: Buffer[] = []; r.on('data', (d: Buffer) => xs.push(d)); r.on('end', () => cb(null, Buffer.concat(xs))); });
+    expect((got.body as Buffer).equals(good)).toBe(true);
+    expect((await b.get('/api/careers/x/film')).body.cards).toEqual([]); expect((await b.get('/api/careers/x/film/1-7-goals')).status).toBe(404);
+    // saving the career again must not lose it
+    await put(a, 'x', gzipSync('the career, a week later')); expect((await a.get('/api/careers/x/film')).body.cards).toHaveLength(1);
+    await a.delete('/api/careers/x'); await put(a, 'x', gzipSync('a new start')); expect((await a.get('/api/careers/x/film')).body.cards).toEqual([]);
   });
 });

@@ -8,15 +8,17 @@ import { CUP_ROUNDS, dateOf, table, winnerOf } from '../world/season.ts';
 import { seasonTotal } from '../world/week.ts';
 import { CUP_NAME, LEAGUE_NAMES, type Fixture } from '../world/types.ts';
 import type { SeasonLine } from '../world/player.ts';
+import { Archive, watchCard } from './film.tsx';
+import { ours } from './cupboard.ts';
 
 export function League(): JSX.Element {
   const w = W(), t = tab.value.league ?? 'table', set = (k: string): void => { tab.value = { ...tab.value, league: k }; }, [div, setDiv] = useState<0 | 1>(me().div);
   return (
     <>
-      <h1>{t === 'cup' ? CUP_NAME : LEAGUE_NAMES[div]}</h1>
-      <Tabs of={[['table', 'Table'], ['games', 'Fixtures and results'], ['numbers', 'Leading players'], ['cup', CUP_NAME]]} value={t} onPick={set} />
-      {t !== 'cup' && <Seg label="Division" of={[['0', LEAGUE_NAMES[0]], ['1', LEAGUE_NAMES[1]]]} value={String(div) as '0' | '1'} onPick={(k) => setDiv(Number(k) as 0 | 1)} />}
-      {t === 'table' && <Table div={div} />}{t === 'games' && <Games div={div} />}{t === 'numbers' && <Numbers div={div} />}{t === 'cup' && <Cup />}
+      <h1>{t === 'cup' ? CUP_NAME : t === 'film' ? 'Goals and chances' : LEAGUE_NAMES[div]}</h1>
+      <Tabs of={[['table', 'Table'], ['games', 'Fixtures and results'], ['numbers', 'Leading players'], ['cup', CUP_NAME], ['film', 'Goals and chances']]} value={t} onPick={set} />
+      {t !== 'cup' && t !== 'film' && <Seg label="Division" of={[['0', LEAGUE_NAMES[0]], ['1', LEAGUE_NAMES[1]]]} value={String(div) as '0' | '1'} onPick={(k) => setDiv(Number(k) as 0 | 1)} />}
+      {t === 'table' && <Table div={div} />}{t === 'games' && <Games div={div} />}{t === 'numbers' && <Numbers div={div} />}{t === 'cup' && <Cup />}{t === 'film' && <Archive />}
       {w.past.length > 0 && t === 'table' && <Past />}
     </>
   );
@@ -54,7 +56,7 @@ function Games({ div }: { div: 0 | 1 }): JSX.Element {
     <section class="panel">
       <header><Seg label="Which matches" of={[['all', 'Round by round'], ['mine', 'Mine']]} value={mine ? 'mine' : 'all'} onPick={(k) => setMine(k === 'mine')} />
         {!mine && <div class="row"><button class="btn small" disabled={i === 0} onClick={() => set(i - 1)}>Earlier</button><button class="btn small" disabled={i >= days.length - 1} onClick={() => set(i + 1)}>Later</button></div>}</header>
-      {mine ? <div class="col" style="gap:2px">{my.map((f) => <div key={f.id} class="row"><span class="tiny haze" style="width:92px;flex:none">{f.comp === 'cup' ? CUP_ROUNDS[f.round] : DAY.format(dateOf(w.season, w.calendar[f.md]!.day))}</span><div class="grow"><Result f={f} /></div></div>)}</div>
+      {mine ? <div class="col" style="gap:2px">{my.map((f) => <div key={f.id} class="row"><span class="tiny haze" style="width:92px;flex:none">{f.comp === 'cup' ? CUP_ROUNDS[f.round] : DAY.format(dateOf(w.season, w.calendar[f.md]!.day))}</span><div class="grow"><Result f={f} /></div>{ours().some((c) => c.match === `${w.season}-${f.id}`) ? <button class="btn small" onClick={() => void watchCard(`${w.season}-${f.id}`)}>Watch</button> : null}</div>)}</div>
         : <><h3 style="margin-bottom:10px">Round {d.round + 1} <span class="mist small" style="font-weight:500">{DAY.format(dateOf(w.season, d.day))}</span></h3><div class="cols even" style="gap:4px 24px">{fs.map((f) => <Result key={f.id} f={f} all />)}</div></>}
     </section>
   );
