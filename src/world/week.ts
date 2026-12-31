@@ -9,6 +9,7 @@ import { marketWeek, story, wageBill } from './market.ts';
 import { makeBoss, SCHOOLS, schoolTactic } from './clubs.ts';
 import { CUP_ROUNDS, drawCup, place, table, winnerOf } from './season.ts';
 import { news } from './news.ts';
+import { keepNumbers } from './numbers.ts';
 import { noteDown } from './seen.ts';
 import { scoutingWeek } from './scouting.ts';
 import { coachOf } from './staff.ts';
@@ -74,6 +75,7 @@ export function seasonTotal(p: Player, season: number): SeasonLine {
 const HURTS: Array<[string, number, number]> = [['a dead leg', 1, 1], ['a twisted ankle', 1, 3], ['a tight hamstring', 1, 3], ['a knock to the knee', 2, 4], ['a pulled calf', 2, 5], ['a torn hamstring', 4, 8], ['a broken metatarsal', 6, 10], ['knee ligament damage', 10, 24]];
 
 function applyReport(w: World, f: Fixture, rep: Report, common: Common): void {
+  keepNumbers(w, f, rep);
   f.score = rep.score; f.pens = rep.pens; f.xg = rep.xg;
   f.goals = rep.goals.map((g) => [g.side, g.label, g.id, g.own ? 1 : 0]);
   const teams = [clubOf(w, f.home), clubOf(w, f.away)] as const;

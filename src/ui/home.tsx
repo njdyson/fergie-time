@@ -7,7 +7,7 @@ import { clubOf, available, schoolOf, squadOf } from '../world/brains.ts';
 import { compName, place, table } from '../world/season.ts';
 import { answer } from '../world/market.ts';
 import { DRILL_NAMES, ordinal } from '../world/week.ts';
-import { rate, type Player } from '../world/player.ts';
+import { guess, type Player } from '../world/player.ts';
 import { title } from '../world/style.ts';
 import type { Taught } from '../world/learning.ts';
 import type { Report } from '../world/report.ts';
@@ -49,7 +49,7 @@ export function oldScores(w: World, mine: Club, them: Club): Array<{ p: Player; 
   return out.sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
 }
 export const dangerMan = (w: World, c: Club): Player => c.xi.map((id) => w.players[id]!).filter((p) => p && available(p)).sort((a, b) => threatOf(b) - threatOf(a))[0] ?? squadOf(w, c)[0]!;
-const threatOf = (p: Player): number => rate(p) + (['ST', 'LW', 'RW', 'AM'].includes(p.pos[0]!) ? 0.05 : p.pos[0] === 'CM' ? 0.02 : -0.04) + (p.form.length ? (p.form.reduce((a, b) => a + b, 0) / p.form.length - 6.7) * 0.03 : 0);
+const threatOf = (p: Player): number => guess(p, 'level').mid + (['ST', 'LW', 'RW', 'AM'].includes(p.pos[0]!) ? 0.05 : p.pos[0] === 'CM' ? 0.02 : -0.04) + (p.form.length ? (p.form.reduce((a, b) => a + b, 0) / p.form.length - 6.7) * 0.03 : 0);
 
 function Next({ f }: { f: Fixture }): JSX.Element {
   const w = W(), c = me(), home = f.home === w.me, o = clubOf(w, home ? f.away : f.home), d = dangerMan(w, o), rows = oldScores(w, c, o).slice(0, 2), nm = theNorms();
@@ -59,7 +59,7 @@ function Next({ f }: { f: Fixture }): JSX.Element {
       <header><h3 class="mist">{compName(f)}</h3><span class="small mist">{f.comp === 'cup' && f.round === 4 ? 'National stadium' : clubOf(w, f.home).ground}</span></header>
       <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center">{team(clubOf(w, f.home))}<span class="haze wide">v</span>{team(clubOf(w, f.away))}</div>
       <ul class="list" style="margin-top:14px">
-        <li><b>{o.boss.name}</b> <span class="mist">sets up a side that {schoolOf(o).say}. Usually {o.tactic.name}.</span></li>
+        <li><b>{o.boss.name}</b> <span class="mist">sets up a side that {schoolOf(o).say}. Usually {o.tactic.name}.</span>{w.numbers?.now.games.length ? <> <button class="link" onClick={() => go('room', 'study')}>Study them</button></> : null}</li>
         <li class="row"><button onClick={() => openPlayer(d.id)}><Face p={d} size={56} /></button><div><span class="mist">Watch out for</span> <PlayerLink p={d} full /><div class="small mist">{title(d, nm)}, {d.pos[0]}</div></div></li>
         {rows.map((r) => <li key={r.p.id + r.q.id}>{r.v > 0 ? <><PlayerLink p={r.p} /> <span class="mist">still remembers the last time he met</span> <PlayerLink p={r.q} /><span class="mist">. He did not enjoy it.</span></> : <><PlayerLink p={r.p} /> <span class="mist">had</span> <PlayerLink p={r.q} /> <span class="mist">in his pocket last time, and both of them know it.</span></>}</li>)}
       </ul>

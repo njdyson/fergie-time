@@ -6,6 +6,7 @@ import type { MatchEvent, MatchState, PlayerStats, Pos, Side } from '../engine/t
 import { clamp, CY, fx, fy, H, W } from '../engine/pitch.ts';
 import { blankTrace, type Trace } from './player.ts';
 import type { SpotKick } from '../engine/shootout.ts';
+import { passesFrom, passing } from './passes.ts';
 import { legsOf, type Legs, type Notes } from './watch.ts';
 
 export interface Line {
@@ -17,6 +18,8 @@ export interface Line {
   heat: number[];
   /** his running, as noted from the stand. Missing from reports saved before scouts took notes. */
   legs?: Legs;
+  /** which way his passes went, and how far in all the ones his side kept. Missing from older reports. */
+  way?: { fwd: number; back: number; far: number; len: number; kept: number };
 }
 export interface GoalNote { min: number; label: string; side: Side; id: string; name: string; assist: string; own: boolean; pen: boolean; header: boolean; xg: number; t: number }
 export interface ShotNote { t: number; min: number; side: Side; id: string; name: string; x: number; y: number; xg: number; out: 'goal' | 'save' | 'miss' | 'block' | 'post'; how: string }
@@ -38,6 +41,8 @@ export interface Report {
   motm: string;
   added: [number, number];
   ticks: number;
+  /** how many times each manager sent new instructions on. Missing from older reports. */
+  told?: [number, number];
 }
 
 /** Tick the second half began, needed to turn ticks into minutes. */
@@ -95,6 +100,7 @@ export function makeReport(S: MatchState, events: readonly MatchEvent[], flow: n
   const names = new Map<string, string>();
   for (const p of [...S.P, ...S.benched]) names.set(p.id, p.name);
   const xg: [number, number] = [0, 0], added: [number, number] = [0, 0];
+  const told: [number, number] = [0, 0];
   let last: ShotNote | null = null;
   for (const e of events) {
     const m = minuteLabel(e.t, half);
@@ -130,7 +136,7 @@ export function makeReport(S: MatchState, events: readonly MatchEvent[], flow: n
       case 'red': note('red', names.get(e.id) ?? ''); break;
       case 'injury': note('injury', names.get(e.id) ?? ''); break;
       case 'sub': note('sub', `${names.get(e.id) ?? ''} for ${names.get(e.qid) ?? ''}`); break;
-      case 'tactic': if (e.note !== 'new instructions') note('tactic', e.note); break;
+      case 'tactic': if (e.note === 'new instructions') told[e.side]++; else note('tactic', e.note); break;
       case 'added': added[e.t > half ? 1 : 0] = e.v; break;
       case 'got': {
         if (e.note === 'headerPass') break;
@@ -153,6 +159,9 @@ export function makeReport(S: MatchState, events: readonly MatchEvent[], flow: n
     g[i] = g[i]! + 1;
     heat.set(e.id, g);
   }
+  const hit = new Map<string, ReturnType<typeof passesFrom>>();
+  for (const p of passesFrom(events, (e) => shotDir(S, e.side, e.t > half) > 0)) { const xs = hit.get(p.id); if (xs) xs.push(p); else hit.set(p.id, [p]); }
+  const wayOf = (id: string): NonNullable<Line['way']> => { const q = passing(hit.get(id) ?? []); return { fwd: q.forward, back: q.back, far: q.long, len: Math.round(q.length * q.kept), kept: q.kept }; };
   const reds = new Set(events.filter((e) => e.kind === 'red').map((e) => e.id));
   const lines: Line[] = [];
   const push = (p: { id: string; name: string; num: number; pos: Pos; side: Side; energy: number; conf: number; hurt: number; yellow: number; st: PlayerStats; hab: number[]; bonds: Record<string, number>; foes: Record<string, number> }, since: number, until: number, sub: boolean): void => {
@@ -161,6 +170,7 @@ export function makeReport(S: MatchState, events: readonly MatchEvent[], flow: n
       id: p.id, name: p.name, num: p.num, pos: p.pos, side: p.side, mins: Math.max(1, Math.round((until - since) / 600)), started: since === 0, off: until < S.tick, sub,
       energy: p.energy, conf: p.conf, hurt: p.hurt, yellow: p.yellow, red: reds.has(p.id), st: p.st, hab: p.hab, bonds: p.bonds, foes: p.foes, trace: traceOf(p.st, Math.max(0, p.st.shots - f), f), heat: heat.get(p.id) ?? [],
       ...(notes[p.id] ? { legs: legsOf(notes[p.id]!) } : {}),
+      way: wayOf(p.id),
     };
     const own = S.score[p.side], opp = S.score[(1 - p.side) as Side];
     lines.push({ ...base, rating: rateLine(base, own, opp) });
@@ -175,7 +185,7 @@ export function makeReport(S: MatchState, events: readonly MatchEvent[], flow: n
   return {
     score: [S.score[0], S.score[1]], pens: so ? so.score : null, kicks: so ? so.kicks : [], xg: [r2(xg[0]), r2(xg[1])],
     poss: [Math.round((100 * S.teams[0].poss) / tot), 100 - Math.round((100 * S.teams[0].poss) / tot)],
-    goals, shots, moments, lines, links: [...links.values()].filter((l) => l.n >= 3), flow, motm: best.id, added, ticks: S.tick,
+    goals, shots, moments, lines, links: [...links.values()].filter((l) => l.n >= 3), flow, motm: best.id, added, ticks: S.tick, told,
   };
 }
 const r2 = (v: number): number => Math.round(v * 100) / 100;

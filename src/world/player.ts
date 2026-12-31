@@ -197,8 +197,8 @@ export const keySkills = (pos: Pos): SkillKey[] => (Object.entries(WEIGHTS[pos])
 
 /** Money in thousands of pounds. */
 export function price(p: Player): void {
-  const q = rate(p);
-  const potential = Math.max(q, p.ceiling);
+  const q = rate(p) + talk(p);
+  const potential = Math.max(q, p.ceiling + talk(p));
   const youth = p.age < 24 ? 0.6 : p.age < 28 ? 0.25 : 0;
   const eff = q + (potential - q) * youth;
   const base = Math.exp((eff - 0.45) * 13.5) * 900;
@@ -206,15 +206,32 @@ export function price(p: Player): void {
   p.value = Math.round(base * ageF * (p.pos[0] === 'GK' ? 0.7 : p.pos[0] === 'ST' ? 1.15 : 1) * (0.6 + 0.15 * Math.min(4, p.contract)));
 }
 /** What he would expect to be paid, thousands a week. */
-export const wageFor = (p: Player): number => Math.max(1, Math.round(Math.exp((rate(p) - 0.45) * 9) * 4.6));
+export const wageFor = (p: Player): number => Math.max(1, Math.round(Math.exp((rate(p) + talk(p) - 0.45) * 9) * 4.6));
 
 const hash = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
-/** What we think a number is. The less we know him, the wider and the less centred the guess. */
+/** 0 to 1, fixed for the man and the word, and different in every career. */
+const lot = (p: Player, k: string): number => {
+  // stirred well, so that no two of a man's lots have anything to do with each other
+  let h = hash(`${p.look}${k}`);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+/** How far the bidding is out about him, for good. Prices and wages follow what football thinks he is, so they cannot be worked back to what he really is. */
+export const talk = (p: Player): number => (lot(p, 'talk') - 0.5) * 0.08;
+
+/** The narrowest a band gets, however long we know him. Nobody is ever told the number itself. */
+const NARROW = { level: 0.05, ceiling: 0.1, skill: 0.08 }, UNSURE = { level: 0.09, ceiling: 0.15, skill: 0.21 };
+/**
+ * What we think a number is: somewhere from `lo` to `hi`, and `mid` is only the
+ * middle of that. The truth is inside, but it is as likely to be near one end as
+ * near the middle, and getting to know him never says which. A band narrows on to
+ * the final band, not on to the truth, so watching it shrink gives nothing away.
+ */
 export function guess(p: Player, k: SkillKey | 'level' | 'ceiling'): { lo: number; hi: number; mid: number } {
-  const v = k === 'level' ? rate(p) : k === 'ceiling' ? p.ceiling : p.skills[k];
-  const w = Math.max(0, 1 - p.known / 0.95) * (k === 'level' ? 0.1 : k === 'ceiling' ? 0.17 : 0.24) + (k === 'ceiling' && p.age < 24 ? 0.03 : 0);
-  if (w < 0.012) return { lo: v, hi: v, mid: v };
-  const lean = ((hash(p.id + k) % 1000) / 1000 - 0.5) * 0.8;
-  const mid = Math.min(0.99, Math.max(0.01, v + lean * w));
-  return { lo: Math.max(0.01, mid - w * 0.6), hi: Math.min(0.99, mid + w * 0.6), mid };
+  const v = k === 'level' ? rate(p) : k === 'ceiling' ? p.ceiling : p.skills[k], kind = k === 'level' || k === 'ceiling' ? k : 'skill';
+  const last = NARROW[kind], more = Math.max(0, 1 - p.known / 0.95) * UNSURE[kind];
+  const lo = Math.min(0.99 - last - more, Math.max(0.01, v - last * lot(p, k) - more * (0.15 + 0.7 * lot(p, `${k}+`))));
+  return { lo, hi: lo + last + more, mid: lo + (last + more) / 2 };
 }
+/** Him as our own people see him, for anything they work out on our behalf. */
+export const asSeen = (p: Player): Player => ({ ...p, skills: Object.fromEntries(SKILL_KEYS.map((k) => [k, guess(p, k).mid])) as unknown as Skills });

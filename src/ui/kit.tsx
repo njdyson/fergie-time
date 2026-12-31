@@ -89,7 +89,7 @@ export function useSort<T>(rows: T[], cols: Sorter<T>[], first: string, down = t
 export function Level({ p }: { p: Player }): JSX.Element {
   W(); // redraw when the world changes: the player object itself stays the same
   const g = guess(p, 'level'), a = Math.round(g.lo * 100), b = Math.round(g.hi * 100);
-  return <span class="num nowrap">{b - a < 2 ? <b>{Math.round(g.mid * 100)}</b> : <span class="mist" title="We have not seen enough of him to be sure">{a} to {b}</span>}</span>;
+  return <span class="num nowrap"><span class={p.known > 0.8 ? '' : 'mist'} title={p.known > 0.8 ? 'As close as anybody can say' : 'It will narrow as we see more of him'}>{a} to {b}</span></span>;
 }
 /** How a coach would put his future. */
 export function promise(p: Player): string {

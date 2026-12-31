@@ -18,7 +18,7 @@ import { kitsFor } from '../match/pitchview.ts';
 import { compName } from '../world/season.ts';
 import type { Club, Fixture } from '../world/types.ts';
 
-export type Page = 'home' | 'team' | 'league' | 'market' | 'club';
+export type Page = 'home' | 'team' | 'league' | 'room' | 'market' | 'club';
 export type Mode = 'title' | 'start' | 'game' | 'match' | 'summer' | 'sacked' | 'review';
 export const mode = signal<Mode>('title');
 export const page = signal<Page>('home');

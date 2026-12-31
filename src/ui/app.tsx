@@ -10,6 +10,7 @@ import { Start } from './start.tsx';
 import { Home } from './home.tsx';
 import { Team } from './team.tsx';
 import { League } from './league.tsx';
+import { Room } from './room.tsx';
 import { Market } from './market.tsx';
 import { Office } from './office.tsx';
 import { PlayerSheet } from './player.tsx';
@@ -19,7 +20,7 @@ import { Film, showing } from './film.tsx';
 import { Sacked, Summer } from './summer.tsx';
 import { Newer } from './version.tsx';
 
-const PAGES: Array<[Page, string]> = [['home', 'Home'], ['team', 'Team'], ['league', 'League'], ['market', 'Market'], ['club', 'Club']];
+const PAGES: Array<[Page, string]> = [['home', 'Home'], ['team', 'Team'], ['league', 'League'], ['room', 'Analysis'], ['market', 'Market'], ['club', 'Club']];
 
 export function App(): JSX.Element {
   const m = mode.value;
@@ -45,7 +46,7 @@ export async function goOn(): Promise<void> {
 
 function Shell(): JSX.Element {
   const w = W(), c = me(), p = page.value, unread = w.inbox.filter((x) => !x.read).length;
-  const body: Record<Page, () => JSX.Element> = { home: Home, team: Team, league: League, market: Market, club: Office };
+  const body: Record<Page, () => JSX.Element> = { home: Home, team: Team, league: League, room: Room, market: Market, club: Office };
   const Body = body[p], day = w.calendar[w.md];
   const badge = (k: Page): number => (k === 'home' ? unread : k === 'market' ? w.offers.length : 0);
   return (

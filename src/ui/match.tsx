@@ -13,7 +13,7 @@ import { fitFor } from '../engine/roles.ts';
 import { openMatchday, type Today } from '../world/week.ts';
 import type { Report } from '../world/report.ts';
 import type { Club, Fixture } from '../world/types.ts';
-import type { Player } from '../world/player.ts';
+import { asSeen, type Player } from '../world/player.ts';
 import { title } from '../world/style.ts';
 import { compName } from '../world/season.ts';
 import { beingWatched } from '../world/scouting.ts';
@@ -262,7 +262,7 @@ function Men({ s, side }: { s: Session; side: Side }): JSX.Element {
   const w = W(), sm = s.sample()!, off = side * 11, men = sm.men.slice(off, off + 11), sheet = side === 0 ? s.setup.home : s.setup.away, [out, setOut] = useState<string | null>(null);
   const on = new Set(sm.men.map((m) => m.id)), came = new Set(s.tape.events.filter((e) => e.kind === 'sub' && e.t <= s.t).flatMap((e) => [e.id, e.qid])), asked = s.asked.filter((x) => !came.has(x.on)), left = 5 - s.tape.events.filter((e) => e.kind === 'sub' && e.t <= s.t && e.side === side).length - asked.length;
   const bench = sheet.bench.filter((q) => !on.has(q.id) && !came.has(q.id) && !asked.some((x) => x.on === q.id)), o = men.find((m) => m.id === out);
-  const suits = (id: string, slot: number): number => { const p = w.players[id]; return p ? useIn(p, s.plan.slots[slot]!.pos) : 0; };
+  const suits = (id: string, slot: number): number => { const p = w.players[id]; return p ? useIn(asSeen(p), s.plan.slots[slot]!.pos) : 0; };
   return (
     <div style="padding-top:8px">
       <p class="small mist">{left > 0 ? `${plural(left, 'change')} left. Press a player to take him off.` : 'You have made all your changes.'}</p>

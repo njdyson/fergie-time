@@ -5,7 +5,7 @@ import type { CornerPlan, Focus, Pos, RoleId, Slot, Tactic } from '../engine/typ
 import { fitFor, FORMATIONS, ROLES, ROLES_FOR } from '../engine/roles.ts';
 import { roleFit } from '../world/style.ts';
 import { bestRole } from '../world/brains.ts';
-import type { Player } from '../world/player.ts';
+import { asSeen, type Player } from '../world/player.ts';
 import type { Club } from '../world/types.ts';
 import { inkOn } from '../match/pitchview.ts';
 import { Seg } from './kit.tsx';
@@ -31,7 +31,7 @@ export function moveSlot(t: Tactic, i: number, x: number, y: number, p: Player |
     const front = t.slots.filter((q, k) => (k === i ? pos : q.pos) === 'ST').length;
     if (front > 3) return 'Three strikers is plenty.';
     s.pos = pos;
-    if (!ROLES_FOR[pos].includes(s.role)) s.role = p ? bestRole(p, pos) : ROLES_FOR[pos][0]!;
+    if (!ROLES_FOR[pos].includes(s.role)) s.role = p ? bestRole(asSeen(p), pos) : ROLES_FOR[pos][0]!;
     s.ox = OUT[pos];
   }
   s.x = x; s.y = y; s.oy = ['LB', 'LM', 'LW'].includes(pos) ? Math.max(y, 0.1) : ['RB', 'RM', 'RW'].includes(pos) ? Math.min(y, 0.9) : y;
@@ -127,7 +127,7 @@ export function Levers({ t, set }: { t: Tactic; set: (f: (t: Tactic) => void) =>
 }
 
 export function RolePick({ p, slot, set }: { p: Player; slot: Slot; set: (r: RoleId) => void }): JSX.Element {
-  const fits = ROLES_FOR[slot.pos].map((r) => ({ r, v: roleFit(p, r) })), best = Math.max(...fits.map((f) => f.v)), comfy = fitFor(p.pos, slot.pos);
+  const seen = asSeen(p), fits = ROLES_FOR[slot.pos].map((r) => ({ r, v: roleFit(seen, r) })), best = Math.max(...fits.map((f) => f.v)), comfy = fitFor(p.pos, slot.pos);
   return (
     <div class="col" style="gap:7px">
       {comfy < 0.8 && <p class="small amber">{comfy < 0.5 ? 'He is lost in this position.' : 'He can do a job here, but it is not his position.'}</p>}
