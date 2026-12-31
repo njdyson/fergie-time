@@ -1,12 +1,16 @@
 import { HABIT_INDEX, type Habit, type MatchState, type MP, type Side, type SkillKey } from './types.ts';
 import { active, c01, clamp, from } from './pitch.ts';
 
+const LEGS = new Set<SkillKey>(['pace', 'accel', 'stamina', 'strength', 'jumping', 'agility', 'dribbling', 'tackling']);
+
 /**
  * A skill as it is right now: tired legs, confidence, playing out of position
  * and the size of the moment all show.
  */
 export function ef(p: MP, k: SkillKey): number {
-  return Math.min(1, p.sk[k] * (0.6 + 0.4 * p.energy) * (0.72 + 0.28 * p.fit) * (1 + 0.07 * p.conf));
+  // tired legs go first; a good touch goes too, but later
+  const tired = LEGS.has(k) ? 0.4 : 0.26;
+  return Math.min(1, p.sk[k] * (1 - tired * (1 - p.energy)) * (0.72 + 0.28 * p.fit) * (1 + 0.07 * p.conf));
 }
 
 /** How much the occasion weighs, 0 an ordinary moment .. 1 last minute, one goal in it. */
@@ -17,12 +21,15 @@ export function occasion(S: MatchState): number {
   return late * (gap === 0 ? 0.9 : gap === 1 ? 1 : gap === 2 ? 0.35 : 0.05);
 }
 
-/** Multiplier on execution error. Nerve decides whether the moment shrinks or grows him. */
-export function steadiness(S: MatchState, p: MP, press: number): number {
-  const heat = occasion(S);
+/**
+ * Multiplier on execution error. Nerve decides whether the moment shrinks or grows him,
+ * and a moment can be the last minute or simply a chance he ought to score.
+ */
+export function steadiness(S: MatchState, p: MP, press: number, moment = 0): number {
+  const heat = 1 - (1 - occasion(S)) * (1 - moment);
   let e = 1 + press * (1.05 - 0.95 * p.md.composure);
-  e *= 1 + heat * (0.5 - p.md.nerve) * 0.75;
-  e *= 1 - 0.16 * p.conf + 0.22 * p.frus * (0.4 + p.md.temper);
+  e *= 1 + heat * (0.5 - p.md.nerve) * 1.5;
+  e *= 1 - 0.16 * p.conf + 0.3 * p.frus;
   e *= 1 + (1 - p.energy) * 0.25;
   if (p.side === 1) e *= 1 + S.crowd * 0.2 * (1.2 - p.md.nerve);
   else e *= 1 - S.crowd * 0.05;
@@ -32,8 +39,9 @@ export function steadiness(S: MatchState, p: MP, press: number): number {
 export function lift(p: MP, by: number): void {
   p.conf = clamp(p.conf + by * (by > 0 ? 1.1 - 0.5 * p.conf : 0.6 + 0.8 * (1 - p.md.nerve)), -1, 1);
 }
+/** Everybody gets kicked, robbed and flagged offside. A short fuse is that it hurts more, and that he is still thinking about it ten minutes on. */
 export function annoy(p: MP, by: number): void {
-  p.frus = c01(p.frus + by * (0.4 + 1.2 * p.md.temper));
+  p.frus = c01(p.frus + by * (0.3 + 3.4 * p.md.temper * p.md.temper));
 }
 
 export function teamLift(S: MatchState, side: Side, by: number, but = -1): void {
@@ -46,7 +54,7 @@ export function teamLift(S: MatchState, side: Side, by: number, but = -1): void 
 /** Slow return to a player's normal self. Runs once a second. */
 export function settle(p: MP): void {
   p.conf += (p.morale * 0.35 - p.conf) * 0.0035;
-  p.frus *= 0.9965;
+  p.frus *= 1 - 0.0042 * (1.25 - p.md.temper);
   for (let i = 0; i < 11; i++) p.respect[i]! *= 0.9996;
 }
 

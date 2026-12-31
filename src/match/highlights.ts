@@ -32,13 +32,16 @@ export function pickClips(events: readonly MatchEvent[], ticks: number, watch: W
         const f = events[j]!;
         if (f.kind === 'shot') break;
         if (f.kind === 'goal') { w += 5; end = f.t + 62; kind = 'goal'; tag = 'Goal'; break; }
-        if (f.kind === 'post') { w += 0.3; end = f.t + 34; tag = 'Off the woodwork'; break; }
-        if (f.kind === 'save') { w += e.v > 0.12 ? 0.1 : 0; end = f.t + 26; break; }
-        if (f.kind === 'miss' || f.kind === 'block') { end = f.t + 24; break; }
+        // off a post, a glove or a shin it can still go in, so keep watching
+        if (f.kind === 'post' && !tag) { w += 0.3; end = f.t + 34; tag = 'Off the woodwork'; }
+        else if (f.kind === 'save') { w += e.v > 0.12 ? 0.1 : 0; end = f.t + 26; }
+        else if (f.kind === 'block') end = f.t + 24;
+        else if (f.kind === 'miss') { end = f.t + 24; break; }
       }
       if (e.note === 'pen') { kind = kind === 'goal' ? 'goal' : 'penalty'; w += 1; }
       if (w >= bar) out.push({ a: from(55, e.note === 'pen' ? 60 : watch === 'key' ? 140 : 190), b: end, weight: w, kind, side: e.side, tag });
-    } else if (e.kind === 'ownGoal') out.push({ a: from(55, 130), b: e.t + 62, weight: 5, kind: 'goal', side: e.side, tag: 'Own goal' });
+    } else if (e.kind === 'goal' && !out.some((c) => c.a <= e.t && c.b >= e.t)) out.push({ a: from(55, 140), b: e.t + 62, weight: 5 + e.v, kind: 'goal', side: e.side, tag: 'Goal' });
+    else if (e.kind === 'ownGoal') out.push({ a: from(55, 130), b: e.t + 62, weight: 5, kind: 'goal', side: e.side, tag: 'Own goal' });
     else if (e.kind === 'red') out.push({ a: e.t - 50, b: e.t + 26, weight: 2, kind: 'card', side: e.side, tag: 'Red card' });
     else if (e.kind === 'penalty') out.push({ a: from(55, 110), b: e.t + 26, weight: 2, kind: 'penalty', side: e.side, tag: 'Penalty' });
     else if (watch === 'extended' && e.kind === 'injury' && e.v > 0.45) out.push({ a: e.t - 40, b: e.t + 20, weight: 0.1, kind: 'card', side: e.side, tag: '' });

@@ -4,7 +4,7 @@ import { act, go, me, mode, nextFixture, openPlayer, say, theNorms, W } from './
 import { ClubLink, Crest, Dialog, Face, list, money, Pips, PlayerLink, Rate, StaffFace, status } from './kit.tsx';
 import { JOB_NAME, staffById } from '../world/staff.ts';
 import { clubOf, available, schoolOf, squadOf } from '../world/brains.ts';
-import { CUP_ROUNDS, place, table } from '../world/season.ts';
+import { compName, place, table } from '../world/season.ts';
 import { answer } from '../world/market.ts';
 import { DRILL_NAMES, ordinal } from '../world/week.ts';
 import { rate, type Player } from '../world/player.ts';
@@ -25,8 +25,6 @@ export function Home(): JSX.Element {
     </>
   );
 }
-
-export const compName = (f: Fixture): string => (f.comp === 'cup' ? `${CUP_NAME}, ${CUP_ROUNDS[f.round]!.toLowerCase()}` : `League, round ${f.round + 1}`);
 
 /** My last match this season, with everything that was noted about it. */
 export function lastPlayed(w: World): { f: Fixture; report: Report } | null {

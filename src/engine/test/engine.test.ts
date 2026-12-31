@@ -84,6 +84,16 @@ describe('the engine keeps its promises', () => {
     expect(S.P.every((p) => p.hab.every(Number.isFinite) && Number.isFinite(p.x))).toBe(true);
     expect(Number.isFinite(S.ball.x)).toBe(true);
   });
+  it('lets a man with a short fuse lose his head, and a calm one keep it', () => {
+    const cross = (temper: number): number => {
+      const m = labMatch('t8', labTeam('t8h', 0.6), labTeam('t8a', 0.6));
+      for (const p of [...m.home.xi, ...m.away.xi]) p.mind.temper = temper;
+      const S = createMatch(m); let sum = 0;
+      while (S.phase !== 'end') { step(S); S.events.length = 0; S.thoughts.length = 0; if (S.tick % 600 === 0) for (const p of S.P) sum += p.frus; }
+      return sum;
+    };
+    expect(cross(0.8)).toBeGreaterThan(4 * cross(0.2));
+  });
   it('settles a shoot-out with a winner', () => {
     for (let i = 0; i < 40; i++) {
       const { score, kicks } = shootout(fresh(`so${i}`));

@@ -1,10 +1,12 @@
 /** Calendar, fixtures, tables and the cup. */
 import { rand, type Rng } from '../engine/rng.ts';
-import type { Club, Comp, Fixture, Matchday, World } from './types.ts';
+import { CUP_NAME, type Club, type Comp, type Fixture, type Matchday, type World } from './types.ts';
 
 export const ROUNDS = 30;
 const CUP_AFTER = [4, 10, 16, 22, 27];
 export const CUP_ROUNDS = ['First round', 'Second round', 'Quarter-final', 'Semi-final', 'Final'];
+/** What a match is part of. */
+export const compName = (f: Fixture): string => (f.comp === 'cup' ? `${CUP_NAME}, ${CUP_ROUNDS[f.round]!.toLowerCase()}` : `League, round ${f.round + 1}`);
 /** League rounds followed by a two week gap. */
 const BREAKS = [5, 9, 13, 24];
 

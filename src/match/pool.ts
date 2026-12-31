@@ -3,6 +3,8 @@ import type { Held, Turn } from '../world/ground.ts';
 import type { Reel } from './reel.ts';
 import type { DrillAsk, Try } from '../world/drills.ts';
 import type { MatchSetup, MatchState } from '../engine/types.ts';
+import type { Footage } from './scoutfilm.ts';
+import type { Kit } from './pitchview.ts';
 import type { Report } from '../world/report.ts';
 import type { Chunk, Glimpse, Op, Outcome } from './live.ts';
 import type { Ask, Tell } from './worker.ts';
@@ -47,6 +49,8 @@ class Pool {
   async train(turns: Turn[]): Promise<Held[]> { return (await this.send({ do: 'train', turns }) as { held: Held[] }).held; }
   /** The same drill again, to watch. */
   async reel(turn: Turn): Promise<Reel> { return (await this.send({ do: 'reel', turn }, true) as { reel: Reel }).reel; }
+  /** A match with a scout in the stand. */
+  async film(setup: MatchSetup, men: string[], kits: [Kit, Kit], seed: number): Promise<{ report: Report; footage: Footage[] }> { return await this.send({ do: 'film', setup, men, kits, seed }) as { report: Report; footage: Footage[] }; }
   /** The same, but it gives way to everything else and survives `clear`. */
   background(setup: MatchSetup): Promise<Report> { return this.later({ do: 'run', setup }).then((t) => (t as { report: Report }).report); }
   /** A drill, also in the background. */

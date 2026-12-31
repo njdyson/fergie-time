@@ -45,7 +45,8 @@ export function homeSpot(S: MatchState, p: MP, inPoss: boolean): Pt {
     const back = bx - 5 + 9 * slot.ox + 4 + 34 * (ment - 0.5) + (bx > 34 ? (bx - 34) * 0.5 : 0);
     out.x = Math.min(out.x, Math.max(T.lineX + 3.5, back));
   }
-  out.y = CY + s * wid + (by - CY) * (0.6 - 0.14 * slot.ox);
+  // the unit slides with the ball, but near its own goal the goal is the thing to stand in front of
+  out.y = CY + s * wid + (by - CY) * (0.6 - 0.14 * slot.ox) * (0.55 + 0.45 * c01((bx - 6) / 26));
   out.x = clamp(out.x, 2, 88);
   out.y = clamp(out.y, 2, H - 2);
   return out;
