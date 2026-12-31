@@ -15,7 +15,8 @@
     "lab": "node --import tsx lab/realism.ts",
     "lab:season": "node --import tsx lab/season.ts",
     "lab:styles": "node --import tsx lab/matrix.ts",
-    "lab:sense": "node --import tsx lab/sense.ts"
+    "lab:sense": "node --import tsx lab/sense.ts",
+    "lab:twins": "node --import tsx lab/twins.ts"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

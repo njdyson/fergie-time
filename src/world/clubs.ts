@@ -49,7 +49,7 @@ export const SCHOOLS: Record<string, { name: string; say: string; t: Partial<Tac
   route: { name: 'Route one', say: 'gets it forward early and lives off the second ball', t: { direct: 0.88, tempo: 0.62, line: 0.42, press: 0.5, width: 0.45, counterPress: 0.4 }, forms: ['4-4-2', '3-5-2', '5-3-2'] },
   counter: { name: 'Sit and spring', say: 'gives you the ball, then breaks', t: { line: 0.3, press: 0.42, compact: 0.74, direct: 0.66, tempo: 0.62, mentality: 0.47, counterPress: 0.4 }, forms: ['4-1-4-1', '5-3-2', '4-4-2', '4-2-3-1'] },
   wide: { name: 'Get it wide', say: 'stretches the pitch and fills the box', t: { width: 0.88, direct: 0.5, mentality: 0.58, line: 0.52 }, forms: ['4-4-2', '4-3-3', '3-5-2'] },
-  gung: { name: 'We will score one more', say: 'throws men forward and worries later', t: { mentality: 0.78, line: 0.68, press: 0.64, compact: 0.32, tempo: 0.64 }, forms: ['3-4-3', '4-3-3', '4-4-2'] },
+  gung: { name: 'We will score one more', say: 'throws men forward and worries later', t: { mentality: 0.74, line: 0.62, press: 0.62, compact: 0.42, tempo: 0.62 }, forms: ['3-4-3', '4-3-3', '4-4-2'] },
   plain: { name: 'Sound football', say: 'does the simple things and picks men on merit', t: {}, forms: ['4-4-2', '4-2-3-1', '4-1-4-1', '4-3-3'] },
 };
 const lever = (r: Rng, v: number): number => Math.round(clamp(v + gauss(r) * 0.06, 0.05, 0.95) * 100) / 100;
