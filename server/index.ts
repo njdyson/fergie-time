@@ -8,8 +8,11 @@ import { healthRouter } from './routes/health.js';
 import { authRouter } from './routes/auth.js';
 import { careersRouter } from './routes/careers.js';
 import { filmRouter } from './routes/film.js';
+import { versionRouter } from './routes/version.js';
 
 const app = express();
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const distPath = path.join(__dirname, '..', 'dist');
 
 app.use(express.json({ limit: '50kb' }));
 
@@ -24,11 +27,10 @@ app.use(healthRouter);
 app.use(authRouter);
 app.use(careersRouter);
 app.use(filmRouter);
+app.use(versionRouter(path.join(distPath, 'version.json')));
 app.use('/api', (_req, res) => { res.status(404).json({ error: 'No such thing' }); });
 
 // Serve static frontend in production
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const distPath = path.join(__dirname, '..', 'dist');
 // a portrait never changes once it is in the library
 app.use('/faces', express.static(path.join(distPath, 'faces'), { maxAge: '60d', immutable: true, fallthrough: false }));
 app.use(express.static(distPath));
