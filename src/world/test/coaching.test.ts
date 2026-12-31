@@ -22,7 +22,7 @@ describe('the coach', () => {
     expect(JSON.stringify(w.players)).toBe(before); expect(JSON.stringify(w.rng)).toBe(rng);
     const f = reportOn(w, fast)!, s = reportOn(w, slow)!, quick = (r: typeof f) => r.marks.find((m) => m.k === 'quick')!;
     expect(quick(f).place).toBeLessThanOrEqual(3); expect(quick(s).z).toBeLessThan(-0.8);
-    expect(f.say.length).toBeGreaterThan(1); expect(f.say.join(' ')).not.toMatch(/NaN|undefined|Infinity/);
+    expect(f.say.length).toBeGreaterThan(1); expect(f.say.join(' ')).not.toMatch(/undefined|\d/);
     expect(w.inbox[0]!.from).toBe(coachOf(w).id);
   }, 60_000);
 
@@ -32,7 +32,7 @@ describe('the coach', () => {
     askCoach(w, p.id); play(w);
     const one = tackle();
     expect(one.score.n).toBe(goes(coachOf(w).eye));
-    expect(one.sure).toBeLessThan(SURE); expect(standing(one)).toBe('too early to say'); expect(reportOn(w, p)!.say.join(' ')).toMatch(/can't tell you about his defending/);
+    expect(one.sure).toBeLessThan(SURE); expect(standing(one)).toBe('too early to say'); expect(reportOn(w, p)!.say.join(' ')).toMatch(/not seen enough of his defending yet/);
     expect(cannotLook(w, p)).toMatch(/after the next match/);
     w.md++; expect(askCoach(w, p.id)).toBe(true); play(w);
     expect(tackle().score.n).toBe(2 * one.score.n); expect(tackle().sure).toBeGreaterThan(one.sure);

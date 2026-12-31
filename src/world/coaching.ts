@@ -13,7 +13,7 @@ import { clubOf, squadOf } from './brains.ts';
 import { cameOff, howWell, type DrillAsk, type DrillKind, type Try } from './drills.ts';
 import { news } from './news.ts';
 import type { Player } from './player.ts';
-import { LOOKS, mark, matchesIn, sayOf, traitsFor, usual } from './seen.ts';
+import { LOOKS, mark, matchesIn, traitsFor, usual, type Trait } from './seen.ts';
 import { coachOf, type Staff } from './staff.ts';
 import { groupOf, type Group } from './style.ts';
 import type { World } from './types.ts';
@@ -46,22 +46,25 @@ const SPRINTS = 40;
 
 interface Test {
   name: string;
-  /** what he is bad at, to follow "I can't tell you about his" */
+  /** to follow "I've not seen enough of his" */
   noun: string;
+  /** how a coach would put it out loud, from the best we have to the weakest */
+  talk: [top: string, good: string, fair: string, poor: string, last: string];
   /** attempts after which half of what you see is the man and not the luck (`npm run lab:coach`) */
   settles: number;
+  /** the numbers behind it, for anyone who wants them. He never says these himself. */
   tell: (s: Score) => string;
 }
 const count = (did: string) => (s: Score): string => `${did} ${s.ok} ${s.ok === 1 ? 'time' : 'times'} in ${s.n}`;
 export const TEST: Record<TestKey, Test> = {
-  quick: { name: 'Quick', noun: 'speed', settles: 0, tell: (s) => `covers thirty metres in ${(3 / s.v).toFixed(2)} seconds` },
-  lasts: { name: 'Lasts', noun: 'stamina', settles: 0, tell: (s) => (s.ok >= SPRINTS ? `kept his speed up through all ${SPRINTS} sprints` : `kept his speed up for ${s.ok} of ${SPRINTS} sprints before he faded`) },
-  pass: { name: 'Passing', noun: 'passing', settles: 1, tell: count('put a pass on target') },
-  cross: { name: 'Crossing', noun: 'crossing', settles: 1, tell: count('put a cross on the spot') },
-  shoot: { name: 'Finishing', noun: 'finishing', settles: 25, tell: count('scored') },
-  beat: { name: 'Gets past his man', noun: 'running at people', settles: 6, tell: count('got past his man') },
-  tackle: { name: 'Stops his man', noun: 'defending one against one', settles: 40, tell: count('stopped his man') },
-  save: { name: 'Stops shots', noun: 'shot stopping', settles: 18, tell: count('kept it out') },
+  quick: { name: 'Quick', noun: 'speed', talk: ["He's the quickest we've got.", "He's quick.", "He's quick enough, no more.", "He's short of pace.", "He's the slowest we've got."], settles: 0, tell: (s) => `covers thirty metres in ${(3 / s.v).toFixed(2)} seconds` },
+  lasts: { name: 'Lasts', noun: 'stamina', talk: ["Nobody here lasts like he does.", "He can run all day.", "His fitness is about what I'd expect.", "He tires sooner than most.", "He's the first to tire."], settles: 0, tell: (s) => (s.ok >= SPRINTS ? `kept his speed up through all ${SPRINTS} sprints` : `kept his speed up for ${s.ok} of ${SPRINTS} sprints before he faded`) },
+  pass: { name: 'Passing', noun: 'passing', talk: ["He's the best passer we've got.", "He passes it well.", "His passing is steady.", "His passing lets him down.", "He's the poorest passer we've got."], settles: 1, tell: count('put a pass on target') },
+  cross: { name: 'Crossing', noun: 'crossing', talk: ["Nobody here crosses it better.", "He puts in a good cross.", "His crossing is all right.", "His crossing isn't good enough.", "His crossing is the worst we've got."], settles: 1, tell: count('put a cross on the spot') },
+  shoot: { name: 'Finishing', noun: 'finishing', talk: ["He's the best finisher we've got.", "He knows where the goal is.", "His finishing is all right.", "He misses too many.", "I wouldn't want a chance falling to him."], settles: 25, tell: count('scored') },
+  beat: { name: 'Gets past his man', noun: 'running at people', talk: ["Nobody here can live with him one against one.", "He goes past people.", "He'll beat his man now and then.", "He struggles to get past anyone.", "He hardly ever gets past his man."], settles: 6, tell: count('got past his man') },
+  tackle: { name: 'Stops his man', noun: 'defending', talk: ["He's the hardest man here to get past.", "He's hard to get past.", "He holds his own in defence.", "He's too easy to get past.", "He's the easiest man here to get past."], settles: 40, tell: count('stopped his man') },
+  save: { name: 'Stops shots', noun: 'shot stopping', talk: ["He's the best shot stopper we've got.", "He's a good shot stopper.", "He makes the saves you'd expect.", "He lets in shots he should save.", "He's behind the others at stopping shots."], settles: 18, tell: count('kept it out') },
 };
 const OUTFIELD: TestKey[] = ['quick', 'lasts', 'pass', 'cross', 'shoot', 'beat', 'tackle'], KEEPER: TestKey[] = ['save', 'pass'];
 export const testsOf = (p: Player): TestKey[] => (p.pos[0] === 'GK' ? KEEPER : OUTFIELD);
@@ -170,12 +173,26 @@ export function standing(m: CoachMark, keeper = false): string {
   if (!m.level && m.place === m.of) return `the weakest of ${who}`;
   return m.z > 0.45 ? 'better than most of ours' : m.z < -0.45 ? 'below most of ours' : 'about average for us';
 }
+/** The same, out loud. */
+export function aloud(m: CoachMark): string {
+  const top = m.place === 1 && !m.level && m.of > 1, last = m.place === m.of && !m.level && m.of > 1, few = m.of < 5;
+  return TEST[m.k].talk[top ? 0 : last ? 4 : few ? 2 : m.z > 0.45 ? 1 : m.z < -0.45 ? 3 : 2];
+}
+/** What a man who had only watched his matches would say, when it stands out or is missing. */
+const SHOWS: Partial<Record<Trait, [yes: string, no: string]>> = {
+  quick: ['his pace shows', 'he looks slow'], upDown: ['he never stops getting up and down', 'he stays where he is too much'], lasts: ['he is still going strong at the end', 'he fades late on'], works: ['he covers a lot of ground', 'he could run more'],
+  wins: ['he wins the ball back a lot', 'he does not win enough tackles'], reads: ['he reads the game well', 'he is slow to read the danger'], air: ['he wins his headers', 'he loses too many headers'], safe: ['he looks after the ball', 'he gives the ball away too much'],
+  forward: ['he moves us up the pitch', 'he plays it too safe'], creates: ['he makes chances for others', 'he does not make enough chances'], crosses: ['he gets plenty of crosses in', 'he does not get enough crosses in'], beats: ['he goes past people', 'he does not take people on enough'],
+  carries: ['he carries the ball well', 'he does not run with it much'], longBall: ['he likes to hit it long', 'he keeps it short'], chances: ['he gets into good positions', 'he does not get enough chances'], farShot: ['he will shoot from anywhere', 'he does not shoot from distance'],
+  clean: ['he keeps out of trouble', 'he gives away too many fouls'], claims: ['he comes for everything', 'he stays on his line too much'],
+};
 const OPEN: Record<Staff['manner'], [string, string, string]> = {
   warm: ['There is a lot to like about him.', 'He gives you what he has got.', 'He tries hard, but he has work to do.'],
   blunt: ['I like what I see.', 'Good at some things, not at others.', 'He is behind the others.'],
   dry: ['I have seen worse. Not often this week, mind.', 'He will not keep you awake at night, either way.', 'Let us call it a work in progress.'],
   keen: ['I could watch him train all day!', 'There is something there to build on.', 'Give me time with him. He needs it.'],
 };
+const lower = (x: string): string => x.startsWith('I ') ? x : x[0]!.toLowerCase() + x.slice(1);
 const listed = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`);
 
 /** What the coach would say about him, and what it rests on. Null if he has not been asked. */
@@ -184,23 +201,22 @@ export function reportOn(w: World, p: Player): CoachReport | null {
   if (!t || t.asked[p.id] === undefined || !t.men[p.id]) return null;
   const g = groupOf(p.pos[0]!), marks = marksFor(w, t, p), job = JOB[g], gk = g === 'GK', s = coachOf(w);
   const known = marks.filter((m) => m.sure >= SURE && m.of > 1), main = known.filter((m) => job.includes(m.k)).sort((a, b) => (gk ? job.indexOf(a.k) - job.indexOf(b.k) : b.z - a.z));
-  const line = (m: CoachMark): string => { const at = standing(m, gk); return `he ${TEST[m.k].tell(m.score)}, ${at}.`; };
-  const cap = (x: string): string => x[0]!.toUpperCase() + x.slice(1);
   const say: string[] = [], avg = main.length ? mean(main.map((m) => m.z)) : 0;
   // two or three keepers are too few to say who is good, only who is better
   if (main.length && !gk) say.push(OPEN[s.manner][avg > 0.7 ? 0 : avg > -0.35 ? 1 : 2]);
   const best = main[0], worst = main[main.length - 1], next = main[1];
-  if (gk) for (const m of main) say.push(cap(line(m)));
-  else if (best && best.z > -0.45) say.push(cap(line(best)));
-  if (gk) { /* both said already */ } else if (worst && worst !== best && worst.z < -0.2) say.push(`${worst.z < -0.45 ? 'The worry' : 'His weaker side'} is ${TEST[worst.k].noun}: ${line(worst)}`);
-  else if (best && best.z <= -0.45) say.push(`Even at his best, ${line(best)}`);
-  else if (next && next.z > 0.45) say.push(`On top of that, ${line(next)}`);
-  const extra = known.filter((m) => !job.includes(m.k) && m.place <= 3 && !m.level && m.z > 0.8).sort((a, b) => b.z - a.z)[0];
-  if (extra) say.push(`You might not expect it, but ${line(extra)}`);
+  if (gk) for (const m of main) say.push(aloud(m));
+  else {
+    if (best) say.push(aloud(best));
+    if (worst && worst !== best && worst.z < -0.2) say.push(worst.z < -0.45 && best!.z > -0.45 ? `But ${lower(aloud(worst))}` : aloud(worst));
+    else if (next && next.z > 0.45) say.push(aloud(next));
+    const extra = known.filter((m) => !job.includes(m.k) && m.place <= 3 && !m.level && m.z > 0.8).sort((x, y) => y.z - x.z)[0];
+    if (extra) say.push(`One you might not expect: ${lower(aloud(extra))}`);
+  }
   const seen = fromMatches(w, p, g);
   if (seen) say.push(seen);
-  const dark = marks.filter((m) => m.sure < SURE && job.includes(m.k)), n = dark[0]?.score.n;
-  if (dark.length) say.push(`I can't tell you about his ${listed(dark.map((m) => TEST[m.k].noun))} yet. ${n} goes is not enough.`);
+  const dark = marks.filter((m) => m.sure < SURE && job.includes(m.k));
+  if (dark.length) say.push(main.length ? `I've not seen enough of his ${listed(dark.map((m) => TEST[m.k].noun))} yet.` : "I've not seen enough of him yet.");
   return { marks, say, rounds: t.men[p.id]!.rounds, season: t.season, md: t.asked[p.id]! };
 }
 /** The thing that stands out most in his real matches, from the same notes the scouts keep. */
@@ -208,5 +224,6 @@ function fromMatches(w: World, p: Player, g: Group): string {
   if (matchesIn(p.seen) < 3) return '';
   const u = usual(Object.values(w.players), g);
   const top = traitsFor(g).filter((k) => !LOOKS[k].drill).map((k) => ({ k, ...mark(k, g, u, p.seen) })).filter((m) => m.sure > 0.5 && Math.abs(m.z) > 0.55).sort((a, b) => Math.abs(b.z) - Math.abs(a.z))[0];
-  return top ? `In matches he ${sayOf(top.k, p.seen!)}, ${top.z > 0 ? 'better than most' : 'below most'} in his position.` : '';
+  const shows = top && SHOWS[top.k];
+  return shows ? `In matches, ${shows[top.z > 0 ? 0 : 1]}.` : '';
 }
