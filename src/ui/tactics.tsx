@@ -57,10 +57,10 @@ export interface BoardProps {
   energy?: (id: string) => number;
 }
 export function Board({ t, men, club, ball, sel, onPick, onMove, onSwap, bad, energy }: BoardProps): JSX.Element {
-  const box = useRef<HTMLDivElement>(null), [drag, setDrag] = useState<{ i: number; x: number; y: number; over: number } | null>(null), from = useRef<{ i: number; x: number; y: number; moved: boolean } | null>(null);
+  const box = useRef<HTMLDivElement>(null), [drag, setDrag] = useState<{ i: number; x: number; y: number; over: number } | null>(null), from = useRef<{ i: number; x: number; y: number; dx: number; dy: number; moved: boolean } | null>(null), dragged = useRef(false);
   const pt = (e: PointerEvent): { x: number; y: number } => { const r = box.current!.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
   const near = (x: number, y: number, i: number): number => {
-    let b = -1, d = 0.075;
+    let b = -1, d = Math.max(0.055, 25 / box.current!.offsetWidth);
     t.slots.forEach((s, k) => { if (k === i) return; const q = spot(s, ball, t.line), dd = Math.hypot(parseFloat(q.left) / 100 - x, (parseFloat(q.top) / 100 - y) * 1.15); if (dd < d) { d = dd; b = k; } });
     return b;
   };
@@ -81,15 +81,15 @@ export function Board({ t, men, club, ball, sel, onPick, onMove, onSwap, bad, en
         const p = men[i] ?? null, at = drag?.i === i ? { left: `${drag.x * 100}%`, top: `${drag.y * 100}%` } : spot(s, ball, t.line), why = p && bad ? bad(p, i) : null, e = p && energy ? energy(p.id) : p?.energy ?? 1;
         return (
           <button key={i} class={`man ${p && p.id === sel ? 'sel' : ''} ${drag?.over === i ? 'drop' : ''} ${why || !p ? 'warn' : ''} ${drag?.i === i ? 'drag' : ''}`} style={at} title={why ?? undefined} aria-label={`${s.pos}, ${p ? `${p.first} ${p.last}` : 'nobody'}, ${ROLES[s.role].name}${why ? `. ${why}` : ''}`}
-            onPointerDown={(ev) => { if (!onMove && !onSwap) return; from.current = { i, ...pt(ev), moved: false }; ev.currentTarget.setPointerCapture(ev.pointerId); }}
-            onPointerMove={(ev) => { const f = from.current; if (!f) return; const q = pt(ev); if (!f.moved && Math.hypot(q.x - f.x, q.y - f.y) < 0.018) return; f.moved = true; setDrag({ i: f.i, x: q.x, y: q.y, over: onSwap ? near(q.x, q.y, f.i) : -1 }); }}
+            onPointerDown={(ev) => { if (!onMove && !onSwap) return; const q = pt(ev), h = spot(s, ball, t.line); dragged.current = false; from.current = { i, ...q, dx: parseFloat(h.left) / 100 - q.x, dy: parseFloat(h.top) / 100 - q.y, moved: false }; ev.currentTarget.setPointerCapture(ev.pointerId); }}
+            onPointerMove={(ev) => { const f = from.current; if (!f) return; const q = pt(ev); if (!f.moved && Math.hypot(q.x - f.x, q.y - f.y) * box.current!.offsetWidth < 6) return; f.moved = dragged.current = true; const x = q.x + f.dx, y = q.y + f.dy; setDrag({ i: f.i, x, y, over: onSwap ? near(x, y, f.i) : -1 }); }}
             onPointerUp={() => { const f = from.current, d = drag; from.current = null; setDrag(null); if (!f?.moved || !d) return; if (d.over >= 0) onSwap?.(f.i, d.over); else if (ball) onMove?.(f.i, 0.06 + ((0.88 - d.y) / 0.79) * 0.72, (d.x - 0.07) / 0.86); }}
-            onPointerCancel={() => { from.current = null; setDrag(null); }}
-            onClick={() => { if (p) onPick(p.id, i); }}>
+            onPointerCancel={() => { from.current = null; dragged.current = false; setDrag(null); }}
+            onClick={() => { if (dragged.current) { dragged.current = false; return; } if (p) onPick(p.id, i); }}>
             <span class="shirt" style={{ background: s.pos === 'GK' ? '#f4c430' : club.colours[0], color: s.pos === 'GK' ? '#0b1026' : inkOn(club.colours[0]), borderColor: s.pos === 'GK' ? '#0b1026' : club.colours[1] }}>{p ? p.num : '?'}</span>
             <span class="nm">{p ? p.last : 'Empty'}</span>
             <span class="rl">{ROLES[s.role].name}</span>
-            {p && <span style={{ width: '34px', height: '4px', borderRadius: '2px', background: 'rgba(8,13,32,.6)', overflow: 'hidden' }}><i style={{ display: 'block', height: '100%', width: `${Math.round(e * 100)}%`, background: e > 0.78 ? 'var(--good)' : e > 0.55 ? 'var(--amber)' : 'var(--bad)' }} /></span>}
+            {p && <span style={{ width: 'calc(var(--shirt) * 0.9)', height: '4px', borderRadius: '2px', background: 'rgba(8,13,32,.6)', overflow: 'hidden' }}><i style={{ display: 'block', height: '100%', width: `${Math.round(e * 100)}%`, background: e > 0.78 ? 'var(--good)' : e > 0.55 ? 'var(--amber)' : 'var(--bad)' }} /></span>}
           </button>
         );
       })}

@@ -11,7 +11,7 @@ import { cameOff } from '../world/drills.ts';
 import { allTurns, landGround } from '../world/growing.ts';
 import { askCoach, landSession, sessionFor, training } from '../world/coaching.ts';
 import { pool } from '../match/pool.ts';
-import { exportFile, loadSlot, save, saveState, unpackFile } from './saves.ts';
+import { exportFile, isKept, loadSlot, save, saveState, settled, unpackFile } from './saves.ts';
 import { cards, discard, keep, openCupboard, putAll, syncFilm, takeAll } from './cupboard.ts';
 import { listed, openReel, type Card, type Reel } from '../match/film.ts';
 import { kitsFor } from '../match/pitchview.ts';
@@ -51,15 +51,26 @@ export function act<T>(f: (w: World) => T): T {
   timer = window.setTimeout(saveNow, 1200);
   return r;
 }
-export function saveNow(): void { clearTimeout(timer); if (world && slot && mode.value !== 'start') void save(slot, world); }
+/** A career left behind at the title screen was saved on the way out. It may since have been deleted, so it is not written again. */
+export function saveNow(): void { clearTimeout(timer); timer = 0; if (world && slot && mode.value !== 'start' && mode.value !== 'title') void save(slot, world); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && saveState.value.kind !== 'saving') saveNow(); });
+// closing the page does not wait for a save, so while one is still to be made the browser asks first
+window.addEventListener('beforeunload', (e) => { if (timer || !isKept()) { saveNow(); e.preventDefault(); } });
+let filming: Promise<unknown> = Promise.resolve();
+/** Get the career and its film onto this device before the page goes. Says what went wrong, if anything did. */
+export async function wrapUp(): Promise<string | null> {
+  if (timer || !isKept()) saveNow();
+  const ok = await settled();
+  await filming;
+  return ok ? null : saveState.value.kind === 'failed' ? saveState.value.why : 'Try again in a moment.';
+}
 
 // film goes to the server once the career it belongs to is there
 const sendFilm = (): void => { const s = saveState.value; if (s.kind === 'saved' && s.cloud && world && slot) void syncFilm(slot, world.season); };
 effect(sendFilm);
 /** Keep the goals and the best chances of a match I was at. */
 export function keepFilm(reels: Array<{ card: Card; reel: Reel }>): void {
-  if (reels.length) keep(slot, world!.season, reels).then(sendFilm).catch((e: unknown) => say(`The match is safe, but the film of its goals could not be kept: ${e instanceof Error ? e.message : String(e)}`, true));
+  if (reels.length) filming = keep(slot, world!.season, reels).then(sendFilm).catch((e: unknown) => say(`The match is safe, but the film of its goals could not be kept: ${e instanceof Error ? e.message : String(e)}`, true));
 }
 export const discardFilm = (xs: Card[]): Promise<void> => discard(slot, xs).then(sendFilm);
 export async function exportCareer(): Promise<void> { await exportFile(world!, await takeAll(slot).catch(() => [])); }
@@ -67,6 +78,7 @@ export async function importCareer(data: Uint8Array): Promise<void> {
   const { world: w, film } = await unpackFile(data), id = `c${Date.now().toString(36)}`;
   await putAll(id, film).catch(() => say('The career opened, but the film that came with it could not be kept.', true));
   adopt(w, id);
+  saveNow();
 }
 
 export function say(text: string, bad = false): void {
@@ -102,7 +114,11 @@ export async function takeJob(club: string, rename?: { name: string; short: stri
   mode.value = W().state === 'seasonEnd' ? 'summer' : 'game'; go('home');
   saveNow();
 }
-export async function resume(id: string): Promise<void> { adopt(await loadSlot(id), id); }
+export async function resume(id: string): Promise<void> {
+  // straight back in: let the save made on the way out land first, and if it never did, what is here is newer
+  const ok = await settled();
+  adopt(!ok && world && id === slot ? world : await loadSlot(id), id);
+}
 export function adopt(w: World, id: string): void {
   world = w; slot = id; norms = null; rev.value++; scoutsAt.value = {}; coachAt.value = null; groundAt.value = null; training_ = null;
   mode.value = w.state === 'sacked' ? 'sacked' : w.state === 'seasonEnd' ? 'summer' : 'game';
@@ -155,7 +171,8 @@ export function land(day: Today, results: Played[]): void {
   const w = world!, { season, md } = w;
   last = { mine: day.mine?.id ?? null, games: day.fixtures.map((f) => f.id), md: w.md };
   closeMatchday(w, results);
-  keepScouted(w, season, md, day, results).catch((e: unknown) => say(`The results are safe, but the scouts' film could not be kept: ${e instanceof Error ? e.message : String(e)}`, true));
+  const mineToo = filming;
+  filming = keepScouted(w, season, md, day, results).catch((e: unknown) => say(`The results are safe, but the scouts' film could not be kept: ${e instanceof Error ? e.message : String(e)}`, true)).then(() => mineToo);
   rev.value++;
   saveNow();
 }

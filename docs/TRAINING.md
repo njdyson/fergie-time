@@ -45,4 +45,4 @@ Over two whole seasons from the same start, the average first division side went
 
 ## Known weak spot
 
-In one on ones a lone defender is beaten far too often, 76% to 97% of the time in one test. So a good defender is not yet a much better training partner for a winger than a poor one: over twelve weeks six wingers gained 3.7 points of dribbling on average against our best defender and 3.5 against our weakest. That should widen when the engine gives lone defenders a better chance.
+In one on ones a lone defender is beaten far too often. After the engine's third round (PR 13), 15 attackers from five clubs got past their club's best defender 84% of the time and its weakest 87%, and learned about 6% more dribbling from a week against the best one. So a good defender is not yet a much better training partner than a poor one. That should widen when the engine gives lone defenders a better chance.

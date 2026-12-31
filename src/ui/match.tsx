@@ -171,7 +171,7 @@ function Live({ s, h, a, side, kits, live, day, finish, busy, f, rewatch }: { s:
         <div class="now"><b aria-live="polite">{sc[0]} - {sc[1]}</b><span>{s.stage === 'waiting' ? 'Kick-off' : s.stage === 'half' ? 'Half-time' : s.stage === 'full' ? 'Full-time' : `${s.clock()}'`}</span></div>
         <div class="side r"><div style="min-width:0"><div class="clip">{a.name}</div><div class="tiny mist row wrap end hide-s" style="gap:2px 9px;font-weight:500;font-stretch:100%">{by(1)}</div></div><Crest club={a} size={40} /></div>
       </header>
-      <div class="arena" style={pane === 'plan' ? '--aside:470px' : ''}>
+      <div class="arena" style={pane === 'plan' ? '--aside:clamp(470px, 34vw, 680px)' : ''}>
         <div class="main">
           <div class="pitchbox">
             <canvas ref={cv} aria-label="The match from above" />
