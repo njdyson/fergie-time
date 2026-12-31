@@ -14,7 +14,8 @@ import { noteDown } from './seen.ts';
 import { scoutingWeek } from './scouting.ts';
 import { coachOf } from './staff.ts';
 import { addReps, repsOf } from './ground.ts';
-import { drillOf, trainNow } from './growing.ts';
+import { trainNow } from './growing.ts';
+import { refit } from './plan.ts';
 import { commonLesson, mindOf, takeHome, taughtBy, type Common } from './learning.ts';
 import { CUP_NAME, type Club, type Drill, type Fixture, type World } from './types.ts';
 
@@ -158,20 +159,10 @@ function paperRound(w: World, played: Fixture[]): void {
 
 // ── The week ────────────────────────────────────────────────────────────────
 
-const DRILLS: Record<Drill, { tire: number; injure: number }> = {
-  balanced: { tire: 0, injure: 1 },
-  possession: { tire: 0, injure: 1 },
-  finishing: { tire: 0, injure: 1 },
-  defending: { tire: 0, injure: 1 },
-  fitness: { tire: 0.12, injure: 1.5 },
-  setPieces: { tire: 0, injure: 0.9 },
-  rest: { tire: -0.35, injure: 0.5 },
-  matchPrep: { tire: 0, injure: 0.9 },
-};
 export const DRILL_NAMES: Record<Drill, [string, string]> = {
-  balanced: ['Balanced', 'A bit of everything.'], possession: ['Keep the ball', 'Long spells of passing in pairs, and a longer practice match. Partners get to know each other.'], finishing: ['Finishing', 'Shot after shot against our keepers, and crosses to meet.'],
-  defending: ['Defending', 'One against one, over and over. Your attackers get the same practice at going past people.'], fitness: ['Fitness', 'Sprints against each other. Legs are heavier on matchday and injuries are likelier.'], setPieces: ['Dead balls', 'Crosses to be headed, and some shooting.'],
-  rest: ['Rest', 'A little passing and nothing else. Fresh legs.'], matchPrep: ['Match preparation', 'A long practice match. Helps you to know the next opponent.'],
+  balanced: ['A bit of everything', 'A little of each drill, and a few minutes of match.'], possession: ['Keep the ball', 'Passing in pairs, then a short practice match. Partners get to know each other.'], finishing: ['Finishing', 'Shot after shot against our keepers, and crosses to meet.'],
+  defending: ['One against one', 'Defenders against attackers, over and over. Both sides learn from it.'], fitness: ['Sprints', 'Races against each other. The hardest session on the legs.'], setPieces: ['Crosses and headers', 'Balls from wide to be headed, and some shooting.'],
+  rest: ['Day off', 'No training. The legs come back.'], matchPrep: ['Practice match', 'Shirts against bibs. A full session also helps you to know the next opponent.'],
 };
 
 /** The dressing room: old heads rub off on young ones who play alongside them. */
@@ -186,16 +177,12 @@ function rubOff(w: World, c: Club, days: number): void {
   }
 }
 
-function mend(w: World, c: Club, p: Player, days: number, drill: Drill): void {
-  const back = days * (0.03 + 0.038 * p.skills.stamina) * (p.age > 30 ? 0.86 : 1) * (1 - DRILLS[drill].tire) * (p.focus === 'rest' ? 1.35 : 1);
-  p.energy = r3(Math.min(1, p.energy + back));
-  if (p.injury > 0) {
-    p.injury = Math.max(0, r2(p.injury - days / 7));
-    if (p.injury < 0.05) { p.injury = 0; p.energy = Math.min(p.energy, 0.88); if (c.id === w.me) news(w, 'injury', `${p.last} is fit again`, `He has recovered from ${p.injuryNote}, but is short of match sharpness.`, { player: p.id }); p.injuryNote = ''; }
-  } else if (chance(w.rng, 0.0035 * DRILLS[drill].injure * (days / 7) * (p.focus === 'rest' ? 0.4 : 1))) {
-    p.injury = int(w.rng, 1, 3); p.injuryNote = 'a training ground strain';
-    if (c.id === w.me) news(w, 'injury', `${p.last} hurt in training`, `Out for ${p.injury} ${p.injury === 1 ? 'week' : 'weeks'}.`, { player: p.id });
-  }
+/** Injuries heal with the days. Legs come back too, but how far depends on the training: see growing.ts. */
+function heal(w: World, c: Club, p: Player, days: number): void {
+  delete p.now;
+  if (p.injury <= 0) return;
+  p.injury = Math.max(0, r2(p.injury - days / 7));
+  if (p.injury < 0.05) { p.injury = 0; p.energy = Math.min(p.energy, 0.6); if (c.id === w.me) news(w, 'injury', `${p.last} is fit again`, `He has recovered from ${p.injuryNote}, but is short of match sharpness.`, { player: p.id }); p.injuryNote = ''; }
 }
 
 /** Is he playing as much as he thinks he should? */
@@ -234,18 +221,18 @@ export function closeMatchday(w: World, results: Array<{ id: number; report: Rep
   if (day.kind === 'cup') cupNext(w, played, day.round);
   const next = w.calendar[w.md + 1];
   const days = next ? next.day - day.day : 7;
-  w.ground = { season: w.season, md: w.md, days, drill: w.drill };
+  w.ground = { season: w.season, md: w.md, days };
   for (const c of w.clubs) {
-    const drill = drillOf(w, c, w.drill, days);
     for (const p of squadOf(w, c)) {
       brood(w, c, p, busy.has(c.id), mins.get(p.id) ?? 0);
-      mend(w, c, p, days, drill);
+      heal(w, c, p, days);
       if (w.md % 4 === 0) price(p);
     }
     rubOff(w, c, days);
     const wages = Math.round((wageBill(w, c) * days) / 7), tv = Math.round(((c.div === 0 ? 330 : 250) + 230 * c.rep) * days / 7);
     c.cash += tv - wages; c.books.wages += wages; c.books.tv += tv;
   }
+  refit(w);
   scoutingWeek(w, days, mins);
   marketWeek(w);
   dugouts(w);

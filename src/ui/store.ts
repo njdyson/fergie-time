@@ -8,7 +8,9 @@ import { normsOf, type Norms } from '../world/style.ts';
 import type { Report } from '../world/report.ts';
 import { beingWatched, landTests, landTrials, testsFor, trialsFor } from '../world/scouting.ts';
 import { cameOff } from '../world/drills.ts';
-import { allTurns, landGround } from '../world/growing.ts';
+import { allTurns, landGround, type Who } from '../world/growing.ts';
+import { refit } from '../world/plan.ts';
+import type { Turn } from '../world/ground.ts';
 import { askCoach, landSession, sessionFor, training } from '../world/coaching.ts';
 import { pool } from '../match/pool.ts';
 import { exportFile, isKept, loadSlot, save, saveState, settled, unpackFile } from './saves.ts';
@@ -18,7 +20,7 @@ import { kitsFor } from '../match/pitchview.ts';
 import { compName } from '../world/season.ts';
 import type { Club, Fixture } from '../world/types.ts';
 
-export type Page = 'home' | 'team' | 'league' | 'room' | 'market' | 'club';
+export type Page = 'home' | 'team' | 'training' | 'league' | 'room' | 'market' | 'club';
 export type Mode = 'title' | 'start' | 'game' | 'match' | 'summer' | 'sacked' | 'review';
 export const mode = signal<Mode>('title');
 export const page = signal<Page>('home');
@@ -46,6 +48,8 @@ let timer = 0;
 /** Change something, redraw, and save soon after. */
 export function act<T>(f: (w: World) => T): T {
   const r = f(world!);
+  // whatever changed may change what training takes out of them
+  refit(world!);
   rev.value++;
   clearTimeout(timer);
   timer = window.setTimeout(saveNow, 1200);
@@ -182,33 +186,45 @@ export function land(day: Today, results: Played[]): void {
 /** how many squads have trained, while they are at it */
 export const groundAt = signal<{ done: number; of: number } | null>(null);
 let training_: Promise<void> | null = null;
-/** Every squad trains in the background once the matches are over. What is still to do is in the save. */
+/** The other clubs train in the background once the matches are over. What is still to do is in the save. */
 export function workGround(): Promise<void> {
-  const w = world, g = w?.ground;
-  if (!w || !g) return Promise.resolve();
+  const g = world?.ground;
+  if (!g || g.others) return Promise.resolve();
   if (training_ && groundAt.value) return training_;
-  const turns = allTurns(w), here = (): boolean => world === w && w.ground === g, clubs = w.clubs.map((c) => turns.filter((t) => t.club === c.id));
-  let done = 0;
-  groundAt.value = { done, of: clubs.length };
-  return (training_ = Promise.all(clubs.map(async (ts) => { const h = await pool().train(ts); if (here()) groundAt.value = { done: ++done, of: clubs.length }; return h; }))
-    .then((all) => { if (here()) act((x) => landGround(x, all.flat(), turns)); })
-    .catch((e: unknown) => { if (here()) { act((x) => landGround(x, [])); say(e instanceof Error ? `Training was cut short: ${e.message}` : 'Training was cut short.', true); } })
-    .finally(() => { if (world === w) groundAt.value = null; }));
+  return (training_ = hold('them'));
 }
-/** Time cannot move on until they are back in. */
+/** Send them out, and take in what they learned. */
+async function hold(who: Who): Promise<void> {
+  const w = world!, g = w.ground, turns = allTurns(w, who), here = (): boolean => world === w && w.ground === g, lots = new Map<string, Turn[]>();
+  // a squad at a time, or a day at a time when it is only mine
+  for (const t of turns) { const k = who === 'us' ? String(t.day) : t.club; lots.set(k, [...(lots.get(k) ?? []), t]); }
+  let done = 0;
+  groundAt.value = { done, of: lots.size };
+  try {
+    const all = await Promise.all([...lots.values()].map(async (ts) => { const h = await pool().train(ts); if (here()) groundAt.value = { done: ++done, of: lots.size }; return h; }));
+    if (here()) { const sorted = [...lots.values()].flat(); act((x) => landGround(x, all.flat(), sorted, who)); }
+  } catch (e) {
+    if (here()) { act((x) => landGround(x, [], [], who)); say(e instanceof Error ? `Training was cut short: ${e.message}` : 'Training was cut short.', true); }
+  } finally { if (world === w) groundAt.value = null; }
+}
+let us: Promise<void> | null = null;
+/** Hold my own training as well. Time cannot move on until everyone is back in. */
 export async function trained(): Promise<void> {
-  if (!world?.ground) return;
-  const p = workGround();
-  working.value = { text: 'Finishing training', done: groundAt.value?.done ?? 0, of: groundAt.value?.of ?? 1, what: 'squads' };
-  const stop = groundAt.subscribe((v) => { if (v) working.value = { text: 'Finishing training', ...v, what: 'squads' }; });
-  try { await p; } finally { stop(); working.value = null; }
+  if (us) return us;
+  if (!world?.ground) return undefined;
+  const w = world, show = (what: string): (() => void) => groundAt.subscribe((v) => { if (v) working.value = { text: 'Training', ...v, what }; });
+  return (us = (async () => {
+    let stop = show('squads');
+    try { await workGround(); stop(); stop = show('days'); if (world === w && w.ground) await hold('us'); } finally { stop(); working.value = null; us = null; }
+  })());
 }
 
 export function afterDay(): void {
   const w = world!;
   mode.value = w.state === 'sacked' ? 'sacked' : w.state === 'seasonEnd' ? 'summer' : 'game';
   go('home');
-  void workGround(); workScouts(); workCoach();
+  // there is no week to plan once the season is over
+  void workGround().then(() => (world === w && w.state !== 'playing' && w.ground?.others ? hold('us') : undefined)); workScouts(); workCoach();
 }
 
 /** A matchday I have no part in. */

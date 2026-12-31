@@ -97,7 +97,7 @@ export function Review(): JSX.Element {
 
 function Preview({ f, watch, setWatch, kick, changed }: { f: Fixture; watch: Watch; setWatch: (w: Watch) => void; kick: (t: Talk | null) => void; changed: string[] }): JSX.Element {
   const w = W(), c = me(), home = f.home === w.me, o = clubOf(w, home ? f.away : f.home), nm = theNorms(), [talk, setTalk] = useState<Talk | null>(null), ref = w.refs[(f.id * 7 + w.season) % w.refs.length]!;
-  const prep = useMemo(() => prepare(w, o, c, !home), []), keen = w.drill === 'matchPrep' ? 9 : c.scouting > 0.55 ? 1 : 0, notes = prep.notes.slice(0, keen), ex = squadOf(w, o).filter((p) => p.story?.some((s) => s.text.includes(c.name))).slice(0, 1);
+  const prep = useMemo(() => prepare(w, o, c, !home), []), keen = w.session?.week?.some((d) => d.drill === 'matchPrep' && d.load !== 'light') ? 9 : c.scouting > 0.55 ? 1 : 0, notes = prep.notes.slice(0, keen), ex = squadOf(w, o).filter((p) => p.story?.some((s) => s.text.includes(c.name))).slice(0, 1);
   const out = squadOf(w, o).filter((p) => !available(p) && p.value > 1500).slice(0, 4), rows = oldScores(w, c, o).slice(0, 4), d = dangerMan(w, o), men = c.xi.map((id) => w.players[id]!), tired = men.filter((p) => p.energy < 0.7);
   const help = useAdvice(), side: Side = home ? 0 : 1;
   useEffect(() => {

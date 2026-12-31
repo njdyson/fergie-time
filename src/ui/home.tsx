@@ -1,19 +1,21 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
+import { coachSays } from './training.tsx';
+import { myWeek } from '../world/plan.ts';
 import { act, go, me, mode, nextFixture, openPlayer, say, theNorms, W } from './store.ts';
 import { ClubLink, Crest, Dialog, Face, list, money, Pips, PlayerLink, Rate, StaffFace, status } from './kit.tsx';
-import { JOB_NAME, staffById } from '../world/staff.ts';
+import { JOB_NAME, coachOf, staffById } from '../world/staff.ts';
 import { clubOf, available, schoolOf, squadOf } from '../world/brains.ts';
 import { compName, place, table } from '../world/season.ts';
 import { answer } from '../world/market.ts';
-import { DRILL_NAMES, ordinal } from '../world/week.ts';
+import { ordinal } from '../world/week.ts';
 import { guess, type Player } from '../world/player.ts';
 import { title } from '../world/style.ts';
 import type { Taught } from '../world/learning.ts';
 import type { Report } from '../world/report.ts';
 import { watchCard } from './film.tsx';
 import { ours } from './cupboard.ts';
-import { CUP_NAME, type Club, type Drill, type Fixture, type Msg, type World } from '../world/types.ts';
+import { CUP_NAME, type Club, type Fixture, type Msg, type World } from '../world/types.ts';
 
 export function Home(): JSX.Element {
   const w = W(), f = nextFixture(w);
@@ -123,11 +125,10 @@ function sayResult(w: World, f: Fixture, c: Club): string {
 }
 
 function Week(): JSX.Element {
-  const w = W(), sq = squadOf(w, me()), out = sq.filter((p) => !available(p)), tired = sq.filter((p) => available(p) && p.energy < 0.72), low = sq.filter((p) => p.unhappy), ends = sq.filter((p) => p.contract <= 1), hot = [...sq].filter((p) => p.form.length > 2).sort((a, b) => avg(b) - avg(a))[0];
+  const w = W(), plan = myWeek(w), sq = squadOf(w, me()), out = sq.filter((p) => !available(p)), tired = sq.filter((p) => available(p) && p.energy < 0.72), low = sq.filter((p) => p.unhappy), ends = sq.filter((p) => p.contract <= 1), hot = [...sq].filter((p) => p.form.length > 2).sort((a, b) => avg(b) - avg(a))[0];
   return (
     <section class="panel"><header><h2>This week</h2></header>
-      <label class="field"><span>In training</span><select value={w.drill} onChange={(e) => { const v = e.currentTarget.value as Drill; act((x) => { x.drill = v; }); }}>{(Object.keys(DRILL_NAMES) as Drill[]).map((k) => <option key={k} value={k}>{DRILL_NAMES[k][0]}</option>)}</select></label>
-      <p class="small mist" style="margin:6px 0 4px">{DRILL_NAMES[w.drill][1]}</p>
+      {plan && <div style="margin-bottom:8px"><p class="small"><b>{coachOf(w).first} on training:</b> {coachSays(w, plan).slice(0, 2).join(' ')}</p><button class="btn small" style="margin-top:8px" onClick={() => go('training', 'week')}>See the week</button></div>}
       <ul class="list small">
         {out.map((p) => <li key={p.id} class="row between"><PlayerLink p={p} /><span class="tag bad">{status(p)!.text}</span></li>)}
         {tired.length > 0 && <li><span class="mist">Heavy legs:</span> {list(tired.slice(0, 5).map((p) => p.last))}{tired.length > 5 ? ` and ${tired.length - 5} more` : ''}</li>}

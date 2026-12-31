@@ -32,7 +32,7 @@ export function createWorld(seed: string, manager: string): World {
   const refs = Array.from({ length: 14 }, () => { const n = makeName(r, 2); return { name: `${n.first} ${n.last}`, strict: round(clamp(0.5 + gauss(r) * 0.2, 0.08, 0.95)), cards: round(clamp(0.5 + gauss(r) * 0.2, 0.08, 0.95)), generous: round(clamp(0.5 + gauss(r) * 0.24, 0.05, 0.98)) }; });
   const w: World = {
     v: 2, seed, rng: r, ids: 1, serial: 0, season: 1, md: 0, calendar: makeCalendar(), me: '', manager, clubs,
-    players: Object.fromEntries(players.map((p) => [p.id, p])), fixtures: [], cupIn: clubs.map((c) => c.id), refs, drill: 'balanced',
+    players: Object.fromEntries(players.map((p) => [p.id, p])), fixtures: [], cupIn: clubs.map((c) => c.id), refs,
     board: { text: '', target: 8, confidence: 55, warned: false }, offers: [], scouts: [], shortlist: [], inbox: [], past: [], reports: [], state: 'playing', jobs: [], summary: null,
     career: { p: 0, w: 0, d: 0, l: 0, honours: [] }, settings: { autoSubs: false },
   };

@@ -1,0 +1,154 @@
+/**
+ * The week between two matches: who does what on which day, and what it takes out
+ * of them. Every club has a coach who plans it. Mine works round whatever I have
+ * decided myself. A good coach sees what the squad lacks and how tired it is. A
+ * poor one misreads both.
+ *
+ * What a session costs is not decided here. The engine counts the energy each
+ * man's legs used in the drills (ground.ts) and TIRES only holds the averages, so
+ * that the coach and I have something to go on beforehand.
+ */
+import { clamp } from '../engine/pitch.ts';
+import { gauss, makeRng, rand } from '../engine/rng.ts';
+import type { Pos, SkillKey } from '../engine/types.ts';
+import { clubOf, squadOf } from './brains.ts';
+import type { Work } from './ground.ts';
+import type { Player } from './player.ts';
+import { coachOf } from './staff.ts';
+import type { Club, Drill, World } from './types.ts';
+
+export type Load = 'light' | 'normal' | 'hard';
+export type Unit = 'gk' | 'def' | 'mid' | 'att';
+export const UNITS: Unit[] = ['gk', 'def', 'mid', 'att'];
+export interface Day { drill: Drill; load: Load; /** a part of the squad doing something else */ split?: Partial<Record<Unit, Drill>> }
+/** What I have asked the coach for. He keeps to it until I say otherwise. */
+export interface Steer { aim: Drill | null; push: 'easy' | 'normal' | 'hard'; /** who misses a session: his choice, nobody, or anyone below this */ sit: number | null }
+export const STEER: Steer = { aim: null, push: 'normal', sit: null };
+
+/** Training that has been set and not yet held. */
+export interface Pending {
+  season: number; md: number; days: number;
+  /** the days I have decided myself. The coach fills in the rest. */
+  mine?: Array<Day | null>;
+  /** the other clubs are done, and what everybody learned there */
+  others?: Record<string, { n: number; h: number[] }>;
+}
+
+/** Goes at each drill for each man in one session, and minutes of the practice match. */
+export const SESSION: Record<Drill, Record<Work, number>> = {
+  balanced: { duel: 2, finish: 2, pass: 4, cross: 2, race: 1, game: 3 },
+  possession: { duel: 0, finish: 0, pass: 10, cross: 0, race: 0, game: 4 },
+  finishing: { duel: 0, finish: 6, pass: 2, cross: 3, race: 0, game: 0 },
+  defending: { duel: 6, finish: 0, pass: 2, cross: 1, race: 1, game: 0 },
+  fitness: { duel: 1, finish: 0, pass: 2, cross: 0, race: 6, game: 0 },
+  setPieces: { duel: 0, finish: 2, pass: 2, cross: 6, race: 0, game: 0 },
+  matchPrep: { duel: 0, finish: 0, pass: 2, cross: 0, race: 0, game: 8 },
+  rest: { duel: 0, finish: 0, pass: 0, cross: 0, race: 0, game: 0 },
+};
+const MUCH: Record<Load, number> = { light: 0.5, normal: 1, hard: 1.6 };
+export const goesOf = (drill: Drill, load: Load, k: Work): number => (SESSION[drill][k] ? Math.max(1, Math.round(SESSION[drill][k] * MUCH[load])) : 0);
+/** One go in a drill stands for a few on the real training ground. */
+export const HEAVY = 1.5;
+/** Energy one go takes from the first man in it and the second, before his stamina is counted. */
+const TIRES: Record<Work, [number, number]> = { duel: [0.00053, 0.00116], finish: [0.00011, 0.00007], cross: [0.0024, 0.00054], pass: [0.00064, 0.00064], race: [0.0072, 0.0072], game: [0.007, 0.007] };
+const thirst = (p: Player): number => 1.4 - 0.72 * p.skills.stamina;
+/** Extra goes for a man with something of his own to work on, once a week. */
+export const EXTRA = 12;
+
+const DEF: Pos[] = ['CB', 'LB', 'RB'], ATT: Pos[] = ['ST', 'LW', 'RW'], WIDE: Pos[] = ['LB', 'RB', 'LM', 'RM', 'LW', 'RW'];
+export const unitOf = (p: Player): Unit => { const q = p.pos[0]!; return q === 'GK' ? 'gk' : DEF.includes(q) ? 'def' : ATT.includes(q) ? 'att' : 'mid'; };
+export const drillFor = (d: Day, p: Player): Drill => d.split?.[unitOf(p)] ?? d.drill;
+/** What a session should take out of him. */
+export function toll(p: Player, d: Day): number {
+  const k = drillFor(d, p), u = unitOf(p), at = u === 'def' ? 1 : 0, go = (x: Work): number => goesOf(k, d.load, x);
+  if (k === 'rest') return 0;
+  const cross = WIDE.includes(p.pos[0]!) ? TIRES.cross[0] : u === 'mid' || u === 'gk' ? 0 : TIRES.cross[1];
+  return HEAVY * thirst(p) * (u === 'gk' ? go('pass') * TIRES.pass[0] + go('game') * TIRES.game[0] * 0.4 : go('duel') * TIRES.duel[at]! + go('finish') * TIRES.finish[0] + go('cross') * cross + go('pass') * TIRES.pass[0] + go('race') * TIRES.race[0] + go('game') * TIRES.game[0]);
+}
+/** What a night's sleep and a day without football gives back. */
+export const mend = (p: Player): number => 1.35 * (0.03 + 0.038 * p.skills.stamina) * (p.age > 30 ? 0.86 : 1);
+
+export interface Walk { /** energy each morning */ morning: number[]; /** does he train that day */ in: boolean[]; /** on the day of the match */ end: number; /** all that training took */ spent: number }
+/** His legs from one match to the next. Without what he really spent, it goes by the averages. */
+export function walk(p: Player, week: Day[], sit: number, real?: number[]): Walk {
+  const out: Walk = { morning: [], in: [], end: 0, spent: 0 }, night = mend(p);
+  let e = p.now ?? p.energy;
+  for (const [i, d] of week.entries()) {
+    e = Math.min(1, e + night);
+    const on = p.injury <= 0 && p.focus !== 'rest' && drillFor(d, p) !== 'rest' && e >= sit, c = real ? real[i] ?? 0 : on ? toll(p, d) : 0;
+    out.morning.push(e); out.in.push(on); out.spent += c;
+    e = Math.max(0.05, e - c);
+  }
+  out.end = Math.min(1, e + night);
+  return out;
+}
+
+// ── The coach ───────────────────────────────────────────────────────────────
+
+const WORKS_ON: Partial<Record<Drill, SkillKey[]>> = { possession: ['passing', 'technique', 'vision'], finishing: ['finishing', 'longShots', 'crossing'], defending: ['tackling', 'marking', 'dribbling'], fitness: ['stamina', 'pace', 'accel'], setPieces: ['heading', 'jumping', 'crossing'] };
+export const THEMES = Object.keys(WORKS_ON) as Drill[];
+/** When legs are short, only those above this train. */
+const SPARE = 0.88;
+const off = (): Day => ({ drill: 'rest', load: 'light' });
+
+/** What a squad is short of next to its own division, in rough points out of 100. */
+export function lacks(w: World, c: Club): Record<string, number> {
+  const of = (x: Club, ks: SkillKey[]): number => { let s = 0, n = 0; for (const p of squadOf(w, x)) if (p.pos[0] !== 'GK') { for (const k of ks) s += p.skills[k]; n += ks.length; } return s / Math.max(1, n); };
+  const them = w.clubs.filter((x) => x.div === c.div);
+  return Object.fromEntries(THEMES.map((t) => { const ks = WORKS_ON[t]!; return [t, 100 * (them.reduce((s, x) => s + of(x, ks), 0) / them.length - of(c, ks))]; }));
+}
+
+/** Everything he had in mind, for him to explain and for the page to show. */
+export interface Thinking { week: Day[]; sit: number; /** the squad's legs as he sees them, on the day of the match */ legs: number; first: Drill | null; needs: Drill[] }
+export function coachThinks(w: World, c: Club, g: Pending): Thinking {
+  const own = c.id === w.me, free = g.days - 1, s = own ? coachOf(w) : null, eye = s?.eye ?? c.coaching, bold = s?.bold ?? 0.5, steer = own ? w.steer ?? STEER : STEER, fixed = (own && (g.mine ?? w.standing?.[free])) || [];
+  const R = makeRng(`${w.seed}|week|${g.season}|${g.md}|${c.id}`), miss = 0.25 * (1 - eye) * gauss(R), short = lacks(w, c);
+  const needs = THEMES.map((t) => ({ t, v: short[t]! + 1.6 * gauss(R) * (1.3 - eye) + 1.5 * rand(R) })).sort((a, b) => b.v - a.v).map((x) => x.t);
+  let sit = steer.sit ?? clamp(0.62 + miss, 0.35, 0.8);
+  const goal = { easy: 0.97, normal: 0.9, hard: 0.78 }[steer.push] - 0.08 * (bold - 0.5);
+  // the day after a match is for the legs, and the day before one is short
+  let n = 0;
+  const theme = (): Drill => { const k = n++; if (steer.aim) return k % 3 === 2 ? needs.find((x) => x !== steer.aim)! : steer.aim; return needs[k % needs.length]!; };
+  const week = Array.from({ length: free }, (_, i): Day => fixed[i] ? structuredClone(fixed[i]!) : free > 7 && (i % 7 === 0 || i % 7 >= 5) && i < free - 1 ? off() : i === 0 && free > 1 ? off() : i === free - 1 ? { drill: free > 1 ? 'matchPrep' : 'rest', load: 'light' } : { drill: theme(), load: 'normal' });
+  const eleven = c.xi.map((id) => w.players[id]).filter((p): p is Player => !!p && p.injury <= 0);
+  const legs = (): number => clamp(eleven.reduce((a, p) => a + walk(p, week, sit).end, 0) / Math.max(1, eleven.length) + miss * 0.5, 0, 1);
+  const cost = (d: Day): number => eleven.reduce((a, p) => a + toll(p, d), 0), his = week.map((_, i) => i).filter((i) => !fixed[i]);
+  const stuck = new Set<number>();
+  for (let k = 0; k < 3 * free && legs() < goal; k++) {
+    const i = his.filter((j) => week[j]!.drill !== 'rest' && !stuck.has(j)).sort((a, b) => cost(week[b]!) - cost(week[a]!))[0];
+    if (i === undefined) break;
+    if (week[i]!.load === 'normal') week[i]!.load = 'light';
+    // sooner than call it off for everybody, he leaves out the ones who are tired
+    else if (steer.sit === null && sit < SPARE) sit = SPARE;
+    else { const was = week[i]!, had = legs(); week[i] = off(); if (legs() < had + 0.004) { week[i] = was; stuck.add(i); } }
+  }
+  let more = steer.push === 'hard' ? 9 : steer.push === 'normal' && bold > 0.6 ? 1 : 0;
+  for (const i of his) if (more > 0 && week[i]!.load === 'normal' && i < free - 1) { week[i]!.load = 'hard'; if (legs() < goal) { week[i]!.load = 'normal'; break; } more--; }
+  return { week, sit, legs: legs(), first: his.map((i) => week[i]!.drill).find((d) => d !== 'rest' && d !== 'matchPrep') ?? null, needs };
+}
+
+// ── Mine ────────────────────────────────────────────────────────────────────
+
+export const myWeek = (w: World): Thinking | null => (w.ground ? coachThinks(w, clubOf(w, w.me), w.ground) : null);
+/** Decide a day myself, or give it back to him with null. */
+export function setDay(w: World, i: number, d: Day | null): void {
+  const g = w.ground;
+  if (!g) return;
+  const was = g.mine ?? w.standing?.[g.days - 1] ?? [];
+  g.mine = Array.from({ length: g.days - 1 }, (_, k) => (k === i ? d : was[k] ?? null));
+}
+/** Hand the week back to the coach, this one and any I had kept for weeks this long. */
+export function handBack(w: World): void { const g = w.ground; if (!g) return; delete g.mine; if (w.standing) delete w.standing[g.days - 1]; }
+/** Do the same in every week with this many days. */
+export function keepWeek(w: World): void { const g = w.ground, t = myWeek(w); if (g && t) { (w.standing ??= {})[g.days - 1] = structuredClone(t.week); g.mine = structuredClone(t.week); } }
+
+/**
+ * Until my squad has trained, a player's energy is what he should have on the day
+ * of the match, so that everyone who picks a side goes by that. What he has now is
+ * kept in `now`.
+ */
+export function refit(w: World): void {
+  const t = myWeek(w);
+  if (!t) return;
+  for (const p of squadOf(w, clubOf(w, w.me))) { p.now ??= p.energy; p.energy = Math.round(1000 * walk(p, t.week, t.sit).end) / 1000; }
+}

@@ -4,6 +4,7 @@ import { askCoach, landSession, sessionFor } from '../coaching.ts';
 import { runDrill } from '../drills.ts';
 import { hold, WORKS, type Held, type Turn } from '../ground.ts';
 import { allTurns, dose, landGround, turnAgain, turnsFor } from '../growing.ts';
+import type { Day, Pending } from '../plan.ts';
 import type { Player } from '../player.ts';
 import { cameOff } from '../drills.ts';
 import { giveBrief, landTests, landTrials, testsFor, trialsFor } from '../scouting.ts';
@@ -20,7 +21,8 @@ const copy = (): World => JSON.parse(JSON.stringify(base)) as World;
 const mine = (w: World): Player[] => squadOf(w, clubOf(w, w.me));
 /** everything about a man that learning can touch */
 const self = (w: World): string => JSON.stringify(Object.values(w.players).map((p) => [p.id, p.skills, p.mind, p.habits, p.bonds, p.foes, p.growth, p.did, p.energy, p.morale]));
-const setTraining = (w: World, drill: Drill): Turn[] => { w.ground = { season: w.season, md: w.md, days: 7, drill }; return turnsFor(w, clubOf(w, w.me), w.ground); };
+/** a week of nothing but this */
+const setTraining = (w: World, drill: Drill): Turn[] => { const g: Pending = { season: w.season, md: w.md, days: 7, mine: Array.from({ length: 6 }, (): Day => ({ drill, load: 'normal' })) }; w.ground = g; return turnsFor(w, clubOf(w, w.me), g); };
 
 beforeAll(() => { base = createWorld('ground', 'Tester'); landFriendlies(base, []); takeCharge(base, base.clubs[20]!.id); });
 

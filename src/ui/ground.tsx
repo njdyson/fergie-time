@@ -2,12 +2,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { act, groundAt, me, W } from './store.ts';
-import { Dialog, PlayerLink, plural, Seg } from './kit.tsx';
+import { DAY, Dialog, PlayerLink, plural, Seg } from './kit.tsx';
 import { squadOf } from '../world/brains.ts';
 import { turnAgain, type Copied, type Session } from '../world/growing.ts';
 import { STAND_IN, WORKS, type Work } from '../world/ground.ts';
 import type { Player } from '../world/player.ts';
-import { DRILL_NAMES } from '../world/week.ts';
+import { dateOf } from '../world/season.ts';
 import { pool } from '../match/pool.ts';
 import { PitchView, type Kit } from '../match/pitchview.ts';
 import { Tape } from '../match/tape.ts';
@@ -32,8 +32,8 @@ function what(s: Session, i: number): { title: string; how: string } {
 }
 
 function Row({ s, i, watch }: { s: Session; i: number; watch: (i: number) => void }): JSX.Element {
-  const x = what(s, i);
-  return <li class="row between"><div style="min-width:0"><b style="font-weight:620">{x.title}</b><div class="small mist">{x.how}</div></div><button class="btn small" onClick={() => watch(i)} aria-label={`Watch ${x.title}`}>Watch</button></li>;
+  const x = what(s, i), n = s.turns[i]!.day, from = W().calendar[s.md]?.day, on = n === undefined || from === undefined ? '' : DAY.format(dateOf(s.season, from + 1 + n));
+  return <li class="row between"><div style="min-width:0"><b style="font-weight:620">{x.title}</b><div class="small mist">{[on, x.how].filter(Boolean).join(': ')}</div></div><button class="btn small" onClick={() => watch(i)} aria-label={`Watch ${x.title}`}>Watch</button></li>;
 }
 
 /** The whole squad's week, for the training page. */
@@ -42,7 +42,7 @@ export function Ground(): JSX.Element {
   const kinds = s ? WORKS.filter((k) => s.turns.some((t) => t.work === k)) : [], now = kinds.includes(work) ? work : kinds[0], rows = s ? s.turns.map((_, i) => i).filter((i) => s.turns[i]!.work === now) : [];
   const copied = (s?.copied ?? []).filter((c) => w.players[c.id] && w.players[c.from]);
   return (
-    <section class="panel"><header><div><h2>On the training ground</h2><p class="small mist">{busy ? <span class="dots">The squad is out there now</span> : s ? `The last session: ${DRILL_NAMES[s.drill][0].toLowerCase()}. Players learn from what they do here, and from each other.` : 'The squad trains after every match. You can watch what they did here.'}</p></div></header>
+    <section class="panel"><header><div><h2>On the training ground</h2><p class="small mist">{busy ? <span class="dots">The squad is out there now</span> : s ? 'What they did between the last two matches. Players learn from what they do here, and from each other.' : 'The squad trains after every match. You can watch what they did here.'}</p></div></header>
       {s && now && <div class="col">
         <div class="scroll"><Seg label="Drill" of={kinds.map((k): [Work, string] => [k, NAME[k]])} value={now} onPick={(k) => { setWork(k); setAll(false); }} /></div>
         <ul class="list">{rows.slice(0, all ? 99 : 6).map((i) => <Row key={i} s={s} i={i} watch={setSee} />)}</ul>

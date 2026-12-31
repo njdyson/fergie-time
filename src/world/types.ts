@@ -7,7 +7,8 @@ import type { Numbers } from './numbers.ts';
 import type { Brief } from './scouting.ts';
 import type { Staff } from './staff.ts';
 import type { Training } from './coaching.ts';
-import type { Pending, Session } from './growing.ts';
+import type { Day, Pending, Steer } from './plan.ts';
+import type { Session } from './growing.ts';
 
 export type Comp = 'l0' | 'l1' | 'cup';
 
@@ -107,7 +108,9 @@ export interface World {
   fixtures: Fixture[];
   cupIn: string[];
   refs: RefereeProfile[];
-  drill: Drill;
+  /** what training I ask for, and the weeks I have planned myself, by how many days they have: see plan.ts */
+  steer?: Steer;
+  standing?: Record<number, Day[]>;
   board: Goalpost;
   offers: Offer[];
   scouts: ScoutJob[];
