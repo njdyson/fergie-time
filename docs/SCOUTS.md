@@ -17,13 +17,13 @@ They are tested instead (`src/world/drills.ts`, which coaching and training shar
 
 | Drill | Weakest, middle, best | Agreement after 100 | After 200 |
 |---|---|---|---|
-| Shots scored | 10%, 18%, 26% | 0.97 | 0.98 |
-| Shots on target saved | 71%, 81%, 91% | 0.95 | 0.98 |
-| Crosses a team-mate could reach | 47%, 71%, 99% | 0.99 | 0.99 |
+| Shots scored | 15%, 26%, 34% | 0.93 | 0.96 |
+| Shots on target saved | 59%, 72%, 83% | 0.94 | 0.97 |
+| Crosses a team-mate could reach | 51%, 73%, 99% | 0.98 | 0.99 |
 
 The same file has drills for passing, taking a man on, tackling and sprinting. Scouts judge those from matches, which show them well enough. Each attempt also carries a `quality`, which leaves the luck out and settles sooner.
 
-One thing to know about the engine: a hard shot can cross the line in the same tick it reaches a keeper standing close to it, and then goes in without the save being tried. In 40 matches, 40 of 127 goals from shots on target were ones the engine had given the keeper a better than 90% chance of saving. The drills stand him three metres out so this hardly matters there.
+On the rebuilt engine the one-against-one drills, taking a man on and tackling, separate players poorly: after 100 attempts they agree 0.76 and 0.51 with 1,500 others. They need a harder duel before anyone relies on them. The next engine update will want all of this measured again, along with `settles` in `src/world/seen.ts` and the table of briefs below, which was made on the engine before.
 
 Vision is different. The engine audit found no measurable effect on matches, so there is nothing for a drill to find until the engine makes more of it.
 

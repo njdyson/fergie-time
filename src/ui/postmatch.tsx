@@ -6,7 +6,7 @@ import { FlowChart, PassNet, ShotMap, Versus } from './charts.tsx';
 import { compName } from './home.tsx';
 import { Result } from './league.tsx';
 import { clubOf, squadOf } from '../world/brains.ts';
-import { HABITS, type Habit, type Side } from '../engine/types.ts';
+import { HABITS, type Habit, type PlayerStats, type Side } from '../engine/types.ts';
 import type { Report } from '../world/report.ts';
 import type { Fixture } from '../world/types.ts';
 
@@ -19,6 +19,15 @@ const LEARN: Record<Habit, [string, string]> = {
   hold: ['was punished for dwelling on it', 'grew into putting his foot on the ball'], runBehind: ['tired of runs that nobody found', 'got joy running in behind'], dropShort: ['stopped coming short for it', 'enjoyed dropping in to get it'],
 };
 
+/** Everything he did, a few columns at a time, so that a strength or a weakness has somewhere to show. */
+type Look = 'ball' | 'off' | 'legs';
+const of = (won: number, tried: number): string => `${won}/${tried}`;
+const SHOWN: Record<Look, Array<[string, (s: PlayerStats) => string | number]>> = {
+  ball: [['Shots', (s) => s.shots], ['Passes', (s) => of(s.passesOk, s.passes)], ['Chances', (s) => s.keyPasses], ['Beaten', (s) => of(s.takeOnsOk, s.takeOns)]],
+  off: [['Tackles', (s) => of(s.tacklesOk, s.tackles)], ['Headers', (s) => of(s.aerialsOk, s.aerials)], ['Cut out', (s) => s.interceptions], ['Fouls', (s) => s.fouls]],
+  legs: [['Km', (s) => (s.dist / 1000).toFixed(1)], ['Sprinted', (s) => `${Math.round(s.sprint)}m`], ['Lost it', (s) => s.lost]],
+};
+
 /** What the numbers say happened, in the order a pundit would say it. */
 function verdict(r: Report, us: Side, name: string): string {
   const d = r.score[us] - r.score[1 - us]!, x = r.xg[us] - r.xg[1 - us]!, late = r.goals.filter((g) => g.min >= 85), decider = late.length > 0 && Math.abs(d) <= 1;
@@ -28,7 +37,7 @@ function verdict(r: Report, us: Side, name: string): string {
 }
 
 export function PostMatch({ f, side, before, done }: { f: Fixture; side: Side; before: Before; done: () => void }): JSX.Element {
-  const w = W(), r = before.report, h = clubOf(w, f.home), a = clubOf(w, f.away), c = me(), names: [string, string] = [h.name, a.name], [team, setTeam] = useState<'us' | 'them'>('us'), view: Side = team === 'us' ? side : ((1 - side) as Side);
+  const w = W(), r = before.report, h = clubOf(w, f.home), a = clubOf(w, f.away), c = me(), names: [string, string] = [h.name, a.name], [team, setTeam] = useState<'us' | 'them'>('us'), [look, setLook] = useState<Look>('ball'), view: Side = team === 'us' ? side : ((1 - side) as Side);
   const lines = r.lines.filter((l) => l.side === view && l.mins > 0).sort((x, y) => Number(y.started) - Number(x.started) || y.rating - x.rating), motm = r.lines.find((l) => l.id === r.motm);
   // what changed in their heads: one man, one lesson, and not the same lesson four times
   const tell = (x: { h: Habit; d: number }): number => Math.abs(x.d) * (x.h === 'short' || x.h === 'hold' ? 0.45 : 1);
@@ -48,7 +57,8 @@ export function PostMatch({ f, side, before, done }: { f: Fixture; side: Side; b
           <section class="panel"><header><h2>Every shot</h2></header><ShotMap r={r} us={side} names={names} /></section>
           <section class="panel"><header><h2>The run of it</h2></header><FlowChart r={r} us={side} names={names} /></section>
           <section class="panel flush"><header><h2>Players</h2><Seg label="Team" of={[['us', c.name], ['them', names[1 - side]!]]} value={team} onPick={setTeam} /></header>
-            <div class="scroll"><table><thead><tr><th>Name</th><th class="r">Min</th><th class="r">Rating</th><th class="r">Shots</th><th class="r hide-s">Passes</th><th class="r hide-s">Beaten</th><th class="r hide-s">Tackles</th><th class="r hide-s">Km</th></tr></thead><tbody>{lines.map((l) => { const p = w.players[l.id]; return <tr key={l.id}><td><span class="row">{p && <Face p={p} size={36} />}<span>{p ? <PlayerLink p={p} /> : l.name}<div class="tiny haze">{l.pos}{l.sub ? ', came on' : ''}{l.st.goals ? <span class="good">, {plural(l.st.goals, 'goal')}</span> : ''}{l.st.assists ? <span class="good">, {plural(l.st.assists, 'assist')}</span> : ''}{l.red ? <span class="bad">, sent off</span> : l.yellow ? <span class="amber">, booked</span> : ''}{l.id === r.motm ? <span class="amber">, best on the pitch</span> : ''}</div></span></span></td><td class="r">{Math.round(l.mins)}</td><td class="r"><Rate v={l.rating} /></td><td class="r">{l.st.shots}</td><td class="r hide-s">{l.st.passesOk}/{l.st.passes}</td><td class="r hide-s">{l.st.takeOnsOk}/{l.st.takeOns}</td><td class="r hide-s">{l.st.tacklesOk}</td><td class="r hide-s">{(l.st.dist / 1000).toFixed(1)}</td></tr>; })}</tbody></table></div></section>
+            <div style="padding:0 20px 12px"><Seg label="What to look at" of={[['ball', 'On the ball'], ['off', 'Winning it'], ['legs', 'Running']]} value={look} onPick={setLook} /></div>
+            <div class="scroll"><table><thead><tr><th>Name</th><th class="r hide-s">Min</th><th class="r">Rating</th>{SHOWN[look].map(([n]) => <th class="r" key={n}>{n}</th>)}</tr></thead><tbody>{lines.map((l) => { const p = w.players[l.id]; return <tr key={l.id}><td><span class="row">{p && <Face p={p} size={36} />}<span>{p ? <PlayerLink p={p} /> : l.name}<div class="tiny haze">{l.pos}{l.sub ? ', came on' : ''}{l.st.goals ? <span class="good">, {plural(l.st.goals, 'goal')}</span> : ''}{l.st.assists ? <span class="good">, {plural(l.st.assists, 'assist')}</span> : ''}{l.red ? <span class="bad">, sent off</span> : l.yellow ? <span class="amber">, booked</span> : ''}{l.id === r.motm ? <span class="amber">, best on the pitch</span> : ''}</div></span></span></td><td class="r hide-s">{Math.round(l.mins)}</td><td class="r"><Rate v={l.rating} /></td>{SHOWN[look].map(([n, f]) => <td class="r" key={n}>{f(l.st)}</td>)}</tr>; })}</tbody></table></div></section>
         </div>
         <div class="stack">
           <section class="panel"><header><h2>What it taught them</h2></header>{learned.length || scars.length ? <ul class="list">{learned.map((s) => <li key={s.p.id} class="row"><Face p={s.p} size={40} /><span><PlayerLink p={s.p} /> <span class="mist">{LEARN[s.h][s.d > 0 ? 1 : 0]}.</span></span></li>)}{scars.map((s) => <li key={s.p.id + s.q.id}><PlayerLink p={s.p} /> <span class="mist">{s.v > 0 ? 'will not want to see' : 'has the measure of'}</span> <PlayerLink p={s.q} /><span class="mist">{s.v > 0 ? ' again in a hurry.' : ', and will remember it.'}</span></li>)}</ul> : <p class="empty">Nothing that will change how anybody plays. Some afternoons are like that.</p>}</section>
