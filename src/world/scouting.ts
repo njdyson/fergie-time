@@ -260,7 +260,7 @@ export const wanted = (b: Wish): string => (b.pos?.length ? `${b.pos[0]![0] === 
 /** What he saw, with the numbers behind it. */
 export function evidence(w: World, b: Brief, id: string, k: Trait): string {
   const d = LOOKS[k].drill, v = b.tests[k]?.[id];
-  if (d) return v === undefined ? 'has not been tested yet' : d.tell(v);
+  if (d) return v === undefined ? 'has not shown me enough yet' : d.tell(v);
   const p = w.players[id]!, r = b.trials[id] ?? p.seen;
   return r ? sayOf(k, r) : '';
 }
