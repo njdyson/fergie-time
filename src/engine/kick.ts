@@ -123,7 +123,7 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
     : mode === 'free' ? 0.5 * ef(p, 'longShots') + 0.5 * ef(p, 'technique')
       : boxy ? ef(p, 'finishing') : 0.75 * ef(p, 'longShots') + 0.25 * ef(p, 'technique');
   const st = steadiness(S, p, press * 0.7);
-  let s = (0.042 + 0.185 * Math.pow(1 - skill, 1.25)) * st;
+  let s = (0.036 + 0.15 * Math.pow(1 - skill, 1.25)) * st;
   if (header) s *= 3.3;
   else if (first && b.z > 0.35) s *= 1.45 - 0.3 * ef(p, 'technique');
   else if (first) s *= 1.2 - 0.15 * ef(p, 'technique');
@@ -207,9 +207,9 @@ export function armKeeper(S: MatchState, pen = false): void {
   const seen = c01(bt * speed / 20);
   const react = 0.3 - 0.13 * ef(k, 'reflexes') + 0.05 * (1 - seen) * (1 - k.sk.anticipation);
   const avail = Math.max(0, bt - react);
-  let reach = 1.61 + 0.18 * (k.height - 1.8) * 5 + avail * (3.1 + 1.7 * ef(k, 'agility') + 1.3 * ef(k, 'reflexes'));
+  let reach = 1.61 + 0.18 * (k.height - 1.8) * 5 + avail * (3.4 + 1.3 * ef(k, 'agility') + 1.1 * ef(k, 'reflexes'));
   reach = Math.min(reach, 2.62 + 0.8 * ef(k, 'jumping'));
-  reach += 1.15 * (0.5 * ef(k, 'reflexes') + 0.3 * ef(k, 'agility') + 0.2 * ef(k, 'anticipation') - 0.74);
+  reach += 0.85 * (0.5 * ef(k, 'reflexes') + 0.3 * ef(k, 'agility') + 0.2 * ef(k, 'anticipation') - 0.87);
   let need = bd + Math.max(0, bz - 1.75) * 0.55;
   if (bt * speed < 11 && !pen) need *= 1.12 - 0.34 * ef(k, 'oneOnOne');
   if (pen) { need += rand(S.rng) < 0.52 ? 2.2 : -0.15; reach -= 0.35; }

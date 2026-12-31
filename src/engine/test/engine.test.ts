@@ -73,6 +73,13 @@ describe('the engine keeps its promises', () => {
       expect(shot(0)).toBe(1);
     }
   });
+  it('copes with a man at the very top of his game', () => {
+    const m = labMatch('t7', labTeam('t7h', 0.63), labTeam('t7a', 0.63));
+    for (const p of m.home.xi) { for (const k of Object.keys(p.skills) as SkillKey[]) p.skills[k] = 1; p.morale = 1; }
+    const S = run(createMatch(m), 20000);
+    expect(S.P.every((p) => p.hab.every(Number.isFinite) && Number.isFinite(p.x))).toBe(true);
+    expect(Number.isFinite(S.ball.x)).toBe(true);
+  });
   it('settles a shoot-out with a winner', () => {
     for (let i = 0; i < 40; i++) {
       const { score, kicks } = shootout(fresh(`so${i}`));

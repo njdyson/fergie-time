@@ -6,7 +6,7 @@ import { active, c01, clamp, from } from './pitch.ts';
  * and the size of the moment all show.
  */
 export function ef(p: MP, k: SkillKey): number {
-  return p.sk[k] * (0.6 + 0.4 * p.energy) * (0.72 + 0.28 * p.fit) * (1 + 0.07 * p.conf);
+  return Math.min(1, p.sk[k] * (0.6 + 0.4 * p.energy) * (0.72 + 0.28 * p.fit) * (1 + 0.07 * p.conf));
 }
 
 /** How much the occasion weighs, 0 an ordinary moment .. 1 last minute, one goal in it. */
@@ -23,7 +23,7 @@ export function steadiness(S: MatchState, p: MP, press: number): number {
   let e = 1 + press * (1.05 - 0.95 * p.md.composure);
   e *= 1 + heat * (0.5 - p.md.nerve) * 0.75;
   e *= 1 - 0.16 * p.conf + 0.22 * p.frus * (0.4 + p.md.temper);
-  e *= 1 + (1 - p.energy) * 0.4;
+  e *= 1 + (1 - p.energy) * 0.25;
   if (p.side === 1) e *= 1 + S.crowd * 0.2 * (1.2 - p.md.nerve);
   else e *= 1 - S.crowd * 0.05;
   return Math.max(0.55, e);
@@ -58,7 +58,7 @@ export function learn(p: MP, h: Habit, worked: boolean, expected: number, weight
   const i = HABIT_INDEX[h];
   const surprise = (worked ? 1 : 0) - expected;
   const room = surprise > 0 ? 1 - p.hab[i]! : 1 + p.hab[i]!;
-  p.hab[i] = clamp(p.hab[i]! + 0.012 * weight * surprise * room, -1, 1);
+  p.hab[i] = clamp(p.hab[i]! + 0.018 * weight * surprise * room, -1, 1);
 }
 
 /** What a duel teaches both men about each other. */

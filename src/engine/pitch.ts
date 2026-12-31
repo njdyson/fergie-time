@@ -75,7 +75,7 @@ export function xgFrom(ax: number, ay: number, blockers: number, pressure: numbe
   const d = Math.sqrt(dx * dx + dy * dy);
   let ang = goalAngle(dx, dy);
   if (ang < 0) ang += Math.PI;
-  const z = -0.74 + 1.3 * ang - 0.127 * d - 0.6 * blockers - 0.45 * pressure + (header ? -1.25 : 0) + keeperOff;
+  const z = -0.77 + 1.3 * ang - 0.127 * d - 0.6 * blockers - 0.45 * pressure + (header ? -1.25 : 0) + keeperOff;
   return sig(z);
 }
 
