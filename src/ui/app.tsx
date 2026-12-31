@@ -59,7 +59,7 @@ function Shell(): JSX.Element {
         <span class="col hide-s" style="gap:0;text-align:right"><b class="num">{money(c.cash)}</b><span class="tiny haze">to spend</span></span>
         <button class="btn main" onClick={goOn}>{nextUp(w).label}</button>
       </header>
-      <main class="page"><Body /></main>
+      <main class={`page ${p === 'team' ? 'wide-page' : ''}`}><Body /></main>
       <nav class="tabbar" aria-label="Main">{PAGES.map(([k, l]) => <button key={k} aria-current={k === p ? 'page' : undefined} onClick={() => go(k)}>{l}{badge(k) ? <span class="dot">{badge(k)}</span> : null}</button>)}</nav>
     </div>
   );
