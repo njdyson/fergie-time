@@ -1,7 +1,7 @@
 /** Defending: a unit that shares one ball, one line and eleven opinions. */
 import { chance, gauss, rand } from './rng.ts';
 import { Act, type MatchState, type MP, type Side } from './types.ts';
-import { CY, DT, H, W, c01, clamp, dist, from, fx, fy, hyp, reachTime, sig, threat } from './pitch.ts';
+import { CY, DT, H, W, c01, clamp, dist, from, fx, fy, hyp, reachTime, sig, threat, xgFrom } from './pitch.ts';
 import { ROLES } from './roles.ts';
 import { homeSpot, put } from './offball.ts';
 
@@ -14,11 +14,6 @@ export function updateLine(S: MatchState, side: Side): void {
   let want = 3 + bx * 0.5 + lever * 26 * c01(bx / 45) + (t.offsideTrap ? 3.5 * c01((bx - 20) / 25) : 0);
   if (bx < 26) want = Math.min(want, Math.max(5.5, bx * 0.62));
   want = clamp(want, 4.5, 56);
-  if (S.tick % 5 === 0) {
-    let n = 0;
-    for (let i = from(side), e = i + 11; i < e; i++) { const p = S.P[i]!; if (!p.off && fx(S, side, p.x) < bx + 1.5) n++; }
-    T.behind += (n - T.behind) * 0.12;
-  }
   T.lineX += clamp(want - T.lineX, t.offsideTrap ? -0.42 : -0.62, t.offsideTrap ? 0.6 : 0.45);
 }
 
@@ -41,7 +36,8 @@ function readDanger(S: MatchState, att: Side, carrier: MP | null): void {
     if (q.off || q.pos === 'GK') { danger[i] = 0; continue; }
     const x = q.x + q.vx * 0.7, y = q.y + q.vy * 0.7;
     const there = q === carrier ? 1 : 0.8 * Math.exp(-hyp(x - b.x, y - b.y) / 34);
-    danger[i] = threat(S, att, x, y) * there;
+    // in front of goal one touch is enough
+    danger[i] = (threat(S, att, x, y) + 0.35 * xgFrom(fx(S, att, x), fy(S, att, y), 0.3, 0.3, true, 0)) * there;
   }
 }
 
@@ -73,13 +69,13 @@ export function thinkDefend(S: MatchState, p: MP): void {
   const obey = 0.35 + 0.65 * m.discipline;
   const blur = 0.75 * (1.15 - sk.positioning);
   // what his place is worth, and what it costs his legs to leave it
-  const hole = (threat(S, att, hx, hy) * 0.55 + 0.002) * (0.45 + 1.1 * m.discipline) * (1.6 - 1.2 * t.marking);
+  const hole = (threat(S, att, hx, hy) * 0.3 + 0.0011) * (0.45 + 1.1 * m.discipline) * (1.6 - 1.2 * t.marking);
   const effort = 0.00022 * (1.7 - 1.4 * m.workRate) * (1.7 - p.energy) * (1.5 - 0.5 * p.wind);
   const price = (x: number, y: number): number => hole * Math.pow(hyp(x - hx, y - hy) / 13, 1.4) + effort * hyp(x - p.x, y - p.y);
   let act: Act = Act.SHAPE, who = -1, best = 0;
   const weigh = (a: Act, q: number, u: number): void => {
     // seeing a job through beats changing your mind
-    if (p.act === a && p.who === q) u += 0.12 * Math.abs(u) + 0.0006;
+    if (p.act === a && p.who === q) u += 0.2 * Math.abs(u) + 0.0006;
     if (u > best) { best = u; act = a; who = q; }
   };
   if (carrier && b.hands === 0) {
@@ -89,12 +85,12 @@ export function thinkDefend(S: MatchState, p: MP): void {
     const told = Math.exp((3.2 * (t.press - 0.5) + 2.4 * (t.counterPress - 0.35) * fresh + 2 * ROLES[slot.role].press) * obey);
     const keen = Math.exp(1.1 * (m.aggression - 0.5) + 0.5 * (m.workRate - 0.5) - 0.8 * Math.max(0, p.respect[carrier.idx % 11]!) - (p.yellow ? 0.25 : 0));
     // stop them there, and have it ourselves this close to their goal
-    const prize = danger[carrier.idx]! * 0.75 + threat(S, side, cx, cy) * 0.09;
+    const prize = danger[carrier.idx]! * 0.9 + threat(S, side, cx, cy) * 0.12;
     const see = Math.exp(blur * gauss(R));
     weigh(Act.PRESS, carrier.idx, prize * near * mine(S, p, carrier, Act.PRESS, cx, cy) * told * keen * see - price(cx, cy));
     const goal = S.dir[side] > 0 ? 0 : W, d = Math.max(1, hyp(goal - cx, CY - cy));
     const sx = cx + ((goal - cx) / d) * 5, sy = cy + ((CY - cy) / d) * 5;
-    if (p.act !== Act.PRESS) weigh(Act.COVER, carrier.idx, danger[carrier.idx]! * 0.42 * near * mine(S, p, carrier, Act.COVER, sx, sy) * Math.sqrt(told) * see - price(sx, sy));
+    if (p.act !== Act.PRESS) weigh(Act.COVER, carrier.idx, danger[carrier.idx]! * 0.5 * near * mine(S, p, carrier, Act.COVER, sx, sy) * Math.sqrt(told) * see - price(sx, sy));
   }
   for (let i = from(att), e = i + 11; i < e; i++) {
     const q = S.P[i]!;
@@ -165,8 +161,8 @@ function deepness(S: MatchState, p: MP): number { return c01((62 - fx(S, p.side,
 
 function chaseUrg(S: MatchState, p: MP, x: number, y: number, floor: number): number {
   const gap = hyp(x - fx(S, p.side, p.x), y - fy(S, p.side, p.y));
-  const recover = fx(S, p.side, p.x) > x + 6 ? 0.2 : 0;
-  return clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.5 + gap * (0.03 + 0.03 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy), 0.16, 0.76 + 0.24 * deepness(S, p) * c01(gap / 10));
+  const recover = fx(S, p.side, p.x) > x + 6 ? 0.13 : 0;
+  return clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.5 + gap * (0.03 + 0.03 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy), 0.16, 0.74 + 0.22 * deepness(S, p) * c01((gap - 4) / 12));
 }
 
 /** When the ball is loose, the men who can get there first go. */

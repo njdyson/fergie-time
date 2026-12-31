@@ -19,7 +19,7 @@ const HALF = 45 * 60;
 function team(sheet: TeamSheet, side: Side): TeamState {
   return {
     id: sheet.id, name: sheet.name, side, tactic: structuredClone(sheet.tactic), bench: sheet.bench, subs: 0, pendingSubs: [],
-    auto: sheet.autoManage, bold: sheet.managerBoldness, lineX: 30, behind: 8, nextManage: 600, poss: 0, push: 0, used: [],
+    auto: sheet.autoManage, bold: sheet.managerBoldness, lineX: 30, nextManage: 600, poss: 0, push: 0, used: [],
   };
 }
 
@@ -190,11 +190,6 @@ export function step(S: MatchState): void {
     const mine = i === b.own;
     if (mine && p.kick) p.urg *= 0.6;
     move(p, mine);
-    // closing people down is what really empties the tank
-    if (!phaseDead && p.side !== S.poss && p.pos !== 'GK') {
-      const hunt = S.teams[p.side].tactic.press;
-      p.energy = Math.max(0.05, p.energy - (p.act === Act.PRESS ? 0.00002 + 0.00022 * hunt * hunt : 0.000012 * Math.max(0, hunt - 0.4)) * (1.5 - p.sk.stamina));
-    }
     p.urg = u;
     const v = hyp(p.vx, p.vy);
     if (mine) {

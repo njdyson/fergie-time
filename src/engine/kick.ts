@@ -35,7 +35,7 @@ function flagOffside(S: MatchState, p: MP): void {
 }
 
 /** Which foot, and is it the good one. */
-function footCost(p: MP, ang: number): number {
+export function footCost(p: MP, ang: number): number {
   const rel = Math.sin(ang - p.face);
   // rel > 0 means the ball is going to his right in screen terms.
   const wrong = rel * p.foot < -0.25;

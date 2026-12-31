@@ -30,7 +30,7 @@ export function move(p: MP, holdBall: boolean): void {
   p.st.dist += m;
   const f = v / p.vmax;
   if (v > 7) p.st.sprint += m;
-  p.energy = Math.max(0.05, p.energy - (0.0000035 + 0.00006 * f * f * f * f + 0.0000075 * f + 0.000013 * Math.min(need, lim)) * (1.95 - 1.65 * p.sk.stamina));
+  p.energy = Math.max(0.05, p.energy - (0.0000035 + 0.000085 * f * f * f * f * f + 0.0000075 * f + 0.000016 * Math.min(need, lim)) * (1.95 - 1.65 * p.sk.stamina));
   p.wind = clamp(p.wind + (f > 0.78 ? -0.011 * (1.35 - p.sk.stamina) : 0.0052 * (0.5 + p.sk.stamina)), 0, 1);
 }
 

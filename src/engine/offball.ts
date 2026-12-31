@@ -1,7 +1,7 @@
 /** Life without the ball when your side has it. */
-import { chance, rand } from './rng.ts';
+import { chance, gauss, rand } from './rng.ts';
 import { Act, HABIT_INDEX, type MatchState, type MP, type Side } from './types.ts';
-import { CY, H, W, c01, clamp, from, fx, fy, hyp, offsideLine, threatF, xgFrom } from './pitch.ts';
+import { CY, H, W, c01, clamp, from, fx, fy, hyp, offsideLine, reachTime, sig, threatF, xgFrom } from './pitch.ts';
 import { ROLES } from './roles.ts';
 import { learn } from './mind.ts';
 
@@ -25,6 +25,9 @@ export function homeSpot(S: MatchState, p: MP, inPoss: boolean): Pt {
     out.x = slot.x * W + (bx - 52) * k + r.up * (0.5 + 0.5 * p.md.workRate) + (ment - 0.5) * 16 * (slot.x - 0.08);
     const s = slot.y - 0.5;
     out.y = CY + s * H * (0.84 + 0.3 * t.width) + Math.sign(s) * r.wide + (by - CY) * 0.16;
+    // where we want to play is where we put our men
+    if (t.focus === 'centre') out.y = CY + (out.y - CY) * 0.78;
+    else if (t.focus !== 'mixed') out.y += (t.focus === 'left' ? -8 : 8) * c01((slot.x - 0.15) / 0.25);
     out.x = clamp(out.x, 5, 98);
     out.y = clamp(out.y, 2.5, H - 2.5);
     return out;
@@ -100,61 +103,33 @@ export function thinkAttack(S: MatchState, p: MP): void {
   const bx = fx(S, side, b.x), by = fy(S, side, b.y);
   const line = offsideLine(S, side);
   const obey = 0.35 + 0.65 * m.discipline;
-  const since = (S.tick - S.turnover) / 10;
-  // the first seconds after winning it, when they are still facing the wrong way
-  const broke = c01(1 - since / 10) * c01((76 - line) / 18);
-  const ment = clamp(t.mentality + T.push + 0.3 * broke, 0, 1);
-  const boxy = role.box + 0.25 * (m.ego - 0.5) + (ment - 0.5) * 0.4;
+  const ment = clamp(t.mentality + T.push, 0, 1);
+  if (p.act === Act.BOX && bx > 74 && chance(R, 0.5)) return;
 
-  // The ball is wide or close: get in the box.
-  if (bx > 74 && c && boxy > 0.15 && (Math.abs(by - CY) > 11 || bx > 86)) {
-    if (p.act === Act.BOX && chance(R, 0.55)) return;
-    let best = -1, tx = 0, ty = 0;
-    for (let k = 0; k < 7; k++) {
-      const x = W - 4 - rand(R) * 13 * (1.25 - 0.5 * boxy), y = CY + (rand(R) - 0.5) * 18;
-      const wx = flip ? W - x : x, wy = flip ? H - y : y;
-      const dd = hyp(x - ax, y - ay);
-      let v = (xgFrom(x, y, 0.4, 0.3, true, 0) + 0.02) * (0.3 + openness(S, side, wx, wy)) * Math.exp(-dd / 16) * crowd(S, p, wx, wy);
-      if (x > line + 0.3 && x > bx) v *= 0.25;
-      if (v > best) { best = v; tx = x; ty = y; }
-    }
-    if (dGate(R, boxy)) { put(S, p, tx, ty, 0.58 + 0.25 * m.workRate, Act.BOX); return; }
-  }
-
-  // Go in behind?
-  if (c && c !== p && b.hands === 0 && ax > line - 15 && ax < 97 && line < 92 && ax > 40) {
-    const looks = c.kick === null && S.tick - c.gotAt > 1 ? 1 : 0.55;
-    const near = c01(1 - Math.abs(bx - ax) / 46);
-    const cFace = Math.cos(c.face) * S.dir[side];
-    const want = 0.035 + 0.11 * (role.run * (0.5 + 0.5 * obey) + 0.55 * p.hab[HABIT_INDEX.runBehind]! + 0.35 * (m.directness - 0.5) + 0.35 * (p.sk.pace - 0.5) + 0.35 * (t.direct - 0.5) * obey + 0.3 * (ment - 0.5));
-    const room = c01((W - line - 8) / 22);
-    const spring = 1 + 2 * broke * (0.35 + 0.9 * t.direct);
-    if (chance(R, want * looks * near * room * (0.45 + 0.55 * c01(cFace + 0.5)) * p.wind * (0.4 + 0.6 * p.energy) * (0.6 + 0.8 * m.workRate) * 1.4 * spring)) {
-      const cut = CY + (ay - CY) * (0.45 + rand(R) * 0.5);
-      p.act = Act.RUN;
-      p.runUntil = S.tick + 24;
-      const x = Math.min(99, line + 14), y = cut;
-      p.tx = flip ? W - x : x; p.ty = flip ? H - y : y;
-      p.urg = 1;
-      p.ax = -1;
-      holdLine(S, p);
-      return;
-    }
-  }
-
-  // Otherwise look for a pocket.
-  const drop = role.drop + 0.6 * p.hab[HABIT_INDEX.dropShort]! + 0.2 * (m.creativity - 0.5);
+  // Where would the ball be worth having, and would it reach him there? Every
+  // idea is priced the same way: chance of getting it x what it is worth x how
+  // much he fancies it, less what it costs his legs and the shape.
+  const drop = role.drop * obey + 0.6 * p.hab[HABIT_INDEX.dropShort]! + 0.2 * (m.creativity - 0.5);
   const roam = Math.max(2.5, role.roam * (1.3 - 0.6 * m.discipline) * (0.7 + 0.6 * m.creativity));
-  let best = -1e9, tx = hx, ty = hy;
-  const defensive = t.slots[p.slot]!.x < 0.35;
   const near = hyp(bx - ax, by - ay);
+  const legs = 0.0001 * (1.7 - 1.4 * m.workRate) * (1.7 - p.energy);
+  const blur = 0.16 * (1.4 - p.sk.anticipation);
+  const forward = Math.exp(1.4 * (ment - 0.5) * obey);
+  let best = -1e9, tx = hx, ty = hy, act = Act.SUPPORT as Act;
+  const weigh = (kind: Act, x: number, y: number, get: number, worth: number, cost: number): void => {
+    const wx = flip ? W - x : x, wy = flip ? H - y : y;
+    const u = get * worth * crowd(S, p, wx, wy) * Math.exp(blur * gauss(R)) - cost;
+    if (u > best) { best = u; tx = x; ty = y; act = kind; }
+  };
+  const leaving = (x: number, y: number): number => (hyp(x - hx, y - hy) / (roam + 4)) * (0.0025 + 0.0035 * m.discipline);
+
+  // a pocket: his place, where he is, short for the ball, or somewhere about
   for (let k = 0; k < 8; k++) {
     let x: number, y: number;
     if (k === 0) { x = hx; y = hy; }
     else if (k === 1) { x = ax; y = ay; }
     else if (k === 2 && (drop > 0.1 || near < 24) && near < 34) {
-      const a = Math.atan2(ay - by, ax - bx);
-      const dd = 9 + rand(R) * 5;
+      const a = Math.atan2(ay - by, ax - bx), dd = 9 + rand(R) * 5;
       x = bx + Math.cos(a) * dd; y = by + Math.sin(a) * dd;
     } else {
       const a = rand(R) * Math.PI * 2, rr = Math.sqrt(rand(R)) * roam;
@@ -163,25 +138,52 @@ export function thinkAttack(S: MatchState, p: MP): void {
     x = clamp(x, 3, 100); y = clamp(y, 1.5, H - 1.5);
     if (x > line - 0.4 && x > bx) x = Math.max(line - 0.6, 30);
     const wx = flip ? W - x : x, wy = flip ? H - y : y;
-    const db = hyp(x - bx, y - by);
-    const open = openness(S, side, wx, wy);
+    const db = hyp(x - bx, y - by), open = openness(S, side, wx, wy);
     const lane = db < 40 ? laneClear(S, side, wx, wy) : 0.6;
-    const off = hyp(x - hx, y - hy);
-    let v = open * (0.4 + 0.6 * lane) * (0.8 + threatF(x, y) * (defensive ? 4 : 13));
     // the men around the ball owe him an angle
-    if (near < 26 && db > 6 && db < 24) v += 0.32 * open * lane;
-    v -= (off / (roam + 4)) * (0.22 + 0.32 * m.discipline) * (k === 2 ? 0.7 - 0.5 * clamp(drop, 0, 1) : 1);
-    v -= hyp(x - ax, y - ay) * 0.006 * (1.5 - m.workRate);
-    if (db < 7) v -= (7 - db) * 0.08;
-    v *= crowd(S, p, wx, wy);
-    if (v > best) { best = v; tx = x; ty = y; }
+    const get = open * (0.4 + 0.6 * lane) * (near < 26 && db > 6 && db < 24 ? 1.35 : 1);
+    weigh(Act.SUPPORT, x, y, get, 0.013 + threatF(x, y) * (t.slots[p.slot]!.x < 0.35 ? 0.35 : 1) * forward,
+      leaving(x, y) * (k === 2 ? 0.7 - 0.5 * clamp(drop, 0, 1) : 1) + legs * hyp(x - ax, y - ay) + (db < 7 ? (7 - db) * 0.0014 : 0));
   }
+
+  const ready = c && c !== p && b.hands === 0 ? (c.kick === null && S.tick - c.gotAt > 1 ? 1 : 0.55) * c01(0.45 + 0.55 * Math.cos(c.face) * S.dir[side]) : 0;
+  // in behind: a race he thinks he can win, if the man on the ball can see it
+  if (ready > 0 && ax > line - 15 && ax < 97 && ax > 40 && line < 92) {
+    const x = Math.min(99, line + 14), y = CY + (ay - CY) * (0.45 + rand(R) * 0.5);
+    const wx = flip ? W - x : x, wy = flip ? H - y : y;
+    const race = sig((soonest(S, (1 - side) as Side, wx, wy) - reachTime(p, wx, wy) + 0.55) / 0.35);
+    const like = Math.exp(1.5 * role.run * obey + 1.1 * p.hab[HABIT_INDEX.runBehind]! + 0.8 * (m.directness - 0.5) + 0.8 * (t.direct - 0.5) * obey);
+    weigh(Act.RUN, x, y, 0.5 * ready * race * Math.exp(-near / 40), (threatF(x, y) + 0.03) * like * forward, (0.003 + legs * 10) * (1.9 - 1.2 * p.wind) + leaving(x, y) * 0.25);
+  }
+  // the box, when a cross or a cut-back could come
+  if (c && c !== p && bx > 70 && ax > 58 && (Math.abs(by - CY) > 11 || bx > 86)) {
+    const like = Math.exp(2.2 * (role.box * obey + 0.25 * (m.ego - 0.5) - 0.35));
+    for (let k = 0; k < 5; k++) {
+      const x = W - 4 - rand(R) * 13, y = CY + (rand(R) - 0.5) * 18;
+      const wx = flip ? W - x : x, wy = flip ? H - y : y;
+      const flagged = x > line + 0.3 && x > bx ? 0.25 : 1;
+      weigh(Act.BOX, x, y, 0.45 * (0.3 + openness(S, side, wx, wy)) * flagged * Math.exp(-hyp(x - ax, y - ay) / 18), (xgFrom(x, y, 0.4, 0.3, true, 0) + 0.02) * like * forward, leaving(x, y) * 0.3 + legs * hyp(x - ax, y - ay));
+    }
+  }
+
+  if (act === Act.RUN) {
+    p.act = Act.RUN; p.runUntil = S.tick + 24; p.ax = -1;
+    p.tx = flip ? W - tx : tx; p.ty = flip ? H - ty : ty;
+    holdLine(S, p);
+    return;
+  }
+  if (act === Act.BOX) { put(S, p, tx, ty, 0.58 + 0.25 * m.workRate, Act.BOX); return; }
   const gap = hyp(tx - ax, ty - ay);
   const urg = clamp(0.22 + gap * 0.023 + 0.14 * (m.workRate - 0.5) + (tx > ax + 8 ? 0.1 * (0.5 + ment) : 0), 0.18, 0.86);
   put(S, p, tx, ty, urg * (0.72 + 0.28 * p.energy), Act.SUPPORT);
 }
 
-function dGate(R: MatchState['rng'], boxy: number): boolean { return chance(R, clamp(0.35 + boxy, 0, 0.98)); }
+/** How soon the quickest of them, keeper included, could be there. */
+function soonest(S: MatchState, side: Side, x: number, y: number): number {
+  let t = 9;
+  for (let i = from(side), e = i + 11; i < e; i++) { const q = S.P[i]!; if (!q.off) t = Math.min(t, reachTime(q, x, y)); }
+  return t;
+}
 
 function crowd(S: MatchState, p: MP, x: number, y: number): number {
   let k = 1;
