@@ -63,7 +63,7 @@ export function Tabs({ of, value, onPick }: { of: Array<[string, string, number?
 export function Seg<T extends string>({ of, value, onPick, label }: { of: Array<[T, string]>; value: T; onPick: (k: T) => void; label: string }): JSX.Element {
   return <div class="seg" role="group" aria-label={label}>{of.map(([k, l]) => <button key={k} aria-pressed={k === value} onClick={() => onPick(k)}>{l}</button>)}</div>;
 }
-export function Dialog({ title, children, onClose }: { title: string; children: ComponentChildren; onClose: () => void }): JSX.Element {
+export function Dialog({ title, children, onClose, wide }: { title: string; children: ComponentChildren; onClose: () => void; wide?: boolean }): JSX.Element {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const was = document.activeElement as HTMLElement | null;
@@ -72,7 +72,7 @@ export function Dialog({ title, children, onClose }: { title: string; children: 
     window.addEventListener('keydown', k, true);
     return () => { window.removeEventListener('keydown', k, true); was?.focus?.(); };
   }, []);
-  return <><div class="veil" style="z-index:50" onClick={onClose} /><div class="dialog col" role="dialog" aria-modal="true" aria-label={title} ref={ref}><h2>{title}</h2>{children}</div></>;
+  return <><div class="veil" style="z-index:50" onClick={onClose} /><div class={`dialog col ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} ref={ref}><h2>{title}</h2>{children}</div></>;
 }
 
 export type Sorter<T> = { key: string; label: string; r?: boolean; hide?: boolean; get: (x: T) => number | string };

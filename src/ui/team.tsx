@@ -4,6 +4,7 @@ import { act, me, openPlayer, say, tab, theNorms, W } from './store.ts';
 import { Face, guess, Level, Meter, money, PlayerLink, PosTag, promise, Rate, Seg, SKILL_NAME, status, Tabs, useSort, type Sorter } from './kit.tsx';
 import { Board, Levers, moveSlot, RolePick } from './tactics.tsx';
 import { available, bestRole, pickBench, pickEleven, squadOf, useIn } from '../world/brains.ts';
+import { Ground, Partner } from './ground.tsx';
 import { assistantOf } from '../world/staff.ts';
 import { fitFor, FORMATIONS, makeTactic } from '../engine/roles.ts';
 import { SCHOOLS } from '../world/clubs.ts';
@@ -101,10 +102,12 @@ function Training(): JSX.Element {
       <section class="panel lit"><header><h2>What the squad works on</h2></header>
         <div class="cols" style="grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:10px">{(Object.keys(DRILL_NAMES) as Drill[]).map((k) => <button key={k} class="btn" aria-pressed={w.drill === k} style="display:block;text-align:left;white-space:normal;height:100%;padding:11px 13px" onClick={() => act((x) => { x.drill = k; })}>{DRILL_NAMES[k][0]}<br /><span class="small mist" style="font-weight:450">{DRILL_NAMES[k][1]}</span></button>)}</div>
       </section>
-      <section class="panel flush"><header><div><h2>One to one</h2><p class="small mist">Extra work on one skill, and one habit to encourage or break. Habits are learned from what happens in matches, so coaching only tilts them.</p></div></header>
-        <div class="scroll"><table><thead><tr><th>Player</th><th class="r">Age</th><th class="hide-s">What the coaches say</th><th>Extra work on</th><th>Habit to work on</th><th>This season</th></tr></thead><tbody>{sq.map((p) => <tr key={p.id}>
+      <Ground />
+      <section class="panel flush"><header><div><h2>One to one</h2><p class="small mist">Extra work on one skill, a team-mate to train with, and one habit to encourage or break. A man learns most from something he can only just do, and from a better man he gets on with.</p></div></header>
+        <div class="scroll"><table><thead><tr><th>Player</th><th class="r">Age</th><th class="hide-s">What the coaches say</th><th>Extra work on</th><th>Trains with</th><th>Habit to work on</th><th>This season</th></tr></thead><tbody>{sq.map((p) => <tr key={p.id}>
           <td><span class="row"><Face p={p} size={36} /><span><PlayerLink p={p} /><div class="tiny haze">{p.pos[0]}</div></span></span></td><td class="r">{p.age}</td><td class="hide-s small mist">{promise(p)}</td>
           <td><select class="slim" style="min-width:128px" aria-label={`Extra work for ${p.last}`} value={p.focus ?? ''} onChange={(e) => { const v = e.currentTarget.value; act(() => { p.focus = (v || null) as Player['focus']; }); }}><option value="">Nothing extra</option><option value="rest">Lighter load</option>{keySkills(p.pos[0]!).map((k) => <option key={k} value={k}>{SKILL_NAME[k]}</option>)}</select></td>
+          <td><Partner p={p} slim /></td>
           <td><select class="slim" style="min-width:150px" aria-label={`Habit for ${p.last}`} value={p.coach ? `${p.coach.habit}|${p.coach.dir}` : ''} onChange={(e) => { const v = e.currentTarget.value; act(() => { const [h, d] = v.split('|'); p.coach = v ? { habit: Number(h), dir: Number(d) as 1 | -1 } : null; }); }}><option value="">Let him play</option>{p.pos[0] !== 'GK' && HABIT_ASK.map(([h, d, s]) => <option key={`${h}${d}`} value={`${h}|${d}`}>{s}</option>)}</select></td>
           <td class="small nowrap">{grow(p).length ? grow(p).map(([k, v]) => <div key={k} class={v > 0 ? 'good' : 'bad'}>{v > 0 ? '▴' : '▾'} {SKILL_NAME[k]}</div>) : <span class="haze">No change yet</span>}</td></tr>)}</tbody></table></div>
       </section>

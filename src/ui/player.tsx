@@ -6,6 +6,7 @@ import { Fingerprint, HeatMap } from './charts.tsx';
 import { HABIT_ASK, habitAsk } from './team.tsx';
 import { OfferButtons } from './home.tsx';
 import { CoachView } from './coach.tsx';
+import { HisWeek, Partner } from './ground.tsx';
 import { HisGoals } from './film.tsx';
 import { ScoutFilm } from './scoutfilm.tsx';
 import { agree, asking, bid, clubOfPlayer, demand, refuses, release, renew, sign, windowNote, windowOpen } from '../world/market.ts';
@@ -40,6 +41,7 @@ export function PlayerSheet({ id }: { id: string }): JSX.Element {
       <p class="note"><b>{promise(p)}.</b> {p.known < 0.45 ? 'We are guessing. A scout would tell you more.' : ''}{mine && p.unhappy ? ' He wants to leave.' : mine && p.content < 0.3 ? ' He feels he should be playing more.' : ''}</p>
       {mine ? <Mine p={p} /> : <Theirs p={p} />}
       {mine && <CoachView p={p} />}
+      {mine && <HisWeek p={p} />}
       <ScoutFilm id={id} />
       <section class="panel"><header><h2>What he is like</h2></header>
         {seen === 0 && !rd.length ? <p class="empty">We have barely seen him. Send a scout, or play against him.</p> : <ul class="list">
@@ -80,6 +82,7 @@ function Mine({ p }: { p: Player }): JSX.Element {
     <section class="panel col">
       <div class="row wrap"><button class="btn" onClick={() => setAsk('deal')}>Offer a new contract</button><button class="btn" onClick={() => act(() => { p.listed = !p.listed; })}>{p.listed ? 'Take him off the market' : 'Put him up for sale'}</button><button class="btn quiet" onClick={() => setAsk('go')}>Release</button></div>
       <div class="cols even" style="gap:12px"><label class="field"><span>Extra work on</span><select value={p.focus ?? ''} onChange={(e) => { const v = e.currentTarget.value; act(() => { p.focus = (v || null) as Player['focus']; }); }}><option value="">Nothing extra</option><option value="rest">Lighter load</option>{keySkills(p.pos[0]!).map((k) => <option key={k} value={k}>{SKILL_NAME[k]}</option>)}</select></label>
+        <label class="field"><span>Trains with</span><Partner p={p} /></label>
         {p.pos[0] !== 'GK' && <label class="field"><span>Habit to work on</span><select value={p.coach ? `${p.coach.habit}|${p.coach.dir}` : ''} onChange={(e) => { const v = e.currentTarget.value; act(() => { const [h, k] = v.split('|'); p.coach = v ? { habit: Number(h), dir: Number(k) as 1 | -1 } : null; }); if (v) say(`${p.last} will be told: ${habitAsk(Number(v.split('|')[0]), Number(v.split('|')[1])).toLowerCase()}.`); }}><option value="">Let him play</option>{HABIT_ASK.map(([h, k, s]) => <option key={`${h}${k}`} value={`${h}|${k}`}>{s}</option>)}</select></label>}</div>
       {ask === 'deal' && <Dialog title={`A new deal for ${p.last}`} onClose={() => setAsk(null)}><p class="note">He wants {money(d.wage)} a week for {plural(d.years, 'season')}. He earns {money(p.wage)} now.</p><div class="row end"><button class="btn quiet" onClick={() => setAsk(null)}>Not now</button><button class="btn main" onClick={() => { say(act((x) => agree(x, p.id))); setAsk(null); }}>Agree the deal</button></div></Dialog>}
       {ask === 'go' && <Dialog title={`Release ${p.last}?`} onClose={() => setAsk(null)}><p class="note">You pay {money(p.wage * 8)} to end his contract, and he leaves for nothing. This cannot be undone.</p><div class="row end"><button class="btn quiet" onClick={() => setAsk(null)}>Keep him</button><button class="btn warn" onClick={() => { say(act((x) => release(x, p.id))); setAsk(null); }}>Release him</button></div></Dialog>}

@@ -48,13 +48,13 @@ interface Drill {
   go: (S: MatchState, man: MP, foe: MP | undefined, r: Rng) => Try;
 }
 
-const plain = (id: string, pos: Pos): Squaddie => ({
+export const plain = (id: string, pos: Pos): Squaddie => ({
   id, name: id, num: 1, pos: [pos], skills: Object.fromEntries(SKILL_KEYS.map((k) => [k, 0.6])) as unknown as Skills, mind: Object.fromEntries(MIND_KEYS.map((k) => [k, 0.5])) as unknown as Mind,
   habits: HABITS.map(() => 0), foot: 1, weakFoot: 0.5, height: pos === 'GK' ? 1.9 : 1.82, energy: 1, morale: 0, bonds: {},
 });
 let ground: MatchState | null = null;
 /** Two ordinary teams, all of them told to wait at the side. */
-function empty(): MatchState {
+export function empty(): MatchState {
   if (!ground) {
     const t = makeTactic('4-4-2'), side = (id: string) => ({ id, name: id, tactic: t, xi: t.slots.map((s, i) => plain(`${id}${i}`, s.pos)), bench: [], autoManage: false, managerBoldness: 0.5 });
     ground = createMatch({ seed: 'drill', home: side('a'), away: side('b'), referee: { name: '', strict: 0.5, cards: 0.5, generous: 0.5 }, crowd: 0 });
@@ -64,8 +64,8 @@ function empty(): MatchState {
   for (const p of S.P) p.off = true;
   return S;
 }
-const put = (p: MP, x: number, y: number): void => { p.x = p.tx = x; p.y = p.ty = y; p.vx = p.vy = 0; };
-const give = (S: MatchState, p: MP): void => { const b = S.ball; b.own = b.last = p.idx; b.lastSide = p.side; b.x = p.x; b.y = p.y; p.gotAt = S.tick; };
+export const put = (p: MP, x: number, y: number): void => { p.x = p.tx = x; p.y = p.ty = y; p.vx = p.vy = 0; };
+export const give = (S: MatchState, p: MP): void => { const b = S.ball; b.own = b.last = p.idx; b.lastSide = p.side; b.x = p.x; b.y = p.y; p.gotAt = S.tick; };
 const clamp1 = (x: number): number => Math.max(0, Math.min(1, x));
 
 /** One on one with a keeper, 7 to 17 metres out. */

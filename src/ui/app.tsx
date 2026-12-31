@@ -1,6 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { closeSheet, go, hasWorld, me, mode, nextUp, page, sheets, sitOut, toast, W, working, type Page } from './store.ts';
+import { closeSheet, go, hasWorld, me, mode, nextUp, page, sheets, sitOut, toast, trained, W, working, type Page } from './store.ts';
 import { saveState } from './saves.ts';
 import { Crest, DAY } from './kit.tsx';
 import { money } from '../world/market.ts';
@@ -27,14 +27,15 @@ export function App(): JSX.Element {
       {m === 'title' || !hasWorld() ? <Title /> : m === 'start' ? <Start /> : m === 'match' ? <Match /> : m === 'review' ? <Review /> : m === 'summer' ? <Summer /> : m === 'sacked' ? <Sacked /> : <Shell />}
       {m !== 'title' && hasWorld() && <Sheets />}
       {showing.value && hasWorld() && <Film s={showing.value} />}
-      {working.value && <div class="busy" role="status"><h2>{working.value.text}</h2><div class="meter" style="width:260px"><i style={{ width: `${(100 * working.value.done) / Math.max(1, working.value.of)}%`, background: 'var(--lamp)', transition: 'width .2s' }} /></div><span class="mist num">{working.value.done} of {working.value.of} matches</span></div>}
+      {working.value && <div class="busy" role="status"><h2>{working.value.text}</h2><div class="meter" style="width:260px"><i style={{ width: `${(100 * working.value.done) / Math.max(1, working.value.of)}%`, background: 'var(--lamp)', transition: 'width .2s' }} /></div><span class="mist num">{working.value.done} of {working.value.of} {working.value.what ?? 'matches'}</span></div>}
       {toast.value && <div class={`toast ${toast.value.bad ? 'bad' : ''}`} role="status">{toast.value.text}</div>}
     </>
   );
 }
 
 /** The one button that moves time forward. */
-export function goOn(): void {
+export async function goOn(): Promise<void> {
+  await trained();
   const w = W();
   if (w.state !== 'playing') { mode.value = w.state === 'sacked' ? 'sacked' : 'summer'; return; }
   if (nextUp(w).match) { sheets.value = []; mode.value = 'match'; } else void sitOut();
