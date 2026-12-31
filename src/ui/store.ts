@@ -1,5 +1,5 @@
 /** One world, one revision counter, and everything the screens are allowed to do to it. */
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import type { World } from '../world/types.ts';
 import { createWorld, friendlies, landFriendlies, nextSeason, offersForMe, summarise, takeCharge } from '../world/world.ts';
 import { closeMatchday, openMatchday, type Today } from '../world/week.ts';
@@ -10,11 +10,13 @@ import { landTests, landTrials, testsFor, trialsFor } from '../world/scouting.ts
 import { cameOff } from '../world/drills.ts';
 import { askCoach, landSession, sessionFor, training } from '../world/coaching.ts';
 import { pool } from '../match/pool.ts';
-import { loadSlot, save, saveState } from './saves.ts';
+import { exportFile, loadSlot, save, saveState, unpackFile } from './saves.ts';
+import { discard, keep, openCupboard, putAll, syncFilm, takeAll } from './cupboard.ts';
+import type { Card, Reel } from '../match/film.ts';
 import type { Club, Fixture } from '../world/types.ts';
 
 export type Page = 'home' | 'team' | 'league' | 'market' | 'club';
-export type Mode = 'title' | 'start' | 'game' | 'match' | 'summer' | 'sacked';
+export type Mode = 'title' | 'start' | 'game' | 'match' | 'summer' | 'sacked' | 'review';
 export const mode = signal<Mode>('title');
 export const page = signal<Page>('home');
 export const tab = signal<Record<string, string>>({});
@@ -49,6 +51,20 @@ export function act<T>(f: (w: World) => T): T {
 export function saveNow(): void { clearTimeout(timer); if (world && slot && mode.value !== 'start') void save(slot, world); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && saveState.value.kind !== 'saving') saveNow(); });
 
+// film goes to the server once the career it belongs to is there
+effect(() => { const s = saveState.value; if (s.kind === 'saved' && s.cloud && world && slot) void syncFilm(slot, world.season); });
+/** Keep the goals and the best chances of a match I was at. */
+export function keepFilm(reels: Array<{ card: Card; reel: Reel }>): void {
+  if (reels.length) keep(slot, world!.season, reels).catch((e: unknown) => say(`The match is safe, but the film of its goals could not be kept: ${e instanceof Error ? e.message : String(e)}`, true));
+}
+export const discardFilm = (xs: Card[]): Promise<void> => discard(slot, xs);
+export async function exportCareer(): Promise<void> { await exportFile(world!, await takeAll(slot).catch(() => [])); }
+export async function importCareer(data: Uint8Array): Promise<void> {
+  const { world: w, film } = await unpackFile(data), id = `c${Date.now().toString(36)}`;
+  await putAll(id, film).catch(() => say('The career opened, but the film that came with it could not be kept.', true));
+  adopt(w, id);
+}
+
 export function say(text: string, bad = false): void {
   const n = Date.now(); toast.value = { text, bad, n };
   window.setTimeout(() => { if (toast.value?.n === n) toast.value = null; }, bad ? 7000 : 3800);
@@ -78,6 +94,7 @@ export const preseason = signal<{ done: number; of: number } | null>(null);
 export async function takeJob(club: string, rename?: { name: string; short: string; colours: [string, string] }): Promise<void> {
   if (warm) { await warm.catch(() => undefined); warm = null; }
   act((w) => takeCharge(w, club, rename));
+  void openCupboard(slot);
   mode.value = W().state === 'seasonEnd' ? 'summer' : 'game'; go('home');
   saveNow();
 }
@@ -86,6 +103,7 @@ export function adopt(w: World, id: string): void {
   world = w; slot = id; norms = null; rev.value++; scoutsAt.value = {}; coachAt.value = null;
   mode.value = w.state === 'sacked' ? 'sacked' : w.state === 'seasonEnd' ? 'summer' : 'game';
   go('home');
+  void openCupboard(id).then(() => syncFilm(id, w.season));
   workScouts(); workCoach();
 }
 export function quit(): void { saveNow(); mode.value = 'title'; sheets.value = []; }

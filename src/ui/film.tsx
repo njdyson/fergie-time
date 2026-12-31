@@ -1,0 +1,174 @@
+/** Watching it back: a goal, a chance or the whole afternoon, on the same pitch it happened on. */
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { JSX } from 'preact';
+import { signal } from '@preact/signals';
+import { say, W } from './store.ts';
+import { cards, fetchReel, ours } from './cupboard.ts';
+import { Crest, plural, Seg } from './kit.tsx';
+import { clockAt, manAt, scoreAt, type Card, type Occasion, type Passage, type Reel } from '../match/film.ts';
+import type { Side } from '../engine/types.ts';
+import { PitchView } from '../match/pitchview.ts';
+import { seasonName } from '../world/season.ts';
+
+export interface Showing extends Occasion {
+  passages: Passage[];
+  /** only while the match is fresh: afterwards just the passages are kept */
+  whole?: Passage;
+  /** where to begin */
+  first: Passage;
+}
+export const showing = signal<Showing | null>(null);
+const last = (n: string): string => n.replace(/^\S+\.\s*/, '');
+
+type Pick = 'goals' | 'best' | 'all';
+type Whose = 'both' | 'us' | 'them';
+const isBest = (p: Passage): boolean => p.goals.length > 0 || p.weight >= 0.14;
+const WHAT: Record<Passage['kind'], string> = { goal: 'Goal', chance: 'Chance', card: 'Red card', penalty: 'Penalty', flow: 'Passage of play' };
+const headline = (p: Passage): string => (p.goals.length ? p.goals.map((g) => `${last(g.name)}${g.own ? ' (og)' : ''}`).join(', ') : WHAT[p.kind]);
+
+export function Film({ s }: { s: Showing }): JSX.Element {
+  const [cur, setCur] = useState<Passage>(s.first), [playing, setPlaying] = useState(true), [pace, setPace] = useState(1), [minds, setMinds] = useState(false), [on, setOn] = useState(false), [whose, setWhose] = useState<Whose>('both'), [man, setMan] = useState(-1), of: Occasion = cur.of ?? s, side = s.side, noted = s.passages.some((p) => p.good !== undefined), [, beat] = useState(0);
+  const has = { goals: s.passages.some((p) => p.goals.length), rest: s.passages.some((p) => !isBest(p)) };
+  const [pick, setPick] = useState<Pick>(() => (s.first === s.whole || isBest(s.first) ? 'best' : 'all'));
+  const cv = useRef<HTMLCanvasElement>(null), bar = useRef<HTMLInputElement>(null), box = useRef<HTMLDivElement>(null), t = useRef(cur.a), live = useRef({ cur, playing, pace, minds, man, of });
+  live.current = { cur, playing, pace, minds, man, of };
+  const shown = s.passages.filter((p) => (whose === 'both' || (p.side === side) === (whose === 'us')) && (noted || pick === 'all' || (pick === 'goals' ? p.goals.length > 0 : isBest(p))));
+  // somebody watching a shot that is not on the list goes to whatever came after it
+  const step = (d: 1 | -1): Passage | undefined => { const i = shown.indexOf(cur); return i >= 0 ? shown[i + d] : cur === s.whole ? undefined : d > 0 ? shown.find((p) => p.a + p.at > cur.a + cur.at) : [...shown].reverse().find((p) => p.a + p.at < cur.a + cur.at); };
+  const start = (p: Passage): void => { t.current = p.a; setCur(p); setPlaying(true); };
+  const next = useRef<() => void>(() => undefined);
+  next.current = () => { const n = on ? step(1) : undefined; if (n) start(n); else setPlaying(false); };
+  const toggle = (): void => { if (!playing && t.current >= cur.b) t.current = cur.a; setPlaying(!playing); };
+  const press = useRef(toggle); press.current = toggle;
+
+  useEffect(() => {
+    const v = new PitchView(cv.current!); v.seed = s.seed;
+    let id = 0, was = performance.now(), told = 0;
+    const loop = (now: number): void => {
+      const dt = Math.min(0.1, (now - was) / 1000), { cur: p, playing: go, pace: x, minds: m, man: f, of: o } = live.current; was = now;
+      if (go) { t.current = Math.min(p.b, t.current + dt * 10 * x); if (t.current >= p.b) next.current(); }
+      v.colours = o.home.colours;
+      const him = f < 0 && p.focus ? p.men[p.men.length - 1]!.who.findIndex((x) => x[2] === p.focus) : f;
+      v.draw(p.tape, t.current, dt, { kits: o.kits, names: (i) => { const [num, name] = manAt(p, t.current, i); return { num, name }; }, minds: m, legs: null, watch: 1, focus: him });
+      if (bar.current) bar.current.value = String(t.current);
+      if (now - told > 120) { told = now; beat((n) => n + 1); }
+      id = requestAnimationFrame(loop);
+    };
+    id = requestAnimationFrame(loop);
+    const back = document.activeElement as HTMLElement | null, flow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden'; box.current?.focus();
+    const key = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') { e.stopPropagation(); showing.value = null; }
+      else if (e.code === 'Space' && !(e.target as HTMLElement).closest('input,select,button')) { e.preventDefault(); e.stopPropagation(); press.current(); }
+    };
+    window.addEventListener('keydown', key, true);
+    return () => { cancelAnimationFrame(id); window.removeEventListener('keydown', key, true); document.body.style.overflow = flow; back?.focus?.(); };
+  }, [s]);
+
+  const now = t.current, sc = scoreAt(cur, now), g = cur.goals.find((x) => now >= x.t && now - x.t < 40), over = !playing && now >= cur.b, len = Math.max(1, cur.b - cur.a);
+  return (
+    <div class="film match" role="dialog" aria-modal="true" aria-label={s.title} tabIndex={-1} ref={box}>
+      <header class="score">
+        <div class="side"><Crest club={of.home} size={40} /><div class="clip">{of.home.name}</div></div>
+        <div class="now"><b>{sc[0]} - {sc[1]}</b><span>{clockAt(cur, now, of.half)}'</span></div>
+        <div class="side r"><div class="clip">{of.away.name}</div><Crest club={of.away} size={40} /></div>
+      </header>
+      <div class="arena">
+        <div class="main">
+          <div class="pitchbox">
+            <canvas ref={cv} aria-label="The match from above" />
+            {g && <div key={g.t} class="goalflash" style={{ '--glow': of.kits[g.side].body }}><b>{g.own ? 'Own goal' : 'Goal'}</b><span>{g.name}, {g.side === 0 ? of.home.name : of.away.name}</span></div>}
+            {!g && (cur.caption || (cur.text && now > cur.b - 40)) && <div class="shoutout"><span class="min">{cur.label}'</span>{cur.caption ?? cur.text}</div>}
+          </div>
+          <div class="scrub">
+            <input ref={bar} type="range" min={cur.a} max={cur.b} step={0.1} aria-label="Where you are" aria-valuetext={`Minute ${clockAt(cur, now, of.half)}`} onInput={(e) => { t.current = Number(e.currentTarget.value); beat((n) => n + 1); }} />
+            {cur === s.whole && <div class="marks" aria-hidden="true">{cur.goals.map((x) => <i key={x.t} style={{ left: `${(100 * (x.t - cur.a)) / len}%`, background: of.kits[x.side].body }} />)}</div>}
+          </div>
+          <div class="controls">
+            <button class="btn main" style="min-width:104px" onClick={toggle}>{playing ? 'Pause' : over ? 'Again' : 'Play'}</button>
+            {!over && <button class="btn quiet" onClick={() => { t.current = cur.a; setPlaying(true); }}>From the start</button>}
+            <button class="btn" disabled={!step(-1)} onClick={() => start(step(-1)!)}>Previous</button>
+            <button class="btn" disabled={!step(1)} onClick={() => start(step(1)!)}>Next</button>
+            <span class="grow" />
+            <button class="btn small quiet" aria-pressed={on} title="Go straight on to the next one" onClick={() => { setOn(!on); if (!on && over) { const n = step(1); if (n) start(n); } }}>Play on</button>
+            <select class="slim" style="width:auto" aria-label="Speed" value={pace} onChange={(e) => setPace(Number(e.currentTarget.value))}><option value={0.5}>Half speed</option><option value={1}>Real speed</option><option value={1.6}>Brisk</option><option value={2.5}>Fast</option><option value={8}>Very fast</option></select>
+            <button class="btn small quiet" aria-pressed={minds} title="Show what the player on the ball was weighing up" onClick={() => setMinds(!minds)}>Minds</button>
+          </div>
+        </div>
+        <aside>
+          <div class="row between" style="padding:10px 18px 8px"><b class="small mist">{s.title}</b><button class="btn small" onClick={() => { showing.value = null; }}>Close</button></div>
+          {!noted && <div style="padding:0 18px 6px"><Seg label="What to show" of={[...(has.goals ? [['goals', 'Goals'] as [Pick, string]] : []), ['best', 'Best chances'], ...(has.rest ? [['all', 'Every attack'] as [Pick, string]] : [])]} value={pick} onPick={setPick} /></div>}
+          <div class="row wrap" style="padding:0 18px 8px">{side !== null && <Seg label="Whose attacks" of={[['both', 'Both sides'], ['us', 'For'], ['them', 'Against']]} value={whose} onPick={setWhose} />}
+            <select class="slim grow" style="width:auto;min-width:130px" aria-label="Follow a player" value={man} onChange={(e) => setMan(Number(e.currentTarget.value))}><option value={-1}>Follow a player</option>{((side === 1 ? [1, 0] : [0, 1]) as Side[]).map((k) => <optgroup key={k} label={k === 0 ? of.home.name : of.away.name}>{Array.from({ length: 11 }, (_, i) => k * 11 + i).map((i) => { const [num, name] = manAt(cur, now, i); return <option key={i} value={i}>{num} {name}</option>; })}</optgroup>)}</select></div>
+          <div class="body">
+            <ul class="clips">
+              {s.whole && <li><button aria-current={cur === s.whole} onClick={() => start(s.whole!)}><span class="m" /><span><b>The whole match</b><span class="small mist">Slide to any moment</span></span></button></li>}
+              {shown.map((p) => { const end = scoreAt(p, Infinity); const at = p.of ?? s; return <li key={`${at.title}${p.a + p.at}`}><button aria-current={cur === p} onClick={() => start(p)}><span class="m">{p.label}'</span><span class="grow"><b>{headline(p)}{p.goals.length > 0 && <span class="num amber"> {end[0]}-{end[1]}</span>}<span class="mist" style="font-weight:500">, {p.side === 0 ? at.home.short : at.away.short}</span></b>{(p.caption ?? p.text) && <span class="small mist">{p.good !== undefined && <span class={`tag ${p.good ? 'good' : 'bad'}`} style="margin-right:6px">{p.good ? 'Good' : 'Bad'}</span>}{p.caption ?? p.text}</span>}</span></button></li>; })}
+              {!shown.length && <li class="empty">{pick === 'goals' ? 'No goals to show.' : 'Nobody came close.'}</li>}
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+// ── The cupboard ────────────────────────────────────────────────────────────
+
+export const cardTitle = (c: Card): string => `${c.comp}, ${seasonName(c.season)}`;
+/** What the viewer needs to know about the match on a card. */
+export const about = (c: Card, r: Reel): Occasion => ({ title: cardTitle(c), home: c.home, away: c.away, side: c.side, kits: r.kits, seed: r.seed, half: r.half });
+/** The best place to start: the first goal, or failing that whatever there was. */
+export const opening = (s: Omit<Showing, 'first'>): Passage => s.passages.find((p) => p.goals.length) ?? s.passages[0] ?? s.whole!;
+/** The match in full, if it is the last one played. */
+export async function wholeOf(match: string): Promise<Omit<Showing, 'first'> | null> {
+  const c = cards.value.find((x) => x.match === match && x.part === 'match');
+  if (!c) return null;
+  const r = await fetchReel(c).catch(() => null);
+  return r?.whole ? { ...about(c, r), passages: r.passages, whole: r.whole } : null;
+}
+/** Get out everything kept from a match, and start with one scene of it. */
+export async function watchCard(match: string, from?: { part: Card['part']; n: number }): Promise<void> {
+  try {
+    const full = await wholeOf(match);
+    if (full && !from) { showing.value = { ...full, first: opening(full) }; return; }
+    const got = await Promise.all(ours().filter((c) => c.match === match && c.part !== 'match').map(async (c) => ({ c, reel: await fetchReel(c) }))), one = got[0];
+    if (!one) throw new Error('There is no film of that match.');
+    const passages = got.flatMap((x) => x.reel.passages).sort((a, b) => a.a + a.at - b.a - b.at), first = got.find((x) => x.c.part === from?.part)?.reel.passages[from!.n] ?? passages[0]!;
+    // while all of it is still here, open the scene as part of the whole
+    const mid = (first.a + first.b) / 2 + first.at, there = full?.passages.find((p) => p.a <= mid && p.b >= mid);
+    showing.value = full && there ? { ...full, first: there } : { ...about(one.c, one.reel), passages, first };
+  } catch (e) { say((e as Error).message, true); }
+}
+
+/** A row of goals to press. */
+function Goals({ c, only }: { c: Card; only?: string }): JSX.Element {
+  return <span class="row wrap" style="gap:6px">{c.scenes.map((x, n) => (x.goals.length && (!only || x.goals.some((g) => g.id === only && !g.own)) ? <button key={n} class="btn small" title={x.text} onClick={() => void watchCard(c.match, { part: 'goals', n })}>{x.goals.map((g) => `${last(g.name)}${g.own ? ' (og)' : ''}`).join(', ')} <span class="amber num">{x.label}'</span></button> : null))}</span>;
+}
+
+/** Every match of mine with something kept from it. */
+export function Archive(): JSX.Element {
+  const w = W(), all = ours(), seasons = [...new Set(all.map((c) => c.season))].sort((a, b) => b - a), [pick, setPick] = useState<number | null>(null), at = pick ?? seasons[0] ?? w.season;
+  const matches = [...new Set(all.filter((c) => c.season === at).map((c) => c.match))].map((m) => all.filter((c) => c.match === m)).sort((a, b) => b[0]!.md - a[0]!.md);
+  if (!all.length) return <section class="panel"><p class="empty">Nothing yet. The goals and best chances from every match you manage are kept here.</p></section>;
+  return (
+    <section class="panel">
+      <header><h2>Your matches</h2>{seasons.length > 1 && <select class="slim" style="width:auto" aria-label="Season" value={at} onChange={(e) => setPick(Number(e.currentTarget.value))}>{seasons.map((s) => <option key={s} value={s}>{seasonName(s)}</option>)}</select>}</header>
+      <ul class="list">{matches.map((cs) => { const c = cs[0]!, goals = cs.find((x) => x.part === 'goals'), more = cs.find((x) => x.part === 'chances')?.scenes.length ?? 0; return (
+        <li key={c.match} class="filmrow">
+          <div><b>{c.home.name} <span class="num">{c.score[0]} - {c.score[1]}</span> {c.away.name}</b><div class="tiny haze">{c.comp}{c.pens ? `, ${c.pens[0]}-${c.pens[1]} on penalties` : ''}{cs.some((x) => x.part === 'match') ? ', kept in full until your next match' : more ? `, ${plural(more, 'chance')} kept` : ''}</div></div>
+          {goals ? <Goals c={goals} /> : <span class="small haze">No goals</span>}
+          <button class="btn small" onClick={() => void watchCard(c.match)}>Watch</button>
+        </li>); })}</ul>
+      <p class="tiny haze" style="margin-top:12px">Goals, for and against, are kept for good. Chances are kept until the season ends, and your latest match in full until the next one.</p>
+    </section>
+  );
+}
+
+/** The goals of his that I was there for. */
+export function HisGoals({ id }: { id: string }): JSX.Element | null {
+  const mine = cards.value.filter((c) => c.part === 'goals' && c.scenes.some((x) => x.goals.some((g) => g.id === id && !g.own)));
+  if (!mine.length) return null;
+  return <section class="panel"><header><h2>His goals</h2><span class="tiny haze">In your matches</span></header><ul class="list">{mine.slice(0, 40).map((c) => <li key={c.match} class="row between wrap"><span class="small">{c.home.short} {c.score[0]}-{c.score[1]} {c.away.short} <span class="haze">{cardTitle(c)}</span></span><Goals c={c} only={id} /></li>)}</ul></section>;
+}
+

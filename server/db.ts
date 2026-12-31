@@ -39,6 +39,18 @@ export function getDb(): DatabaseType {
       PRIMARY KEY (account, id)
     )
   `);
+  // goals and chances to watch again; they go when the career does
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS film (
+      account INTEGER NOT NULL,
+      career TEXT NOT NULL,
+      key TEXT NOT NULL,
+      card TEXT NOT NULL,
+      data BLOB NOT NULL,
+      PRIMARY KEY (account, career, key),
+      FOREIGN KEY (account, career) REFERENCES careers(account, id) ON DELETE CASCADE
+    )
+  `);
 
   return db;
 }

@@ -13,7 +13,7 @@ export const MAX_CAREERS = 8;
 
 export const careersRouter = Router();
 
-function account(req: Request, res: Response): number | null {
+export function account(req: Request, res: Response): number | null {
   const id = req.session?.saveId;
   if (!id || !getDb().prepare('SELECT 1 FROM saves WHERE id = ?').get(id)) { res.status(401).json({ error: 'Sign in first' }); return null; }
   return id;
