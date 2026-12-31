@@ -10,94 +10,98 @@
  */
 import { c01, clamp } from '../engine/pitch.ts';
 import { makeTactic } from '../engine/roles.ts';
-import { makeRng, rand, type Rng } from '../engine/rng.ts';
+import { int, makeRng, rand, type Rng } from '../engine/rng.ts';
 import { HABIT_INDEX, HABITS, type Habit, type Pos, type SkillKey, type Squaddie } from '../engine/types.ts';
 import { squadOf, useIn } from './brains.ts';
 import { addReps, hold, lad, type Held, type Reps, type Turn, type Work } from './ground.ts';
+import { news } from './news.ts';
+import { coachThinks, drillFor, EXTRA, goesOf, HEAVY, walk, type Day, type Pending } from './plan.ts';
 import { rate, SKILL_KEYS, type Player } from './player.ts';
 import { groupOf } from './style.ts';
 import type { Club, Drill, World } from './types.ts';
 
-/** Training that has been set and not yet held. */
-export interface Pending { season: number; md: number; days: number; drill: Drill }
 /** What one of ours picked up from watching another. */
 export interface Copied { id: string; from: string; work: Work; /** true for the second man in the drill: the defender, the keeper, the one meeting the cross */ other?: boolean }
 /** The last session of my own squad, kept so it can be watched. */
-export interface Session { season: number; md: number; drill: Drill; /** everyone as he was that day */ men: Record<string, Squaddie>; turns: Array<Omit<Turn, 'men'> & { men: string[] }>; tally: Array<Array<{ id: string; n: number; ok: number }>>; copied: Copied[] }
+export interface Session { season: number; md: number; /** missing from older saves */ week?: Day[]; /** everyone as he was that day */ men: Record<string, Squaddie>; turns: Array<Omit<Turn, 'men'> & { men: string[] }>; tally: Array<Array<{ id: string; n: number; ok: number }>>; copied: Copied[] }
 
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
 export const turnAgain = (s: Session, i: number): Turn => ({ ...s.turns[i]!, men: s.turns[i]!.men.map((id) => s.men[id]!) });
-export const drillOf = (w: World, c: Club, mine: Drill, days: number): Drill => (c.id === w.me ? mine : days < 5 ? 'rest' : 'balanced');
 
 // ── What to do this week ────────────────────────────────────────────────────
 
-/** Goes at each drill for each man, and minutes of the practice match. */
-export const WEEK: Record<Drill, Record<Work, number>> = {
-  balanced: { duel: 6, finish: 6, pass: 10, cross: 5, race: 4, game: 8 },
-  possession: { duel: 4, finish: 2, pass: 26, cross: 0, race: 2, game: 14 },
-  finishing: { duel: 3, finish: 18, pass: 6, cross: 9, race: 2, game: 5 },
-  defending: { duel: 17, finish: 3, pass: 6, cross: 4, race: 3, game: 8 },
-  fitness: { duel: 4, finish: 2, pass: 4, cross: 2, race: 16, game: 6 },
-  setPieces: { duel: 2, finish: 8, pass: 6, cross: 18, race: 2, game: 3 },
-  matchPrep: { duel: 2, finish: 2, pass: 6, cross: 2, race: 2, game: 20 },
-  rest: { duel: 0, finish: 0, pass: 6, cross: 0, race: 0, game: 0 },
-};
 /** Where extra work on a skill is done. The rest only come up in play, so he is asked to think about them there. */
 export const WHERE: Partial<Record<SkillKey, Work>> = {
   passing: 'pass', technique: 'pass', kicking: 'pass', dribbling: 'duel', agility: 'duel', tackling: 'duel', marking: 'duel', positioning: 'duel',
   finishing: 'finish', longShots: 'finish', reflexes: 'finish', handling: 'finish', oneOnOne: 'finish', crossing: 'cross', heading: 'cross', jumping: 'cross', pace: 'race', accel: 'race', stamina: 'race',
 };
-const EXTRA = 12;
 const ATTACK: Pos[] = ['ST', 'LW', 'RW', 'AM', 'LM', 'RM'], DEFEND: Pos[] = ['CB', 'LB', 'RB', 'DM'], WIDE: Pos[] = ['LB', 'RB', 'LM', 'RM', 'LW', 'RW'];
 const mix = <T>(r: Rng, xs: T[]): T[] => { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand(r) * (i + 1)); [a[i], a[j]] = [a[j]!, a[i]!]; } return a; };
 const asSent = (p: Player): Squaddie => ({ id: p.id, name: p.last, num: p.num, pos: p.pos, skills: { ...p.skills }, mind: { ...p.mind }, habits: [...p.habits], foot: p.foot, weakFoot: p.weakFoot, height: p.height, energy: 1, morale: 0, bonds: { ...p.bonds } });
 
-/** Everything one squad does this week. It depends only on the squad and the date. */
-export function turnsFor(w: World, c: Club, g: Pending): Turn[] {
-  const plan = WEEK[drillOf(w, c, g.drill, g.days)], R = makeRng(`${w.seed}|ground|${g.season}|${g.md}|${c.id}`), out: Turn[] = [];
-  const fit = mix(R, squadOf(w, c).filter((p) => p.injury <= 0 && p.focus !== 'rest'));
-  const add = (work: Work, men: Array<Player | Squaddie>, times: number): void => { if (times > 0) out.push({ club: c.id, work, times, men: men.map((p) => ('last' in p ? asSent(p) : p)), seed: `${c.id}${g.season}.${g.md}.${out.length}` }); };
-  const gk = fit.filter((p) => p.pos[0] === 'GK'), field = fit.filter((p) => p.pos[0] !== 'GK');
-  if (field.length < 6) return out;
-  const att = field.filter((p) => ATTACK.includes(p.pos[0]!)), def = field.filter((p) => DEFEND.includes(p.pos[0]!));
-  for (const p of field) if (!att.includes(p) && !def.includes(p)) (att.length <= def.length ? att : def).push(p);
-  const goalie = (i: number): Player | Squaddie => (gk.length ? gk[i % gk.length]! : lad(0, 'GK'));
-  /** the man he has been put with if he is there, otherwise whoever is next */
-  const facing = (p: Player, them: Player[], i: number): Player => them.find((q) => q.id === p.partner || q.partner === p.id) ?? them[i % them.length]!;
-  if (att.length && def.length) {
-    const big = att.length >= def.length ? att : def, small = big === att ? def : att;
-    big.forEach((p, i) => { const q = facing(p, small, i); add('duel', big === att ? [p, q] : [q, p], plan.duel); });
-  }
-  const shy = field.filter((p) => p.pos[0] !== 'CB');
-  shy.forEach((p, i) => add('finish', [p, goalie(i)], plan.finish));
-  const tall = field.filter((p) => p.pos[0] === 'ST' || p.pos[0] === 'CB'), wide = field.filter((p) => WIDE.includes(p.pos[0]!));
-  if (tall.length) wide.forEach((p, i) => { const q = facing(p, tall, i); if (q !== p) add('cross', [p, q], plan.cross); });
-  const left = [...fit];
-  while (left.length > 1) { const p = left.shift()!, k = left.findIndex((q) => q.id === p.partner || q.partner === p.id); add('pass', [p, left.splice(Math.max(0, k), 1)[0]!], plan.pass); }
-  for (let i = 0; i + 1 < field.length; i += 4) add('race', field.slice(i, i + 4), plan.race);
-  if (plan.game > 0) {
-    const slots = makeTactic('4-4-2').slots, pool = new Set(fit), team = (first: boolean): Array<Player | Squaddie> => slots.map((s, i) => {
-      let best: Player | null = null, v = 0.2;
-      for (const p of pool) { const x = useIn(p, s.pos) + (first && c.xi.includes(p.id) ? 0.3 : 0); if (p.pos.some((q) => (q === 'GK') === (s.pos === 'GK')) && x > v) { v = x; best = p; } }
-      if (best) pool.delete(best);
-      return best ?? lad(i + (first ? 0 : 11), s.pos);
-    });
-    add('game', [...team(true), ...team(false)], plan.game);
-  }
-  // staying behind
-  field.concat(gk).forEach((p, i) => {
-    const k = p.focus && p.focus !== 'rest' ? WHERE[p.focus] : undefined;
-    if (!k) return;
-    const mate = fit.find((q) => q.id === p.partner) ?? fit.find((q) => q !== p)!;
-    if (k === 'race') add('race', [p, mate], EXTRA);
-    else if (k === 'pass') add('pass', [p, mate], 2 * EXTRA);
-    else if (k === 'finish') add('finish', p.pos[0] === 'GK' ? [att[i % Math.max(1, att.length)] ?? lad(1, 'ST'), p] : [p, goalie(i)], EXTRA);
-    else if (k === 'cross') { const other = tall.find((q) => q.id === p.partner && q !== p) ?? tall.filter((q) => q !== p)[0] ?? lad(1, 'ST'); add('cross', p.focus === 'crossing' ? [p, other] : [wide.find((q) => q !== p) ?? lad(1, 'RM'), p], EXTRA); }
-    else { const attacks = p.focus === 'dribbling' || (p.focus === 'agility' && att.includes(p)), them = (attacks ? def : att).filter((q) => q !== p); add('duel', attacks ? [p, them.length ? facing(p, them, i) : lad(1, 'CB')] : [them.length ? facing(p, them, i) : lad(1, 'LW'), p], EXTRA); }
+/** Everything one squad does this week. It depends only on the squad, the plan and the date. */
+export function turnsFor(w: World, c: Club, g: Pending, plan = coachThinks(w, c, g)): Turn[] {
+  const R = makeRng(`${w.seed}|ground|${g.season}|${g.md}|${c.id}`), out: Turn[] = [], sq = squadOf(w, c), walks = new Map(sq.map((p) => [p, walk(p, plan.week, plan.sit)]));
+  const stays = new Set(sq.filter((p) => p.focus && p.focus !== 'rest' && WHERE[p.focus]));
+  plan.week.forEach((d, day) => {
+    const here = mix(R, sq.filter((p) => walks.get(p)!.in[day])), by = new Map<Drill, Player[]>();
+    if (here.length < 2) return;
+    for (const p of here) { const k = drillFor(d, p); by.set(k, [...(by.get(k) ?? []), p]); }
+    const add = (work: Work, men: Array<Player | Squaddie>, times: number): void => { if (times > 0) out.push({ club: c.id, work, times, men: men.map((p) => ('last' in p ? asSent(p) : p)), seed: `${c.id}${g.season}.${g.md}.${out.length}`, day }); };
+    for (const [k, men] of by) session(c, men, here, (x) => goesOf(k, d.load, x), add);
+    // staying behind, once a week
+    for (const p of here) if (stays.delete(p)) extra(p, here, add);
   });
   return out;
 }
-export const allTurns = (w: World): Turn[] => (w.ground ? w.clubs.flatMap((c) => turnsFor(w, c, w.ground!)) : []);
+type Add = (work: Work, men: Array<Player | Squaddie>, times: number) => void;
+const goalie = (gk: Player[], i: number): Player | Squaddie => (gk.length ? gk[i % gk.length]! : lad(0, 'GK'));
+const sides = (field: Player[]): [Player[], Player[]] => {
+  const att = field.filter((p) => ATTACK.includes(p.pos[0]!)), def = field.filter((p) => DEFEND.includes(p.pos[0]!));
+  for (const p of field) if (!att.includes(p) && !def.includes(p)) (att.length <= def.length ? att : def).push(p);
+  return [att, def];
+};
+/** the man he has been put with if he is there, otherwise whoever is next */
+const facing = (p: Player, them: Player[], i: number): Player => them.find((q) => q.id === p.partner || q.partner === p.id) ?? them[i % them.length]!;
+const isTall = (p: Player): boolean => p.pos[0] === 'ST' || p.pos[0] === 'CB', isWide = (p: Player): boolean => WIDE.includes(p.pos[0]!);
+
+/** One session for the whole squad, or for the part of it that is doing this. */
+function session(c: Club, men: Player[], here: Player[], goes: (k: Work) => number, add: Add): void {
+  const field = men.filter((p) => p.pos[0] !== 'GK'), gk = men.filter((p) => p.pos[0] === 'GK'), keepers = gk.length ? gk : here.filter((p) => p.pos[0] === 'GK'), [att, def] = sides(field);
+  if (att.length && def.length) {
+    const big = att.length >= def.length ? att : def, small = big === att ? def : att;
+    big.forEach((p, i) => { const q = facing(p, small, i); add('duel', big === att ? [p, q] : [q, p], goes('duel')); });
+  } else for (let i = 0; i + 1 < field.length; i += 2) add('duel', [field[i]!, field[i + 1]!], goes('duel'));
+  field.filter((p) => p.pos[0] !== 'CB').forEach((p, i) => add('finish', [p, goalie(keepers, i)], goes('finish')));
+  if (!field.length) gk.forEach((p, i) => add('finish', [lad(i, 'ST'), p], 3 * goes('finish')));
+  const tall = field.filter(isTall), wide = field.filter(isWide), meets = tall.length ? tall : field;
+  wide.forEach((p, i) => { const q = facing(p, meets, i); if (q !== p) add('cross', [p, q], goes('cross')); });
+  if (!wide.length) tall.forEach((p, i) => add('cross', [lad(i, 'RM'), p], goes('cross')));
+  // too few for a match: they keep the ball instead
+  const match = men.length >= 9 ? goes('game') : 0, left = [...men];
+  while (left.length > 1) { const p = left.shift()!, k = left.findIndex((q) => q.id === p.partner || q.partner === p.id); add('pass', [p, left.splice(Math.max(0, k), 1)[0]!], goes('pass') + (match ? 0 : goes('game'))); }
+  for (let i = 0; i + 1 < field.length; i += 4) add('race', field.slice(i, i + 4), goes('race'));
+  if (!match) return;
+  const slots = makeTactic('4-4-2').slots, pool = new Set(men), team = (first: boolean): Array<Player | Squaddie> => slots.map((s, i) => {
+    let best: Player | null = null, v = 0.2;
+    for (const p of pool) { const x = useIn(p, s.pos) + (first && c.xi.includes(p.id) ? 0.3 : 0); if (p.pos.some((q) => (q === 'GK') === (s.pos === 'GK')) && x > v) { v = x; best = p; } }
+    if (best) pool.delete(best);
+    return best ?? lad(i + (first ? 0 : 11), s.pos);
+  });
+  add('game', [...team(true), ...team(false)], match);
+}
+function extra(p: Player, here: Player[], add: Add): void {
+  const k = WHERE[p.focus as SkillKey]!, gk = here.filter((q) => q.pos[0] === 'GK'), [att, def] = sides(here.filter((q) => q.pos[0] !== 'GK')), i = here.indexOf(p), mate = here.find((q) => q.id === p.partner) ?? here.find((q) => q !== p)!;
+  if (k === 'race') add('race', [p, mate], EXTRA);
+  else if (k === 'pass') add('pass', [p, mate], 2 * EXTRA);
+  else if (k === 'finish') add('finish', p.pos[0] === 'GK' ? [att[i % Math.max(1, att.length)] ?? lad(1, 'ST'), p] : [p, goalie(gk, i)], EXTRA);
+  else if (k === 'cross') { const tall = here.filter((q) => isTall(q) && q !== p), other = tall.find((q) => q.id === p.partner) ?? tall[0] ?? lad(1, 'ST'); add('cross', p.focus === 'crossing' ? [p, other] : [here.find((q) => isWide(q) && q !== p) ?? lad(1, 'RM'), p], EXTRA); }
+  else { const attacks = p.focus === 'dribbling' || (p.focus === 'agility' && att.includes(p)), them = (attacks ? def : att).filter((q) => q !== p); add('duel', attacks ? [p, them.length ? facing(p, them, i) : lad(1, 'CB')] : [them.length ? facing(p, them, i) : lad(1, 'LW'), p], EXTRA); }
+}
+/** Who is still to train: the other clubs start at once, my own squad when I say so. */
+export type Who = 'them' | 'us' | 'all';
+const clubsOf = (w: World, who: Who): Club[] => w.clubs.filter((c) => (c.id === w.me ? who !== 'them' : who !== 'us' && !w.ground?.others));
+export const allTurns = (w: World, who: Who = 'all'): Turn[] => (w.ground ? clubsOf(w, who).flatMap((c) => turnsFor(w, c, w.ground!)) : []);
 
 // ── What sinks in ───────────────────────────────────────────────────────────
 
@@ -166,18 +170,21 @@ function watchMates(p: Player, mates: Map<string, Array<{ p: Player; n: number; 
   return got;
 }
 
-/** The week's training is over, everywhere. Pass nothing and they learn from the match alone. */
-export function landGround(w: World, held: Held[], turns: Turn[] = []): void {
+/** A tired man who trains hard is the one who gets hurt. */
+const HURT = 0.027;
+/** The week's training is over, for everyone or for some. Pass nothing and they learn from the match alone. */
+export function landGround(w: World, held: Held[], turns: Turn[] = [], who: Who = 'all'): void {
   const g = w.ground;
   if (!g) return;
-  w.ground = null;
-  const R = makeRng(`${w.seed}|grow|${g.season}|${g.md}`);
+  const clubs = clubsOf(w, who), plans = new Map(clubs.map((c) => [c, coachThinks(w, c, g)]));
+  const R = makeRng(`${w.seed}|grow|${g.season}|${g.md}|${who}`);
   // as after a match, what everyone in his position learned is nothing to do with him
-  const sum = new Map<string, { n: number; h: number[] }>(), key = (work: Work, p: Player): string => work + groupOf(p.pos[0]!);
+  const sum = new Map(Object.entries(g.others ?? {})), key = (work: Work, p: Player): string => work + groupOf(p.pos[0]!);
   for (const t of held) for (const l of t.lessons) { const p = w.players[l.id]; if (!p) continue; const s = sum.get(key(t.work, p)) ?? { n: 0, h: HABITS.map(() => 0) }; s.n += l.n; l.hab.forEach((d, i) => { s.h[i]! += d; }); sum.set(key(t.work, p), s); }
+  if (who === 'them') g.others = Object.fromEntries([...sum].map(([k, s]) => [k, { n: s.n, h: s.h.map(r3) }])); else w.ground = null;
   const by = new Map<string, Held[]>();
   for (const t of held) by.set(t.club, [...(by.get(t.club) ?? []), t]);
-  for (const c of w.clubs) {
+  for (const c of clubs) {
     const mine = by.get(c.id) ?? [], sq = squadOf(w, c), here = new Set(c.squad), did = new Map<string, Reps>(sq.map((p) => [p.id, addReps({}, p.did ?? {})]));
     const jobs = new Map<string, Array<{ p: Player; n: number; ok: number; reps: Reps }>>();
     for (const t of mine) t.lessons.forEach((l) => {
@@ -193,11 +200,24 @@ export function landGround(w: World, held: Held[], turns: Turn[] = []): void {
       jobs.set(k, them);
     });
     const copied = sq.flatMap((p) => watchMates(p, jobs, did.get(p.id)!));
-    for (const p of sq) { grow(R, c, p, g.days, did.get(p.id)!); delete p.did; }
+    const plan = plans.get(c)!, spent = new Map<string, number[]>();
+    for (const t of mine) for (const l of t.lessons) { const s = spent.get(l.id) ?? plan.week.map(() => 0); s[t.day ?? 0]! += HEAVY * (l.spent ?? 0); spent.set(l.id, s); }
+    for (const p of sq) {
+      grow(R, c, p, g.days, did.get(p.id)!); delete p.did;
+      const x = walk(p, plan.week, plan.sit, mine.length ? spent.get(p.id) ?? [] : undefined);
+      p.energy = r3(x.end); delete p.now;
+      if (p.injury <= 0 && rand(R) < HURT * x.spent * (2.2 - 1.5 * Math.min(1, x.morning.reduce((a, b) => a + b, 0) / Math.max(1, x.morning.length)))) {
+        p.injury = int(R, 1, 3); p.injuryNote = 'a training ground strain';
+        if (c.id === w.me) news(w, 'injury', `${p.last} hurt in training`, `Out for ${p.injury} ${p.injury === 1 ? 'week' : 'weeks'}.`, { player: p.id });
+      }
+    }
     const ours = turns.filter((t) => t.club === c.id);
-    if (c.id === w.me) w.session = mine.length ? { season: g.season, md: g.md, drill: g.drill, men: Object.fromEntries(ours.flatMap((t) => t.men.map((q) => [q.id, q]))), turns: ours.map((t) => ({ ...t, men: t.men.map((q) => q.id) })), tally: mine.map((t) => t.lessons.map(({ id, n, ok }) => ({ id, n, ok }))), copied } : null;
+    if (c.id === w.me) w.session = mine.length ? { season: g.season, md: g.md, week: plan.week, men: Object.fromEntries(ours.flatMap((t) => t.men.map((q) => [q.id, q]))), turns: ours.map((t) => ({ ...t, men: t.men.map((q) => q.id) })), tally: mine.map((t) => t.lessons.map(({ id, n, ok }) => ({ id, n, ok }))), copied } : null;
   }
 }
-/** Hold it all here and now. The game does it in the background as soon as the last match is over. */
-export function trainNow(w: World): void { if (w.ground) { const t = allTurns(w); landGround(w, t.map((x) => hold(x)), t); } }
-
+/** Hold it all here and now. The game does the other clubs in the background as soon as the last match is over, and mine when I am ready. */
+export function trainNow(w: World): void {
+  if (!w.ground) return;
+  const who: Who = w.ground.others ? 'us' : 'all', t = allTurns(w, who);
+  landGround(w, t.map((x) => hold(x)), t, who);
+}

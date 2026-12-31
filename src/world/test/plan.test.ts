@@ -1,0 +1,63 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { clubOf, squadOf } from '../brains.ts';
+import { hold } from '../ground.ts';
+import { allTurns, landGround, trainNow, turnsFor } from '../growing.ts';
+import { coachThinks, handBack, keepWeek, lacks, myWeek, refit, setDay, STEER, walk, type Day } from '../plan.ts';
+import type { Player } from '../player.ts';
+import { coachOf } from '../staff.ts';
+import type { World } from '../types.ts';
+import { closeMatchday, openMatchday } from '../week.ts';
+import { createWorld, landFriendlies, takeCharge } from '../world.ts';
+
+let base: World;
+const copy = (): World => JSON.parse(JSON.stringify(base)) as World;
+const mine = (w: World): Player[] => squadOf(w, clubOf(w, w.me));
+/** a match has just been played, and the next one is this many days away */
+const after = (days: number, legs = 0.5): World => { const w = copy(), xi = new Set(clubOf(w, w.me).xi); for (const p of mine(w)) p.energy = xi.has(p.id) ? legs : 0.95; w.ground = { season: w.season, md: w.md, days }; refit(w); return w; };
+const eleven = (w: World): number => { const c = clubOf(w, w.me); return c.xi.reduce((s, id) => s + w.players[id]!.energy, 0) / 11; };
+const all = (drill: Day['drill'], load: Day['load'], n = 6): Day[] => Array.from({ length: n }, () => ({ drill, load }));
+
+beforeAll(() => { base = createWorld('plan', 'Tester'); landFriendlies(base, []); takeCharge(base, base.clubs[20]!.id); });
+
+describe('the week between matches', () => {
+  it('is planned by the coach, the same way every time, with a day for each one between', () => {
+    const w = after(7), t = myWeek(w)!;
+    expect(t.week).toHaveLength(6); expect(myWeek(w)).toEqual(t); expect(t.week.some((d) => d.drill !== 'rest')).toBe(true); expect(myWeek(after(3))!.week).toHaveLength(2);
+  });
+  it('can be changed after the match, and rest then gives fresher legs than hard work', () => {
+    const easy = after(4), hard = after(4);
+    easy.ground!.mine = all('rest', 'light', 3); refit(easy); hard.ground!.mine = all('fitness', 'hard', 3); hard.steer = { ...STEER, sit: 0 }; refit(hard);
+    expect(eleven(easy)).toBeGreaterThan(eleven(hard) + 0.15);
+    // and what was promised is close to what they get
+    const told = eleven(hard), t = allTurns(hard, 'us'); hard.ground!.others = {}; landGround(hard, t.map((x) => hold(x)), t, 'us');
+    expect(Math.abs(eleven(hard) - told)).toBeLessThan(0.08); expect(hard.ground).toBeNull(); expect(mine(hard).every((p) => p.now === undefined)).toBe(true);
+  });
+  it('lets me take a day, keeps the rest with the coach, and gives it back', () => {
+    const w = after(7), was = myWeek(w)!;
+    setDay(w, 2, { drill: 'finishing', load: 'hard', split: { def: 'defending', gk: 'rest' } });
+    const t = myWeek(w)!; expect(t.week[2]).toMatchObject({ drill: 'finishing', load: 'hard' });
+    const turns = turnsFor(w, clubOf(w, w.me), w.ground!).filter((x) => x.day === 2), pos = (id: string): string | undefined => w.players[id]?.pos[0];
+    expect(turns.some((x) => x.work === 'finish' && pos(x.men[0]!.id) === 'ST')).toBe(true); expect(turns.some((x) => x.work === 'finish' && ['LB', 'RB', 'CB'].includes(pos(x.men[0]!.id)!))).toBe(false); expect(turns.some((x) => x.work === 'duel')).toBe(true);
+    keepWeek(w); w.ground = { season: w.season, md: w.md + 1, days: 7 }; expect(myWeek(w)!.week).toEqual(t.week);
+    w.ground = { season: w.season, md: w.md, days: 7 }; handBack(w); expect(myWeek(w)!.week).toEqual(was.week);
+  });
+  it('listens to what I ask for', () => {
+    const w = after(7, 0.8); w.steer = { aim: 'setPieces', push: 'normal', sit: null };
+    expect(myWeek(w)!.week.filter((d) => d.drill === 'setPieces').length).toBeGreaterThan(1);
+    const load = (push: 'easy' | 'hard'): number => { w.steer = { ...STEER, push, sit: 0 }; const t = myWeek(w)!; return mine(w).reduce((s, p) => s + walk(p, t.week, t.sit).spent, 0); };
+    expect(load('hard')).toBeGreaterThan(load('easy'));
+    w.steer = { ...STEER, sit: 0.8 }; const t = myWeek(w)!; for (const p of mine(w)) { const x = walk(p, t.week, t.sit); x.in.forEach((on, i) => { if (on) expect(x.morning[i]).toBeGreaterThanOrEqual(0.8); }); }
+  });
+  it('is planned better by a better coach', () => {
+    // how often he starts with what the squad is really shortest of
+    const right = (eye: number): number => { let n = 0; for (let md = 0; md < 120; md++) { const w = base; coachOf(w).eye = eye; const c = clubOf(w, w.me), short = lacks(w, c), worst = Object.keys(short).sort((a, b) => short[b]! - short[a]!)[0]; if (coachThinks(w, c, { season: 1, md, days: 7 }).needs[0] === worst) n++; } return n; };
+    const was = coachOf(base).eye, good = right(0.95), poor = right(0.15); coachOf(base).eye = was;
+    expect(good).toBeGreaterThan(poor);
+  }, 30_000);
+  it('lets the other clubs train first and mine when I am ready, and copes if nobody waited', () => {
+    const w = copy(); openMatchday(w); closeMatchday(w, []);
+    const theirs = allTurns(w, 'them'); expect(theirs.some((t) => t.club === w.me)).toBe(false);
+    landGround(w, [], [], 'them'); expect(w.ground!.others).toBeTruthy(); expect(allTurns(w).every((t) => t.club === w.me)).toBe(true);
+    trainNow(w); expect(w.ground).toBeNull(); expect(w.session!.week).toHaveLength(6);
+  }, 30_000);
+});

@@ -1,27 +1,25 @@
 import { useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { act, me, openPlayer, say, tab, theNorms, W } from './store.ts';
-import { Face, guess, Level, Meter, money, PlayerLink, PosTag, promise, Rate, Seg, SKILL_NAME, status, Tabs, useSort, type Sorter } from './kit.tsx';
+import { Face, guess, Level, Meter, money, PlayerLink, PosTag, Rate, Seg, status, Tabs, useSort, type Sorter } from './kit.tsx';
 import { Board, Levers, moveSlot, RolePick } from './tactics.tsx';
 import { available, bestRole, pickBench, pickEleven, squadOf, useIn } from '../world/brains.ts';
-import { Ground, Partner } from './ground.tsx';
 import { assistantOf } from '../world/staff.ts';
 import { fitFor, FORMATIONS, makeTactic } from '../engine/roles.ts';
 import { SCHOOLS } from '../world/clubs.ts';
-import { DRILL_NAMES, seasonTotal } from '../world/week.ts';
-import { asSeen, keySkills, type Player } from '../world/player.ts';
+import { seasonTotal } from '../world/week.ts';
+import { asSeen, type Player } from '../world/player.ts';
 import { title } from '../world/style.ts';
-import type { Drill } from '../world/types.ts';
-import type { SkillKey, Tactic } from '../engine/types.ts';
+import type { Tactic } from '../engine/types.ts';
 import { HABITS } from '../engine/types.ts';
 
 export function Team(): JSX.Element {
   const t = tab.value.team ?? 'side';
   return (
     <>
-      <h1>{t === 'side' ? 'Team' : t === 'squad' ? 'Squad' : 'Training'}</h1>
-      <Tabs of={[['side', 'Selection and tactics'], ['squad', 'Squad'], ['train', 'Training']]} value={t} onPick={(k) => { tab.value = { ...tab.value, team: k }; }} />
-      {t === 'side' ? <Side /> : t === 'squad' ? <Squad /> : <Training />}
+      <h1>{t === 'side' ? 'Team' : 'Squad'}</h1>
+      <Tabs of={[['side', 'Selection and tactics'], ['squad', 'Squad']]} value={t} onPick={(k) => { tab.value = { ...tab.value, team: k }; }} />
+      {t === 'side' ? <Side /> : <Squad />}
     </>
   );
 }
@@ -93,24 +91,3 @@ export const HABIT_ASK: Array<[number, 1 | -1, string]> = [
   [5, 1, 'Carry the ball forward'], [5, -1, 'Release it instead of carrying'], [6, 1, 'Take your man on'], [6, -1, 'Stop taking men on'], [7, 1, 'Shoot when you get in the box'], [8, 1, 'Shoot from distance'], [8, -1, 'Stop shooting from distance'], [10, 1, 'Run in behind'], [10, -1, 'Stay in front of the defence'], [11, 1, 'Come short for it'], [11, -1, 'Stay high'],
 ];
 export const habitAsk = (h: number, d: number): string => HABIT_ASK.find((x) => x[0] === h && x[1] === d)?.[2] ?? HABITS[h]!;
-
-function Training(): JSX.Element {
-  const w = W(), sq = squadOf(w, me()).sort((a, b) => a.age - b.age);
-  const grow = (p: Player): Array<[SkillKey, number]> => (Object.entries(p.growth) as Array<[SkillKey, number]>).filter((x) => Math.abs(x[1]) > 0.008).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3);
-  return (
-    <>
-      <section class="panel lit"><header><h2>What the squad works on</h2></header>
-        <div class="cols" style="grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:10px">{(Object.keys(DRILL_NAMES) as Drill[]).map((k) => <button key={k} class="btn" aria-pressed={w.drill === k} style="display:block;text-align:left;white-space:normal;height:100%;padding:11px 13px" onClick={() => act((x) => { x.drill = k; })}>{DRILL_NAMES[k][0]}<br /><span class="small mist" style="font-weight:450">{DRILL_NAMES[k][1]}</span></button>)}</div>
-      </section>
-      <Ground />
-      <section class="panel flush"><header><div><h2>One to one</h2><p class="small mist">Extra work on one skill, a team-mate to train with, and one habit to encourage or break. A man learns most from something he can only just do, and from a better man he gets on with.</p></div></header>
-        <div class="scroll"><table><thead><tr><th>Player</th><th class="r">Age</th><th class="hide-s">What the coaches say</th><th>Extra work on</th><th>Trains with</th><th>Habit to work on</th><th>This season</th></tr></thead><tbody>{sq.map((p) => <tr key={p.id}>
-          <td><span class="row"><Face p={p} size={36} /><span><PlayerLink p={p} /><div class="tiny haze">{p.pos[0]}</div></span></span></td><td class="r">{p.age}</td><td class="hide-s small mist">{promise(p)}</td>
-          <td><select class="slim" style="min-width:128px" aria-label={`Extra work for ${p.last}`} value={p.focus ?? ''} onChange={(e) => { const v = e.currentTarget.value; act(() => { p.focus = (v || null) as Player['focus']; }); }}><option value="">Nothing extra</option><option value="rest">Lighter load</option>{keySkills(p.pos[0]!).map((k) => <option key={k} value={k}>{SKILL_NAME[k]}</option>)}</select></td>
-          <td><Partner p={p} slim /></td>
-          <td><select class="slim" style="min-width:150px" aria-label={`Habit for ${p.last}`} value={p.coach ? `${p.coach.habit}|${p.coach.dir}` : ''} onChange={(e) => { const v = e.currentTarget.value; act(() => { const [h, d] = v.split('|'); p.coach = v ? { habit: Number(h), dir: Number(d) as 1 | -1 } : null; }); }}><option value="">Let him play</option>{p.pos[0] !== 'GK' && HABIT_ASK.map(([h, d, s]) => <option key={`${h}${d}`} value={`${h}|${d}`}>{s}</option>)}</select></td>
-          <td class="small nowrap">{grow(p).length ? grow(p).map(([k, v]) => <div key={k} class={v > 0 ? 'good' : 'bad'}>{v > 0 ? '▴' : '▾'} {SKILL_NAME[k]}</div>) : <span class="haze">No change yet</span>}</td></tr>)}</tbody></table></div>
-      </section>
-    </>
-  );
-}
