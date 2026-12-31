@@ -3,7 +3,7 @@ import type { JSX } from 'preact';
 import { me, W } from './store.ts';
 import { Crest, Face, PlayerLink, plural, Rate, Seg } from './kit.tsx';
 import { FlowChart, PassNet, ShotMap, Versus } from './charts.tsx';
-import { compName } from './home.tsx';
+import { compName } from '../world/season.ts';
 import { Result } from './league.tsx';
 import { clubOf, squadOf } from '../world/brains.ts';
 import { HABITS, type Habit, type PlayerStats, type Side } from '../engine/types.ts';

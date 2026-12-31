@@ -45,3 +45,9 @@ A scout talks in words only: `verdict` never quotes a number. Everything he meas
 "Others" are a sample of the men who could be asked. Agreement is the correlation between his marks and what happened, over 12 to 19 men. It flatters him slightly, because the same real matches are used to line up the two flanks. Headers are the weakest: they need more matches than one go gives.
 
 He says whether a man does what was asked. He does not say how many points the man is worth: that is far too small to see in a few matches.
+
+## Film
+
+A scout brings back clips of the men he is following and the names he has put forward: up to two good and two bad passages a match, with a line on what the man did. `src/world/moments.ts` chooses them from everything that happened in the match, and gives more weight to what led to a shot or a goal. A man who did nothing wrong has no bad clips.
+
+Matches with a scout in the stand are played with a tape running (`src/match/scoutfilm.ts`), the passages are cut out and the tape is thrown away. The result is exactly the one it would have been. Each match comes to a few kilobytes per man, kept with the career's other film, not in the save. His last three matches are kept, until the end of the season unless he is still being watched or is on the shortlist.

@@ -6,13 +6,15 @@ import { closeMatchday, openMatchday, type Today } from '../world/week.ts';
 import { clubOf } from '../world/brains.ts';
 import { normsOf, type Norms } from '../world/style.ts';
 import type { Report } from '../world/report.ts';
-import { landTests, landTrials, testsFor, trialsFor } from '../world/scouting.ts';
+import { beingWatched, landTests, landTrials, testsFor, trialsFor } from '../world/scouting.ts';
 import { cameOff } from '../world/drills.ts';
 import { askCoach, landSession, sessionFor, training } from '../world/coaching.ts';
 import { pool } from '../match/pool.ts';
 import { exportFile, loadSlot, save, saveState, unpackFile } from './saves.ts';
-import { discard, keep, openCupboard, putAll, syncFilm, takeAll } from './cupboard.ts';
-import type { Card, Reel } from '../match/film.ts';
+import { cards, discard, keep, openCupboard, putAll, syncFilm, takeAll } from './cupboard.ts';
+import { listed, openReel, type Card, type Reel } from '../match/film.ts';
+import { kitsFor } from '../match/pitchview.ts';
+import { compName } from '../world/season.ts';
 import type { Club, Fixture } from '../world/types.ts';
 
 export type Page = 'home' | 'team' | 'league' | 'market' | 'club';
@@ -118,17 +120,41 @@ export function nextUp(w: World): { label: string; match: boolean } {
   return { label: w.calendar[w.md]?.kind === 'cup' ? 'Let the cup round play' : 'Continue', match: false };
 }
 
-/** Play every fixture today except, if asked, my own. */
-export function playOthers(day: Today, skip: number | null, each?: (id: number, r: Report) => void): Promise<Array<{ id: number; report: Report }>> {
-  return Promise.all(day.setups.filter((s) => s.id !== skip).map(async (s) => { const report = await pool().run(s.setup); each?.(s.id, report); return { id: s.id, report }; }));
+/** Film a scout took of one man. */
+export interface Scouted { who: string; reel: Reel }
+export interface Played { id: number; report: Report; film?: Scouted[] }
+/** Play every fixture today except, if asked, my own. Where a scout is watching somebody, he brings back film. */
+export function playOthers(day: Today, skip: number | null, each?: (id: number, r: Report) => void): Promise<Played[]> {
+  const w = world!, men = beingWatched(w);
+  return Promise.all(day.setups.filter((s) => s.id !== skip).map(async (s): Promise<Played> => {
+    const f = day.fixtures.find((x) => x.id === s.id)!, there = men.filter((id) => [s.setup.home, s.setup.away].some((t) => [...t.xi, ...t.bench].some((q) => q.id === id)));
+    if (!there.length) { const report = await pool().run(s.setup); each?.(s.id, report); return { id: s.id, report }; }
+    const { report, footage } = await pool().film(s.setup, there, kitsFor(clubOf(w, f.home).colours, clubOf(w, f.away).colours), f.id * 31 + 7);
+    each?.(s.id, report);
+    return { id: s.id, report, film: footage.map((x) => ({ who: x.who, reel: openReel(x.data) })) };
+  }));
+}
+/** How many matches of one man are kept. */
+const MATCHES = 3;
+/** Put away what the scouts filmed today, and throw out what is no longer wanted. */
+async function keepScouted(w: World, season: number, md: number, day: Today, results: Played[]): Promise<void> {
+  const club = (id: string): Card['home'] => { const c = clubOf(w, id); return { id, name: c.name, short: c.short, colours: c.colours }; };
+  const reels = results.flatMap(({ id, report, film }) => { const f = day.fixtures.find((x) => x.id === id)!; return (film ?? []).map(({ who, reel }) => ({ reel, card: { match: `${season}-${id}`, part: 'scouted' as const, who, season, md, comp: compName(f), home: club(f.home), away: club(f.away), side: null, score: report.score, pens: report.pens, scenes: listed(reel.passages) } })); });
+  const home = slot;
+  if (reels.length) await keep(home, season, reels);
+  if (world !== w) return;
+  const wanted = new Set([...beingWatched(w), ...w.shortlist]), seen = new Map<string, number>();
+  const old = cards.value.filter((c) => c.part === 'scouted').sort((a, b) => b.season - a.season || b.md - a.md).filter((c) => { const n = (seen.get(c.who!) ?? 0) + 1; seen.set(c.who!, n); return n > MATCHES || (c.season < season && !wanted.has(c.who!)); });
+  if (old.length) await discard(home, old);
 }
 
 let last: { mine: number | null; games: number[]; md: number } | null = null;
 export const lastDay = (): typeof last => last;
-export function land(day: Today, results: Array<{ id: number; report: Report }>): void {
-  const w = world!;
+export function land(day: Today, results: Played[]): void {
+  const w = world!, { season, md } = w;
   last = { mine: day.mine?.id ?? null, games: day.fixtures.map((f) => f.id), md: w.md };
   closeMatchday(w, results);
+  keepScouted(w, season, md, day, results).catch((e: unknown) => say(`The results are safe, but the scouts' film could not be kept: ${e instanceof Error ? e.message : String(e)}`, true));
   rev.value++;
   saveNow();
 }

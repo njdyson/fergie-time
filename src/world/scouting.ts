@@ -70,6 +70,12 @@ export function follow(w: World, player: string): boolean {
   return true;
 }
 
+/** Everyone at another club a scout is looking at: the men being followed, and the names he has put forward. */
+export function beingWatched(w: World): string[] {
+  const me = new Set(clubOf(w, w.me).squad);
+  return [...new Set([...w.scouts.map((s) => s.player), ...(w.briefs ?? []).flatMap((b) => b.finds.map((f) => f.player))])].filter((id) => w.players[id] && !me.has(id));
+}
+
 /** How much better we know him after a week with a scout on him. Watching him play tells you far more than watching him sit. */
 export const learned = (scouting: number, days: number, mins: number): number => (0.1 + 0.12 * scouting) * (days / 7) * (0.45 + 0.75 * Math.min(1, mins / 90));
 

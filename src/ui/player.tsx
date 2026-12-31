@@ -7,6 +7,7 @@ import { HABIT_ASK, habitAsk } from './team.tsx';
 import { OfferButtons } from './home.tsx';
 import { CoachView } from './coach.tsx';
 import { HisGoals } from './film.tsx';
+import { ScoutFilm } from './scoutfilm.tsx';
 import { agree, asking, bid, clubOfPlayer, demand, refuses, release, renew, sign, windowNote, windowOpen } from '../world/market.ts';
 import { fingerprint, lessons, nature, natureSeen, readings, title } from '../world/style.ts';
 import { seasonTotal } from '../world/week.ts';
@@ -39,6 +40,7 @@ export function PlayerSheet({ id }: { id: string }): JSX.Element {
       <p class="note"><b>{promise(p)}.</b> {p.known < 0.45 ? 'We are guessing. A scout would tell you more.' : ''}{mine && p.unhappy ? ' He wants to leave.' : mine && p.content < 0.3 ? ' He feels he should be playing more.' : ''}</p>
       {mine ? <Mine p={p} /> : <Theirs p={p} />}
       {mine && <CoachView p={p} />}
+      <ScoutFilm id={id} />
       <section class="panel"><header><h2>What he is like</h2></header>
         {seen === 0 && !rd.length ? <p class="empty">We have barely seen him. Send a scout, or play against him.</p> : <ul class="list">
           {rd.slice(0, 4).map((r) => <li key={r.key}>{r.text}<span class="tiny haze"> {Math.abs(r.z) > 1.7 ? ', more than almost anyone in his position' : ''}</span></li>)}
