@@ -16,9 +16,9 @@ export interface Staff {
   id: string;
   job: Job;
   first: string; last: string; name: string; nation: Nation;
-  /** how old he was in the season he started */
+  /** how old he was in the season he started, which is how old he looks */
   age: number; since: number;
-  look: number; face?: number;
+  look: number; face: number;
   manner: Manner;
   /** 0 to 1: caution against ambition. It tips his advice when things are close. */
   bold: number;
@@ -38,13 +38,12 @@ export function hireStaff(w: World, c: Club): void {
     let n = { ...makeName(r, 2), name: '' };
     for (let k = 0; k < 20 && firsts.has(n.first); k++) n = { ...makeName(r, 2), name: '' };
     settleName(r, n, taken, mates); mates.add(n.last); firsts.add(n.first);
-    const s: Staff = { id: `s${w.season}-${c.id}-${i}`, job, ...n, age: int(r, 36, 50), since: w.season, look: Math.floor(rand(r) * 1e9), manner: MANNERS[(turn + i) % 4]!, bold: round(clamp(0.5 + gauss(r) * 0.24, 0.05, 0.95)), eye: round(clamp((job === 'scout' ? c.scouting : c.coaching) + gauss(r) * 0.12, 0.1, 0.98)) };
-    s.face = staffFace(w, s);
-    return s;
+    const look = Math.floor(rand(r) * 1e9);
+    return { id: `s${w.season}-${c.id}-${i}`, job, ...n, ...staffFace(w, { ...n, look }), since: w.season, look, manner: MANNERS[(turn + i) % 4]!, bold: round(clamp(0.5 + gauss(r) * 0.24, 0.05, 0.95)), eye: round(clamp((job === 'scout' ? c.scouting : c.coaching) + gauss(r) * 0.12, 0.1, 0.98)) };
   });
 }
 /** For a career saved before anybody worked there. */
-export function fillStaff(w: World): void { const c = w.clubs.find((x) => x.id === w.me); if (c && !w.staff?.length) hireStaff(w, c); }
+export function fillStaff(w: World): void { const c = w.clubs.find((x) => x.id === w.me); if (c && !(w.staff?.length && w.staffFaces)) hireStaff(w, c); }
 
 const need = (w: World): Staff[] => { if (!w.staff?.length) fillStaff(w); return w.staff!; };
 export const assistantOf = (w: World): Staff => need(w)[0]!;

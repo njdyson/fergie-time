@@ -121,6 +121,9 @@ tr.line td { border-bottom: 1px solid var(--lamp); } tr.dangerline td { border-b
 .figures table { font-size: 0.86rem; } .figures th, .figures td { padding: 5px 6px; } .figures th:first-child, .figures td:first-child { padding-left: 0; } .figures th { white-space: normal; vertical-align: bottom; }
 .more { margin-top: 12px; } .more > summary { cursor: pointer; color: var(--mist); font-size: 0.9rem; padding: 4px 0; } .more > summary:hover { color: var(--ink); }
 
+table.figs { font-size: 0.86rem; margin-top: 6px; } .figs td { vertical-align: top; } .figs td, .figs th { padding: 5px 4px; } .figs td:first-child, .figs th:first-child { padding-left: 0; } .figs + p { margin-top: 8px; max-width: 68ch; }
+.pair { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; align-items: start; }
+
 /* ── Sheets and notices ─────────────────────────────────── */
 .veil { position: fixed; inset: 0; margin: 0 !important; z-index: 40; background: rgba(4, 7, 20, 0.66); animation: fade 0.16s; }
 .sheet { position: fixed; z-index: 41; top: 0; right: 0; bottom: 0; width: min(680px, 100vw); background: var(--night); border-left: 1px solid var(--seat); overflow-y: auto; animation: slide 0.2s cubic-bezier(0.2, 0.8, 0.3, 1); padding: 0 24px 40px; }

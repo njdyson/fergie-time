@@ -72,7 +72,7 @@ function Preview({ f, watch, setWatch, kick, changed }: { f: Fixture; watch: Wat
   const out = squadOf(w, o).filter((p) => !available(p) && p.value > 1500).slice(0, 4), rows = oldScores(w, c, o).slice(0, 4), d = dangerMan(w, o), men = c.xi.map((id) => w.players[id]!), tired = men.filter((p) => p.energy < 0.7);
   const help = useAdvice(), side: Side = home ? 0 : 1;
   useEffect(() => {
-    const su = setupFor(w, f), sheets = [su.home, su.away] as const, scene: Scene = { side, score: [0, 0], knockout: f.comp === 'cup', minute: 0, ours: sheets[side].xi.map((q) => q.id), theirs: sheets[1 - side]!.xi.map((q) => q.id), names: Object.fromEntries(sheets.flatMap((t) => [...t.xi, ...t.bench]).map((q) => [q.id, w.players[q.id]?.last ?? q.name])) };
+    const su = setupFor(w, f), sheets = [su.home, su.away] as const, scene: Scene = { side, score: [0, 0], knockout: f.comp === 'cup', minute: 0, ours: sheets[side].xi.map((q) => q.id), theirs: sheets[1 - side]!.xi.map((q) => q.id), squad: [...sheets[side].xi, ...sheets[side].bench].map((q) => q.id), names: Object.fromEntries(sheets.flatMap((t) => [...t.xi, ...t.bench]).map((q) => [q.id, w.players[q.id]?.last ?? q.name])) };
     help.ask({ plans: before(c.tactic), scene, turn: f.id, key: JSON.stringify(su), play: async () => (seed, t) => pool().glimpse(su, seed, headOps(side, t)) });
     return () => pool().clear();
   }, []);
@@ -203,7 +203,7 @@ function Help({ s, side, a, knockout, done }: { s: Session; side: Side; a: Retur
   const ask = (): void => {
     if (!sm) return;
     const ids = (k: number): string[] => sm.men.slice(k * 11, k * 11 + 11).filter((m) => !m.off).map((m) => m.id);
-    const scene: Scene = { side, score: sc, knockout, minute: Math.max(1, now), ours: ids(side), theirs: ids(1 - side), names: Object.fromEntries([s.setup.home, s.setup.away].flatMap((t) => [...t.xi, ...t.bench]).map((q) => [q.id, w.players[q.id]?.last ?? q.name])) };
+    const scene: Scene = { side, score: sc, knockout, minute: Math.max(1, now), ours: ids(side), theirs: ids(1 - side), squad: [side === 0 ? s.setup.home : s.setup.away].flatMap((t) => [...t.xi, ...t.bench]).map((q) => q.id), names: Object.fromEntries([s.setup.home, s.setup.away].flatMap((t) => [...t.xi, ...t.bench]).map((q) => [q.id, w.players[q.id]?.last ?? q.name])) };
     a.ask({ plans: during(s.plan), scene, turn: now, key: `${s.setup.seed}|${s.seen}|${JSON.stringify(s.plan)}`, play: () => s.ahead() }, structuredClone(s.plan));
   };
   useEffect(() => { if (!a.state && !over) ask(); }, []);

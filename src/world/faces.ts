@@ -8,6 +8,7 @@ import type { Nation } from './names.ts';
 import type { Player } from './player.ts';
 import type { World } from './types.ts';
 import { LIBRARY } from './faces.data.ts';
+import { STAFF_LIBRARY } from './stafffaces.data.ts';
 
 export type FaceGroup = 'north' | 'south' | 'black' | 'mixed' | 'maghreb' | 'asia' | 'desi';
 export const FACE_GROUPS: FaceGroup[] = ['north', 'south', 'black', 'mixed', 'maghreb', 'asia', 'desi'];
@@ -39,8 +40,6 @@ export const stageOf = (age: number): 0 | 1 | 2 => (age < 22 ? 0 : age < 30 ? 1 
 /** One letter per man: his group, and the youngest portrait we have of him. */
 const men = [...LIBRARY].map((c) => { const n = c.charCodeAt(0) - 65; return { group: FACE_GROUPS[Math.floor(n / 3)]!, from: n % 3 }; });
 export const FACES = men.length;
-/** Older-looking men, kept back for the staff. Players only get them when nobody else is left. */
-export const STAFF_FACES: readonly number[] = [285, 294, 296, 298, 299, 681, 685, 686, 689, 695, 928, 930, 932, 933, 934, 937, 944, 948, 956, 957, 964, 966, 970, 971, 975, 979, 987, 991, 1133, 1134, 1136, 1139, 1141, 1142, 1145, 1148, 1153, 1524, 1525, 1534, 1540, 1543, 1546];
 
 /** Give a face to everybody who has none yet. Safe to call at any time, on any save. */
 export function dealFaces(w: World): void {
@@ -48,8 +47,7 @@ export function dealFaces(w: World): void {
   for (const p of all) if (p.face !== undefined) used.add(p.face);
   if (waiting.length) {
     const free = new Map<string, number[]>();
-    const kept = new Set(STAFF_FACES);
-    men.forEach((m, i) => { if (!used.has(i) && !kept.has(i)) { const k = `${m.group}${m.from}`, f = free.get(k); if (f) f.push(i); else free.set(k, [i]); } });
+    men.forEach((m, i) => { if (!used.has(i)) { const k = `${m.group}${m.from}`, f = free.get(k); if (f) f.push(i); else free.set(k, [i]); } });
     const take = (p: Player, g: FaceGroup): number | undefined => {
       // the portraits that start at his age first, so the ones with a boyhood are kept for boys
       for (let s = stageOf(p.age) as number; s >= 0; s--) { const f = free.get(`${g}${s}`); if (f?.length) return f.splice(Math.floor(roll(p.look, 2) * f.length), 1)[0]; }
@@ -60,24 +58,27 @@ export function dealFaces(w: World): void {
     for (const p of waiting.sort((a, b) => a.age - b.age || a.look - b.look)) {
       const g = faceGroup(p); let i = take(p, g);
       for (const n of NEXT[g]) i ??= take(p, n);
-      i ??= anyone(p) ?? STAFF_FACES.find((x) => !used.has(x));
+      i ??= anyone(p);
       if (i !== undefined) { p.face = i; used.add(i); }
     }
   }
   w.faces = [...used].sort((a, b) => a - b);
 }
-/** A face for somebody on the staff, out of the same library and under the same rule: nobody else in the career has it. */
-export function staffFace(w: World, s: Pick<Player, 'nation' | 'first' | 'last' | 'look'>): number | undefined {
-  const used = new Set(w.faces ?? []), g = faceGroup(s);
-  for (const p of Object.values(w.players)) if (p.face !== undefined) used.add(p.face);
-  const kept = STAFF_FACES.filter((i) => !used.has(i)), old = men.flatMap((m, i) => (m.from === 2 && !used.has(i) ? [i] : [])), rest = men.flatMap((_, i) => (used.has(i) ? [] : [i]));
-  const fits = (xs: number[], gs: FaceGroup[]): number[] => xs.filter((i) => gs.includes(men[i]!.group));
-  const from = [fits(kept, [g]), fits(old, [g]), fits(kept, NEXT[g]), fits(rest, [g]), kept, rest].find((xs) => xs.length);
-  if (!from) return undefined;
-  const i = from[Math.floor(roll(s.look, 3) * from.length)]!;
-  w.faces = [...used, i].sort((a, b) => a - b);
-  return i;
+// ── The staff ───────────────────────────────────────────────────────────────
+
+/** Older men, drawn for the staff and never worn by a player. One picture each, so a man is the age he looks. */
+const staffMen = STAFF_LIBRARY.split(' ').map((x) => ({ group: FACE_GROUPS[x.charCodeAt(0) - 65]!, age: Number(x.slice(1)) }));
+export const STAFF_FACES = staffMen.length;
+/** Somebody this career has not met, of the right kind if there is one. If you have worked with them all, a face comes round again. */
+export function staffFace(w: World, s: Pick<Player, 'nation' | 'first' | 'last' | 'look'>): { face: number; age: number } {
+  const met = new Set(w.staffFaces ?? []), g = faceGroup(s), all = staffMen.map((_, i) => i), free = all.filter((i) => !met.has(i));
+  const from = [[g], NEXT[g], FACE_GROUPS].map((gs) => free.filter((i) => gs.includes(staffMen[i]!.group))).find((xs) => xs.length) ?? all;
+  const face = from[Math.floor(roll(s.look, 3) * from.length)]!;
+  w.staffFaces = [...met.add(face)];
+  return { face, age: staffMen[face]!.age };
 }
+export const staffPortrait = (face: number): string => `/staff/${face}.webp`;
+
 /** Which picture to show, or null for a man the library had no room for. */
 export function portrait(p: Pick<Player, 'face' | 'age'>): string | null {
   const m = p.face === undefined ? undefined : men[p.face];

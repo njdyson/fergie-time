@@ -98,6 +98,8 @@ export interface World {
   faces?: number[];
   /** who works for me: see staff.ts */
   staff?: Staff[];
+  /** every staff portrait this career has used */
+  staffFaces?: number[];
   fixtures: Fixture[];
   cupIn: string[];
   refs: RefereeProfile[];
