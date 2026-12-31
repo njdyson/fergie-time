@@ -1,20 +1,49 @@
-/** Defending: a unit that shares one ball, one line and eleven opinions. */
+/** Defending: a unit that shares one ball, one goal and eleven opinions. */
 import { chance, gauss, rand } from './rng.ts';
 import { Act, type MatchState, type MP, type Side } from './types.ts';
-import { CY, DT, H, W, c01, clamp, dist, from, fx, fy, hyp, reachTime, sig, threat, xgFrom } from './pitch.ts';
+import { CY, DT, H, W, c01, clamp, dist, from, fx, fy, hyp, pressureOn, reachTime, sig, threat, xgFrom } from './pitch.ts';
 import { ROLES } from './roles.ts';
-import { homeSpot, put } from './offball.ts';
+import { BACK, homeSpot, put } from './offball.ts';
 
-/** Where the back line wants to stand, metres from its own goal. */
-export function updateLine(S: MatchState, side: Side): void {
-  const T = S.teams[side], t = T.tactic;
-  const bx = fx(S, side, S.ball.x);
-  const ment = clamp(t.mentality + T.push, 0, 1);
-  const lever = 0.75 * (t.line - 0.5) + 0.25 * (ment - 0.5);
-  let want = 6.5 + bx * 0.5 + lever * 32 * c01(bx / 45) + (t.offsideTrap ? 3.5 * c01((bx - 20) / 25) : 0);
-  if (bx < 26) want = Math.min(want, Math.max(5.5, bx * 0.62));
-  want = clamp(want, 4.5, 58);
-  T.lineX += clamp(want - T.lineX, t.offsideTrap ? -0.42 : -0.62, t.offsideTrap ? 0.6 : 0.45);
+/**
+ * The back line. Nobody draws it: every defender has his own idea of how far up
+ * to stand and one eye on the men beside him. A line appears when they read
+ * each other, and a man playing everyone onside appears when one of them does not.
+ */
+export function holdBack(S: MatchState, side: Side): void {
+  const T = S.teams[side], t = T.tactic, b = S.ball, bx = fx(S, side, b.x), att = (1 - side) as Side;
+  const lever = 0.75 * (t.line - 0.5) + 0.25 * (clamp(t.mentality + T.push, 0, 1) - 0.5);
+  // a man on the ball with his head up can put it behind you; one with somebody on his toes cannot
+  const c = b.own >= 0 && S.P[b.own]!.side === att ? S.P[b.own]! : null;
+  const free = c ? c01(1 - pressureOn(S, c)) * c01(0.5 - 0.7 * Math.cos(c.face) * S.dir[side]) : 0.3;
+  let sum = 0, k = 0;
+  for (let i = from(side), e = i + 11; i < e; i++) {
+    const p = S.P[i]!;
+    if (p.off || p.pos === 'GK' || t.slots[p.slot]!.ox >= BACK) continue;
+    // the quickest man who could run off him, and where the man either side of him is
+    let fear = 0, near = 0, w = 0;
+    for (let j = from(att), f = j + 11; j < f; j++) {
+      const q = S.P[j]!;
+      if (q.off || q.pos === 'GK' || Math.abs(q.y - p.y) > 14 || fx(S, side, q.x) > p.line + 16) continue;
+      fear = Math.max(fear, clamp(q.vmax - p.vmax + 0.35 * p.respect[q.idx % 11]!, -0.8, 1.2) + 0.8);
+    }
+    for (let j = from(side), f = j + 11; j < f; j++) {
+      const m = S.P[j]!;
+      if (m === p || m.off || m.pos === 'GK' || t.slots[m.slot]!.ox >= BACK) continue;
+      const g = Math.exp(-Math.abs(m.y - p.y) / 14); near += g * m.line; w += g;
+    }
+    const obey = 0.6 + 0.4 * p.md.discipline;
+    let want = 7.6 + bx * 0.5 + (lever * 32 * obey) * c01(bx / 45) + (t.offsideTrap ? 3.5 * c01((bx - 20) / 25) : 0) + (1.4 - 1.7 * free - 1.4 * fear) * c01((bx - 18) / 25);
+    if (bx < 26) want = Math.min(want, Math.max(5.5, bx * 0.62));
+    want = clamp(want, 4.5, 58);
+    const listen = w > 0 ? 0.3 + 0.35 * p.sk.positioning + 0.25 * p.sk.concentration : 0;
+    want += (near / (w || 1) - want) * listen;
+    // reading it early is half of it
+    const quick = 1.5 + p.sk.anticipation;
+    p.line += clamp(want - p.line, (t.offsideTrap ? -0.42 : -0.62) * quick, (t.offsideTrap ? 0.6 : 0.45) * quick);
+    sum += p.line; k++;
+  }
+  if (k > 0) T.lineX = sum / k;
 }
 
 // ── Every man for himself, and all of them watching each other ──────────────
@@ -37,7 +66,7 @@ function readDanger(S: MatchState, att: Side, carrier: MP | null): void {
     const x = q.x + q.vx * 0.7, y = q.y + q.vy * 0.7;
     const there = q === carrier ? 1 : 0.8 * Math.exp(-hyp(x - b.x, y - b.y) / 34);
     // in front of goal one touch is enough
-    danger[i] = (threat(S, att, x, y) + 0.25 * xgFrom(fx(S, att, x), fy(S, att, y), 0.3, 0.3, true, 0)) * there;
+    danger[i] = (threat(S, att, x, y) + 0.25 * xgFrom(fx(S, att, x), fy(S, att, y), 0.4, 0.9, true, 0)) * there;
   }
 }
 
@@ -69,7 +98,10 @@ export function thinkDefend(S: MatchState, p: MP): void {
   const obey = 0.35 + 0.65 * m.discipline;
   const blur = 1.2 * (1.1 - sk.positioning);
   // what his place is worth, and what it costs his legs to leave it
-  const hole = (threat(S, att, hx, hy) * 0.3 + 0.0011) * (0.45 + 1.1 * m.discipline) * (1.6 - 1.2 * t.marking);
+  // (a place is only worth keeping if somebody is about to use it)
+  let use = 0;
+  for (let i = from(att), e = i + 11; i < e; i++) { const q = S.P[i]!; if (!q.off && q.pos !== 'GK' && q !== carrier) use += Math.exp(-hyp(q.x - hx, q.y - hy) / 12); }
+  const hole = (0.25 + 0.95 * c01(use)) * (threat(S, att, hx, hy) * 0.3 + 0.0011) * (0.45 + 1.1 * m.discipline) * (1.6 - 1.2 * t.marking);
   const effort = 0.00022 * (1.7 - 1.4 * m.workRate) * (1.7 - p.energy) * (1.5 - 0.5 * p.wind);
   const price = (x: number, y: number): number => hole * Math.pow(hyp(x - hx, y - hy) / 13, 1.4) + effort * hyp(x - p.x, y - p.y);
   let act: Act = Act.SHAPE, who = -1, best = 0;
@@ -87,7 +119,8 @@ export function thinkDefend(S: MatchState, p: MP): void {
     const told = Math.exp((1.4 * (go + 0.45) + 1.4 * (t.counterPress + 0.05) * fresh + 2 * ROLES[slot.role].press) * obey);
     const keen = Math.exp(1.1 * (m.aggression - 0.5) + 0.5 * (m.workRate - 0.5) - 0.8 * Math.max(0, p.respect[carrier.idx % 11]!) - (p.yellow ? 0.25 : 0));
     // stop them there, and have it ourselves this close to their goal
-    const prize = danger[carrier.idx]! * 0.9 + threat(S, side, cx, cy) * 0.12;
+    // and if nobody else is there to meet him, he will not stop where he is
+    const prize = danger[carrier.idx]! * 0.9 + threat(S, side, cx, cy) * 0.12 + loose(S, p, carrier) * 0.5;
     const see = Math.exp(blur * gauss(R));
     weigh(Act.PRESS, carrier.idx, prize * near * mine(S, p, carrier, Act.PRESS, cx, cy) * told * keen * see - price(cx, cy));
     const goal = S.dir[side] > 0 ? 0 : W, d = Math.max(1, hyp(goal - cx, CY - cy));
@@ -106,6 +139,20 @@ export function thinkDefend(S: MatchState, p: MP): void {
   steer(S, p);
 }
 
+/** How much worse it gets if he is left to run at goal, and it is this man or nobody. */
+function loose(S: MatchState, p: MP, q: MP): number {
+  const goal = S.dir[p.side] > 0 ? 0 : W, dx = goal - q.x, dy = CY - q.y, l = Math.max(1, hyp(dx, dy)), run = Math.min(16, l * 0.6);
+  let k = 1;
+  for (let i = from(p.side), e = i + 11; i < e; i++) {
+    const m = S.P[i]!;
+    if (m === p || m.off || m.pos === 'GK' || m.down > S.tick) continue;
+    if (m.who === q.idx && m.act !== Act.MARK) { k *= 0.35; continue; }
+    const along = ((m.x - q.x) * dx + (m.y - q.y) * dy) / l;
+    if (along > 0 && along < run + 6) k *= 1 - 0.75 * Math.exp(-Math.abs((m.x - q.x) * dy - (m.y - q.y) * dx) / l / 7);
+  }
+  return k * Math.max(0, threat(S, q.side, q.x + (dx / l) * run, q.y + (dy / l) * run) - threat(S, q.side, q.x, q.y));
+}
+
 function carrierOf(S: MatchState, att: Side): MP | null {
   const b = S.ball;
   return b.own >= 0 && S.P[b.own]!.side === att ? S.P[b.own]! : b.own < 0 && b.target >= 0 && S.P[b.target]!.side === att ? S.P[b.target]! : null;
@@ -113,7 +160,7 @@ function carrierOf(S: MatchState, att: Side): MP | null {
 
 /** He knows his job. Where does that put him this instant? */
 export function steer(S: MatchState, p: MP): void {
-  const side = p.side, T = S.teams[side], t = T.tactic, b = S.ball;
+  const side = p.side, t = S.teams[side].tactic, b = S.ball;
   if (p.act === Act.CHASE && b.own < 0) return;
   if (p.act === Act.DIVE && b.sp >= 0) return;
   const h = homeSpot(S, p, false), hx = h.x, hy = h.y;
@@ -122,15 +169,19 @@ export function steer(S: MatchState, p: MP): void {
   const q = p.who >= 0 ? S.P[p.who]! : null;
   const live = q && !q.off && q.side !== side;
   if (live && (p.act === Act.PRESS || p.act === Act.COVER)) {
-    const cx = q.x + q.vx * 0.35, cy = q.y + q.vy * 0.35, d = Math.max(1, hyp(goal - cx, CY - cy));
+    // Running at him is how you get left behind. A good defender goes to where the man will be, and is waiting there.
+    const read = c01(0.55 * p.sk.positioning + 0.45 * p.sk.tackling), lead = 0.35 + (p.act === Act.PRESS ? 1.1 * read * c01(dist(p, q) / 8) : 0);
+    const cx = q.x + q.vx * lead, cy = q.y + q.vy * lead, d = Math.max(1, hyp(goal - cx, CY - cy));
     const ux = (goal - cx) / d, uy = (CY - cy) / d;
     if (p.act === Act.PRESS) {
       // a man who has been beaten gives him a yard, and so does a man on a booking
       const wary = 0.6 + 1.3 * Math.max(0, p.respect[q.idx % 11]!) + 0.7 * (0.5 - p.md.aggression) + (p.yellow ? 0.4 : 0);
       const bite = clamp(0.34 + 0.24 * t.press + 0.35 * (p.md.aggression - 0.5) + c01((60 - bx) / 20) * 0.7, 0, 1);
-      const stand = clamp(dist(p, { x: cx, y: cy }) > 7 ? 2.2 : wary * 0.5 + 3 * (1 - bite) * (1 - 0.6 * deepness(S, p)), 0.1, 3.6);
+      const away = dist(p, q), stand = clamp(away > 7 ? 2.2 : 0.3 + 0.5 * read + wary * 0.35 + 2.4 * (1 - bite) * (1 - 0.6 * deepness(S, p)), 0.3, 3.6);
       p.tx = cx + ux * stand; p.ty = cy + uy * stand;
-      p.urg = clamp(0.8 + 0.1 * t.press + 0.24 * (p.md.workRate - 0.5) + 0.22 * deepness(S, p), 0.45, 1) * (0.7 + 0.3 * p.wind);
+      // the last few yards are taken under control, by men who know how
+      const inFront = (p.x - q.x) * ux + (p.y - q.y) * uy > 0;
+      p.urg = clamp(0.8 + 0.1 * t.press + 0.24 * (p.md.workRate - 0.5) + 0.22 * deepness(S, p), 0.45, 1) * (0.7 + 0.3 * p.wind) * (inFront ? 1 - 0.55 * read * c01((5 - away) / 3) : 1);
     } else {
       const back = 6.2 - 2.4 * Math.max(t.press, deepness(S, p));
       p.tx = cx + ux * back + (p.x - cx) * 0.12; p.ty = cy + uy * back + (p.y - cy) * 0.12;
@@ -145,9 +196,9 @@ export function steer(S: MatchState, p: MP): void {
     const gap = clamp(3 - 2.1 * tight - 3.4 * (p.sk.marking - 0.5), 0.45, 3.8);
     const mx = q.x + q.vx * 0.35 + ((goal - q.x) / d) * gap + (b.x - q.x) * 0.045, my = q.y + q.vy * 0.35 + ((CY - q.y) / d) * gap + (b.y - q.y) * 0.06;
     let tx = fx(S, side, mx);
-    const ty = fy(S, side, my), back = t.slots[p.slot]!.ox < 0.12;
-    if (back && t.offsideTrap && q.act === Act.RUN && bx > 26 && p.sk.concentration > 0.35) tx = Math.max(tx, T.lineX + 1.6);
-    else if (back && bx > 30) tx = Math.min(tx, T.lineX + 7);
+    const ty = fy(S, side, my), back = t.slots[p.slot]!.ox < BACK;
+    if (back && t.offsideTrap && q.act === Act.RUN && bx > 26 && p.sk.concentration > 0.35) tx = Math.max(tx, p.line + 1.6);
+    else if (back && bx > 30) tx = Math.min(tx, p.line + 7);
     put(S, p, clamp(tx, 1, 90), clamp(ty, 1, H - 1), chaseUrg(S, p, tx, ty, q.act === Act.RUN ? 1 : 0.62 + 0.3 * near), Act.MARK);
     return;
   }

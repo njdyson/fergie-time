@@ -548,12 +548,12 @@ function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
   // a man arriving at full tilt is easy to sidestep, and out of the game when he is
   const rush = c01((hyp(d.vx, d.vy) - 2) / 4.5);
   const flying = 1.8 * rush;
-  const won = chance(R, sig((def - att) * 5.4 + (takeOn ? 1.82 : -0.6) - flying - 0.18 * (c.conf - d.conf)));
+  const won = chance(R, sig((def - att) * 6.4 + (takeOn ? 1.75 : -0.5) - flying - 0.18 * (c.conf - d.conf)));
   const box = inOwnBox(S, d);
   d.st.tackles++;
   if (takeOn) c.st.takeOns++;
   // mistimed?
-  let dirty = (won ? 0.025 : 0.17) + 0.2 * (d.md.aggression - 0.35) + 0.3 * d.frus - 0.13 * ef(d, 'tackling') + 0.06 * (1 - d.energy) + 0.08 * (S.ref.strict - 0.5);
+  let dirty = (won ? 0.03 : 0.21) + 0.2 * (d.md.aggression - 0.35) + 0.3 * d.frus - 0.13 * ef(d, 'tackling') + 0.06 * (1 - d.energy) + 0.08 * (S.ref.strict - 0.5);
   if (box) dirty *= 0.1;
   if (d.yellow) dirty *= 0.5;
   if (chance(R, clamp(dirty, 0.006, 0.6))) {
