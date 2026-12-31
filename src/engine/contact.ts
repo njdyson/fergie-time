@@ -519,8 +519,23 @@ export function duels(S: MatchState): void {
     rate *= 1 - 0.45 * Math.max(0, d.respect[c.idx % 11]!);
     if (d.yellow) rate *= 0.55 + 0.4 * (1 - d.md.discipline);
     if (inOwnBox(S, d)) rate *= 1.25;
+    // No need to dive in while he is in front of you. Once he is going past, it is now or never, unless a mate is behind you.
+    const going = c01((fx(S, c.side, c.x + c.vx * 0.4) - fx(S, c.side, d.x) + 1.2) / 1.6);
+    rate *= 0.12 + 4.6 * going * (1 - 0.6 * covered(S, d, c));
     if (chance(R, rate) && challenge(S, d, c, false)) return;
   }
+}
+
+/** Is a team-mate goal side, near enough to clean up? */
+function covered(S: MatchState, d: MP, c: MP): number {
+  const goal = S.dir[d.side] > 0 ? 0 : W, dx = goal - c.x, dy = CY - c.y, l = hyp(dx, dy) || 1;
+  for (let i = from(d.side), e = i + 11; i < e; i++) {
+    const m = S.P[i]!;
+    if (m === d || m.off || m.pos === 'GK' || m.down > S.tick) continue;
+    const a = ((m.x - c.x) * dx + (m.y - c.y) * dy) / l;
+    if (a > 1 && a < 12 && Math.abs((m.x - c.x) * dy - (m.y - c.y) * dx) / l < 5) return 1;
+  }
+  return 0;
 }
 
 /** Returns true if possession changed or play stopped. */
@@ -536,7 +551,7 @@ function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
   d.st.tackles++;
   if (takeOn) c.st.takeOns++;
   // mistimed?
-  let dirty = (won ? 0.035 : 0.24) + 0.2 * (d.md.aggression - 0.35) + 0.22 * d.frus * d.md.temper - 0.13 * ef(d, 'tackling') + 0.06 * (1 - d.energy) + 0.08 * (S.ref.strict - 0.5);
+  let dirty = (won ? 0.025 : 0.17) + 0.2 * (d.md.aggression - 0.35) + 0.22 * d.frus * d.md.temper - 0.13 * ef(d, 'tackling') + 0.06 * (1 - d.energy) + 0.08 * (S.ref.strict - 0.5);
   if (box) dirty *= 0.1;
   if (d.yellow) dirty *= 0.75;
   if (chance(R, clamp(dirty, 0.006, 0.6))) {
