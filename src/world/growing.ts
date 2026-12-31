@@ -11,9 +11,9 @@
 import { c01, clamp } from '../engine/pitch.ts';
 import { makeTactic } from '../engine/roles.ts';
 import { int, makeRng, rand, type Rng } from '../engine/rng.ts';
-import { HABIT_INDEX, HABITS, type Habit, type Pos, type SkillKey, type Squaddie } from '../engine/types.ts';
+import { HABIT_INDEX, HABITS, type Habit, type Pos, type SkillKey, type Slot, type Squaddie } from '../engine/types.ts';
 import { squadOf, useIn } from './brains.ts';
-import { addReps, hold, lad, type Held, type Reps, type Turn, type Work } from './ground.ts';
+import { addReps, hold, lad, SMALL, SMALL_SLOTS, type Held, type Reps, type Turn, type Work } from './ground.ts';
 import { news } from './news.ts';
 import { coachThinks, drillFor, EXTRA, goesOf, HEAVY, walk, type Day, type Pending } from './plan.ts';
 import { rate, SKILL_KEYS, type Player } from './player.ts';
@@ -33,7 +33,7 @@ export const turnAgain = (s: Session, i: number): Turn => ({ ...s.turns[i]!, men
 /** Where extra work on a skill is done. The rest only come up in play, so he is asked to think about them there. */
 export const WHERE: Partial<Record<SkillKey, Work>> = {
   passing: 'pass', technique: 'pass', kicking: 'pass', dribbling: 'duel', agility: 'duel', tackling: 'duel', marking: 'duel', positioning: 'duel',
-  finishing: 'finish', longShots: 'finish', reflexes: 'finish', handling: 'finish', oneOnOne: 'finish', crossing: 'cross', heading: 'cross', jumping: 'cross', pace: 'race', accel: 'race', stamina: 'race',
+  finishing: 'finish', longShots: 'range', reflexes: 'finish', handling: 'finish', oneOnOne: 'finish', crossing: 'cross', heading: 'cross', jumping: 'cross', pace: 'race', accel: 'race', stamina: 'race',
 };
 const ATTACK: Pos[] = ['ST', 'LW', 'RW', 'AM', 'LM', 'RM'], DEFEND: Pos[] = ['CB', 'LB', 'RB', 'DM'], WIDE: Pos[] = ['LB', 'RB', 'LM', 'RM', 'LW', 'RW'];
 const mix = <T>(r: Rng, xs: T[]): T[] => { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand(r) * (i + 1)); [a[i], a[j]] = [a[j]!, a[i]!]; } return a; };
@@ -72,29 +72,44 @@ function session(c: Club, men: Player[], here: Player[], goes: (k: Work) => numb
     const big = att.length >= def.length ? att : def, small = big === att ? def : att;
     big.forEach((p, i) => { const q = facing(p, small, i); add('duel', big === att ? [p, q] : [q, p], goes('duel')); });
   } else for (let i = 0; i + 1 < field.length; i += 2) add('duel', [field[i]!, field[i + 1]!], goes('duel'));
-  field.filter((p) => p.pos[0] !== 'CB').forEach((p, i) => add('finish', [p, goalie(keepers, i)], goes('finish')));
-  if (!field.length) gk.forEach((p, i) => add('finish', [lad(i, 'ST'), p], 3 * goes('finish')));
+  const shoots = field.filter((p) => p.pos[0] !== 'CB');
+  for (const k of ['finish', 'range', 'pen'] as const) shoots.forEach((p, i) => add(k, [p, goalie(keepers, i)], goes(k)));
+  if (!field.length) gk.forEach((p, i) => add('finish', [lad(i, 'ST'), p], 3 * (goes('finish') + goes('range'))));
   const tall = field.filter(isTall), wide = field.filter(isWide), meets = tall.length ? tall : field;
   wide.forEach((p, i) => { const q = facing(p, meets, i); if (q !== p) add('cross', [p, q], goes('cross')); });
   if (!wide.length) tall.forEach((p, i) => add('cross', [lad(i, 'RM'), p], goes('cross')));
   // too few for a match: they keep the ball instead
   const match = men.length >= 9 ? goes('game') : 0, left = [...men];
-  while (left.length > 1) { const p = left.shift()!, k = left.findIndex((q) => q.id === p.partner || q.partner === p.id); add('pass', [p, left.splice(Math.max(0, k), 1)[0]!], goes('pass') + (match ? 0 : goes('game'))); }
+  while (left.length > 1) { const p = left.shift()!, k = left.findIndex((q) => q.id === p.partner || q.partner === p.id); add('pass', [p, left.splice(Math.max(0, k), 1)[0]!], goes('pass') + (match ? 0 : goes('game')) + (men.length < 6 ? goes('small') : 0)); }
   for (let i = 0; i + 1 < field.length; i += 4) add('race', field.slice(i, i + 4), goes('race'));
-  if (!match) return;
-  const slots = makeTactic('4-4-2').slots, pool = new Set(men), team = (first: boolean): Array<Player | Squaddie> => slots.map((s, i) => {
-    let best: Player | null = null, v = 0.2;
-    for (const p of pool) { const x = useIn(p, s.pos) + (first && c.xi.includes(p.id) ? 0.3 : 0); if (p.pos.some((q) => (q === 'GK') === (s.pos === 'GK')) && x > v) { v = x; best = p; } }
+  // small games, as many as it takes for everyone to be in one
+  if (men.length >= 6 && goes('small')) {
+    const games = Math.ceil(men.length / (2 * SMALL.side)), left = new Set(men), pick = teams(left, () => 0, -1), lots = Array.from({ length: 2 * games }, () => [] as Array<Player | Squaddie>);
+    // position by position across all the teams, so that nobody gets the leftovers
+    SMALL_SLOTS.forEach((s, i) => lots.forEach((t, k) => t.push(pick(s, k * 11 + i))));
+    for (let k = 0; k < games; k++) add('small', [...lots[2 * k]!, ...lots[2 * k + 1]!], goes('small'));
+  }
+  const full = makeTactic('4-4-2').slots;
+  for (const [k, n] of [['game', match], ['setPiece', men.length >= 9 ? goes('setPiece') : 0]] as const) {
+    if (!n) continue;
+    const first = teams(new Set(men), (p) => (c.xi.includes(p.id) ? 0.3 : 0)), a = full.map((s, i) => first(s, i)), b = teams(new Set(men.filter((p) => !a.includes(p))), () => 0);
+    add(k, [...a, ...full.map((s, i) => b(s, i + 11))], n);
+  }
+}
+/** Picks the best man left for each place, or a youth player. */
+function teams(pool: Set<Player>, extra: (p: Player) => number, least = 0.2): (s: Slot, i: number) => Player | Squaddie {
+  return (s, i) => {
+    let best: Player | null = null, v = least;
+    for (const p of pool) { const x = useIn(p, s.pos) + extra(p); if (p.pos.some((q) => (q === 'GK') === (s.pos === 'GK')) && x > v) { v = x; best = p; } }
     if (best) pool.delete(best);
-    return best ?? lad(i + (first ? 0 : 11), s.pos);
-  });
-  add('game', [...team(true), ...team(false)], match);
+    return best ?? lad(i, s.pos);
+  };
 }
 function extra(p: Player, here: Player[], add: Add): void {
   const k = WHERE[p.focus as SkillKey]!, gk = here.filter((q) => q.pos[0] === 'GK'), [att, def] = sides(here.filter((q) => q.pos[0] !== 'GK')), i = here.indexOf(p), mate = here.find((q) => q.id === p.partner) ?? here.find((q) => q !== p)!;
   if (k === 'race') add('race', [p, mate], EXTRA);
   else if (k === 'pass') add('pass', [p, mate], 2 * EXTRA);
-  else if (k === 'finish') add('finish', p.pos[0] === 'GK' ? [att[i % Math.max(1, att.length)] ?? lad(1, 'ST'), p] : [p, goalie(gk, i)], EXTRA);
+  else if (k === 'finish' || k === 'range') add(k, p.pos[0] === 'GK' ? [att[i % Math.max(1, att.length)] ?? lad(1, 'ST'), p] : [p, goalie(gk, i)], EXTRA);
   else if (k === 'cross') { const tall = here.filter((q) => isTall(q) && q !== p), other = tall.find((q) => q.id === p.partner) ?? tall[0] ?? lad(1, 'ST'); add('cross', p.focus === 'crossing' ? [p, other] : [here.find((q) => isWide(q) && q !== p) ?? lad(1, 'RM'), p], EXTRA); }
   else { const attacks = p.focus === 'dribbling' || (p.focus === 'agility' && att.includes(p)), them = (attacks ? def : att).filter((q) => q !== p); add('duel', attacks ? [p, them.length ? facing(p, them, i) : lad(1, 'CB')] : [them.length ? facing(p, them, i) : lad(1, 'LW'), p], EXTRA); }
 }
@@ -149,7 +164,7 @@ function grow(R: Rng, c: Club, p: Player, days: number, reps: Reps): void {
 }
 
 /** The habits you can pick up by watching someone do it. */
-const SHOWN: Partial<Record<Work, Habit[]>> = { duel: ['takeOn', 'carry'], finish: ['shootBox', 'shootFar'], pass: ['short'], cross: ['cross'] };
+const SHOWN: Partial<Record<Work, Habit[]>> = { duel: ['takeOn', 'carry'], finish: ['shootBox'], range: ['shootFar'], pass: ['short'], cross: ['cross'] };
 /** Everyone in a drill is doing one of two jobs. In passing they are the same. */
 const jobIn = (work: Work, i: number): string => (work === 'pass' ? work : `${work}${i}`);
 
@@ -194,7 +209,7 @@ export function landGround(w: World, held: Held[], turns: Turn[] = [], who: Who 
       const s = sum.get(key(t.work, p))!;
       p.habits = p.habits.map((h, j) => r3(clamp(h + l.hab[j]! - (s.n ? (s.h[j]! / s.n) * l.n : 0), -1, 1)));
       for (const [id, b] of Object.entries(l.bonds)) if (here.has(id)) p.bonds[id] = r3(Math.min(0.95, (p.bonds[id] ?? 0.2) + b));
-      if (t.work === 'game' || t.work === 'race') return;
+      if (t.work === 'game' || t.work === 'small' || t.work === 'setPiece' || t.work === 'race') return;
       const k = jobIn(t.work, l.at), them = jobs.get(k) ?? [], x = them.find((y) => y.p === p);
       if (x) { x.n += l.n; x.ok += l.ok; addReps(x.reps, l.reps); } else them.push({ p, n: l.n, ok: l.ok, reps: addReps({}, l.reps) });
       jobs.set(k, them);

@@ -4,6 +4,40 @@ Between matches every club, ours and the other 31, does real drills and plays a 
 
 The code is in `src/world/ground.ts` (the drills) and `src/world/growing.ts` (what each squad does, and what sinks in).
 
+## The drills
+
+| Drill | What happens |
+|---|---|
+| One on one | A winger runs at a defender |
+| Finishing | A shot from inside the box, with only the keeper to beat |
+| Long shots | 18 to 30 metres out. It counts as good if it is on target |
+| Penalties | From the spot |
+| Passing | In pairs, 12 to 30 metres |
+| Crossing | From wide, for a team-mate to meet |
+| Sprints | Thirty metres, in fours |
+| Small-sided | Seven a side with keepers on 55 by 36 metres, goals five metres wide |
+| Corners and free kicks | Eleven against eleven, the sides taking turns to attack |
+| Practice match | Eleven against eleven on a full pitch |
+
+`SESSION` in `src/world/plan.ts` says how much of each is in a session.
+
+### The engine on a small pitch
+
+Small-sided games are the match engine, not a copy of it. `onPitch` in `src/engine/pitch.ts` changes the size of the pitch and goals while something is played, then puts them back. Where players want to stand scales with the pitch (`LX` and `LY`, both 1 in a match). What belongs to the ball or a body stays in metres: reach, tackles, shooting range. There is no offside on a small pitch, and a new ball comes in quickly. Full matches come out exactly as they did before.
+
+`npm run lab:small`, eight games of twenty minutes, all with ordinary players:
+
+| Each man, in ten minutes | 11 a side | 7 a side | 5 a side |
+|---|---|---|---|
+| Passes | 5.6 | 13.5 | 15.0 |
+| Average pass that found a man | 9.8 m | 7.4 m | 7.2 m |
+| Passes that find a man | 84% | 79% | 73% |
+| Tackles | 0.5 | 1.2 | 1.2 |
+| Shots | 0.1 | 1.4 | 5.1 |
+| Distance | 1.30 km | 1.57 km | 1.44 km |
+
+Five a side works too, but nobody is ever out of shooting range, so it is mostly shots. That is why training uses seven.
+
 ## What teaches a player
 
 - **Trying things.** `repsOf` counts what he attempted in a match or practice match, skill by skill, and each drill adds its own attempts.
@@ -54,6 +88,8 @@ Our own last session is kept in the save as the squad was that day, so any drill
 | 25 to 28 | +0.18 | +0.17 |
 | 29 to 32 | -0.07 | -0.08 |
 | 33 and over | -0.66 | -0.65 |
+
+With small-sided games, long shots and set pieces added, and the passing drill put right (every receiver past halfway had been given offside), ten matchdays gave the same growth to within 0.03 at every age.
 
 Over two whole seasons the average first division side went from 68.9 to 70.4 and the second from 63.7 to 64.9. Under the old formula both ended within 0.3 of that. Habits stayed as varied as they were.
 

@@ -34,23 +34,26 @@ export interface Pending {
   others?: Record<string, { n: number; h: number[] }>;
 }
 
-/** Goes at each drill for each man in one session, and minutes of the practice match. */
+const NONE: Record<Work, number> = { duel: 0, finish: 0, range: 0, pen: 0, pass: 0, cross: 0, race: 0, small: 0, game: 0, setPiece: 0 };
+/** Goes at each drill for each man in one session, and minutes of the practice match and the small game. Set pieces are goes for the whole squad. */
 export const SESSION: Record<Drill, Record<Work, number>> = {
-  balanced: { duel: 2, finish: 2, pass: 4, cross: 2, race: 1, game: 3 },
-  possession: { duel: 0, finish: 0, pass: 10, cross: 0, race: 0, game: 4 },
-  finishing: { duel: 0, finish: 6, pass: 2, cross: 3, race: 0, game: 0 },
-  defending: { duel: 6, finish: 0, pass: 2, cross: 1, race: 1, game: 0 },
-  fitness: { duel: 1, finish: 0, pass: 2, cross: 0, race: 6, game: 0 },
-  setPieces: { duel: 0, finish: 2, pass: 2, cross: 6, race: 0, game: 0 },
-  matchPrep: { duel: 0, finish: 0, pass: 2, cross: 0, race: 0, game: 8 },
-  rest: { duel: 0, finish: 0, pass: 0, cross: 0, race: 0, game: 0 },
+  balanced: { ...NONE, duel: 2, finish: 1, range: 1, pass: 3, cross: 2, race: 1, small: 2, game: 2 },
+  possession: { ...NONE, pass: 10, game: 4 },
+  smallSided: { ...NONE, pass: 2, small: 6 },
+  finishing: { ...NONE, finish: 5, range: 3, pass: 2, cross: 3 },
+  defending: { ...NONE, duel: 6, pass: 2, cross: 1, race: 1 },
+  crossing: { ...NONE, finish: 1, pass: 2, cross: 6 },
+  setPieces: { ...NONE, pass: 2, setPiece: 12, pen: 2 },
+  fitness: { ...NONE, duel: 1, pass: 2, race: 6 },
+  matchPrep: { ...NONE, pass: 2, game: 8 },
+  rest: NONE,
 };
 const MUCH: Record<Load, number> = { light: 0.5, normal: 1, hard: 1.6 };
 export const goesOf = (drill: Drill, load: Load, k: Work): number => (SESSION[drill][k] ? Math.max(1, Math.round(SESSION[drill][k] * MUCH[load])) : 0);
 /** One go in a drill stands for a few on the real training ground. */
 export const HEAVY = 1.5;
 /** Energy one go takes from the first man in it and the second, before his stamina is counted. */
-const TIRES: Record<Work, [number, number]> = { duel: [0.00053, 0.00116], finish: [0.00011, 0.00007], cross: [0.0024, 0.00054], pass: [0.00064, 0.00064], race: [0.0072, 0.0072], game: [0.007, 0.007] };
+const TIRES: Record<Work, [number, number]> = { duel: [0.0008, 0.0014], finish: [0.00011, 0.00007], range: [0.00019, 0.00011], pen: [0.00011, 0.00008], cross: [0.0018, 0.0008], pass: [0.0003, 0.0003], race: [0.007, 0.007], small: [0.0082, 0.0082], game: [0.0068, 0.0068], setPiece: [0.001, 0.001] };
 const thirst = (p: Player): number => 1.4 - 0.72 * p.skills.stamina;
 /** Extra goes for a man with something of his own to work on, once a week. */
 export const EXTRA = 12;
@@ -63,7 +66,7 @@ export function toll(p: Player, d: Day): number {
   const k = drillFor(d, p), u = unitOf(p), at = u === 'def' ? 1 : 0, go = (x: Work): number => goesOf(k, d.load, x);
   if (k === 'rest') return 0;
   const cross = WIDE.includes(p.pos[0]!) ? TIRES.cross[0] : u === 'mid' || u === 'gk' ? 0 : TIRES.cross[1];
-  return HEAVY * thirst(p) * (u === 'gk' ? go('pass') * TIRES.pass[0] + go('game') * TIRES.game[0] * 0.4 : go('duel') * TIRES.duel[at]! + go('finish') * TIRES.finish[0] + go('cross') * cross + go('pass') * TIRES.pass[0] + go('race') * TIRES.race[0] + go('game') * TIRES.game[0]);
+  return HEAVY * thirst(p) * (u === 'gk' ? go('pass') * TIRES.pass[0] + (go('game') * TIRES.game[0] + go('small') * TIRES.small[0]) * 0.4 : go('duel') * TIRES.duel[at]! + go('finish') * TIRES.finish[0] + go('cross') * cross + go('pass') * TIRES.pass[0] + go('race') * TIRES.race[0] + go('game') * TIRES.game[0] + go('small') * TIRES.small[0] + go('setPiece') * TIRES.setPiece[0]);
 }
 /** What a night's sleep and a day without football gives back. */
 export const mend = (p: Player): number => 1.35 * (0.03 + 0.038 * p.skills.stamina) * (p.age > 30 ? 0.86 : 1);
@@ -85,7 +88,7 @@ export function walk(p: Player, week: Day[], sit: number, real?: number[]): Walk
 
 // ── The coach ───────────────────────────────────────────────────────────────
 
-const WORKS_ON: Partial<Record<Drill, SkillKey[]>> = { possession: ['passing', 'technique', 'vision'], finishing: ['finishing', 'longShots', 'crossing'], defending: ['tackling', 'marking', 'dribbling'], fitness: ['stamina', 'pace', 'accel'], setPieces: ['heading', 'jumping', 'crossing'] };
+const WORKS_ON: Partial<Record<Drill, SkillKey[]>> = { possession: ['passing', 'technique', 'vision'], smallSided: ['passing', 'anticipation', 'positioning'], finishing: ['finishing', 'longShots'], defending: ['tackling', 'marking', 'dribbling'], fitness: ['stamina', 'pace', 'accel'], crossing: ['crossing', 'heading', 'jumping'], setPieces: ['heading', 'marking', 'crossing'] };
 export const THEMES = Object.keys(WORKS_ON) as Drill[];
 /** When legs are short, only those above this train. */
 const SPARE = 0.88;

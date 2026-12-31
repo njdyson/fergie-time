@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { clubOf, squadOf } from '../brains.ts';
 import { askCoach, landSession, sessionFor } from '../coaching.ts';
 import { runDrill } from '../drills.ts';
+import { CY, GOAL_HALF, H, LX, LY, onPitch, W } from '../../engine/pitch.ts';
 import { hold, WORKS, type Held, type Turn } from '../ground.ts';
 import { allTurns, dose, landGround, turnAgain, turnsFor } from '../growing.ts';
 import type { Day, Pending } from '../plan.ts';
@@ -52,7 +53,6 @@ describe('being judged teaches nobody anything', () => {
 describe('the training ground', () => {
   it('goes the same way every time, changes nobody until it is over, and can be watched again as it was', () => {
     const w = copy(), turns = setTraining(w, 'balanced'), was = self(w), held = turns.map((t) => hold(t));
-    expect(new Set(turns.map((t) => t.work))).toEqual(new Set(WORKS));
     expect(self(w)).toBe(was);
     expect(turns.slice(0, 5).map((t) => hold(t))).toEqual(held.slice(0, 5));
     landGround(w, held, turns);
@@ -60,6 +60,37 @@ describe('the training ground', () => {
     const s = (JSON.parse(JSON.stringify(w)) as World).session!, i = s.turns.findIndex((t) => t.work === 'duel');
     expect(hold(turnAgain(s, i))).toEqual(held[i]);
     const r = reelOf(turnAgain(s, i)); expect(r.said).toHaveLength(s.turns[i]!.times); expect(r.said.filter((x) => x.text.includes('gets past'))).toHaveLength(held[i]!.lessons[0]!.ok);
+  });
+
+  it('has a use for every drill, and nobody in two places at once', () => {
+    const w = copy(), seen = new Set<string>();
+    for (const drill of ['balanced', 'smallSided', 'setPieces'] as Drill[]) for (const t of setTraining(w, drill)) { seen.add(t.work); expect(new Set(t.men.map((q) => q.id)).size).toBe(t.men.length); }
+    expect(seen).toEqual(new Set(WORKS));
+  });
+
+  it('plays small games on a small pitch, with far more of the ball each, and leaves the big one as it was', () => {
+    const w = copy(), touches = (t: Turn): number => { const h = hold(t); return h.lessons.reduce((s, l) => s + (l.reps.passing?.[0] ?? 0), 0) / h.lessons.length / t.times; };
+    const small = setTraining(w, 'smallSided').filter((t) => t.work === 'small'), big = setTraining(w, 'matchPrep').filter((t) => t.work === 'game');
+    // everyone fit is in one
+    const fit = mine(w).filter((p) => !p.injury && p.focus !== 'rest'), day = small.filter((t) => t.day === small[0]!.day).flatMap((t) => t.men.map((q) => q.id));
+    expect(fit.filter((p) => !day.includes(p.id))).toHaveLength(0);
+    const mean = (ts: Turn[]): number => ts.reduce((s, t) => s + touches(t), 0) / ts.length;
+    expect(mean(small)).toBeGreaterThan(1.6 * mean(big));
+    expect([W, H, CY, LX, LY, GOAL_HALF]).toEqual([105, 68, 34, 1, 1, 3.66]);
+    expect(() => onPitch(40, 28, 5, () => { throw new Error('rain'); })).toThrow('rain'); expect([W, H, GOAL_HALF]).toEqual([105, 68, 3.66]);
+    // and is watched in the middle of the big one
+    const r = reelOf(small[0]!).chunk; let out = 0;
+    for (let k = 0; k < r.n; k++) for (let i = 0; i < 22; i++) { const x = r.pos[k * 47 + 3 + i * 2]! / 100, y = r.pos[k * 47 + 4 + i * 2]! / 100, on = r.meta[k * 24 + i] !== 255; expect(on).toBe(i % 11 < 7); if (on && (x < 23 || x > 82 || y < 14 || y > 54)) out++; }
+    expect(out).toBe(0);
+  });
+
+  it('practises passing, long shots, penalties and set pieces as they are', () => {
+    const w = copy(), rate = (ts: Turn[]): number => { let n = 0, ok = 0; for (const t of ts) for (const l of hold(t).lessons) if (l.at === 0) { n += l.n; ok += l.ok; } return ok / n; };
+    const sp = setTraining(w, 'setPieces'), of = (k: string): Turn[] => sp.filter((t) => t.work === k).slice(0, 40);
+    expect(rate(of('pass'))).toBeGreaterThan(0.6); // nobody is offside in a passing drill
+    const pens = rate(of('pen')); expect(pens).toBeGreaterThan(0.4); expect(pens).toBeLessThan(0.95);
+    const s = of('setPiece')[0]!, r = reelOf(s), corners = hold(s);
+    expect(r.said).toHaveLength(s.times); expect(corners.lessons.some((l) => (l.reps.crossing?.[0] ?? 0) > 0)).toBe(true); expect(corners.lessons.some((l) => (l.reps.heading?.[0] ?? 0) > 0)).toBe(true);
   });
 
   it('teaches what is practised', () => {
