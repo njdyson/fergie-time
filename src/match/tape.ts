@@ -3,14 +3,16 @@ import type { MatchEvent, Thought } from '../engine/types.ts';
 import { META, POS, type Chunk, type Sample } from './live.ts';
 
 export class Tape {
-  pos = new Int16Array(62000 * POS);
-  meta = new Uint8Array(62000 * META);
+  pos: Int16Array;
+  meta: Uint8Array;
   /** last tick on tape */
   n = 0;
   epoch = 0;
   events: MatchEvent[] = [];
   thoughts: Thought[] = [];
   samples: Sample[] = [];
+  /** room for a whole match unless told otherwise; it grows if it has to */
+  constructor(room = 62000) { this.pos = new Int16Array(room * POS); this.meta = new Uint8Array(room * META); }
 
   add(c: Chunk): void {
     if (c.epoch < this.epoch) return;

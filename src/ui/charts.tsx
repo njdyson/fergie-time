@@ -26,7 +26,7 @@ const Marks = ({ x0 = 0, x1 = 105 }: { x0?: number; x1?: number }): JSX.Element 
 const OUT: Record<ShotNote['out'], string> = { goal: 'Goal', save: 'Saved', miss: 'Off target', block: 'Blocked', post: 'Woodwork' };
 
 /** Both teams on one pitch: yours attack to the right, theirs to the left. */
-export function ShotMap({ r, us, names }: { r: Report; us: Side; names: [string, string] }): JSX.Element {
+export function ShotMap({ r, us, names, watch }: { r: Report; us: Side; names: [string, string]; /** press a shot to see it again */ watch?: (s: ShotNote) => void }): JSX.Element {
   const { tip, show, hide, box } = useTip();
   return (
     <div class="col" style="gap:8px">
@@ -37,12 +37,12 @@ export function ShotMap({ r, us, names }: { r: Report; us: Side; names: [string,
           {[...r.shots].sort((a, b) => Number(a.out === 'goal') - Number(b.out === 'goal') || b.xg - a.xg).map((s, i) => {
             const mine = s.side === us, x = mine ? s.x : 105 - s.x, y = mine ? s.y : 68 - s.y, rad = 0.9 + Math.sqrt(s.xg) * 3.1, c = mine ? 'var(--us)' : 'var(--them)', g = s.out === 'goal';
             const say = `${s.min}' ${s.name}. ${OUT[s.out]}, ${Math.round(s.xg * 100)}% chance`;
-            return <g key={i} tabindex={0} onMouseMove={(e) => show(e, say)} onFocus={(e) => show(e, say)} onMouseLeave={hide} onBlur={hide}><circle cx={x} cy={y} r={Math.max(rad + 0.8, 2.4)} fill="transparent" /><circle cx={x} cy={y} r={rad} fill={g ? c : 'color-mix(in oklab, ' + c + ' 28%, var(--stand))'} stroke={g ? '#fff' : c} stroke-width={g ? 0.6 : 0.4} />{g && <path d={`M${x - rad * 0.4} ${y}h${rad * 0.8}M${x} ${y - rad * 0.4}v${rad * 0.8}`} stroke="#fff" stroke-width="0.5" />}</g>;
+            return <g key={i} tabindex={0} onMouseMove={(e) => show(e, say)} onFocus={(e) => show(e, say)} onMouseLeave={hide} onBlur={hide} {...(watch ? { role: 'button', 'aria-label': `Watch: ${say}`, style: 'cursor:pointer', onClick: () => watch(s), onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); watch(s); } } } : {})}><circle cx={x} cy={y} r={Math.max(rad + 0.8, 2.4)} fill="transparent" /><circle cx={x} cy={y} r={rad} fill={g ? c : 'color-mix(in oklab, ' + c + ' 28%, var(--stand))'} stroke={g ? '#fff' : c} stroke-width={g ? 0.6 : 0.4} />{g && <path d={`M${x - rad * 0.4} ${y}h${rad * 0.8}M${x} ${y - rad * 0.4}v${rad * 0.8}`} stroke="#fff" stroke-width="0.5" />}</g>;
           })}
         </svg>
         {tip}
       </div>
-      <p class="tiny haze">Bigger circles were better chances. Filled with a cross means it went in.</p>
+      <p class="tiny haze">Bigger circles were better chances. Filled with a cross means it went in.{watch ? ' Press one to watch it again.' : ''}</p>
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { dealFaces } from '../world/faces.ts';
 import { fillStaff } from '../world/staff.ts';
 import { clubOf } from '../world/brains.ts';
 import { place, seasonName } from '../world/season.ts';
+import type { Tin } from './cupboard.ts';
 
 export interface Slot { id: string; manager: string; club: string; colours: [string, string]; short: string; season: string; line: string; savedAt: number }
 interface Row extends Slot { data: Uint8Array }
@@ -18,21 +19,25 @@ export const account = signal<string | null>(localStorage.getItem('ft-account'))
 
 // ── Packing ─────────────────────────────────────────────────────────────────
 
-async function squeeze(data: Uint8Array<ArrayBuffer>, how: 'zip' | 'unzip'): Promise<Uint8Array<ArrayBuffer>> {
+export async function squeeze(data: Uint8Array<ArrayBuffer>, how: 'zip' | 'unzip'): Promise<Uint8Array<ArrayBuffer>> {
   const s = how === 'zip' ? new CompressionStream('gzip') : new DecompressionStream('gzip');
   return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(s)).arrayBuffer());
 }
-export async function pack(w: World): Promise<Uint8Array<ArrayBuffer>> { return squeeze(new TextEncoder().encode(JSON.stringify({ app: 'fergie-time', format: 2, world: w })), 'zip'); }
-export async function unpack(data: Uint8Array): Promise<World> {
+/** A save file also carries the film; the copies kept here and on the server do not, because film is kept beside them. */
+export async function pack(w: World, film?: Tin[]): Promise<Uint8Array<ArrayBuffer>> { return squeeze(new TextEncoder().encode(JSON.stringify({ app: 'fergie-time', format: 2, world: w, film: film?.map((t) => ({ card: t.card, data: text(t.data) })) })), 'zip'); }
+const text = (b: Uint8Array): string => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
+const bytes = (s: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+export async function unpack(data: Uint8Array): Promise<World> { return (await unpackFile(data)).world; }
+export async function unpackFile(data: Uint8Array): Promise<{ world: World; film: Tin[] }> {
   const copy = new Uint8Array(data.byteLength); copy.set(data);
-  let o: { app?: string; format?: number; world?: World };
+  let o: { app?: string; format?: number; world?: World; film?: Array<{ card: Tin['card']; data: string }> };
   try { o = JSON.parse(new TextDecoder().decode(await squeeze(copy, 'unzip'))) as typeof o; } catch { throw new Error('This is not a Fergie Time save, or the file is damaged.'); }
   if (o.app !== 'fergie-time' || !o.world) throw new Error('This is not a Fergie Time save.');
   if (o.format !== 2) throw new Error(`This save is from another version of the game (format ${o.format}).`);
   dealFaces(o.world);
   fillStaff(o.world);
   for (const b of o.world.briefs ?? []) b.tests ??= {};
-  return o.world;
+  return { world: o.world, film: (o.film ?? []).map((t) => ({ card: t.card, data: bytes(t.data) })) };
 }
 
 // ── This device ─────────────────────────────────────────────────────────────
@@ -121,9 +126,9 @@ export async function loadCloud(id: string): Promise<World> {
 }
 export async function dropCloud(id: string): Promise<void> { const r = await fetch(`/api/careers/${id}`, { method: 'DELETE' }).catch(() => null); if (!r?.ok) throw new Error('The server copy could not be deleted.'); }
 
-export async function exportFile(w: World): Promise<void> {
+export async function exportFile(w: World, film: Tin[] = []): Promise<void> {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([await pack(w)]));
+  a.href = URL.createObjectURL(new Blob([await pack(w, film)]));
   a.download = `${clubOf(w, w.me).short.toLowerCase()}-${seasonName(w.season).replace('/', '-')}-md${w.md + 1}.fergie`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
