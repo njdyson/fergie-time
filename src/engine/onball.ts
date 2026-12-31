@@ -222,7 +222,8 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
   const heat = occasion(S);
   const ment = clamp(tac.mentality + T.push, 0, 1);
   // How much he minds giving it away.
-  const lossW = Math.exp(1.5 * (0.5 - m.risk) + 0.8 * (0 - ment) * obey + (lead > 0 ? 0.35 : lead < 0 ? -0.3 : 0) * heat * obey + 0.25 * p.conf * -0.6);
+  // A man who has lost his temper stops caring.
+  const lossW = Math.exp(1.5 * (0.5 - m.risk) - 1.2 * p.frus + 0.8 * (0 - ment) * obey + (lead > 0 ? 0.35 : lead < 0 ? -0.3 : 0) * heat * obey + 0.25 * p.conf * -0.6);
   const gainW = 1.12 + 0.6 * (m.directness - 0.5) + 0.2 * (tac.direct - 0.5) * obey + 0.45 * ment * obey;
   const here = spotValue(S, side, p.x, p.y);
   const worth = (v: number): number => (v > here ? here + (v - here) * gainW : v);
@@ -257,6 +258,8 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     if (q.act === Act.RUN) see += 0.12 + 0.3 * (vis - 0.4);
     const seen = rand(R) < see;
     const blur = gauss(R) * 0.24 * (1.1 - vis);
+    // and does he see it for what it is? The further off, the more a poor eye flatters it or misses it
+    const look = Math.exp(gauss(R) * 0.75 * Math.max(0, 1.05 - vis) * c01(d / 28));
     const foot = footCost(p, Math.atan2(dy, dx));
     // Offside men are usually spotted.
     if (off && rand(R) < 0.72 + 0.27 * sk.anticipation) continue;
@@ -276,7 +279,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
       const lateral = Math.abs(ly - by) > 30;
       const kind: KickKind = lateral ? 'switch' : d > 27 ? 'long' : 'short';
       const f = kind === 'switch' ? fSwitch : kind === 'long' ? fLong : fShort;
-      const v = worth(spotValue(S, side, lx, ly, -1, tf)) * f;
+      const v = worth(spotValue(S, side, lx, ly, -1, tf) * look) * f;
       const L = lossAt(S, side, bx + (lx - bx) * 0.65, by + (ly - by) * 0.65);
       add(restart === 'throw' ? 'throw' : kind, i, lx, ly, false, ok, ok * v - (1 - ok) * L * lossW);
     }
@@ -300,7 +303,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
         const air = over > lane + 0.06;
         const aim = 1 / (1 + Math.pow((dd * sgm * foot * (air ? 1.5 : 1)) / 2.4, 2));
         const ok = Math.max(lane, over) * aim * 0.95;
-        const v = worth(spotValue(S, side, tx, ty, -1, air ? T : Math.max(rt, dd / (v0 * 0.75)))) * fThru;
+        const v = worth(spotValue(S, side, tx, ty, -1, air ? T : Math.max(rt, dd / (v0 * 0.75))) * look) * fThru;
         add('through', i, tx, ty, air, ok, ok * v - (1 - ok) * lossAt(S, side, tx, ty) * lossW);
       }
     }
@@ -324,8 +327,8 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
         const f = kind === 'cross' ? fCross : kind === 'switch' ? fSwitch : fLong;
         const v = crossing
           ? Math.max(spotValue(S, side, lx, ly, -1, Tf) * 0.7, xgFrom(fx(S, side, lx), fy(S, side, ly), 0.5, 0.4, true, 0.25) * (0.7 + 0.6 * q.sk.heading))
-          : worth(spotValue(S, side, lx, ly, -1, Tf)) * 0.85;
-        add(kind, i, lx, ly, true, ok, ok * v * f - (1 - ok) * lossAt(S, side, lx, ly) * lossW * 0.8);
+          : worth(spotValue(S, side, lx, ly, -1, Tf) * look) * 0.85;
+        add(kind, i, lx, ly, true, ok, ok * v * (crossing ? look : 1) * f - (1 - ok) * lossAt(S, side, lx, ly) * lossW * 0.8);
       }
     }
     keepBest(n0);

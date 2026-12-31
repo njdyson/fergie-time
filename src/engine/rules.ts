@@ -246,7 +246,7 @@ export function foul(S: MatchState, d: MP, c: MP, nasty: number): void {
   for (let i = from(d.side), e = i + 11; i < e; i++) { const q = S.P[i]!; if (!q.off && q !== d && q.pos !== 'GK' && fx(S, c.side, q.x) > cAx) goalSide++; }
   const denied = goalSide === 0 && cAx > 68 && Math.abs(y - CY) < 18;
   const cynical = goalSide <= 2 && cAx > 45;
-  const pc = clamp(-0.065 + 0.36 * nasty * (0.55 + 0.9 * S.ref.cards) + (cynical ? 0.2 : 0) + 0.035 * d.st.fouls, 0.01, 0.95) * (d.yellow ? 0.5 : 1.12);
+  const pc = clamp(-0.065 + 0.36 * nasty * (0.55 + 0.9 * S.ref.cards) + (cynical ? 0.2 : 0) + 0.035 * d.st.fouls, 0.01, 0.95) * (d.yellow ? 0.18 : 1.12);
   if (denied && !inBox && chance(R, 0.2)) card(S, d, 'last man', true);
   else if (nasty > 0.7 && chance(R, 0.05 + 0.08 * S.ref.cards)) card(S, d, 'dangerous challenge', true);
   else if (chance(R, denied ? 0.8 : pc)) card(S, d, cynical ? 'stopping the break' : 'foul', false);
@@ -318,6 +318,7 @@ export function goal(S: MatchState, scoring: Side): void {
   if (k) { k.st.conceded++; lift(k, -0.1); }
   teamLift(S, scoring, 0.12 * heat);
   teamLift(S, (1 - scoring) as Side, -0.09 * heat);
+  for (const q of S.P) if (q.side !== scoring && !q.off) annoy(q, 0.06);
   S.stoppage += 32;
   b.sp = -1;
   setRestart(S, 'kickoff', (1 - scoring) as Side, W / 2, CY, 55);

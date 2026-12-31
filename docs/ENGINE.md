@@ -25,7 +25,7 @@ value = chance it works x what the new situation is worth x how much he fancies 
 ```
 
 - **Chance it works** is geometry. For a pass: can any opponent reach the line of the ball before it goes by, and how accurate is this player? He makes the estimate with noise, and weaker readers of the game are further off.
-- **What the situation is worth** is how dangerous the spot is, how much room there would be, and how many opponents are still goalside.
+- **What the situation is worth** is how dangerous the spot is, how much room there would be, and how many opponents are still goalside. A man with poor vision misses options, and misjudges the ones he sees: the further away, the further out he is.
 - **How much he fancies it** is where he stops being interchangeable. See below.
 
 He then picks, usually but not always the best one. Composure and anticipation decide how often. Pressure makes everyone worse at it, some much more than others.
@@ -52,6 +52,10 @@ Habits are the interesting part. After an action comes off, or does not, he comp
 
 During a match he also carries confidence, frustration, tired legs and a running opinion of his direct opponent. A full back who has been beaten twice backs off, which gives the winger more room, which is how a good afternoon turns into a nightmare. Nothing scripts that.
 
+Frustration builds from being robbed, fouled, flagged, denied and scored against. A short fuse means it hurts more and lasts longer, and an angry man dives in, strikes the ball worse and stops minding whether he loses it. Nerve is about moments: the last minutes of a close game, or simply a chance he ought to score.
+
+Tired legs go first. Pace, strength, tackling and dribbling suffer more from tiredness than passing or finishing.
+
 ## Without the ball
 
 `src/engine/offball.ts`, `src/engine/defend.ts`
@@ -59,7 +63,8 @@ During a match he also carries confidence, frustration, tired legs and a running
 The same currency runs through everything, so nobody is told what to do.
 
 - **In possession** each player compares spots: his place, short for the ball, a pocket nearby, the space behind, the box. Each is worth the chance of getting the ball there times the danger of having it there, less what it costs his legs and the shape. Role, tactics and discipline set where his place is; character sets how often he leaves it.
-- **Out of possession** each man prices the same few jobs by how much they would take off the other side's chance of a goal: go to the ball, get behind the man who has, pick somebody up, or keep his place. He discounts what a team-mate is already doing. A unit appears when they read each other well, and a hole appears when they do not. Only the height of the back line is set for the whole side.
+- **Out of possession** each man prices the same few jobs by how much they would take off the other side's chance of a goal: go to the ball, get behind the man who has, pick somebody up, or keep his place. He discounts what a team-mate is already doing. A unit appears when they read each other well, and a hole appears when they do not. Only the height of the back line is set for the whole side. The unit slides across with the ball, but less and less the nearer it is to its own goal.
+- **One against one** the defender stays on his feet while his man is in front of him and goes in when he is getting past, less eagerly with a team-mate behind him, in his own box or on a booking.
 - **First-time finishes and headers** go through the same choice as any other ball.
 - **Runners try to stay onside** as well as they can judge the line.
 
@@ -102,6 +107,7 @@ npm run lab:audit plans 600  # does a plan pay more against the side it is meant
 node --import tsx lab/who.ts # who is doing what without the ball, and how fast
 npm run lab:sense            # does each skill, trait and lever make a difference?
 npm run lab:styles -- 40     # every style of play against every other
+node --import tsx lab/block.ts 100     # what a deep block gives up, by kind of chance
 npm run lab:season           # play a whole season with the real engine
 npm run lab:twins            # do identical players grow apart?
 node --import tsx lab/chase.ts         # does going for it save matches?
@@ -113,50 +119,67 @@ node --import tsx lab/tale.ts <seed>   # read one match as commentary
 
 Measured on the engine as committed.
 
-**Is it football?** 35 of 40 measures land in range over 300 matches between random sides and styles. A full season played with the real engine, 511 matches, gave 2.81 goals a game (the English top flight had 2.93 in 2024/25), 46% home wins and 22% draws.
+**Is it football?** 31 of 40 measures land in range over 300 matches between random sides and styles. A full season played with the real engine, 511 matches, gave 2.68 goals a game (the English top flight had 2.93 in 2024/25), 45% home wins and 23% draws. Random sides in the lab score more than league sides do, so tune goals on `npm run lab:season`.
 
 Still out of range, in the lab run:
 
 | Measure | Here | Aim |
 |---|---|---|
-| Home wins | 48.3% | 39 to 48% |
-| Take-ons that come off | 58.7% | 40 to 58% |
-| Throw-ins | 52 | 30 to 48 |
-| Kilometres per outfielder | 11.31 | 9.4 to 11.3 |
-| Goals after 75 minutes | 18.6% | 20 to 31% |
+| Goals per match (lab only) | 3.25 | 2.4 to 3.2 |
+| Shots on target | 10.7 | 7.5 to 10.5 |
+| Goals minus expected goals | +0.49 | -0.3 to 0.3 |
+| Shots from outside the box | 27.5% | 28 to 45% |
+| Tackles won | 36 | 18 to 34 |
+| Aerial duels | 47.5 | 20 to 45 |
+| Corners | 7.3 | 8 to 12 |
+| Throw-ins | 53 | 30 to 48 |
+| Kilometres per outfielder | 11.37 | 9.4 to 11.3 |
 
 The aims for goals, passes, ball in play, yellow cards, distance and sprinting were checked against published figures. **The rest are general knowledge of the game and have not been checked against data.** Treat them as a loose guide.
 
-**What is a skill worth?** (`npm run lab:audit effects 500`) Twenty points on the whole side, in expected goals a match, give or take 0.14: pace 0.50, stamina 0.35, positioning 0.34, dribbling 0.33, agility and technique 0.31, acceleration 0.29, passing 0.26, concentration, anticipation and crossing 0.25, heading 0.24, marking 0.18. Finishing shows in goals (0.34) more than in chances, as it should. Vision, tackling, strength, jumping and the keeping skills were too small to tell from luck in that run. In a man's own numbers, pace shows in about 5 matches, passing, tackling and dribbling in 15 to 30, heading in about 28. **Nerve, temper and, for most positions, concentration do not show in the numbers a manager can see.**
+**What is a skill worth?** (`npm run lab:audit effects 500`, measured just before the last change to tiredness) Twenty points on the whole side, in expected goals a match, give or take 0.14: pace 0.62, stamina and dribbling 0.38, concentration 0.37, marking and technique 0.32, agility and acceleration 0.29, anticipation 0.28, passing and tackling 0.23, strength 0.20, jumping 0.19. Finishing shows in goals (0.26) and not in chances, as it should. Positioning, vision, crossing, heading, long shots and the keeping skills were too small to tell from luck in that run. In a man's own numbers, pace shows in 3 to 5 matches, passing in about 20, tackling and dribbling in about 20 to 30, a midfielder's vision in about 40.
+
+**Do vision, nerve and temper show?** Two equal sides, one with 80 and the other with 40, over 200 matches:
+
+| | Goals | Expected goals | What else |
+|---|---|---|---|
+| Vision | +0.58, give or take 0.25 | +0.36, give or take 0.11 | 6 more through balls, 2.5 more chances made |
+| Nerve | +0.28, give or take 0.23 | +0.13, give or take 0.12 | |
+| Temper | +0.24, give or take 0.24 | +0.20, give or take 0.14 | 1.6 more fouls |
+
+That is a whole side 40 points apart. In one man, nerve and temper still take hundreds of matches to see.
 
 **Does each setting have a price?** (`npm run lab:audit dials 400`) Expected goals against the middle setting, give or take 0.11:
 
 | Setting | At 10 | At 30 | At 70 | At 90 |
 |---|---|---|---|---|
-| Mentality | -0.36 | -0.17 | +0.14 | +0.26 |
-| Defensive line | -0.44 | -0.14 | -0.03 | -0.22 |
-| Pressing | -0.25 | -0.12 | +0.11 | +0.21 |
-| Directness | -0.19 | -0.06 | -0.02 | -0.11 |
-| Compactness | -0.23 | -0.08 | +0.01 | -0.04 |
+| Mentality | -0.40 | -0.16 | +0.08 | +0.07 |
+| Defensive line | -0.50 | -0.17 | 0.00 | -0.16 |
+| Pressing | -0.28 | -0.12 | +0.08 | +0.13 |
+| Tempo | -0.20 | -0.08 | +0.04 | +0.03 |
+| Directness | -0.16 | -0.04 | -0.02 | -0.11 |
+| Compactness | -0.21 | -0.06 | -0.03 | -0.15 |
+| Width | -0.03 | +0.01 | -0.05 | -0.15 |
+| Marking | -0.16 | -0.07 | +0.04 | +0.06 |
 
-The rest are within luck of flat. Mentality and pressing still lean towards more being better.
+Counter-pressing is flat. Attacking beats sitting back, and is meant to: the owner's view is that it does in real life. Past 70 it stops paying.
 
-**Is there one best plan?** The audit builds the plan its own numbers recommend and plays it against every style. It gains between 0.00 and 0.56 expected goals, 0.19 on average, so an edge remains.
+**Is there one best plan?** The audit builds the plan its own numbers recommend (attack, press, stay compact, mark tight, high tempo) and plays it against every style. It gains between 0.09 and 0.57 expected goals, 0.33 on average, so an edge remains and is a little larger than before.
 
-**Does the right plan beat the right opponent?** (`npm run lab:audit plans 600`, measured shortly before the last adjustment to scoring) The extra a plan earns against the side it is meant for, in expected goals:
+**Does the right plan beat the right opponent?** (`npm run lab:audit plans 300`) The extra a plan earns against the side it is meant for, in expected goals:
 
 | Plan | Extra |
 |---|---|
-| Fast forwards against a high line | +0.81, give or take 0.35 |
-| Sitting deep against fast forwards | +0.56, give or take 0.34 |
-| Pressing men who are poor on the ball | +0.41, give or take 0.32 |
-| Going long against a high press | +0.34, give or take 0.34 |
-| Width against a narrow side | +0.20, give or take 0.31 (not proven) |
-| Width against men weak in the air | +0.05, give or take 0.31 (nothing) |
+| Fast forwards against a high line | +0.72, give or take 0.50 |
+| Sitting deep against fast forwards | +0.60, give or take 0.45 |
+| Pressing men who are poor on the ball | +0.45, give or take 0.47 (not proven) |
+| Going long against a high press | +0.26, give or take 0.45 (not proven) |
+| Width against men weak in the air | +0.08, give or take 0.43 (nothing) |
+| Width against a narrow side | -0.12, give or take 0.43 (nothing) |
 
-A deep block does not cut the chances an ordinary opponent makes (1.44 against 1.42). Its reward is against pace.
+**What does a deep block do?** (`lab/block.ts`, 100 matches) It faces about 19 shots instead of 12, more of them headers and shots from range, and each is worth about a quarter less (0.074 against 0.098 expected goals). In total it concedes no less than an ordinary side, and it creates about half as much. Its reward is against pace.
 
-**Do identical teenagers become different footballers?** (`npm run lab:twins`) One 18-year-old midfielder was copied twelve times. Each copy spent 34 matches at a different club, then all twelve were put into the same side against the same opponents for 40 matches.
+**Do identical teenagers become different footballers?** (`npm run lab:twins`, measured on the previous version of the engine) One 18-year-old midfielder was copied twelve times. Each copy spent 34 matches at a different club, then all twelve were put into the same side against the same opponents for 40 matches.
 
 | Share of his actions | The twelve, after a season apart | Twelve untouched copies |
 |---|---|---|
@@ -166,6 +189,6 @@ A deep block does not cut the chances an ordinary opponent makes (1.44 against 1
 
 For those three, odd and even matches agree on who is who (correlation 0.90 to 0.96), so the difference is the player and not luck.
 
-**Is there one best style?** (`npm run lab:styles -- 40`) Before the last adjustments, six of the seven styles averaged between -0.02 and +0.15 goals a match. Sit and spring averaged -0.34; its settings were then changed and it came out at -0.05 expected goals.
+**Is there one best style?** (`npm run lab:styles -- 40`, also the previous version) Before the last adjustments, six of the seven styles averaged between -0.02 and +0.15 goals a match. Sit and spring averaged -0.34; its settings were then changed and it came out at -0.05 expected goals.
 
-**Does chasing a game work?** (`lab/chase.ts`) From 135 positions a goal down after 70 minutes, carrying on saved the match 20% of the time, going for it 23%, shutting the door 12%. The gap between the first two is within luck.
+**Does chasing a game work?** (`lab/chase.ts`, also the previous version) From 135 positions a goal down after 70 minutes, carrying on saved the match 20% of the time, going for it 23%, shutting the door 12%. The gap between the first two is within luck.
