@@ -16,16 +16,14 @@ Open one of your own players and ask the coach to look at him. The coach puts th
 |---|---|---|---|---|
 | Passing | 1.00 | 0.99 | 0.99 | 1.00 |
 | Crossing | 1.00 | 1.00 | 1.00 | 1.00 |
-| Finishing | 0.84 | 0.93 | 0.97 | 0.98 |
-| Gets past his man | 0.81 | 0.92 | 0.96 | 0.97 |
-| Stops his man | 0.53 | 0.65 | 0.73 | 0.86 |
+| Finishing | 0.96 | 0.95 | 0.97 | 0.98 |
+| Gets past his man | 0.81 | 0.91 | 0.96 | 0.98 |
+| Stops his man | 0.58 | 0.66 | 0.78 | 0.90 |
 
-Measured on the engine after its third round (PR 13), with the harder one-on-one drills of PR 15. Defending takes the longest: about 130 attempts before he will judge a man, which is three sessions for a good coach and more than five for a poor one. Measure again when the engine changes how one on ones go.
+Measured on the engine after its fifth round (PR 26). Defending takes the longest: about 105 attempts before he will judge a man, which is two or three sessions for a good coach and five or more for a poor one. Measure again when the engine changes how shots or one on ones go.
 
-Shot stopping is not in that table. It uses the figure the scouts use. A club has only two or three keepers, so the coach says who is better and no more.
+Shot stopping is not in that table, because a club has only two or three keepers. Across all 64 keepers it agrees 0.99 after 30 attempts: it goes by how well he dealt with each shot, not by whether it went in. The coach says which of ours is better and no more.
 
 Speed and stamina come from forty sprints with four seconds between them, and need no repeats. Stamina falls into two groups, those who fade and those who do not, because of how the engine lets a man get his breath back. The coach does not rank men who are level.
 
 He does not judge vision, positioning, marking or heading. No drill shows them yet.
-
-Not built yet: training that changes players in the same drills. The plan is to take the shared lesson off first, as matches do, because raw drills teach players to stop running with the ball.
