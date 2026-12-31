@@ -21,7 +21,7 @@ export function Room(): JSX.Element {
   const w = W(), t = tab.value.room ?? 'players', s = looking(), last = w.numbers?.last;
   return (
     <>
-      <div class="row between wrap"><div><h1>Analysis</h1><p class="mist small" style="margin-top:4px">{SAY[t]}</p></div>
+      <div class="row between wrap"><div><h1>Analysis</h1><p class="mist small twolines" style="margin-top:4px">{SAY[t]}</p></div>
         {last && <Seg label="Season" of={[['now', seasonName(w.season)], ['last', seasonName(last.season)]]} value={past.value ? 'last' : 'now'} onPick={(k) => { past.value = k === 'last'; }} />}</div>
       <Tabs of={[['players', 'Players'], ['plot', 'Patterns'], ['study', 'Opponent'], ['worked', 'Did it work?']]} value={t} onPick={(k) => { tab.value = { ...tab.value, room: k }; }} />
       {!s.games.length ? <section class="panel"><p class="empty">{past.value ? 'Nothing was kept from that season.' : 'Nothing to study yet. Every match in both divisions is counted from the next one on.'}{!past.value && last ? ' Last season\'s figures are still here if you want them.' : ''}</p></section>

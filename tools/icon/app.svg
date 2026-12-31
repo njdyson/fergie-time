@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs><linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26357c"/><stop offset="1" stop-color="#080d20"/></linearGradient>
+<radialGradient id="g" cx=".5" cy="1.05" r=".75"><stop offset="0" stop-color="#2f9d4c"/><stop offset="1" stop-color="#2f9d4c" stop-opacity="0"/></radialGradient>
+<filter id="b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="13"/></filter></defs>
+<rect width="512" height="512" fill="url(#n)"/><rect width="512" height="512" fill="url(#g)"/>
+<g transform="translate(256 256) scale(0.82) translate(-256 -256)">
+<rect x="34" y="104" width="444" height="304" rx="58" fill="none" stroke="#63eef3" stroke-width="20" opacity=".75" filter="url(#b)"/>
+<rect x="34" y="104" width="444" height="304" rx="58" fill="#060a1c" stroke="#63eef3" stroke-width="20"/>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="42"><g stroke="#ff9a1f" opacity=".7" filter="url(#b)"><path d="M92 256h108M146 202v108"/><path d="M392 178h-62q-44 0-44 44v70q0 44 44 44h28q44 0 44-44v-4q0-44-44-44h-72"/></g><g stroke="#ffc061"><path d="M92 256h108M146 202v108"/><path d="M392 178h-62q-44 0-44 44v70q0 44 44 44h28q44 0 44-44v-4q0-44-44-44h-72"/></g></g></g></svg>
