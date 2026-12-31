@@ -14,7 +14,7 @@ import { scoutingWeek } from './scouting.ts';
 import { coachOf } from './staff.ts';
 import { addReps, repsOf } from './ground.ts';
 import { drillOf, trainNow } from './growing.ts';
-import { commonLesson, takeHome, type Common } from './learning.ts';
+import { commonLesson, mindOf, takeHome, taughtBy, type Common } from './learning.ts';
 import { CUP_NAME, type Club, type Drill, type Fixture, type World } from './types.ts';
 
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
@@ -220,10 +220,11 @@ export function closeMatchday(w: World, results: Array<{ id: number; report: Rep
     if (!f || f.score) continue;
     // a man who was banned has now served one
     for (const cid of [f.home, f.away]) { busy.add(cid); for (const p of squadOf(w, clubOf(w, cid))) if (p.ban > 0) p.ban--; }
+    const mine = f.home === w.me || f.away === w.me, was = mine ? squadOf(w, clubOf(w, w.me)).map(mindOf) : [];
     applyReport(w, f, report, common);
     for (const l of report.lines) mins.set(l.id, l.mins);
     played.push(f);
-    if (f.home === w.me || f.away === w.me) { w.reports.push({ fixture: f.id, season: w.season, report }); if (w.reports.length > 3) w.reports.shift(); }
+    if (mine) { w.reports.push({ fixture: f.id, season: w.season, report, taught: taughtBy(was, squadOf(w, clubOf(w, w.me)), new Set(report.lines.map((l) => l.id))) }); if (w.reports.length > 3) w.reports.shift(); }
     meetAgain(w, f, report);
   }
   paperRound(w, played);
