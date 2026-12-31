@@ -121,11 +121,11 @@ async function dials(N: number): Promise<void> {
 
 // ── Plans against opponents ─────────────────────────────────────────────────
 
-interface Twist { tac?: Partial<Tactic>; sk?: Partial<Record<SkillKey, number>>; md?: Partial<Record<MindKey, number>>; pos?: string[]; tall?: number }
+interface Twist { tac?: Partial<Tactic>; sk?: Partial<Record<SkillKey, number>>; md?: Partial<Record<MindKey, number>>; pos?: string[]; tall?: number; level?: number }
 export const duel = (m: MatchSetup & { me: 0 | 1 }): [number, number, number, number] => { const s = playOut(m), a = s.team[m.me]!, b = s.team[1 - m.me]!; return [s.score[m.me]!, s.score[1 - m.me]!, a.xg!, b.xg!]; };
 async function versus(a: Twist, b: Twist, n: number): Promise<{ gd: number; xgd: number; se: number; xga: number; xgf: number }> {
   const side = (id: string, form: string, t: Twist): TeamSheet => {
-    const s = labTeam(id, 0.62, form, t.tac ?? {});
+    const s = labTeam(id, t.level ?? 0.62, form, t.tac ?? {});
     for (const p of [...s.xi, ...s.bench]) {
       if (t.pos && !t.pos.includes(p.pos[0]!)) continue;
       for (const [k, d] of Object.entries(t.sk ?? {})) p.skills[k as SkillKey] = clamp(p.skills[k as SkillKey] + d!, 0.02, 0.98);
@@ -155,6 +155,17 @@ async function plans(N: number, only = ''): Promise<void> {
   for (const [name, off, on, hard, soft] of QUESTIONS.filter((q) => q[0].toLowerCase().includes(only))) {
     const [a, b, c, e] = [await versus(off, hard, n), await versus(on, hard, n), await versus(off, soft, n), await versus(on, soft, n)] as const;
     console.log(`  ${name.padEnd(33)} usually ${d(b.xgd - a.xgd)}   against them ${d(e.xgd - c.xgd)}   extra ${d(e.xgd - c.xgd - b.xgd + a.xgd)} ±${(2 * Math.hypot(a.se, b.se, c.se, e.se)).toFixed(2)}`);
+  }
+  // the same bold plan, in different hands
+  if (!only || only === 'hands') {
+    console.log(`\nWho should go for it? Attack, press, keep it quick and tight, against sitting in and countering. xG against playing it straight`);
+    const bold: Partial<Tactic> = { mentality: 0.85, press: 0.85, tempo: 0.85, compact: 0.85, marking: 0.85, focus: 'centre' }, spring: Partial<Tactic> = { line: 0.35, compact: 0.7, direct: 0.7, tempo: 0.65, mentality: 0.6 };
+    const HANDS: Array<[string, Twist, Twist]> = [['An even game', {}, {}], ['Men who can run all day', { sk: { stamina: 0.3 } }, {}], ['Men who tire', { sk: { stamina: -0.35 } }, {}], ['Much the weaker side', { level: 0.56 }, { level: 0.68 }]];
+    for (const [name, us, them] of HANDS) {
+      const [o, b, c] = [await versus(us, them, n), await versus({ ...us, tac: bold }, them, n), await versus({ ...us, tac: spring }, them, n)] as const;
+      console.log(`  ${name.padEnd(26)} going for it ${d(b.xgd - o.xgd)}   countering ${d(c.xgd - o.xgd)}   ±${(2 * Math.hypot(o.se, b.se)).toFixed(2)}`);
+    }
+    console.log('');
   }
   const mid = await versus({}, {}, n), deep = await versus({ tac: { line: 0.15, compact: 0.85, mentality: 0.3, press: 0.3 } }, {}, n);
   console.log(`  A deep block lets in chances worth ${deep.xga.toFixed(2)} and makes ${deep.xgf.toFixed(2)}. Ordinary settings: ${mid.xga.toFixed(2)} and ${mid.xgf.toFixed(2)}.`);
