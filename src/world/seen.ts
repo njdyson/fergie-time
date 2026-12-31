@@ -62,7 +62,7 @@ const OUT: Group[] = ['CB', 'FB', 'DM', 'CM', 'AM', 'W', 'ST'];
 export const LOOKS: Record<Trait, Look> = {
   quick: { name: 'Quick', groups: OUT, parts: [{ of: ratio('topS', 'topN', 1), settles: 0.7 }], say: (t) => `reaches ${((t.topS / Math.max(1, t.topN)) * 3.6).toFixed(1)} km/h` },
   upDown: { name: 'Gets up and down', groups: ['FB', 'DM', 'CM', 'AM', 'W', 'ST'], parts: [{ of: per90('trips'), settles: 2, by: { FB: 1, W: 8, ST: 6 } }], say: (t) => `makes the run from his own half to the final third, or back, ${Math.round(per90('trips')(t))} times a match` },
-  lasts: { name: 'Does not tire', groups: OUT, parts: [{ of: minus(per90('drop')), settles: 0.7 }, { of: ratio('s1', 'm1', 20), settles: 2 }], say: (t) => `sprints ${t.m1 < 10 ? 'an unknown distance' : `${Math.round((t.s1 / t.m1) * 10)} metres every ten minutes`} after the 65th minute, against ${Math.round((t.s0 / Math.max(1, t.m0)) * 10)} before it` },
+  lasts: { name: 'Does not tire', groups: OUT, parts: [{ of: minus(per90('drop')), settles: 0.7 }, { of: ratio('s1', 'm1', 20), settles: 2 }], say: (t) => t.m1 < 10 ? 'has not played enough late in games for me to say' : `sprints ${Math.round((t.s1 / t.m1) * 10)} metres every ten minutes after the 65th minute, against ${Math.round((t.s0 / Math.max(1, t.m0)) * 10)} before it` },
   works: { name: 'Works hard', groups: OUT, parts: [{ of: per90('dist'), settles: 2 }], say: (t) => `covers ${(per90('dist')(t) / 1000).toFixed(1)} km a match` },
   wins: { name: 'Wins the ball', groups: ['CB', 'FB', 'DM', 'CM', 'AM', 'W'], parts: [{ of: ratio('won', 'tackles', 8), settles: 12, by: { CB: 27, DM: 7 } }, { of: per90('won'), settles: 12, by: { DM: 2, CB: 7, FB: 19 } }], say: (t) => `wins ${n1(per90('won')(t))} tackles a match, ${pc(t.won, t.tackles)} of those he goes for` },
   reads: { name: 'Reads the game', groups: ['CB', 'FB', 'DM', 'CM'], parts: [{ of: per90('cut'), settles: 12, by: { FB: 25, CM: 19 } }], say: (t) => `cuts out ${n1(per90('cut')(t))} passes a match` },
@@ -78,9 +78,9 @@ export const LOOKS: Record<Trait, Look> = {
   farShot: { name: 'Shoots from range', groups: ['CM', 'AM', 'W', 'ST'], parts: [{ of: per90('far'), settles: 5, by: { CM: 10 } }], say: (t) => `has ${n1(per90('far')(t))} shots a match from distance` },
   clean: { name: 'Stays out of trouble', groups: ['CB', 'DM', 'CM', 'AM', 'W'], parts: [{ of: minus(per90('fouls')), settles: 7 }], say: (t) => `gives away ${n1(per90('fouls')(t))} fouls a match` },
   claims: { name: 'Comes for crosses', groups: ['GK'], parts: [{ of: per90('claims'), settles: 2 }], say: (t) => `claims ${n1(per90('claims')(t))} balls a match` },
-  finishes: { name: 'Finishes well', groups: ['CM', 'AM', 'W', 'ST'], parts: [], say: () => '', drill: { kind: 'shoot', settles: 18, tell: (v) => `scores ${Math.round(100 * v)} in every hundred shots against an ordinary keeper` } },
-  stops: { name: 'Stops shots', groups: ['GK'], parts: [], say: () => '', drill: { kind: 'save', settles: 18, tell: (v) => `keeps out ${Math.round(100 * v)} in every hundred shots on target` } },
-  delivers: { name: 'Accurate crosses', groups: ['FB', 'CM', 'W'], parts: [], say: () => '', drill: { kind: 'cross', settles: 3, tell: (v) => `puts ${Math.round(100 * v)} in every hundred crosses where a team-mate could reach them` } },
+  finishes: { name: 'Finishes well', groups: ['CM', 'AM', 'W', 'ST'], parts: [], say: () => '', drill: { kind: 'shoot', settles: 18, tell: (v) => `puts away ${Math.round(100 * v)}% of his shots when it is just him and the keeper` } },
+  stops: { name: 'Stops shots', groups: ['GK'], parts: [], say: () => '', drill: { kind: 'save', settles: 18, tell: (v) => `keeps out ${Math.round(100 * v)}% of shots on target` } },
+  delivers: { name: 'Accurate crosses', groups: ['FB', 'CM', 'W'], parts: [], say: () => '', drill: { kind: 'cross', settles: 3, tell: (v) => `puts ${Math.round(100 * v)}% of his crosses where a team-mate can reach them` } },
 };
 export const sayOf = (k: Trait, r: Row): string => LOOKS[k].say(tally(r));
 /** One part of a quality as a bare number, for the lab. */

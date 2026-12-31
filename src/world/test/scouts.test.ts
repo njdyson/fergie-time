@@ -99,9 +99,10 @@ describe('scouts', () => {
     expect(as(0.9)).toBeGreaterThan(as(0.4) + 0.06); expect(as(0.9)).toBe(as(0.9));
     const go = runDrill({ kind: 'beat', man, times: 5 });
     expect(runDrill({ kind: 'beat', man, times: 2, from: 3 })).toEqual(go.slice(3));
+    expect(evidence(w, b, t[0]!.id, 'finishes')).toBe('has not shown me enough yet');
     landTests(w, b.id, t.map((x) => ({ k: x.k, id: x.id, v: x.man.skills.finishing })));
     expect(testsFor(w, b)).toEqual([]);
-    expect(evidence(w, b, b.finds[0]!.player, 'finishes')).toMatch(/in every hundred/);
+    expect(evidence(w, b, b.finds[0]!.player, 'finishes')).toMatch(/puts away \d+% of his shots/);
   }, 30_000);
 
   it('learns more about a man who plays', () => { expect(learned(0.5, 7, 90)).toBeGreaterThan(2 * learned(0.5, 7, 0)); });
