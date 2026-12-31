@@ -13,7 +13,7 @@ import { clubOf, squadOf } from './brains.ts';
 import { cameOff, howWell, type DrillAsk, type DrillKind, type Try } from './drills.ts';
 import { news } from './news.ts';
 import type { Player } from './player.ts';
-import { LOOKS, mark, matchesIn, sayOf, traitsFor, usual, type Trait } from './seen.ts';
+import { figuresOf, LOOKS, mark, matchesIn, traitsFor, usual, usualFigures, type Trait } from './seen.ts';
 import { coachOf, type Staff } from './staff.ts';
 import { groupOf, type Group } from './style.ts';
 import type { World } from './types.ts';
@@ -178,11 +178,14 @@ export function figuresFor(w: World, p: Player): Figure[] {
     return { k: m.k, him: m.score, place: m.place, of: m.of, early: m.sure < SURE, avg: { share: mean(did.map((x) => x.score.ok / x.score.n)), v: mean(did.map((x) => x.score.v)) }, best };
   });
 }
-/** Everything the coach has noted from his real matches, in figures, and how that compares with others in his position. */
-export function matchFigures(w: World, p: Player): Array<{ k: Trait; text: string; z: number; sure: number }> {
+/** The numbers from his real matches, next to the usual man in his position across both divisions. */
+export function matchFigures(w: World, p: Player): Array<{ label: string; him: string; usual: string | null; early: boolean }> {
   if (matchesIn(p.seen) < 1) return [];
-  const g = groupOf(p.pos[0]!), u = usual(Object.values(w.players), g);
-  return traitsFor(g).filter((k) => !LOOKS[k].drill).map((k) => ({ k, text: sayOf(k, p.seen!), ...mark(k, g, u, p.seen) }));
+  const g = groupOf(p.pos[0]!), men = Object.values(w.players), u = usual(men, g), us = usualFigures(men, g);
+  return traitsFor(g).filter((k) => !LOOKS[k].drill).flatMap((k) => {
+    const his = figuresOf(k, p.seen), early = mark(k, g, u, p.seen).sure < 0.5;
+    return LOOKS[k].figs.flatMap((f, i) => { const v = his[i], o = us[k]?.[i]; return v == null ? [] : [{ label: f.label, him: f.show(v), usual: o == null ? null : f.show(o), early }]; });
+  });
 }
 
 const ORD = ['', '', 'second ', 'third '];

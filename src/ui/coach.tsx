@@ -4,7 +4,7 @@ import { coachAt, lookAt, W } from './store.ts';
 import { Meter, plural, StaffFace } from './kit.tsx';
 import { cannotLook, figuresFor, matchFigures, reportOn, ROUNDS, TEST, training, type Figure, type Score } from '../world/coaching.ts';
 import type { Player } from '../world/player.ts';
-import { LOOKS, matchesIn, rank } from '../world/seen.ts';
+import { matchesIn } from '../world/seen.ts';
 import { coachOf } from '../world/staff.ts';
 import { ordinal } from '../world/week.ts';
 
@@ -16,7 +16,7 @@ export function CoachView({ p }: { p: Player }): JSX.Element {
       <div class="says" role="status">{busy ? <p class="mist">{s.first} is putting him through his paces<span class="dots" aria-hidden="true" /></p> : r ? r.say.map((x, i) => <p key={i}>{i === 0 ? <b>{x}</b> : x}</p>) : <p class="mist">Shall I have a proper look at him? I will put him through the drills with the rest of the squad and tell you what I see.</p>}</div>
       {busy && at && <div style="margin-top:12px"><Meter v={at.done / Math.max(1, at.of)} colour="var(--lamp)" label="Progress" /></div>}
       {!busy && <div class="row wrap" style="margin-top:12px"><button class="btn" disabled={!!no} onClick={() => lookAt(p.id)}>{r ? 'Look at him again' : 'Take a look at him'}</button>{no && <span class="small mist">{no}.</span>}</div>}
-      {r && !busy && <details class="more"><summary>Show the figures</summary><Figures p={p} rounds={r.rounds} /></details>}
+      {r && !busy && <details class="more"><summary>What he saw</summary><Figures p={p} rounds={r.rounds} /></details>}
     </section>
   );
 }
@@ -36,14 +36,15 @@ const WHAT: Record<Figure['k'], string> = { quick: 'Thirty metres', lasts: 'Spri
 function Figures({ p, rounds }: { p: Player; rounds: number }): JSX.Element {
   const w = W(), fs = figuresFor(w, p), ms = matchFigures(w, p), who = p.pos[0] === 'GK' ? 'keepers' : 'outfield players';
   return (
-    <div class="col" style="gap:14px;margin-top:8px">
+    <div class="col figures" style="gap:14px;margin-top:8px">
       <div class="scroll"><table><thead><tr><th>In training</th><th class="r">Him</th><th class="r">Our average</th><th class="r">Our best</th></tr></thead><tbody>{fs.map((f) => {
         const cell = (main: string, v: number, ...under: string[]): JSX.Element => <td class="r num">{main}{[...under, STRUCK.includes(f.k) ? `quality ${q(v)}` : ''].filter(Boolean).map((x) => <div key={x} class="tiny haze">{x}</div>)}</td>;
         const [him, him2] = show(f.k, f.him), [best, best2] = show(f.k, f.best.score);
         return <tr key={f.k}><td><b>{TEST[f.k].name}</b><div class="tiny haze">{WHAT[f.k]}</div><div class="tiny mist">{ordinal(f.place)} of {f.of}</div>{f.early && <div class="tiny amber">Too early to trust</div>}</td>{cell(him, f.him.v, him2)}{cell(average(f), f.avg.v)}{cell(best, f.best.score.v, f.best.name, best2)}</tr>;
       })}</tbody></table></div>
       <p class="tiny haze">From {plural(rounds, 'session')}{rounds < ROUNDS ? ', and he can hold another after each match' : ''}, among our {who}. Quality is out of 100 and rates the pass, cross, shot or save itself, whatever luck made of it. Places go by quality where there is one. Drills don't show vision, positioning or heading.</p>
-      {ms.length > 0 && <div><h3 class="mist" style="margin-bottom:6px">In matches</h3><ul class="list">{ms.map((m) => <li key={m.k}><div class="row between small"><b>{LOOKS[m.k].name}</b><span class="mist" style="text-align:right">{rank(m.z)}{m.sure < 0.5 ? ', but it is early to say' : ''}</span></div><div class="small mist">He {m.text}.</div></li>)}</ul><p class="tiny haze" style="margin-top:8px">From {plural(Math.round(matchesIn(p.seen)), 'full match', 'full matches')}, compared with others in his position in both divisions.</p></div>}
+      {ms.length > 0 && <table><thead><tr><th>In matches</th><th class="r">Him</th>{ms.some((m) => m.usual) && <th class="r">Usual</th>}</tr></thead><tbody>{ms.map((m) => <tr key={m.label}><td style="white-space:normal">{m.label}{m.early && <span class="tiny amber"> Too early to trust</span>}</td><td class="r num">{m.him}</td>{ms.some((x) => x.usual) && <td class="r num">{m.usual ?? '-'}</td>}</tr>)}</tbody></table>}
+      {ms.length > 0 && <p class="tiny haze">From {plural(Math.round(matchesIn(p.seen)), 'full match', 'full matches')}.{ms.some((m) => m.usual) ? ' Usual: the average man in his position across both divisions.' : ''}</p>}
     </div>
   );
 }
