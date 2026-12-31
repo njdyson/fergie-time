@@ -18,6 +18,12 @@ npm run build && npm start   # what the live server runs
 npm test                     # engine, match, career and server tests
 ```
 
+## On a phone
+
+The game can be added to the home screen and then opens without a connection. `public/manifest.webmanifest` describes the app, `src/sw.js` keeps one version of the game's files for when there is no server, and `src/ui/install.tsx` offers it on the title screen. The page itself always comes from the server when it can, so the home screen game updates like any other. It only runs in a build, not under `npm run dev`. On iPhones the home screen game cannot see careers kept in the browser, or the other way round.
+
+The icon is `public/icon.svg`. `tools/icon/app.svg` is the same picture running to the edges, for phones that cut their own shape; the files in `public/icons` are exported from the two.
+
 ## Where things are
 
 | Folder | What it does | May import |

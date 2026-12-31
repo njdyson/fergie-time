@@ -180,7 +180,7 @@ function Live({ s, h, a, side, kits, live, day, finish, busy, f, rewatch }: { s:
             {s.stage === 'half' ? <HalfTime s={s} side={side} open={setPane} /> : s.stage === 'full' ? <FullTime s={s} h={h} a={a} finish={finish} busy={busy} rewatch={rewatch} /> : top && !(fl && s.t - fl.n < 34 && s.t >= fl.n) ? <div class="shoutout"><span class="min">{top.label}'</span>{top.text}</div> : null}
           </div>
           <Momentum s={s} side={side} />
-          <div class="controls">
+          <div class="controls live">
             <button class="btn main" style="min-width:92px" disabled={s.stage !== 'play'} onClick={() => { s.playing = !s.playing; s.beat.value++; }}>{s.playing ? 'Pause' : 'Play'}</button>
             <button class="btn" disabled={s.stage !== 'play'} onClick={() => s.skip('clip')}>Next moment</button>
             <button class="btn quiet" disabled={s.stage !== 'play'} onClick={() => s.skip('break')}>Skip to {s.t > s.half() ? 'full-time' : 'half-time'}</button>

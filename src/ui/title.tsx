@@ -5,6 +5,7 @@ import { adopt, importCareer, mode, resume, say } from './store.ts';
 import { dropFilm } from './cupboard.ts';
 import { Crest, Dialog } from './kit.tsx';
 import { Running } from './version.tsx';
+import { Install } from './install.tsx';
 
 const ago = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 const when = (t: number): string => { const m = (t - Date.now()) / 60000; return Math.abs(m) < 60 ? ago.format(Math.round(m), 'minute') : Math.abs(m) < 1440 ? ago.format(Math.round(m / 60), 'hour') : ago.format(Math.round(m / 1440), 'day'); };
@@ -30,6 +31,7 @@ export function Title(): JSX.Element {
           <button class={`btn big ${slots?.length ? '' : 'main'}`} onClick={() => { mode.value = 'start'; startFresh(); }}>New career</button>
           <label class="btn quiet" tabIndex={0}>Open a save file<input type="file" accept=".fergie" style="display:none" onChange={readFile} /></label>
           {account.value ? <button class="btn quiet" onClick={() => { void signOut(); }}>Sign out {account.value}</button> : <button class="btn quiet" onClick={() => setAsk('sign')}>Sign in</button>}
+          <Install away={!!account.value} />
         </div>
         <Running />
       </div>
