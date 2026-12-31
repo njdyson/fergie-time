@@ -4,6 +4,7 @@ import type { Player } from './player.ts';
 import type { Report } from './report.ts';
 import type { Brief } from './scouting.ts';
 import type { Staff } from './staff.ts';
+import type { Training } from './coaching.ts';
 
 export type Comp = 'l0' | 'l1' | 'cup';
 
@@ -109,6 +110,8 @@ export interface World {
   scouts: ScoutJob[];
   /** what the scouts have been asked to find */
   briefs?: Brief[];
+  /** what the coach has seen of my own players in training: see coaching.ts */
+  training?: Training | null;
   shortlist: string[];
   inbox: Msg[];
   past: SeasonSummary[];
