@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { act, afterDay, go, land, me, mode, playOthers, say, theNorms, W } from './store.ts';
+import { act, afterDay, go, keepFilm, land, me, mode, playOthers, say, theNorms, W } from './store.ts';
 import { Crest, Face, list, Meter, PlayerLink, plural, PosTag, Rate, Seg, status, Tabs } from './kit.tsx';
 import { Board, Levers, moveSlot, RolePick } from './tactics.tsx';
 import { Versus } from './charts.tsx';
 import { PostMatch, type Before } from './postmatch.tsx';
-import { compName, dangerMan, oldScores } from './home.tsx';
+import { compName, dangerMan, lastPlayed, oldScores } from './home.tsx';
 import { available, clubOf, prepare, schoolOf, setupFor, squadOf, useIn } from '../world/brains.ts';
 import { fitFor } from '../engine/roles.ts';
 import { openMatchday, type Today } from '../world/week.ts';
@@ -16,6 +16,8 @@ import { title } from '../world/style.ts';
 import { Session } from '../match/session.ts';
 import { headOps, type Plan, type Scene } from '../match/advice.ts';
 import { Advice, before, during, useAdvice } from './advice.tsx';
+import { opening, showing, wholeOf, type Showing } from './film.tsx';
+import { around, passages, reelsOf, wholeMatch, type Played } from '../match/film.ts';
 import { assistantOf } from '../world/staff.ts';
 import { kitsFor, PitchView, type Kit } from '../match/pitchview.ts';
 import type { Watch } from '../match/highlights.ts';
@@ -46,12 +48,18 @@ export function Match(): JSX.Element {
     localStorage.setItem('fergie-watch', watch);
     setStage('live'); window.scrollTo(0, 0);
   };
+  const played = (): Played => { const s = sess.current!; return { tape: s.tape, words: s.words, half: s.half(), ticks: s.outcome!.ticks }; };
+  const card = (c: Club) => ({ id: c.id, name: c.name, short: c.short, colours: c.colours }), seed = mine.id * 31 + 7;
+  const reel = useRef<Omit<Showing, 'first'> | null>(null);
+  /** the match just played, ready to be watched back */
+  const film = (): Omit<Showing, 'first'> => (reel.current ??= { title: compName(mine), side, home: card(h), away: card(a), kits, seed, half: sess.current!.half(), passages: passages(played(), 'extended'), whole: wholeMatch(played()) });
   const finish = async (): Promise<void> => {
     const s = sess.current!, r = s.report()!;
     setBusy(true);
     try {
       const rest = await others.current!;
       before.current = { report: r, habits: Object.fromEntries(squadOf(w, me()).map((p) => [p.id, [...p.habits]])), foes: Object.fromEntries(squadOf(w, me()).map((p) => [p.id, { ...(p.foes ?? {}) }])), md: w.md };
+      keepFilm(reelsOf(played(), { match: `${w.season}-${mine.id}`, season: w.season, md: w.md, comp: compName(mine), home: card(h), away: card(a), side, score: r.score, pens: r.pens }, kits, seed));
       s.close();
       land(day, [...rest, { id: mine.id, report: r }]);
       setStage('post'); window.scrollTo(0, 0);
@@ -60,8 +68,21 @@ export function Match(): JSX.Element {
   };
   const css = { '--club': me().colours[0], '--home': side === 0 ? 'var(--us)' : 'var(--them)', '--away': side === 0 ? 'var(--them)' : 'var(--us)' };
   if (stage === 'pre') return <div class="shell" style={css}><Preview f={mine} watch={watch} setWatch={setWatch} kick={kick} changed={day.changed} /></div>;
-  if (stage === 'live') return <div class="match" style={css}><Live s={sess.current!} h={h} a={a} side={side} kits={kits} live={live} day={day} finish={finish} busy={busy} f={mine} /></div>;
-  return <div class="shell" style={css}><PostMatch f={mine} side={side} before={before.current!} done={afterDay} /></div>;
+  if (stage === 'live') return <div class="match" style={css}><Live s={sess.current!} h={h} a={a} side={side} kits={kits} live={live} day={day} finish={finish} busy={busy} f={mine} rewatch={() => roll(film())} /></div>;
+  return <div class="shell" style={css}><PostMatch f={mine} side={side} before={before.current!} done={afterDay} watch={(t) => roll(film(), t)} /></div>;
+}
+/** Start the film at the beginning, or at a shot. */
+function roll(x: Omit<Showing, 'first'>, shot?: { t: number; side: Side }): void { showing.value = { ...x, first: shot && x.whole ? around(x.whole, x.passages, shot.t, shot.side, x.half) : opening(x) }; }
+
+/** The last match again: the same page as after it, for as long as the match is the last one. */
+export function Review(): JSX.Element {
+  const w = W(), last = lastPlayed(w), back = (): void => { mode.value = 'game'; };
+  useEffect(() => { if (!last) back(); else window.scrollTo(0, 0); }, []);
+  if (!last) return <div class="shell" />;
+  const { f, report } = last, side: Side = f.home === w.me ? 0 : 1;
+  const css = { '--club': me().colours[0], '--home': side === 0 ? 'var(--us)' : 'var(--them)', '--away': side === 0 ? 'var(--them)' : 'var(--us)' };
+  const watch = (shot?: { t: number; side: Side }): void => { void wholeOf(`${w.season}-${f.id}`).then((x) => { if (x) roll(x, shot); else say('The film of that match is not on this device.', true); }); };
+  return <div class="shell" style={css}><PostMatch f={f} side={side} before={{ report, habits: null, foes: {}, md: f.md }} done={back} watch={watch} /></div>;
 }
 
 // ── Before ──────────────────────────────────────────────────────────────────
@@ -114,7 +135,7 @@ const Head = ({ c }: { c: Club }): JSX.Element => <div class="col" style="align-
 // ── During ──────────────────────────────────────────────────────────────────
 
 type Pane = 'feed' | 'stats' | 'team' | 'plan' | 'help';
-function Live({ s, h, a, side, kits, live, day, finish, busy, f }: { s: Session; h: Club; a: Club; side: Side; kits: [Kit, Kit]; live: Map<number, Report>; day: Today; finish: () => void; busy: boolean; f: Fixture }): JSX.Element {
+function Live({ s, h, a, side, kits, live, day, finish, busy, f, rewatch }: { s: Session; h: Club; a: Club; side: Side; kits: [Kit, Kit]; live: Map<number, Report>; day: Today; finish: () => void; busy: boolean; f: Fixture; rewatch: () => void }): JSX.Element {
   void s.beat.value;
   const cv = useRef<HTMLCanvasElement>(null), [pane, setPane] = useState<Pane>('feed'), help = useAdvice(), [minds, setMinds] = useState(true), [legs, setLegs] = useState(false), look = useRef({ minds, legs });
   look.current = { minds, legs };
@@ -148,7 +169,7 @@ function Live({ s, h, a, side, kits, live, day, finish, busy, f }: { s: Session;
             <canvas ref={cv} aria-label="The match from above" />
             {s.error && <div class="busy" style="position:absolute"><h2>The match engine stopped</h2><p class="note">{s.error}</p><button class="btn main" onClick={() => { mode.value = 'game'; }}>Back to the office</button></div>}
             {fl && s.t - fl.n < 40 && s.t >= fl.n && <div key={fl.n} class="goalflash" style={{ '--glow': kits[fl.side].body }}><b>{fl.own ? 'Own goal' : 'Goal'}</b><span>{nameOf(s, fl.name)}, {fl.side === 0 ? h.name : a.name}</span></div>}
-            {s.stage === 'half' ? <HalfTime s={s} side={side} open={setPane} /> : s.stage === 'full' ? <FullTime s={s} h={h} a={a} finish={finish} busy={busy} /> : top && !(fl && s.t - fl.n < 34 && s.t >= fl.n) ? <div class="shoutout"><span class="min">{top.label}'</span>{top.text}</div> : null}
+            {s.stage === 'half' ? <HalfTime s={s} side={side} open={setPane} /> : s.stage === 'full' ? <FullTime s={s} h={h} a={a} finish={finish} busy={busy} rewatch={rewatch} /> : top && !(fl && s.t - fl.n < 34 && s.t >= fl.n) ? <div class="shoutout"><span class="min">{top.label}'</span>{top.text}</div> : null}
           </div>
           <Momentum s={s} side={side} />
           <div class="controls">
@@ -278,7 +299,7 @@ function HalfTime({ s, side, open }: { s: Session; side: Side; open: (p: Pane) =
   );
 }
 
-function FullTime({ s, h, a, finish, busy }: { s: Session; h: Club; a: Club; finish: () => void; busy: boolean }): JSX.Element {
+function FullTime({ s, h, a, finish, busy, rewatch }: { s: Session; h: Club; a: Club; finish: () => void; busy: boolean; rewatch: () => void }): JSX.Element {
   void s.beat.value;
   const r = s.report()!, [k, setK] = useState(0), pens = r.kicks.length > 0, over = !pens || k >= r.kicks.length;
   useEffect(() => { if (!pens || over) return undefined; const id = setTimeout(() => setK(k + 1), k === 0 ? 1400 : 1150); return () => clearTimeout(id); }, [k]);
@@ -288,7 +309,7 @@ function FullTime({ s, h, a, finish, busy }: { s: Session; h: Club; a: Club; fin
       <h2 style="font-size:1.6rem">{pens ? 'Penalties' : 'Full-time'}</h2>
       <div class="row" style="gap:20px"><Crest club={h} size={60} /><span class="big num" style="font-size:3.6rem">{pens ? `${sc[0]} - ${sc[1]}` : `${r.score[0]} - ${r.score[1]}`}</span><Crest club={a} size={60} /></div>
       {pens && <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 26px;width:100%" aria-live="polite">{[0, 1].map((x) => <div key={x} class="col" style={`gap:4px;text-align:${x ? 'left' : 'right'}`}>{shown.filter((q) => q.side === x).map((q, i) => <span key={i} class={q.scored ? 'good' : 'bad'}>{q.name}: {q.how === 'in' ? 'scores' : q.how === 'saved' ? 'saved' : q.how === 'post' ? 'hits the post' : q.how === 'over' ? 'over the bar' : 'wide'}</span>)}</div>)}</div>}
-      <div class="row wrap" style="justify-content:center">{!over && <button class="btn" onClick={() => setK(r.kicks.length)}>Show me the end</button>}{over && <button class="btn main big" disabled={busy} onClick={finish}>{busy ? 'Waiting for the other grounds' : 'Into the dressing room'}</button>}</div>
+      <div class="row wrap" style="justify-content:center">{!over && <button class="btn" onClick={() => setK(r.kicks.length)}>Show me the end</button>}{over && <button class="btn main big" disabled={busy} onClick={finish}>{busy ? 'Waiting for the other grounds' : 'Into the dressing room'}</button>}{over && <button class="btn big" onClick={rewatch}>Watch it back</button>}</div>
     </div></div>
   );
 }

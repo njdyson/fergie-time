@@ -7,6 +7,7 @@ import { sessionKey } from './secret.js';
 import { healthRouter } from './routes/health.js';
 import { authRouter } from './routes/auth.js';
 import { careersRouter } from './routes/careers.js';
+import { filmRouter } from './routes/film.js';
 
 const app = express();
 
@@ -22,6 +23,7 @@ app.use(cookieSession({
 app.use(healthRouter);
 app.use(authRouter);
 app.use(careersRouter);
+app.use(filmRouter);
 app.use('/api', (_req, res) => { res.status(404).json({ error: 'No such thing' }); });
 
 // Serve static frontend in production

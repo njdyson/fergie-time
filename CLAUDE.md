@@ -15,6 +15,7 @@ A browser football management game. Start with [README.md](README.md), then [doc
 - Imports only go one way: `engine` knows nothing of `world`, and `world` nothing of `match` or `ui`. The table is in the README.
 - A match must give the same result from the same team sheets and seed. Use the seeded generator in `src/engine/rng.ts`, never `Math.random`, in `engine` and `world`.
 - Saves belong to people with careers under way. Give new fields a default when an old save is opened (`unpack` in `src/ui/saves.ts`).
+- Film of goals is stored as positions, so the tape layout (`POS` and `META` in `src/match/live.ts`, `Act` in the engine) is a saved format. If it has to change, raise `VERSION` in `src/match/film.ts` and keep reading the old one.
 - Look at screens in a real browser, at desktop and phone size, before calling them finished.
 
 ## Going live
