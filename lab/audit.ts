@@ -43,9 +43,9 @@ const over = (a: number, b: number): number => (b > 0 ? a / b : NaN);
 /** What a manager could read off a match report. */
 const SIGNS: Record<string, (s: PlayerStats) => number> = {
   'pass %': (s) => over(s.passesOk, s.passes), 'through balls': (s) => s.through, 'first-time %': (s) => over(s.firstTime, s.passes), 'long %': (s) => over(s.longBalls, s.passes), 'forward passes': (s) => s.progressive, crosses: (s) => s.crosses, 'chances made': (s) => s.keyPasses,
-  shots: (s) => s.shots, goals: (s) => s.goals, 'on target %': (s) => over(s.onTarget, s.shots), 'men taken on': (s) => s.takeOns, 'beaten %': (s) => over(s.takeOnsOk, s.takeOns),
+  shots: (s) => s.shots, goals: (s) => s.goals, 'finishing gain a shot': (s) => over(s.close, s.shots - s.ranged - s.headed), 'goals over chances': (s) => over(s.goals - s.xg, s.shots), 'on target %': (s) => over(s.onTarget, s.shots), 'men taken on': (s) => s.takeOns, 'beaten %': (s) => over(s.takeOnsOk, s.takeOns),
   tackles: (s) => s.tackles, 'tackle %': (s) => over(s.tacklesOk, s.tackles), interceptions: (s) => s.interceptions, blocks: (s) => s.blocks, 'header %': (s) => over(s.aerialsOk, s.aerials), headers: (s) => s.aerials, fouls: (s) => s.fouls, 'lost %': (s) => over(s.lost, s.touches),
-  distance: (s) => s.dist, sprints: (s) => s.sprint, 'save %': (s) => over(s.saves, s.saves + s.conceded), claims: (s) => s.claims, offsides: (s) => s.offsides, touches: (s) => s.touches,
+  distance: (s) => s.dist, sprints: (s) => s.sprint, 'save %': (s) => over(s.saves, s.saves + s.conceded), 'goals kept out': (s) => s.kept, 'shots on target saved %': (s) => over(s.saves, s.tested), 'finishing gain': (s) => s.close, 'long shot gain': (s) => s.range, 'heading gain': (s) => s.head, claims: (s) => s.claims, offsides: (s) => s.offsides, touches: (s) => s.touches,
 };
 interface Seen { group: string; who: number[]; signs: number[] }
 interface Trial { gap: number[]; gd: number; xgd: number; men: Seen[] }

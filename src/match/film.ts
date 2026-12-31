@@ -61,7 +61,9 @@ export interface Played { tape: Tape; words: readonly Words[]; half: number; tic
 /** Any stretch of tape as a passage. Needs no screen, so it can be done in a worker. */
 export function cut(p: Played, c: Pick<Clip, 'a' | 'b' | 'kind' | 'side' | 'weight'> & Pick<Scene, 'focus' | 'caption' | 'good'>): Passage {
   const from: [number, number] = [0, 0], goals: FilmGoal[] = [], men: Scene['men'] = [];
-  const name = (t: number, id: string): string => p.tape.sampleAt(t)?.men.find((m) => m.id === id)?.name ?? '';
+  const at = (t: number, id: string): string | undefined => p.tape.sampleAt(t)?.men.find((m) => m.id === id)?.name;
+  // a man can score and be taken off in the same instant, so look a moment earlier too
+  const name = (t: number, id: string): string => at(t, id) ?? at(t - 20, id) ?? '';
   let key: MatchEvent | null = null;
   for (const e of p.tape.events) {
     if (e.t > c.b) break;

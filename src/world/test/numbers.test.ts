@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { clubOf } from '../brains.ts';
 import { allowedFor, changes, myViews, verdict } from '../luck.ts';
-import { cell, FIGS, figBy, keepNumbers, settled, swing, tallyOf, teamBy, teamValue, valueOf, views, wobble, zoneOf } from '../numbers.ts';
+import { cell, COLS, FIGS, figBy, keepNumbers, settled, swing, tallyOf, teamBy, teamValue, valueOf, views, wobble, zoneOf } from '../numbers.ts';
 import { asSeen, guess, price, rate, SKILL_KEYS, talk, type Player } from '../player.ts';
 import type { Report } from '../report.ts';
 import { runMatch } from '../run.ts';
@@ -32,6 +32,13 @@ describe('the season in figures', () => {
   it('knows which way passes went even when nobody is watching', () => {
     const ls = rep.lines.filter((l) => l.pos !== 'GK' && l.st.passes > 20);
     for (const l of ls) { expect(l.way!.fwd + l.way!.back).toBeLessThanOrEqual(l.st.passes); expect(l.way!.kept).toBeGreaterThan(0); expect(l.way!.len / l.way!.kept).toBeGreaterThan(5); }
+  });
+  it('does not count matches from before a figure was kept', () => {
+    const s = w.numbers!.now, id = rep.lines.find((l) => l.st.shots > l.st.headed + l.st.ranged)!.id, t = tallyOf(s, id, '')!, f = figBy('close/closed');
+    const older = { n: t.n.map((v, i) => (i < COLS.indexOf('close') ? v * 2 : v)), q: t.q };
+    expect(valueOf(f, older.n)).toBeCloseTo(valueOf(f, t.n)!, 6);
+    const never = { n: t.n.slice(0, COLS.indexOf('close')), q: t.q.slice(0, COLS.indexOf('close')) };
+    expect(valueOf(f, never.n)).toBeNull(); expect(wobble(f, never, 0.1)).toBeNull();
   });
   it('gives every figure and its likely range as a number, or nothing', () => {
     const s = w.numbers!.now, ts = Object.keys(s.men).map((id) => tallyOf(s, id, '')!);

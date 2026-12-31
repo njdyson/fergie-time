@@ -106,6 +106,7 @@ npm run lab -- 160           # forty measurements against real football
 npm run lab:audit effects 600 # what is each skill, trait and setting worth, does it show, and does one plan beat them all?
 npm run lab:audit dials 600  # how much of each setting is too much?
 npm run lab:audit plans 600  # does a plan pay more against the side it is meant for, and who should use the bold one?
+node --import tsx lab/figures.ts      # after a season's worth of matches, how well does each figure find the men with the skill?
 node --import tsx lab/who.ts # who is doing what without the ball, and how fast
 npm run lab:sense            # does each skill, trait and lever make a difference?
 npm run lab:styles -- 40     # every style of play against every other
@@ -121,23 +122,37 @@ node --import tsx lab/tale.ts <seed>   # read one match as commentary
 
 Measured on the engine as committed.
 
-**Is it football?** 35 of 40 measures land in range over 300 matches between random sides and styles, as good and as unevenly matched as the ones that meet in a season. A full season played with the real engine, 511 matches, gave 2.63 goals a game (the English top flight had 2.93 in 2024/25), 44% home wins and 23% draws.
+**Is it football?** 32 of 40 measures land in range over 300 matches between random sides and styles. A full season played with the real engine, 511 matches, gave 2.62 goals a game (the English top flight had 2.93 in 2024/25), 41% home wins and 28% draws, and the top scorer had 30. The lab scores about half a goal a match more than the season does. The reason has not been found.
 
 Still out of range, in the lab run:
 
 | Measure | Here | Aim |
 |---|---|---|
-| Headed shots | 21.7% | 11 to 20% |
+| Home wins (41% in the season) | 48.7% | 39 to 48% |
+| Away wins | 25.7% | 26 to 37% |
+| Shots on target | 10.9 | 7.5 to 10.5 |
+| Goals less expected goals (-0.30 in the season) | +0.36 | -0.3 to +0.3 |
+| Headed shots | 22.1% | 11 to 20% |
 | Take-ons that work | 59% | 40 to 58% |
-| Aerial duels | 46.3 | 20 to 45 |
+| Aerial duels | 45.7 | 20 to 45 |
 | Corners | 7.6 | 8 to 12 |
-| Goals after 75 minutes | 19.3% | 20 to 31% |
 
 The aims for goals, passes, ball in play, yellow cards, distance and sprinting were checked against published figures. **The rest are general knowledge of the game and have not been checked against data.** Treat them as a loose guide.
 
 **What is a skill worth?** (`npm run lab:audit effects 500`, measured just before the last small change to finishing) Twenty points on the whole side, in expected goals a match, give or take 0.15: agility 0.50, pace 0.40, anticipation and technique 0.35, acceleration 0.32, concentration 0.31, tackling 0.29, passing 0.28, stamina 0.26, heading 0.22, vision 0.19, dribbling 0.18. The rest were too small to tell from luck in that run, finishing and the keeping skills among them.
 
-**Can it be read from the figures?** (the same run) Matches needed to tell apart two men 30 points different, from one figure in their own numbers. For a midfielder: pace 4 (sprints), passing 14 (through balls), tackling 20 (tackles won), dribbling 38 (men taken on), vision 40 (through balls), stamina 62 (sprints), positioning 77 (tackles). For a winger: crossing 17, dribbling 24. For a centre half: tackling 16, heading 22. **Hard to see:** finishing takes 100 matches or more, and nothing in this list of figures shows a goalkeeper's reflexes, handling or one-on-one work, or anybody's nerve or temper.
+**Can it be read from the figures?** (the same run) Matches needed to tell apart two men 30 points different, from one figure in their own numbers. For a midfielder: pace 4 (sprints), passing 14 (through balls), tackling 20 (tackles won), dribbling 38 (men taken on), vision 40 (through balls), stamina 62 (sprints), positioning 77 (tackles). For a winger: crossing 17, dribbling 24. For a centre half: tackling 16, heading 22. Those were measured before the figures below were added.
+
+**Finishing and goalkeeping** (`node --import tsx lab/figures.ts`: one round of league matches, each played 30 times) How closely a figure agrees with the real quality after a season's worth of matches, where 1 is perfect and 0 is no use:
+
+| Quality | Best figure | Next best |
+|---|---|---|
+| Finishing (96 men with 20 or more shots in the box) | Goals added in the box, 0.63 | Goals, 0.46 |
+| Shot stopping (32 keepers) | Goals kept out, 0.72 | Share of shots on target saved, 0.58 |
+| Heading at goal (64 men) | Goals added by heading, 0.42 | not compared |
+| Long shots (85 men) | Goals added from range, 0.17 | not compared |
+
+Finishing counts for more than it did: from the same places in the box, the best quarter of finishers' shots are worth 2.2 times the worst quarter's, up from 1.7. A shot that is not caught clean loses pace as well as direction, and a good finisher more often sees which side the keeper has left. Nerve and temper are still hard to see in anybody.
 
 **Does a one-on-one defender stand out?** (`node --import tsx lab/drills.ts none beat tackle`) The worst, middling and best of 60 defenders stop the same dribbler 11%, 22% and 34% of the time. After 100 tries the order agrees with their real quality at 0.80.
 

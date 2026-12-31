@@ -434,7 +434,7 @@ function save(S: MatchState, k: MP): void {
   k.x += clamp(b.x - k.x, -2, 2) * 0.8; k.y += clamp(b.y - k.y, -2.6, 2.6) * 0.85;
   const on = !!sh?.on;
   if (on) {
-    k.st.saves++;
+    k.st.saves++; k.st.tested++; k.st.faced += sh.hot; k.st.kept += sh.hot;
     if (shooter) {
       shooter.st.onTarget++;
       learnShot(S, shooter, false, sh!.xg);
