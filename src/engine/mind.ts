@@ -1,12 +1,16 @@
 import { HABIT_INDEX, type Habit, type MatchState, type MP, type Side, type SkillKey } from './types.ts';
 import { active, c01, clamp, from } from './pitch.ts';
 
+const LEGS = new Set<SkillKey>(['pace', 'accel', 'stamina', 'strength', 'jumping', 'agility', 'dribbling', 'tackling']);
+
 /**
  * A skill as it is right now: tired legs, confidence, playing out of position
  * and the size of the moment all show.
  */
 export function ef(p: MP, k: SkillKey): number {
-  return Math.min(1, p.sk[k] * (0.6 + 0.4 * p.energy) * (0.72 + 0.28 * p.fit) * (1 + 0.07 * p.conf));
+  // tired legs go first; a good touch goes too, but later
+  const tired = LEGS.has(k) ? 0.4 : 0.26;
+  return Math.min(1, p.sk[k] * (1 - tired * (1 - p.energy)) * (0.72 + 0.28 * p.fit) * (1 + 0.07 * p.conf));
 }
 
 /** How much the occasion weighs, 0 an ordinary moment .. 1 last minute, one goal in it. */
