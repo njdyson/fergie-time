@@ -16,7 +16,7 @@ import { news } from './news.ts';
 import { guess, type Player } from './player.ts';
 import type { Report } from './report.ts';
 import type { DrillKind } from './drills.ts';
-import { addRows, LOOKS, mark, matchesIn, rowOf, sayOf, shiftsOf, usual, type Mark, type Row, type Shift, type Trait, type Usual } from './seen.ts';
+import { addRows, figuresOf, LOOKS, mark, matchesIn, rank, rowOf, shiftsOf, traitsFor, usual, usualFigures, type Mark, type Row, type Shift, type Trait, type Usual } from './seen.ts';
 import { scoutNo } from './staff.ts';
 import { groupOf } from './style.ts';
 import type { Club, World } from './types.ts';
@@ -257,17 +257,36 @@ export function landTrials(w: World, id: number, results: Array<{ men: string[];
 
 const JOB: Record<NonNullable<Wish['group']>, string> = { GK: 'keeper', CB: 'centre back', FB: 'full back', DM: 'holding midfielder', CM: 'central midfielder', AM: 'attacking midfielder', W: 'wide player', ST: 'striker' };
 export const wanted = (b: Wish): string => (b.pos?.length ? `${b.pos[0]![0] === 'L' ? 'left' : 'right'} ${b.group === 'FB' ? 'back' : 'winger'}` : JOB[b.group!]);
-/** What he saw, with the numbers behind it. */
-export function evidence(w: World, b: Brief, id: string, k: Trait): string {
-  const d = LOOKS[k].drill, v = b.tests[k]?.[id];
-  if (d) return v === undefined ? 'has not shown me enough yet' : d.tell(v);
-  const p = w.players[id]!, r = b.trials[id] ?? p.seen;
-  return r ? sayOf(k, r) : '';
+/** Our own man in the same job, for comparison: the one on his flank if we have one. */
+export function ourMan(w: World, b: Brief, p: Player): Player | null {
+  const ours = b.ours.map((id) => w.players[id]).filter((q): q is Player => !!q && q.id !== p.id);
+  return ours.find((q) => q.pos[0] === p.pos[0]) ?? ours[0] ?? null;
 }
-/** The best and the worst of him, against the brief. */
+/** The best and the worst of him against the brief, as a scout would put it. The numbers are kept for `figures`. */
 export function verdict(w: World, b: Brief, f: Find): string {
-  const p = w.players[f.player]!, s = [...f.marks].sort((x, y) => y.z - x.z), best = s[0]!, last = s[s.length - 1]!;
-  const ours = b.ours.map((id) => w.players[id]).filter((q): q is Player => !!q && !!b.trials[q.id] && q.id !== p.id), him = ours.find((q) => q.pos[0] === p.pos[0]) ?? ours[0];
-  const cap = `${LOOKS[best.k].drill ? 'He' : 'In our side he'} ${evidence(w, b, p.id, best.k)}.${him ? ` ${him.last} ${evidence(w, b, him.id, best.k)}.` : ''}`;
-  return s.length > 1 && last.z < 0.3 ? `${cap} The doubt is that he ${evidence(w, b, p.id, last.k)}.` : cap;
+  const p = w.players[f.player]!, s = [...f.marks].sort((x, y) => y.z - x.z), best = s[0]!, last = s[s.length - 1]!, him = ourMan(w, b, p);
+  const his = him && marksOf(w, b, him.id)!.marks.find((m) => m.k === best.k), gap = his ? best.z - his.z : 0;
+  const out = [`For ${LOOKS[best.k].noun}, he is ${rank(best.z, best.k)}${his ? (gap > 0.35 ? `, and better than ${him.last}` : gap < -0.35 ? `, but ${him.last} is better` : `, much like ${him.last}`) : ''}.`];
+  if (s.length > 1 && last.z < 0.3) out.push(`The doubt is ${LOOKS[last.k].noun}, where he is ${rank(last.z, last.k)}.`);
+  if (best.sure < 0.5) out.push('I have not seen enough of him yet to be certain.');
+  return out.join(' ');
+}
+
+/** One line of the exact numbers. Null where there is nothing to show. */
+export interface Line { k: Trait; label: string; club: string | null; side: string | null; ours: string | null; usual: string | null }
+export interface Figures { /** from matches: his own, pictured in our side, our man there, and the usual man */ lines: Line[]; /** from drills, everyone alike */ drills: Line[]; attempts: number; matches: { club: number; side: number; ours: number } }
+/** Everything the scout wrote down, what was asked for first. */
+export function figures(w: World, b: Brief, id: string): Figures {
+  const p = w.players[id]!, him = ourMan(w, b, p), g = b.group!, usually = usualFigures(Object.values(w.players), g), lines: Line[] = [], drills: Line[] = [];
+  const side = b.trials[id], ours = him ? b.trials[him.id] : undefined;
+  for (const k of [...b.want, ...traitsFor(g).filter((x) => !b.want.includes(x))]) {
+    const L = LOOKS[k], t = b.tests[k];
+    if (L.drill && t) {
+      const all = Object.values(t), v = (x: number | undefined): string | null => (x === undefined ? null : `${(100 * x).toFixed(1)}%`);
+      if (all.length) drills.push({ k, label: L.drill.label, club: null, side: v(t[id]), ours: v(him ? t[him.id] : undefined), usual: v(all.reduce((x, y) => x + y, 0) / all.length) });
+    }
+    const [c, s, o] = [figuresOf(k, p.seen), figuresOf(k, side), figuresOf(k, ours)];
+    L.figs.forEach((f, i) => { const v = (x: number | null | undefined): string | null => (x === null || x === undefined ? null : f.show(x)); lines.push({ k, label: f.label, club: v(c[i]), side: v(s[i]), ours: v(o[i]), usual: v(usually[k]?.[i]) }); });
+  }
+  return { lines, drills, attempts: attempts(scoutNo(w, b.scout).eye), matches: { club: matchesIn(p.seen), side: matchesIn(side), ours: matchesIn(ours) } };
 }

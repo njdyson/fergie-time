@@ -2,12 +2,12 @@
 import { useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { act, say, scoutsAt, theNorms, W, workScouts } from './store.ts';
-import { ClubLink, Face, Level, list, Meter, money, PlayerLink, plural, PosTag, StaffFace } from './kit.tsx';
+import { Face, Level, list, Meter, money, PlayerLink, plural, PosTag, StaffFace } from './kit.tsx';
 import { character, scoutNo } from '../world/staff.ts';
 import { asking, GROUPS } from '../world/market.ts';
 import { readBrief, type Limits, type Reading } from '../world/brief.ts';
-import { busyScouts, endBrief, evidence, field, freeScout, giveBrief, GOES, marksOf, SCOUTS, verdict, wanted, type Brief, type Find } from '../world/scouting.ts';
-import { LOOKS, matchesIn, rank, traitsFor, type Trait } from '../world/seen.ts';
+import { busyScouts, endBrief, field, figures, freeScout, giveBrief, GOES, marksOf, ourMan, SCOUTS, verdict, wanted, type Brief, type Find, type Line } from '../world/scouting.ts';
+import { LOOKS, rank, traitsFor, type Trait } from '../world/seen.ts';
 import { title, type Group } from '../world/style.ts';
 
 const JOB: Record<Group, string> = { GK: 'Keeper', CB: 'Centre back', FB: 'Full back', DM: 'Holding midfielder', CM: 'Central midfielder', AM: 'Attacking midfielder', W: 'Wide player', ST: 'Striker' };
@@ -80,19 +80,36 @@ function Report({ b }: { b: Brief }): JSX.Element {
 function Man({ b, f, first, ours, open, flip }: { b: Brief; f: Find; first: boolean; ours: Find[]; open: boolean; flip: () => void }): JSX.Element | null {
   const w = W(), p = w.players[f.player], nm = theNorms();
   if (!p) return null;
-  const c = w.clubs.find((x) => x.squad.includes(p.id)), tried = !!b.trials[p.id], mine = c?.id === w.me, listed = w.shortlist.includes(p.id), n = Math.round(matchesIn(p.seen));
-  // the man he would replace: same flank if we have one there
-  const him = ours.find((o) => w.players[o.player]!.pos[0] === p.pos[0]) ?? ours[0];
+  const c = w.clubs.find((x) => x.squad.includes(p.id)), tried = !!b.trials[p.id], mine = c?.id === w.me, listed = w.shortlist.includes(p.id);
+  const own = ourMan(w, b, p), him = own && ours.find((o) => o.player === own.id);
   return (
     <li><button style="width:100%" aria-expanded={open} onClick={flip}><span class="row"><Face p={p} size={52} /><span class="grow"><b>{p.first} {p.last}</b> <PosTag pos={p.pos[0]!} /> {first && <span class="tag good">First choice</span>}{!tried && <span class="tag">Watched only</span>}{mine && <span class="tag good">Ours now</span>}<div class="small mist">{title(p, nm)}, {p.age}{c ? `, ${c.name}` : ', no club'}</div></span><span class="col" style="gap:1px;text-align:right"><Level p={p} /><span class="small mist num nowrap">{c ? money(asking(w, c, p)) : 'Free'}</span></span></span></button>
       {open && <div class="col" style="padding:10px 0 4px">
         <p class="note">{tried ? verdict(w, b, f) : 'I have only watched him for his own club. I will picture him in our side after the next round.'}</p>
-        <div class="col" style="gap:9px">{f.marks.map((m) => { const o = him?.marks.find((x) => x.k === m.k); return <div key={m.k}><div class="row between small"><b>{LOOKS[m.k].name}</b><span class="mist" style="text-align:right">{rank(m.z)}{m.sure < 0.5 ? ', but it is early to say' : ''}</span></div>
-          <div style="position:relative;height:7px;border-radius:4px;background:var(--seat);margin:4px 0" role="img" aria-label={`${LOOKS[m.k].name}: ${rank(m.z)}${o ? `. ${w.players[him!.player]!.last} is ${rank(o.z)}` : ''}`}><i style={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: '4px', width: `${place01(m.z) * 100}%`, background: 'var(--us)', opacity: 0.45 + 0.55 * m.sure }} />{o && <i style={{ position: 'absolute', top: '-3px', bottom: '-3px', width: '2px', left: `${place01(o.z) * 100}%`, background: 'var(--ink)' }} />}</div>
-          <div class="tiny haze">He {evidence(w, b, p.id, m.k)}.{o && (LOOKS[m.k].drill ? b.tests[m.k]?.[him!.player] !== undefined : tried && b.trials[him!.player]) ? ` ${w.players[him!.player]!.last} ${evidence(w, b, him!.player, m.k)}.` : ''}</div></div>; })}</div>
-        <p class="tiny haze">Seen in {plural(n, 'full match', 'full matches')} for {c ? <ClubLink c={c} /> : 'his last club'}{tried ? ', then pictured in our side against teams from our division' : ''}.</p>
+        <div class="col" style="gap:9px">{f.marks.map((m) => { const o = him?.marks.find((x) => x.k === m.k); return <div key={m.k}><div class="row between small"><b>{LOOKS[m.k].name}</b><span class="mist" style="text-align:right">{rank(m.z, m.k)}{m.sure < 0.5 ? ', but I have not seen enough of him yet' : ''}</span></div>
+          <div style="position:relative;height:7px;border-radius:4px;background:var(--seat);margin:4px 0" role="img" aria-label={`${LOOKS[m.k].name}: ${rank(m.z, m.k)}${o ? `. ${w.players[him!.player]!.last} is ${rank(o.z, o.k)}` : ''}`}><i style={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: '4px', width: `${place01(m.z) * 100}%`, background: 'var(--us)', opacity: 0.45 + 0.55 * m.sure }} />{o && <i style={{ position: 'absolute', top: '-3px', bottom: '-3px', width: '2px', left: `${place01(o.z) * 100}%`, background: 'var(--ink)' }} />}</div></div>; })}</div>
+        <Exact b={b} id={p.id} own={own?.last} club={c ? c.name : 'his last club'} />
         <div class="row wrap"><PlayerLink p={p} full /><button class="btn small" onClick={() => act((x) => { x.shortlist = listed ? x.shortlist.filter((i) => i !== p.id) : [...x.shortlist, p.id]; })}>{listed ? 'Take off shortlist' : 'Add to shortlist'}</button></div>
       </div>}
     </li>
+  );
+}
+
+/** The scout gives his opinion; this is for judging it yourself. */
+function Exact({ b, id, own, club }: { b: Brief; id: string; own: string | undefined; club: string }): JSX.Element {
+  const [open, setOpen] = useState(false);
+  return <details class="more" style="margin-top:0" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}><summary>What he saw</summary>{open && <Sheet b={b} id={id} own={own} club={club} />}</details>;
+}
+function Sheet({ b, id, own, club }: { b: Brief; id: string; own: string | undefined; club: string }): JSX.Element {
+  const f = figures(W(), b, id), side = f.matches.side > 0, ours = !!own && f.matches.ours > 0, usual = f.lines.some((l) => l.usual), games = (n: number): string => { const v = Math.round(n * 10) / 10; return `${v} ${v === 1 ? 'match' : 'matches'}`; };
+  const cell = (v: string | null): JSX.Element => <td class="r">{v ?? '-'}</td>, asked = (l: Line): JSX.Element => <td style="white-space:normal">{b.want.includes(l.k) ? <b>{l.label}</b> : l.label}</td>;
+  return (
+    <div class="col figures" style="gap:12px;margin-top:6px">
+      {f.drills.length > 0 && <table><thead><tr><th>{f.attempts} attempts each</th><th class="r">Him</th>{own && <th class="r">{own}</th>}<th class="r">Average</th></tr></thead>
+        <tbody>{f.drills.map((l) => <tr key={l.label}>{asked(l)}{cell(l.side)}{own && cell(l.ours)}{cell(l.usual)}</tr>)}</tbody></table>}
+      <table><thead><tr><th>In matches</th><th class="r">His club</th>{side && <th class="r">Our side</th>}{ours && <th class="r">{own}</th>}{usual && <th class="r">Usual</th>}</tr></thead>
+        <tbody>{f.lines.map((l) => <tr key={l.label}>{asked(l)}{cell(l.club)}{side && cell(l.side)}{ours && cell(l.ours)}{usual && cell(l.usual)}</tr>)}</tbody></table>
+      <p class="tiny haze">His club: {games(f.matches.club)} for {club}. {side ? `Our side: how he did over ${games(f.matches.side)} when pictured in our team${ours ? `, and ${own} over ${games(f.matches.ours)} in the same fixtures` : ''}. ` : ''}{usual ? 'Usual: the average man in his position across both divisions. ' : ''}{f.drills.length ? 'Attempts: everyone who fits the brief faced the same ones, and the average is theirs. ' : ''}What you asked for is in bold.</p>
+    </div>
   );
 }
