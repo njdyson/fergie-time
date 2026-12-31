@@ -17,6 +17,10 @@ The men already in the game are never drawn, changed or renumbered. Raise the nu
 
 Look at every sheet and at `pairs.png` before building. Some sheets come back with the wrong number of men: delete those and draw them again. The checks do not catch everything.
 
+## The manager's staff
+
+`node staff.mjs $F 0.5` draws 96 older men, 35 to 70, for assistants, coaches and scouts: four sheets of 24, one picture a man, about twenty cents in all. Add `words` to the end to see the first request without spending anything. Behind a proxy, Node needs `NODE_USE_ENV_PROXY=1`.
+
 ## Good to know
 
 - `library/` holds what the next batch needs: every man's description (`plan.json`), his bones (`bones.json`) and the measurements of his finished face (`measured.npz`). The painted sheets themselves are not kept.
