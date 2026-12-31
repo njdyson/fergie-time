@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createMatch, setTactic, step } from '../match.ts';
 import { queueSub } from '../manager.ts';
 import { shootout } from '../shootout.ts';
@@ -9,6 +9,9 @@ import { labMatch, labTeam } from '../../../lab/setup.ts';
 const fresh = (seed = 't1', over: Partial<MatchSetup> = {}): MatchState => createMatch({ ...labMatch(seed, labTeam(`${seed}h`, 0.63, '4-4-2'), labTeam(`${seed}a`, 0.63, '4-3-3')), ...over });
 const run = (S: MatchState, to = 1e9): MatchState => { while (S.phase !== 'end' && S.tick < to) { step(S); S.events.length = 0; S.thoughts.length = 0; } return S; };
 const gist = (S: MatchState): string => JSON.stringify([S.tick, S.score, S.ball, S.P.map((p) => [p.x, p.y, p.energy, p.conf, p.st.passes, p.hab])]);
+
+// whole matches block the thread; let the test runner hear from us in between
+afterEach(() => new Promise<void>((ok) => { setTimeout(ok, 20); }));
 
 describe('the engine keeps its promises', () => {
   it('plays the same match twice from the same seed', () => {
@@ -45,7 +48,8 @@ describe('the engine keeps its promises', () => {
     expect(queueSub(S, 0, 9, on.id)).toBe(false);
     run(S, 15000);
     expect(S.P[9]!.id).toBe(on.id);
-    expect(S.benched).toHaveLength(1);
+    // the other side may have lost a man to injury meanwhile
+    expect(S.benched.filter((p) => p.side === 0)).toHaveLength(1);
     expect(S.teams[0].tactic.slots[1]!.role).toBe(makeTactic('5-3-2').slots[1]!.role);
   });
   it('accepts every formation', () => {
