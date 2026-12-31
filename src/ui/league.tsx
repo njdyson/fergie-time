@@ -64,7 +64,7 @@ function Numbers({ div }: { div: 0 | 1 }): JSX.Element {
   const w = W(), all = Object.values(w.players).map((p) => ({ p, t: seasonTotal(p, w.season), c: clubOfPlayer(w, p.id) })).filter((x) => x.c?.div === div && x.t.apps > 0);
   const games = Math.max(...all.map((x) => x.t.apps), 0), board = (name: string, k: (t: SeasonLine) => number, show = (v: number) => String(v), min = 0): JSX.Element => {
     const xs = all.filter((x) => x.t.apps >= min && k(x.t) > 0).sort((a, b) => k(b.t) - k(a.t) || a.t.mins - b.t.mins).slice(0, 8);
-    return <section class="panel flush"><header><h3>{name}</h3></header><table><tbody>{xs.map((x) => <tr key={x.p.id} class={x.c!.id === w.me ? 'mine' : ''}><td><span class="row"><Face p={x.p} size={26} /><span class="grow"><PlayerLink p={x.p} full /><div class="tiny haze">{x.c!.name}</div></span></span></td><td class="r"><b>{show(k(x.t))}</b></td></tr>)}{!xs.length && <tr><td class="empty">Nobody yet.</td></tr>}</tbody></table></section>;
+    return <section class="panel flush"><header><h3>{name}</h3></header><table><tbody>{xs.map((x) => <tr key={x.p.id} class={x.c!.id === w.me ? 'mine' : ''}><td><span class="row"><Face p={x.p} size={36} /><span class="grow"><PlayerLink p={x.p} full /><div class="tiny haze">{x.c!.name}</div></span></span></td><td class="r"><b>{show(k(x.t))}</b></td></tr>)}{!xs.length && <tr><td class="empty">Nobody yet.</td></tr>}</tbody></table></section>;
   };
   return <div class="cols three">{board('Goals', (t) => t.goals)}{board('Assists', (t) => t.assists)}{board('Average rating', (t) => t.rating, (v) => v.toFixed(2), Math.ceil(games * 0.5))}{board('Chances created', (t) => t.keyPasses)}{board('Men beaten', (t) => t.takeOnsOk)}{board('Tackles won', (t) => t.tackles)}</div>;
 }

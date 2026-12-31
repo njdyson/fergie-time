@@ -92,6 +92,8 @@ export interface World {
   manager: string;
   clubs: Club[];
   players: Record<string, Player>;
+  /** every portrait this career has used, retired men included */
+  faces?: number[];
   fixtures: Fixture[];
   cupIn: string[];
   refs: RefereeProfile[];

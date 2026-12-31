@@ -1,5 +1,5 @@
 /** The small pieces every screen is made of. */
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren, JSX } from 'preact';
 import type { Pos, RoleId, SkillKey } from '../engine/types.ts';
 import type { Club } from '../world/types.ts';
@@ -8,7 +8,7 @@ import { rate } from '../world/player.ts';
 import { clubOfPlayer, money } from '../world/market.ts';
 import { ROLES } from '../engine/roles.ts';
 import { inkOn } from '../match/pitchview.ts';
-import { paintPortrait } from './portrait.ts';
+import { portrait } from '../world/faces.ts';
 import { openClub, openPlayer, W } from './store.ts';
 
 export { money };
@@ -30,17 +30,11 @@ export function Crest({ club, size = 34 }: { club: Pick<Club, 'id' | 'short' | '
   );
 }
 
-const faces = new Map<string, string>();
-export function Face({ p, size = 34 }: { p: Player; size?: number }): JSX.Element {
-  const w = W(), club = clubOfPlayer(w, p.id);
-  const shirt: [string, string] = club ? club.colours : ['#5a6796', '#8796c9'];
-  const key = `${p.id}|${p.look}|${shirt.join()}|${p.age > 33}`;
-  const url = useMemo(() => {
-    let u = faces.get(key);
-    if (!u) { const c = document.createElement('canvas'); c.width = 80; c.height = 96; paintPortrait(c, { look: p.look, nation: p.nation, age: p.age, shirt }, '#1b2756'); u = c.toDataURL(); faces.set(key, u); }
-    return u;
-  }, [key]);
-  return <img class="face" src={url} width={size} height={Math.round(size * 1.2)} alt="" />;
+/** His portrait. The shirt in the picture is see-through, so his club's colour behind it is the shirt he wears. */
+export function Face({ p, size = 34, big }: { p: Player; size?: number; big?: boolean }): JSX.Element {
+  const src = portrait(p), shirt = clubOfPlayer(W(), p.id)?.colours[0] ?? '#5a6796', cls = big ? 'face big' : 'face', h = Math.round(size * 1.2);
+  if (!src) return <svg class={cls} width={size} height={h} viewBox="0 0 50 60" aria-hidden="true"><path d="M4 60c1-12 9-16 21-16s20 4 21 16z" fill={shirt} /><path d="M25 10c8 0 12 6 12 14s-5 17-12 17-12-9-12-17 4-14 12-14z" fill="#8796c9" /></svg>;
+  return <img class={cls} key={src} src={src} style={{ backgroundColor: shirt }} width={size} height={h} alt="" loading="lazy" decoding="async" />;
 }
 
 export const PosTag = ({ pos, off }: { pos: Pos; off?: boolean }): JSX.Element => <span class={`pos ${off ? 'off' : ''}`}>{pos}</span>;

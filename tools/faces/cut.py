@@ -1,6 +1,7 @@
 """Cut a sheet into faces. The shirt becomes a see-through layer of shading, so any colour put behind it is the shirt."""
 import numpy as np
 from PIL import Image
+from scipy.ndimage import label
 def cells(path, cols, rows):
     im = Image.open(path).convert('RGB'); W, H = im.size
     for r in range(rows):
@@ -15,12 +16,8 @@ def cut(cell, out=(200, 240), trim=5):
     s = smooth((g-mx)/np.maximum(g, 1), .12, .42) * smooth(g, 25, 70) * smooth(yy, .62, .72)
     # backdrop: how much of this pixel is studio wall
     d = np.sqrt((((a-bg)*[1, 1, 1.1])**2).sum(-1)); wall = (1-smooth(d, 9, 46)) * (1-s)
-    from collections import deque
-    ok = wall > .25; seen = np.zeros_like(ok); q = deque([(0, x) for x in range(w)] + [(y, x) for y in range(int(h*.8)) for x in (0, w-1)])
-    while q:
-        y, x = q.popleft()
-        if y < 0 or x < 0 or y >= h or x >= w or seen[y, x] or not ok[y, x]: continue
-        seen[y, x] = True; q.extend(((y+1, x), (y-1, x), (y, x+1), (y, x-1)))
+    # only the wall that reaches the edge of the picture, so grey-blue eyes stay as they are
+    parts, _ = label(wall > .25); rim = np.concatenate([parts[0], parts[:int(h*.8), 0], parts[:int(h*.8), -1]]); seen = np.isin(parts, np.unique(rim[rim > 0]))
     near = seen.copy()
     for _ in range(3): near[1:] |= near[:-1]; near[:-1] |= near[1:]; near[:, 1:] |= near[:, :-1]; near[:, :-1] |= near[:, 1:]
     wall = np.where(near, wall, 0)[..., None]
@@ -28,6 +25,8 @@ def cut(cell, out=(200, 240), trim=5):
     rgb = np.clip(a + wall*(new-bg), 0, 255)
     # take green spill off skin close to the collar
     spill = smooth(yy, .55, .7)*np.clip(g-np.maximum((r+b)/2, r*.86), 0, 255); rgb[..., 1] -= spill*(1-s)*(1-wall[..., 0])
+    # nor is anybody's hair green
+    hair = smooth(-yy, -.3, -.2)*np.clip(rgb[..., 1]-np.maximum(rgb[..., 0], rgb[..., 2]), 0, 255); rgb[..., 1] -= hair*(1-wall[..., 0])
     gref = np.percentile(g[s > .95], 80) if (s > .95).any() else 200
     shade = np.clip(g/gref, 0, 1.25); dark = np.clip(1-shade, 0, 1)*1.05; light = np.clip(shade-1, 0, .25)*1.2
     cover = np.clip(dark+light, 0, 1); A = (1-s) + s*cover

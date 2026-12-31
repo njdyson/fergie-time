@@ -80,7 +80,7 @@ function Preview({ f, watch, setWatch, kick, changed }: { f: Fixture; watch: Wat
               <li><b>{o.boss.name}</b><span class="mist">'s side {schoolOf(o).say}. Expect {o.tactic.name}.</span></li>
               {notes.map((n) => <li key={n}><span class="amber">From training this week:</span> he {n}.</li>)}
               {keen === 0 && <li class="small haze">A week of match preparation would tell us more about what he has planned.</li>}
-              <li class="row"><Face p={d} size={38} /><div><PlayerLink p={d} full /><div class="small mist">{title(d, nm)}. The one to stop.</div></div></li>
+              <li class="row"><Face p={d} size={52} /><div><PlayerLink p={d} full /><div class="small mist">{title(d, nm)}. The one to stop.</div></div></li>
               {out.length > 0 && <li><span class="mist">Missing for them:</span> {out.map((p, i) => <span key={p.id}>{i ? ', ' : ''}<PlayerLink p={p} /></span>)}</li>}
               {rows.map((r) => <li key={r.p.id + r.q.id}><PlayerLink p={r.p} /> <span class="mist">{r.v > 0 ? 'had a hard time against' : 'got the better of'}</span> <PlayerLink p={r.q} /> <span class="mist">{r.v > 0 ? 'before. Is that the match-up you want?' : 'before. He will fancy it.'}</span></li>)}
               {ex.map((p) => <li key={p.id}><PlayerLink p={p} /> <span class="mist">used to play for you.</span></li>)}

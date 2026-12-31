@@ -27,6 +27,8 @@ app.use('/api', (_req, res) => { res.status(404).json({ error: 'No such thing' }
 // Serve static frontend in production
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distPath = path.join(__dirname, '..', 'dist');
+// a portrait never changes once it is in the library
+app.use('/faces', express.static(path.join(distPath, 'faces'), { maxAge: '60d', immutable: true, fallthrough: false }));
 app.use(express.static(distPath));
 app.get('/{*splat}', (_req, res) => {
   res.sendFile(path.join(distPath, 'index.html'));

@@ -4,3 +4,4 @@ dist/
 *.local
 coverage/
 data/
+__pycache__/

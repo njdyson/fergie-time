@@ -2,6 +2,7 @@
 import { chance, gauss, int, makeRng, pick, rand } from '../engine/rng.ts';
 import type { MatchSetup, Pos } from '../engine/types.ts';
 import { clamp } from '../engine/pitch.ts';
+import { dealFaces } from './faces.ts';
 import { blankTrace, makePlayer, price, rate, resetSerial, serialNow, wageFor, type Player } from './player.ts';
 import { makeBoss, makeClubs, levelFor, schoolTactic, shirt, blankBooks } from './clubs.ts';
 import { chooseFormation, clubOf, pickBench, pickEleven, selectSide, sheet, squadOf, bestRole } from './brains.ts';
@@ -33,6 +34,7 @@ export function createWorld(seed: string, manager: string): World {
   for (const c of clubs) { const f = chooseFormation(r, w, c); c.tactic = schoolTactic(r, c.boss, f); selectSide(w, c); }
   fixtures(w);
   w.serial = serialNow();
+  dealFaces(w);
   return w;
 }
 const round = (v: number): number => Math.round(v * 100) / 100;
@@ -187,6 +189,7 @@ export function nextSeason(w: World): void {
   w.board = target(w, me); w.board.confidence = clamp(45 + (conf - 45) * 0.4 + (s.mine.pos <= w.board.target ? 8 : 0), 35, 85);
   news(w, 'board', `Season ${seasonName(w.season)}`, `The board want you to ${w.board.text.toLowerCase()}. ${s.up.includes(w.me) ? 'Promotion has raised everybody\'s sights.' : s.down.includes(w.me) ? 'They expect you to lead the way back.' : `You finished ${ordinal(s.mine.pos)} last time.`}`);
   w.serial = serialNow();
+  dealFaces(w);
 }
 const drop = (c: Club, id: string): void => { c.squad = c.squad.filter((x) => x !== id); c.xi = c.xi.map((x) => (x === id ? '' : x)); c.bench = c.bench.filter((x) => x !== id); };
 

@@ -42,7 +42,7 @@ function Next({ f }: { f: Fixture }): JSX.Element {
       <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center">{team(clubOf(w, f.home))}<span class="haze wide">v</span>{team(clubOf(w, f.away))}</div>
       <ul class="list" style="margin-top:14px">
         <li><b>{o.boss.name}</b> <span class="mist">sets up a side that {schoolOf(o).say}. Usually {o.tactic.name}.</span></li>
-        <li class="row"><button onClick={() => openPlayer(d.id)}><Face p={d} size={40} /></button><div><span class="mist">Watch out for</span> <PlayerLink p={d} full /><div class="small mist">{title(d, nm)}, {d.pos[0]}</div></div></li>
+        <li class="row"><button onClick={() => openPlayer(d.id)}><Face p={d} size={56} /></button><div><span class="mist">Watch out for</span> <PlayerLink p={d} full /><div class="small mist">{title(d, nm)}, {d.pos[0]}</div></div></li>
         {rows.map((r) => <li key={r.p.id + r.q.id}>{r.v > 0 ? <><PlayerLink p={r.p} /> <span class="mist">still remembers the last time he met</span> <PlayerLink p={r.q} /><span class="mist">. He did not enjoy it.</span></> : <><PlayerLink p={r.p} /> <span class="mist">had</span> <PlayerLink p={r.q} /> <span class="mist">in his pocket last time, and both of them know it.</span></>}</li>)}
       </ul>
     </section>

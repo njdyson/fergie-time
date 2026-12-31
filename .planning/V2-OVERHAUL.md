@@ -65,7 +65,7 @@ The gate figures are approximate top-flight norms from memory. Check them agains
 - Tactics as real mechanical levers.
 - Seeded, repeatable matches, with simulation separate from rendering.
 - TypeScript in the browser, 2D top-down, single player, small server.
-- Pixel portraits, the day loop, the drag-and-drop tactics board.
+- Pixel portraits (since replaced by the painted library, see tools/faces), the day loop, the drag-and-drop tactics board.
 
 Reused largely as is: the maths and seeded random code, formations and roles, fatigue curves, fixtures, table, ageing, training, transfers, portraits, and most of their tests.
 

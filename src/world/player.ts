@@ -44,6 +44,8 @@ export interface Player extends Squaddie {
   content: number;
   homegrown: boolean;
   look: number;
+  /** his portrait in the library, once dealt */
+  face?: number;
   joined: number;
   listed: boolean;
   /** a habit the coaches are working on, only for my players */

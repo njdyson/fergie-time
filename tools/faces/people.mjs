@@ -46,4 +46,6 @@ export function invent(plan, seed = 'faces', have = []) {
   });
 }
 const eyeColour = (m, i) => m.group === 'north' ? ['blue', 'grey', 'green', 'brown', 'pale blue', 'hazel'][i % 6] : m.group === 'mixed' ? ['brown', 'green', 'hazel'][i % 3] : 'dark brown';
-export const describe = (m, i) => `${m.from}, ${m.build}, ${m.skin}. HEAD: ${m.shape}. NOSE: ${m.nose}. EYES: ${eyeColour(m, i)} ${m.eyes}, ${m.brow}. ${m.ears}, ${m.mouth}${m.mark ? `, ${m.mark}` : ''}. EXPRESSION: ${m.look}. HAIR: ${m.colour}. At 18: ${m.hairY}, no beard. At 25: ${m.hairM}, ${m.beardM}. At 33: ${m.hairO}, ${m.beardO}.`;
+const AT = (m, first) => [[18, `${m.hairY}, no beard`], [25, `${m.hairM}, ${m.beardM}`], [33, `${m.hairO}, ${m.beardO}`]].slice(first).map(([a, t]) => `At ${a}: ${t}.`).join(' ');
+/** `first` is the youngest age drawn: 0 for eighteen, 1 for twenty-five, 2 for thirty-three. */
+export const describe = (m, i, first = 0) => `${m.from}, ${m.build}, ${m.skin}. HEAD: ${m.shape}. NOSE: ${m.nose}. EYES: ${eyeColour(m, i)} ${m.eyes}, ${m.brow}. ${m.ears}, ${m.mouth}${m.mark ? `, ${m.mark}` : ''}. EXPRESSION: ${m.look}. HAIR: ${m.colour}. ${AT(m, first)}`;

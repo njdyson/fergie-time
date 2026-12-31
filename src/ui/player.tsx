@@ -26,7 +26,7 @@ export function PlayerSheet({ id }: { id: string }): JSX.Element {
   return (
     <div class="stack">
       <div class="row top" style="gap:18px;margin-top:10px">
-        <Face p={p} size={92} />
+        <Face p={p} size={168} big />
         <div class="grow"><h1 style="font-size:1.75rem">{p.first} {p.last}</h1><p class="mist" style="margin:3px 0 8px">{title(p, nm)}</p>
           <div class="row wrap">{p.pos.map((x, i) => <PosTag key={x} pos={x} off={i > 0} />)}{st && <span class={`tag ${st.tone}`}>{st.text}</span>}{p.listed && <span class="tag warn">For sale</span>}{p.homegrown && <span class="tag good">Came through here</span>}</div>
           <p class="small mist" style="margin-top:8px">{p.age} years old, {nationName(p.nation)}, {p.height.toFixed(2)}m, {p.foot > 0 ? 'right' : 'left'} footed{p.weakFoot > 0.6 ? ' but good with both' : ''}. {c ? mine ? 'Yours.' : <>Plays for <ClubLink c={c} />.</> : 'Without a club.'}</p></div>
