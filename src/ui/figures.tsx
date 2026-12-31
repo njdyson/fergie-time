@@ -58,7 +58,7 @@ const placeIn = (c: Col_, v: number): number => { const n = c.sorted.length; let
 function columnsFor(figs: Fig[], all: Man[]): Col_[] {
   return figs.map((f) => { const pool = swing(f, all.map((m) => m.t)), vs = all.flatMap((m) => { const v = valueOf(f, m.t.n); return v === null ? [] : [{ v, se: wobble(f, m.t, pool) }]; }); return { f, pool, sorted: vs.map((x) => x.v).sort((x, y) => x - y), real: settled(vs) }; });
 }
-const range = (c: Col_, t: Tally): [string, string] | null => { const v = valueOf(c.f, t.n), se = wobble(c.f, t, c.pool); if (v === null || se === null) return null; const d = se * FOUR_IN_FIVE; return [c.f.show(v < 0 || c.f.num === 'threat' ? v - d : Math.max(0, v - d)), c.f.show(c.f.share ? Math.min(1, v + d) : v + d)]; };
+const range = (c: Col_, t: Tally): [string, string] | null => { const v = valueOf(c.f, t.n), se = wobble(c.f, t, c.pool); if (v === null || se === null) return null; const d = se * FOUR_IN_FIVE; return [c.f.show(v < 0 || c.f.num === 'threat' || c.f.either ? v - d : Math.max(0, v - d)), c.f.show(c.f.share ? Math.min(1, v + d) : v + d)]; };
 
 const picked = signal<string[]>([]);
 export function Players({ s }: { s: Season }): JSX.Element {
@@ -85,7 +85,7 @@ export function Players({ s }: { s: Season }): JSX.Element {
             {cols.map((c) => { const v = valueOf(c.f, m.t.n), r = range(c, m.t); return <td key={c.f.key} class="r" style={v === null ? undefined : { background: `color-mix(in oklab, var(--us) ${Math.round(58 * Math.max(0, placeIn(c, v) - 0.35) / 0.65)}%, transparent)` }} title={r ? `Likely between ${r[0]} and ${r[1]}` : undefined}>{v === null ? <span class="haze">-</span> : c.f.show(v)}{wide && r && <div class="tiny nowrap" style="opacity:.8">{r[0]} to {r[1]}</div>}</td>; })}</tr>)}
             {!rows.length && <tr><td colSpan={cols.length + 4} class="empty">Nobody fits. Ask for fewer minutes, or loosen a filter.</td></tr>}</tbody></table></div>
         <div style="padding:10px 20px 16px" class="col">{rows.length > n && <div><button class="btn" onClick={() => setN(n + 40)}>Show more</button></div>}
-          <p class="tiny haze" style="max-width:86ch">Brighter squares are better among {a.g ? GN[a.g].toLowerCase() : 'outfield players'} with enough minutes. The row under the headings says how much of the gap between these players would still be there if the season were played again: near 100% you can trust the order, near 0% it is mostly the run of the ball. A figure's likely range holds the true one four times out of five.</p></div>
+          <p class="tiny haze" style="max-width:86ch">Brighter squares are better among {a.g ? GN[a.g].toLowerCase() : 'outfield players'} with enough minutes. The row under the headings says how much of the gap between these players would still be there if the season were played again: near 100% you can trust the order, near 0% it is mostly the run of the ball. A figure's likely range holds the true one four times out of five.{family === 'goal' && ' Goals added by finishing or heading: how much better his shots were, once struck, than most men make of the same chances. The keeper has no part in it.'}{family === 'keep' && ' Goals kept out: how many fewer went in than an ordinary keeper would let in from the same shots on target. Under nothing means more went in.'}</p></div>
       </section>
     </>
   );

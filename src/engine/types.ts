@@ -192,6 +192,12 @@ export interface PlayerStats {
   aerials: number; aerialsOk: number;
   fouls: number; fouled: number; offsides: number; lost: number; won: number;
   saves: number; claims: number; conceded: number;
+  /** How much better his shots were once struck than most men make of the same chances, in goals: with his feet, and with his head. */
+  feet: number; head: number;
+  /** Shots that were headers. */
+  headed: number;
+  /** A keeper's shots on target: how many, how many an ordinary keeper would have let in, and how many fewer he did. */
+  tested: number; faced: number; kept: number;
   dist: number; sprint: number;
   sumX: number; sumY: number; nPos: number;
 }
@@ -399,6 +405,6 @@ export interface MatchState {
   danger: [number, number];
   passChain: number;
   /** the shot in flight or just taken, for crediting what happens next */
-  shotFrom: { shooter: number; id: string; passer: number; xg: number; header: boolean; on: boolean } | null;
+  shotFrom: { shooter: number; id: string; passer: number; xg: number; header: boolean; on: boolean; /** how often an ordinary keeper would let it in, now that it is struck */ hot: number } | null;
   benched: Array<{ id: string; side: Side; energy: number; conf: number; hurt: number; yellow: number; off: boolean; hab: number[]; st: PlayerStats; name: string; num: number; pos: Pos; bonds: Record<string, number>; foes: Record<string, number>; from: number }>;
 }

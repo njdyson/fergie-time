@@ -14,7 +14,7 @@ import { groupOf, type Group } from './style.ts';
 import type { Fixture, World } from './types.ts';
 
 /** Saved as plain rows of numbers. Add to the end only: saves remember the order. */
-export const COLS = ['mins', 'apps', 'starts', 'goals', 'shots', 'onTarget', 'xg', 'assists', 'keyPasses', 'xa', 'threat', 'offsides', 'touches', 'passes', 'passesOk', 'progressive', 'through', 'switches', 'crosses', 'crossesOk', 'firstTime', 'carryDist', 'takeOns', 'takeOnsOk', 'fouled', 'lost', 'tackles', 'tacklesOk', 'interceptions', 'won', 'blocks', 'clearances', 'aerials', 'aerialsOk', 'fouls', 'dist', 'sprint', 'saves', 'claims', 'conceded', 'up', 'back', 'top', 'topN', 'drop', 'fwd', 'far', 'len', 'kept', 'farShots', 'rating'] as const;
+export const COLS = ['mins', 'apps', 'starts', 'goals', 'shots', 'onTarget', 'xg', 'assists', 'keyPasses', 'xa', 'threat', 'offsides', 'touches', 'passes', 'passesOk', 'progressive', 'through', 'switches', 'crosses', 'crossesOk', 'firstTime', 'carryDist', 'takeOns', 'takeOnsOk', 'fouled', 'lost', 'tackles', 'tacklesOk', 'interceptions', 'won', 'blocks', 'clearances', 'aerials', 'aerialsOk', 'fouls', 'dist', 'sprint', 'saves', 'claims', 'conceded', 'up', 'back', 'top', 'topN', 'drop', 'fwd', 'far', 'len', 'kept', 'farShots', 'rating', 'feet', 'head', 'tested', 'faced', 'goalsKept', 'valued', 'stopped', 'kicked', 'headed'] as const;
 export type Col = (typeof COLS)[number];
 export type Row = number[];
 const AT = Object.fromEntries(COLS.map((c, i) => [c, i])) as Record<Col, number>;
@@ -50,6 +50,7 @@ export function rowFor(l: Line): Row {
     fouled: s.fouled, lost: s.lost, tackles: s.tackles, tacklesOk: s.tacklesOk, interceptions: s.interceptions, won: s.won, blocks: s.blocks, clearances: s.clearances, aerials: s.aerials, aerialsOk: s.aerialsOk, fouls: s.fouls, dist: Math.round(s.dist), sprint: Math.round(s.sprint),
     saves: s.saves, claims: s.claims, conceded: s.conceded, up: g?.up ?? 0, back: g?.back ?? 0, top: long ? r2(g.top) : 0, topN: long ? 1 : 0, drop: g ? r2(Math.max(0, g.e0 - g.e1)) : 0,
     fwd: w?.fwd ?? 0, far: w?.far ?? 0, len: w?.len ?? 0, kept: w?.kept ?? 0, farShots: l.trace.shootFar, rating: l.rating,
+    feet: r3(s.feet), head: r3(s.head), tested: s.tested, faced: r3(s.faced), goalsKept: r3(s.kept), valued: Math.round(l.mins), stopped: s.saves, kicked: s.shots - s.headed, headed: s.headed,
   };
   return COLS.map((c) => v[c]);
 }
@@ -99,8 +100,8 @@ export function turnPage(w: World): void {
 export type Family = 'goal' | 'pass' | 'ball' | 'win' | 'run' | 'keep' | 'all';
 export const FAMILY: Record<Family, string> = { all: 'Overall', goal: 'In front of goal', pass: 'Passing', ball: 'On the ball', win: 'Winning it', run: 'Running', keep: 'In goal' };
 /** `of` is what it is counted against: nothing means every 90 minutes. */
-export interface Fig { key: string; name: string; fam: Family; num: Col; of?: Col; show: (v: number) => string; /** having less of it is better */ less?: boolean; /** a share of tries, so chance alone moves it */ share?: boolean; k?: number }
-const d1 = (v: number): string => v.toFixed(1), d2 = (v: number): string => v.toFixed(2), int = (v: number): string => String(Math.round(v)), pct = (v: number): string => `${Math.round(v * 100)}%`, m = (v: number): string => `${Math.round(v)}m`;
+export interface Fig { key: string; name: string; fam: Family; num: Col; of?: Col; show: (v: number) => string; /** having less of it is better */ less?: boolean; /** a share of tries, so chance alone moves it */ share?: boolean; k?: number; /** the minutes it has been kept for, where that is not all of them: a career begun before it was counted */ over?: Col; /** how far one try moves it, as a standard deviation: measured in the lab */ each?: number; /** more or less than usual, so it can fall below nothing */ either?: boolean }
+const d1 = (v: number): string => v.toFixed(1), d2 = (v: number): string => v.toFixed(2), int = (v: number): string => String(Math.round(v)), pct = (v: number): string => `${Math.round(v * 100)}%`, m = (v: number): string => `${Math.round(v)}m`, signed = (v: number): string => `${v >= 0.005 ? '+' : ''}${v.toFixed(2)}`.replace(/^-(?=[0.]+$)/, '');
 const per = (name: string, fam: Family, num: Col, show = d1, more: Partial<Fig> = {}): Fig => ({ key: num, name, fam, num, show, ...more });
 const share = (name: string, fam: Family, num: Col, of: Col): Fig => ({ key: `${num}/${of}`, name, fam, num, of, show: pct, share: true });
 const mean = (name: string, fam: Family, num: Col, of: Col, show: (v: number) => string, more: Partial<Fig> = {}): Fig => ({ key: `${num}/${of}`, name, fam, num, of, show, ...more });
@@ -108,24 +109,24 @@ const mean = (name: string, fam: Family, num: Col, of: Col, show: (v: number) =>
 /** Named and counted as on the page after a match. */
 export const FIGS: Fig[] = [
   mean('Average rating', 'all', 'rating', 'apps', d2),
-  per('Goals', 'goal', 'goals', d2), per('Expected goals', 'goal', 'xg', d2), per('Shots', 'goal', 'shots'), per('On target', 'goal', 'onTarget'), mean('Expected goals a shot', 'goal', 'xg', 'shots', d2), per('Shots from range', 'goal', 'farShots'), per('Assists', 'goal', 'assists', d2), per('Expected assists', 'goal', 'xa', d2), per('Chances made', 'goal', 'keyPasses'), per('Threat added', 'goal', 'threat', (v) => v.toFixed(3)), per('Offside', 'goal', 'offsides', d1, { less: true }),
+  per('Goals', 'goal', 'goals', d2), per('Expected goals', 'goal', 'xg', d2), per('Shots', 'goal', 'shots'), per('On target', 'goal', 'onTarget'), share('Share on target', 'goal', 'onTarget', 'shots'), mean('Goals added by finishing, for every 10 shots', 'goal', 'feet', 'kicked', signed, { k: 10, each: 0.275, either: true }), mean('Goals added by heading, for every 10 headers at goal', 'goal', 'head', 'headed', signed, { k: 10, each: 0.32, either: true }), mean('Expected goals a shot', 'goal', 'xg', 'shots', d2), per('Shots from range', 'goal', 'farShots'), per('Assists', 'goal', 'assists', d2), per('Expected assists', 'goal', 'xa', d2), per('Chances made', 'goal', 'keyPasses'), per('Threat added', 'goal', 'threat', (v) => v.toFixed(3)), per('Offside', 'goal', 'offsides', d1, { less: true }),
   per('Passes', 'pass', 'passes'), share('Found his man', 'pass', 'passesOk', 'passes'), mean('Average length', 'pass', 'len', 'kept', (v) => `${v.toFixed(1)}m`), per('Forward passes', 'pass', 'fwd'), per('Gained 10m or more', 'pass', 'progressive'), per('30m or more', 'pass', 'far'), per('Through balls', 'pass', 'through'), per('Switches of play', 'pass', 'switches'), per('Crosses', 'pass', 'crosses'), share('Crosses found', 'pass', 'crossesOk', 'crosses'), per('First time', 'pass', 'firstTime'),
   per('Touches', 'ball', 'touches', int), per('Carried it', 'ball', 'carryDist', m), per('Took his man on', 'ball', 'takeOns'), share('Got past him', 'ball', 'takeOnsOk', 'takeOns'), per('Fouled', 'ball', 'fouled'), per('Lost it', 'ball', 'lost', d1, { less: true }), mean('Touches per loss', 'ball', 'touches', 'lost', d1),
   per('Tackles tried', 'win', 'tackles'), share('Tackles won', 'win', 'tacklesOk', 'tackles'), per('Passes cut out', 'win', 'interceptions'), per('Won it back', 'win', 'won'), per('Shots blocked', 'win', 'blocks'), per('Clearances', 'win', 'clearances'), per('Headers', 'win', 'aerials'), share('Headers won', 'win', 'aerialsOk', 'aerials'), per('Fouls', 'win', 'fouls', d1, { less: true }),
   per('Covered', 'run', 'dist', (v) => `${(v / 1000).toFixed(1)}km`), per('Sprinted', 'run', 'sprint', m), mean('Fastest, on average', 'run', 'top', 'topN', (v) => `${v.toFixed(1)}km/h`, { k: 3.6 }), per('Runs up the pitch', 'run', 'up'), per('Runs back', 'run', 'back'), per('Freshness used', 'run', 'drop', pct, { less: true }),
-  per('Saves', 'keep', 'saves'), per('Crosses claimed', 'keep', 'claims'), per('Conceded', 'keep', 'conceded', d1, { less: true }),
+  per('Saves', 'keep', 'saves'), share('Shots on target saved', 'keep', 'stopped', 'tested'), per('Expected goals on target, faced', 'keep', 'faced', d2, { over: 'valued' }), per('Goals kept out', 'keep', 'goalsKept', signed, { over: 'valued', either: true }), per('Crosses claimed', 'keep', 'claims'), per('Conceded', 'keep', 'conceded', d1, { less: true }),
 ];
 export const figBy = (key: string): Fig => FIGS.find((f) => f.key === key) ?? FIGS[0]!;
 
 /** The figure itself, or null where he never did the thing it is counted against. */
 export function valueOf(f: Fig, r: Row): number | null {
-  const by = f.of ? cell(r, f.of) : cell(r, 'mins') / 90;
+  const by = f.of ? cell(r, f.of) : cell(r, f.over ?? 'mins') / 90;
   return by > 0 ? ((f.k ?? 1) * cell(r, f.num)) / by : null;
 }
 /** How much a figure moves from match to match for one man, pooled over everybody given, per minute played. */
 export function swing(f: Fig, all: Tally[]): number {
   let s = 0, n = 0;
-  for (const t of all) { const k = cell(t.n, 'apps'), M = cell(t.n, 'mins'), x = cell(t.n, f.num); if (k < 2 || !M) continue; s += Math.max(0, cell(t.q, f.num) - (x * x) / M); n += k - 1; }
+  for (const t of all) { const k = cell(t.n, 'apps'), M = cell(t.n, f.over ?? 'mins'), x = cell(t.n, f.num); if (k < 2 || !M) continue; s += Math.max(0, cell(t.q, f.num) - (x * x) / M); n += k - 1; }
   return n ? s / n : 0;
 }
 /**
@@ -135,8 +136,9 @@ export function swing(f: Fig, all: Tally[]): number {
  */
 export function wobble(f: Fig, t: Tally, pooled: number): number | null {
   if (f.share) { const n = cell(t.n, f.of!), p = (cell(t.n, f.num) + 1) / (n + 2); return n > 0 ? Math.sqrt((p * (1 - p)) / n) : null; }
+  if (f.each) { const n = cell(t.n, f.of!); return n > 0 ? ((f.k ?? 1) * f.each) / Math.sqrt(n) : null; }
   if (f.of) return null;
-  const k = cell(t.n, 'apps'), M = cell(t.n, 'mins'), x = cell(t.n, f.num), own = Math.max(0, cell(t.q, f.num) - (x * x) / M);
+  const k = cell(t.n, 'apps'), M = cell(t.n, f.over ?? 'mins'), x = cell(t.n, f.num), own = Math.max(0, cell(t.q, f.num) - (x * x) / M);
   return M ? 90 * Math.sqrt((own + 6 * pooled) / (k - 1 + 6) / M) : null;
 }
 /** Four times out of five the truth of a figure is within this many standard errors. */

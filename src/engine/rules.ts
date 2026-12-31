@@ -315,7 +315,10 @@ export function goal(S: MatchState, scoring: Side): void {
     emit(S, 'ownGoal', p, null, 0, '', -1, -1, scoring);
   }
   const k = S.P.slice(from((1 - scoring) as Side), from((1 - scoring) as Side) + 11).find((q) => q.pos === 'GK' && !q.off);
-  if (k) { k.st.conceded++; lift(k, -0.1); }
+  if (k) {
+    k.st.conceded++; lift(k, -0.1);
+    if (sh && !own) { k.st.tested++; k.st.faced += sh.hot; k.st.kept += sh.hot - 1; }
+  }
   teamLift(S, scoring, 0.12 * heat);
   teamLift(S, (1 - scoring) as Side, -0.09 * heat);
   for (const q of S.P) if (q.side !== scoring && !q.off) annoy(q, 0.06);

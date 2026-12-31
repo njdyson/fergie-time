@@ -60,6 +60,15 @@ describe('the engine keeps its promises', () => {
     expect(xgFrom(94, 34, 0, 0, false, 0)).toBeGreaterThan(3 * xgFrom(75, 34, 0, 0, false, 0));
     expect(xgFrom(97, 34, 0, 0, true, 0)).toBeLessThan(xgFrom(97, 34, 0, 0, false, 0));
   });
+  it('values every shot on target the same way for the shooter and the keeper', () => {
+    for (const seed of ['v1', 'v2', 'v3']) {
+      const S = run(fresh(seed)), all = [...S.P, ...S.benched], sum = (k: 'tested' | 'faced' | 'kept' | 'saves' | 'conceded' | 'ownGoals'): number => all.reduce((a, p) => a + p.st[k], 0);
+      const beaten = sum('conceded') - sum('ownGoals');
+      expect(sum('tested')).toBe(sum('saves') + beaten);
+      expect(sum('kept')).toBeCloseTo(sum('faced') - beaten, 6);
+      expect(sum('faced')).toBeLessThanOrEqual(sum('tested'));
+    }
+  });
   it('lets every defender keep his own line, and good readers keep it straighter', () => {
     const ragged = (skill: number): number => {
       let sum = 0, n = 0;

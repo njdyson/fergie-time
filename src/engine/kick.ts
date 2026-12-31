@@ -156,8 +156,8 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
   release(S, p, header ? 'header' : 'shot', -1, xg);
   b.xg = xg;
   p.act = Act.KICK;
-  p.st.shots++; p.st.xg += xg;
-  S.shotFrom = { shooter: p.idx, id: p.id, passer, xg, header, on: false };
+  p.st.shots++; p.st.xg += xg; if (header) p.st.headed++;
+  S.shotFrom = { shooter: p.idx, id: p.id, passer, xg, header, on: false, hot: 0 };
   if (passer >= 0) {
     const q = S.P[passer]!;
     q.st.keyPasses++; q.st.xa += xg;
@@ -165,10 +165,19 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
   }
   predict(S);
   armKeeper(S, mode === 'pen');
+  p.st[header ? 'head' : 'feet'] += S.shotFrom.hot - par(header ? 'head' : mode, xg);
   emit(S, 'shot', p, passer >= 0 ? S.P[passer]! : null, xg, `${header ? 'header' : mode || (boxy ? 'box' : 'far')}`, gx, ty);
 }
 
 /** The keeper reads the flight and we work out whether a hand can get there. */
+/** What most men make of a chance like this, if nobody gets in the way: fitted to 6,900 shots, with keepers and shooters of every kind. */
+function par(how: 'head' | '' | 'free' | 'pen', xg: number): number {
+  if (how === 'pen') return 0.84;
+  if (how === 'free') return 0.077;
+  const l = Math.log(xg / (1 - xg));
+  return sig(how === 'head' ? 0.88 + 1.18 * l : 0.15 + 0.84 * l);
+}
+
 export function armKeeper(S: MatchState, pen = false): void {
   const b = S.ball, P = S.path;
   const def = (1 - b.lastSide) as Side;
@@ -203,16 +212,23 @@ export function armKeeper(S: MatchState, pen = false): void {
   k.tx = bxx; k.ty = byy; k.urg = 1; k.think = S.tick + 12;
   if (!onFrame) return;
   if (S.shotFrom) S.shotFrom.on = Math.abs(cy - CY) < GOAL_HALF && cz < 2.44;
-  const speed = hyp(b.vx, b.vy);
-  const seen = c01(bt * speed / 20);
-  const react = 0.3 - 0.13 * ef(k, 'reflexes') + 0.05 * (1 - seen) * (1 - k.sk.anticipation);
-  const avail = Math.max(0, bt - react);
-  let reach = 1.61 + 0.18 * (k.height - 1.8) * 5 + avail * (3.4 + 1.3 * ef(k, 'agility') + 1.1 * ef(k, 'reflexes'));
-  reach = Math.min(reach, 2.62 + 0.8 * ef(k, 'jumping'));
-  reach += 0.85 * (0.5 * ef(k, 'reflexes') + 0.3 * ef(k, 'agility') + 0.2 * ef(k, 'anticipation') - 0.87);
-  let need = bd + Math.max(0, bz - 1.75) * 0.55;
-  if (bt * speed < 11 && !pen) need *= 1.12 - 0.34 * ef(k, 'oneOnOne');
-  if (pen) { need += rand(S.rng) < 0.52 ? 2.2 : -0.15; reach -= 0.35; }
-  b.sp = sig((reach - need) / 0.24) * (0.9 + 0.1 * ef(k, 'handling')) * (1 - 0.1 * k.frus) * clamp(1.12 - speed * 0.0055, 0.85, 1);
+  const speed = hyp(b.vx, b.vy), high = Math.max(0, bz - 1.75) * 0.55, close = bt * speed < 11 && !pen, seen = c01(bt * speed / 20);
+  const stops = (g: Hands, guess: number): number => {
+    const avail = Math.max(0, bt - (0.3 - 0.13 * g.reflexes + 0.05 * (1 - seen) * (1 - g.reads)));
+    let reach = 1.61 + 0.18 * (g.height - 1.8) * 5 + avail * (3.4 + 1.3 * g.agility + 1.1 * g.reflexes);
+    reach = Math.min(reach, 2.62 + 0.8 * g.jumping);
+    reach += 0.85 * (0.5 * g.reflexes + 0.3 * g.agility + 0.2 * g.anticipation - 0.87) - (pen ? 0.35 : 0);
+    const need = (bd + high) * (close ? 1.12 - 0.34 * g.oneOnOne : 1) + guess;
+    return sig((reach - need) / 0.24) * (0.9 + 0.1 * g.handling) * (1 - 0.1 * g.frus) * clamp(1.12 - speed * 0.0055, 0.85, 1);
+  };
+  const him: Hands = { reflexes: ef(k, 'reflexes'), agility: ef(k, 'agility'), jumping: ef(k, 'jumping'), anticipation: ef(k, 'anticipation'), reads: k.sk.anticipation, oneOnOne: ef(k, 'oneOnOne'), handling: ef(k, 'handling'), height: k.height, frus: k.frus };
+  b.sp = stops(him, pen ? (rand(S.rng) < 0.52 ? WRONG : RIGHT) : 0);
+  // the same shot at an ordinary keeper stood where he is: what it was worth, whoever is in goal
+  if (S.shotFrom?.on) S.shotFrom.hot = 1 - (pen ? 0.52 * stops(ORDINARY, WRONG) + 0.48 * stops(ORDINARY, RIGHT) : stops(ORDINARY, 0));
 }
+interface Hands { reflexes: number; agility: number; jumping: number; anticipation: number; reads: number; oneOnOne: number; handling: number; height: number; frus: number }
+/** The man every shot is measured against. */
+const ORDINARY: Hands = { reflexes: 0.65, agility: 0.6, jumping: 0.6, anticipation: 0.62, reads: 0.62, oneOnOne: 0.63, handling: 0.63, height: 1.9, frus: 0 };
+/** Metres further to go for a penalty when he has gone the wrong way, and the right one. */
+const WRONG = 2.2, RIGHT = -0.15;
 
