@@ -11,22 +11,22 @@ Trials never touch the career's own dice. Work still to do is saved with the car
 
 ## What a scout may judge
 
-`npm run lab:scouts` compares odd and even matches. The `settles` figures in `src/world/seen.ts` are matches needed before half of what a scout sees is the man; they come from two worlds of 14 matchdays on the engine as of PR 13. There are too few attacking midfielders in a world to measure them on their own, so they use the general figure. A quality is offered only for positions where the two agree. Finishing, shot stopping and crossing accuracy do not settle within a season, so matches cannot judge them.
+`npm run lab:scouts` compares odd and even matches. The `settles` figures in `src/world/seen.ts` are matches needed before half of what a scout sees is the man; they come from two worlds of 14 matchdays on the engine as of PR 23, with the training overhaul in. There are too few attacking midfielders in a world to measure them on their own, so they use the general figure. A quality is offered only for positions where the two agree. Finishing, shot stopping and crossing accuracy do not settle within a season, so matches cannot judge them.
 
 They are tested instead (`src/world/drills.ts`, which coaching and training share). Everyone who could be asked gets the same attempts from the same spots, struck and saved by the real engine against an ordinary opponent. A scout with a better `eye` watches more of them, from about 100 to 320. `npm run lab:drills` compares that with 1,500 other attempts. Over 60 men per drill:
 
 | Drill | Weakest, middle, best | Agreement after 100 | After 200 |
 |---|---|---|---|
-| Shots scored | 18%, 27%, 35% | 0.94 | 0.94 |
-| Shots on target saved | 64%, 72%, 82% | 0.88 | 0.96 |
-| Crosses a team-mate could reach | 47%, 72%, 99% | 0.99 | 0.99 |
-| Passes on target | 58%, 87%, 99% | 0.97 | 0.99 |
-| Got past his man | 57%, 76%, 91% | 0.95 | 0.97 |
-| Stopped his man | 14%, 39%, 55% | 0.86 | 0.94 |
+| Shots scored | 20%, 27%, 36% | 0.92 | 0.97 |
+| Shots on target saved | 62%, 72%, 82% | 0.84 | 0.95 |
+| Crosses a team-mate could reach | 46%, 71%, 99% | 0.99 | 0.99 |
+| Passes on target | 57%, 86%, 99% | 0.97 | 0.99 |
+| Got past his man | 48%, 66%, 76% | 0.89 | 0.94 |
+| Stopped his man | 26%, 48%, 63% | 0.86 | 0.92 |
 
 Scouts use the first three. The rest, and sprints, are for coaching: scouts judge those from matches, which show them well enough. Each attempt also carries a `quality`, which leaves the luck out and settles sooner.
 
-In the one-against-one drills the dribbler must be clear of his man and still on the ball fourteen metres past where they met, inside nine seconds. When drawing level was enough, the middle man got past 89% of the time and defenders could hardly be told apart (0.59 after 100). Defending follows tackling most (0.82), then pace (0.68), and positioning only a little (0.19).
+In the one-against-one drills the dribbler must be clear of his man and still on the ball fourteen metres past where they met, inside nine seconds. Drawing level is too easy: on an earlier engine the middle man managed it 89% of the time and defenders could hardly be told apart. Defending follows tackling most (0.90), then pace (0.57), and positioning only a little (0.22).
 
 Vision now shows in matches (see `docs/ENGINE.md`), but only over a couple of hundred of them, so scouts still say they cannot judge it and point to the chances a man makes.
 
@@ -42,12 +42,12 @@ A scout talks in words only: `verdict` never quotes a number. Everything he meas
 
 | Brief | His top three | Others he could have named | Six best rated | Agreement |
 |---|---|---|---|---|
-| Full back: up and down, quick, does not tire | 0.64 | 0.04 | 0.50 | 0.92 |
-| Right winger: beats his man, makes chances | 0.54 | -0.34 | 0.02 | 0.78 |
-| Tall centre half, good in the air | 0.60 | 0.04 | 0.24 | 0.35 |
-| Holding midfielder: wins it, keeps it | 0.52 | -0.53 | 0.17 | 0.76 |
+| Full back: up and down, quick, does not tire | 0.50 | 0.11 | 0.17 | 0.62 |
+| Right winger: beats his man, makes chances | 0.12 | -0.17 | -0.17 | 0.64 |
+| Tall centre half, good in the air | 0.93 | 0.07 | 0.50 | 0.65 |
+| Holding midfielder: wins it, keeps it | 0.42 | -0.56 | 0.19 | 0.88 |
 
-"Others" are a sample of the men who could be asked. Agreement is the correlation between his marks and what happened, over 12 to 19 men. It flatters him slightly, because the same real matches are used to line up the two flanks. Headers are the weakest: they need more matches than one go gives.
+"Others" are a sample of the men who could be asked. Agreement is the correlation between his marks and what happened, over 9 to 18 men. It flatters him slightly, because the same real matches are used to line up the two flanks. It moves by 0.2 or more from one world or engine to the next, so do not read much into one figure. Hardest to judge are full backs and wingers in the air, and how well full backs and centre halves read the game: these take 10 matches or more.
 
 He says whether a man does what was asked. He does not say how many points the man is worth: that is far too small to see in a few matches.
 
