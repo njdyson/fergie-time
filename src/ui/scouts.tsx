@@ -8,6 +8,7 @@ import { asking, GROUPS } from '../world/market.ts';
 import { readBrief, type Limits, type Reading } from '../world/brief.ts';
 import { busyScouts, endBrief, field, figures, freeScout, giveBrief, GOES, marksOf, ourMan, SCOUTS, verdict, wanted, type Brief, type Find, type Line } from '../world/scouting.ts';
 import { LOOKS, rank, traitsFor, type Trait } from '../world/seen.ts';
+import { FilmButton } from './scoutfilm.tsx';
 import { title, type Group } from '../world/style.ts';
 
 const JOB: Record<Group, string> = { GK: 'Keeper', CB: 'Centre back', FB: 'Full back', DM: 'Holding midfielder', CM: 'Central midfielder', AM: 'Attacking midfielder', W: 'Wide player', ST: 'Striker' };
@@ -27,7 +28,7 @@ export function Scouts(): JSX.Element {
     <div class="cols two">
       <div class="stack"><Ask />{[...bs].reverse().map((b) => <Report key={b.id} b={b} />)}</div>
       <section class="panel"><header><h2>Following one player</h2><span class="small mist num">{busyScouts(w)} of {SCOUTS} scouts busy</span></header>
-        <ul class="list">{w.scouts.map((s, i) => { const p = w.players[s.player]; return p && <li key={s.player} class="row"><Face p={p} size={44} /><span class="grow"><PlayerLink p={p} full /><div class="small mist">{p.pos[0]}, {p.age}</div></span><ScoutTag n={s.scout ?? i} /><div style="width:64px"><Meter v={p.known} colour="var(--us)" label="How well we know him" /></div></li>; })}</ul>
+        <ul class="list">{w.scouts.map((s, i) => { const p = w.players[s.player]; return p && <li key={s.player} class="row"><Face p={p} size={44} /><span class="grow"><PlayerLink p={p} full /><div class="small mist">{p.pos[0]}, {p.age}</div></span><FilmButton id={p.id} /><ScoutTag n={s.scout ?? i} /><div style="width:64px"><Meter v={p.known} colour="var(--us)" label="How well we know him" /></div></li>; })}</ul>
         {!w.scouts.length && <p class="empty">Nobody. Send a scout from a player's profile to get to know him. He learns most in the weeks the player gets a game.</p>}
       </section>
     </div>
@@ -89,7 +90,7 @@ function Man({ b, f, first, ours, open, flip }: { b: Brief; f: Find; first: bool
         <div class="col" style="gap:9px">{f.marks.map((m) => { const o = him?.marks.find((x) => x.k === m.k); return <div key={m.k}><div class="row between small"><b>{LOOKS[m.k].name}</b><span class="mist" style="text-align:right">{rank(m.z, m.k)}{m.sure < 0.5 ? ', but I have not seen enough of him yet' : ''}</span></div>
           <div style="position:relative;height:7px;border-radius:4px;background:var(--seat);margin:4px 0" role="img" aria-label={`${LOOKS[m.k].name}: ${rank(m.z, m.k)}${o ? `. ${w.players[him!.player]!.last} is ${rank(o.z, o.k)}` : ''}`}><i style={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: '4px', width: `${place01(m.z) * 100}%`, background: 'var(--us)', opacity: 0.45 + 0.55 * m.sure }} />{o && <i style={{ position: 'absolute', top: '-3px', bottom: '-3px', width: '2px', left: `${place01(o.z) * 100}%`, background: 'var(--ink)' }} />}</div></div>; })}</div>
         <Exact b={b} id={p.id} own={own?.last} club={c ? c.name : 'his last club'} />
-        <div class="row wrap"><PlayerLink p={p} full /><button class="btn small" onClick={() => act((x) => { x.shortlist = listed ? x.shortlist.filter((i) => i !== p.id) : [...x.shortlist, p.id]; })}>{listed ? 'Take off shortlist' : 'Add to shortlist'}</button></div>
+        <div class="row wrap"><PlayerLink p={p} full /><FilmButton id={p.id} /><button class="btn small" onClick={() => act((x) => { x.shortlist = listed ? x.shortlist.filter((i) => i !== p.id) : [...x.shortlist, p.id]; })}>{listed ? 'Take off shortlist' : 'Add to shortlist'}</button></div>
       </div>}
     </li>
   );
