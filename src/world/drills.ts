@@ -86,11 +86,16 @@ function shot(S: MatchState, s: MP, k: MP, r: Rng, saver: boolean): Try {
   }
   return { ok: saver ? null : false, quality: 0 };
 }
-/** A winger runs at a full back, 73 metres up the pitch. Did he get past with the ball? */
+/**
+ * A winger runs at a full back, 73 metres up the pitch. Is he still on the ball
+ * and clear of him fourteen metres further on, inside nine seconds? Only getting
+ * alongside is too easy: nearly everybody does it, so it tells men apart badly.
+ */
 function duel(S: MatchState, w: MP, d: MP): boolean {
   w.face = 0; d.face = Math.PI; give(S, w); w.think = S.tick + 1; d.think = S.tick;
-  for (let j = 0; j < 90 && S.phase === 'play' && S.ball.own < 11 && w.x <= d.x + 1.5; j++) step(S);
-  return S.ball.own === w.idx && w.x > d.x;
+  const away = (): boolean => w.x > d.x + 1.5 && w.x >= 87;
+  for (let j = 0; j < 90 && S.phase === 'play' && S.ball.own < 11 && !away(); j++) step(S);
+  return S.ball.own === w.idx && w.x > d.x && w.x >= 87;
 }
 const line = (w: MP, d: MP, r: Rng): void => { const y = 14 + 40 * rand(r); put(w, 66, y); put(d, 73, y + 2 * (rand(r) - 0.5)); };
 
