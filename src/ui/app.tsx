@@ -1,6 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { closeSheet, go, hasWorld, me, mode, nextUp, page, sheets, sitOut, toast, trained, W, working, type Page } from './store.ts';
+import { closeSheet, go, hasWorld, me, mode, nextUp, page, quit, sheets, sitOut, toast, trained, W, working, type Page } from './store.ts';
 import { saveState } from './saves.ts';
 import { Crest, DAY } from './kit.tsx';
 import { money } from '../world/market.ts';
@@ -10,6 +10,7 @@ import { Start } from './start.tsx';
 import { Home } from './home.tsx';
 import { Team } from './team.tsx';
 import { League } from './league.tsx';
+import { Room } from './room.tsx';
 import { Market } from './market.tsx';
 import { Office } from './office.tsx';
 import { PlayerSheet } from './player.tsx';
@@ -17,13 +18,15 @@ import { ClubSheet } from './clubsheet.tsx';
 import { Match, Review } from './match.tsx';
 import { Film, showing } from './film.tsx';
 import { Sacked, Summer } from './summer.tsx';
+import { Newer } from './version.tsx';
 
-const PAGES: Array<[Page, string]> = [['home', 'Home'], ['team', 'Team'], ['league', 'League'], ['market', 'Market'], ['club', 'Club']];
+const PAGES: Array<[Page, string]> = [['home', 'Home'], ['team', 'Team'], ['league', 'League'], ['room', 'Analysis'], ['market', 'Market'], ['club', 'Club']];
 
 export function App(): JSX.Element {
   const m = mode.value;
   return (
     <>
+      {(m === 'title' || m === 'game' || m === 'summer' || m === 'sacked') && <Newer />}
       {m === 'title' || !hasWorld() ? <Title /> : m === 'start' ? <Start /> : m === 'match' ? <Match /> : m === 'review' ? <Review /> : m === 'summer' ? <Summer /> : m === 'sacked' ? <Sacked /> : <Shell />}
       {m !== 'title' && hasWorld() && <Sheets />}
       {showing.value && hasWorld() && <Film s={showing.value} />}
@@ -43,7 +46,7 @@ export async function goOn(): Promise<void> {
 
 function Shell(): JSX.Element {
   const w = W(), c = me(), p = page.value, unread = w.inbox.filter((x) => !x.read).length;
-  const body: Record<Page, () => JSX.Element> = { home: Home, team: Team, league: League, market: Market, club: Office };
+  const body: Record<Page, () => JSX.Element> = { home: Home, team: Team, league: League, room: Room, market: Market, club: Office };
   const Body = body[p], day = w.calendar[w.md];
   const badge = (k: Page): number => (k === 'home' ? unread : k === 'market' ? w.offers.length : 0);
   return (
@@ -57,9 +60,10 @@ function Shell(): JSX.Element {
         <span class="grow" />
         <SaveNote />
         <span class="col hide-s" style="gap:0;text-align:right"><b class="num">{money(c.cash)}</b><span class="tiny haze">to spend</span></span>
+        <button class="btn quiet exit" onClick={quit} title="Save and go to the title screen">Exit</button>
         <button class="btn main" onClick={goOn}>{nextUp(w).label}</button>
       </header>
-      <main class="page"><Body /></main>
+      <main class={`page ${p === 'team' ? 'wide-page' : ''}`}><Body /></main>
       <nav class="tabbar" aria-label="Main">{PAGES.map(([k, l]) => <button key={k} aria-current={k === p ? 'page' : undefined} onClick={() => go(k)}>{l}{badge(k) ? <span class="dot">{badge(k)}</span> : null}</button>)}</nav>
     </div>
   );

@@ -13,7 +13,7 @@ import { fitFor } from '../engine/roles.ts';
 import { openMatchday, type Today } from '../world/week.ts';
 import type { Report } from '../world/report.ts';
 import type { Club, Fixture } from '../world/types.ts';
-import type { Player } from '../world/player.ts';
+import { asSeen, type Player } from '../world/player.ts';
 import { title } from '../world/style.ts';
 import { compName } from '../world/season.ts';
 import { beingWatched } from '../world/scouting.ts';
@@ -171,7 +171,7 @@ function Live({ s, h, a, side, kits, live, day, finish, busy, f, rewatch }: { s:
         <div class="now"><b aria-live="polite">{sc[0]} - {sc[1]}</b><span>{s.stage === 'waiting' ? 'Kick-off' : s.stage === 'half' ? 'Half-time' : s.stage === 'full' ? 'Full-time' : `${s.clock()}'`}</span></div>
         <div class="side r"><div style="min-width:0"><div class="clip">{a.name}</div><div class="tiny mist row wrap end hide-s" style="gap:2px 9px;font-weight:500;font-stretch:100%">{by(1)}</div></div><Crest club={a} size={40} /></div>
       </header>
-      <div class="arena" style={pane === 'plan' ? '--aside:470px' : ''}>
+      <div class="arena" style={pane === 'plan' ? '--aside:clamp(470px, 34vw, 680px)' : ''}>
         <div class="main">
           <div class="pitchbox">
             <canvas ref={cv} aria-label="The match from above" />
@@ -262,7 +262,7 @@ function Men({ s, side }: { s: Session; side: Side }): JSX.Element {
   const w = W(), sm = s.sample()!, off = side * 11, men = sm.men.slice(off, off + 11), sheet = side === 0 ? s.setup.home : s.setup.away, [out, setOut] = useState<string | null>(null);
   const on = new Set(sm.men.map((m) => m.id)), came = new Set(s.tape.events.filter((e) => e.kind === 'sub' && e.t <= s.t).flatMap((e) => [e.id, e.qid])), asked = s.asked.filter((x) => !came.has(x.on)), left = 5 - s.tape.events.filter((e) => e.kind === 'sub' && e.t <= s.t && e.side === side).length - asked.length;
   const bench = sheet.bench.filter((q) => !on.has(q.id) && !came.has(q.id) && !asked.some((x) => x.on === q.id)), o = men.find((m) => m.id === out);
-  const suits = (id: string, slot: number): number => { const p = w.players[id]; return p ? useIn(p, s.plan.slots[slot]!.pos) : 0; };
+  const suits = (id: string, slot: number): number => { const p = w.players[id]; return p ? useIn(asSeen(p), s.plan.slots[slot]!.pos) : 0; };
   return (
     <div style="padding-top:8px">
       <p class="small mist">{left > 0 ? `${plural(left, 'change')} left. Press a player to take him off.` : 'You have made all your changes.'}</p>

@@ -8,7 +8,7 @@ import { COLS, lengthOf, ROWS, type Pass } from '../match/hisday.ts';
 
 export const Key = ({ of }: { of: Array<[string, string]> }): JSX.Element => <div class="row wrap small mist" style="gap:16px">{of.map(([c, l]) => <span key={l} class="row" style="gap:6px"><i style={{ width: '10px', height: '10px', borderRadius: '3px', background: c }} />{l}</span>)}</div>;
 
-function useTip(): { tip: JSX.Element | null; show: (e: MouseEvent | FocusEvent, c: ComponentChildren) => void; hide: () => void; box: { current: HTMLDivElement | null } } {
+export function useTip(): { tip: JSX.Element | null; show: (e: MouseEvent | FocusEvent, c: ComponentChildren) => void; hide: () => void; box: { current: HTMLDivElement | null } } {
   const box = useRef<HTMLDivElement>(null);
   const [t, set] = useState<{ x: number; y: number; c: ComponentChildren } | null>(null);
   return {
@@ -18,13 +18,13 @@ function useTip(): { tip: JSX.Element | null; show: (e: MouseEvent | FocusEvent,
   };
 }
 
-const Marks = ({ x0 = 0, x1 = 105 }: { x0?: number; x1?: number }): JSX.Element => (
+export const Marks = ({ x0 = 0, x1 = 105 }: { x0?: number; x1?: number }): JSX.Element => (
   <g fill="none" stroke="var(--seat-2)" stroke-width="0.35">
     <rect x={x0} y="0" width={x1 - x0} height="68" />{x0 < 52 && <path d="M52.5 0V68" />}{x0 < 44 && <circle cx="52.5" cy="34" r="9.15" />}
     {x0 < 1 && <path d="M0 13.84h16.5v40.32H0M0 24.84h5.5v18.32H0" />}<path d="M105 13.84H88.5v40.32H105M105 24.84h-5.5v18.32h5.5" /><path d="M88.5 26.7a9.15 9.15 0 0 0 0 14.6" /><circle cx="94" cy="34" r="0.4" fill="var(--seat-2)" />
   </g>
 );
-const OUT: Record<ShotNote['out'], string> = { goal: 'Goal', save: 'Saved', miss: 'Off target', block: 'Blocked', post: 'Woodwork' };
+export const OUT: Record<ShotNote['out'], string> = { goal: 'Goal', save: 'Saved', miss: 'Off target', block: 'Blocked', post: 'Woodwork' };
 
 /** Both teams on one pitch: yours attack to the right, theirs to the left. */
 export function ShotMap({ r, us, names, watch }: { r: Report; us: Side; names: [string, string]; /** press a shot to see it again */ watch?: (s: ShotNote) => void }): JSX.Element {
