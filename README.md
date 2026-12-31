@@ -29,7 +29,7 @@ npm test                     # engine, match, career and server tests
 | `server` | Accounts and saved careers. It stores the file and never looks inside. | none of the above |
 | `lab` | Plays large numbers of matches and reports what came out. | `engine`, `world`, `match` |
 
-A match is a pure function of its two team sheets and a seed. The same input gives the same match, to the tick, on any machine. That is what makes rewinding, forecasting and testing possible.
+A match is a pure function of its two team sheets and a seed. The same input gives the same match, to the tick. (Tested in Node and Chromium on one machine; other browsers may round some maths differently.) That is what makes rewinding, forecasting and testing possible.
 
 ## Read next
 
