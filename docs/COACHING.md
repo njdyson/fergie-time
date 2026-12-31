@@ -16,9 +16,11 @@ Open one of your own players and ask the coach to look at him. The coach puts th
 |---|---|---|---|---|
 | Passing | 1.00 | 0.99 | 0.99 | 1.00 |
 | Crossing | 1.00 | 1.00 | 1.00 | 1.00 |
-| Finishing | 0.59 | 0.94 | 0.97 | 0.99 |
-| Gets past his man | 0.94 | 0.95 | 0.98 | 0.99 |
-| Stops his man | 0.74 | 0.83 | 0.82 | 0.92 |
+| Finishing | 0.84 | 0.93 | 0.97 | 0.98 |
+| Gets past his man | 0.81 | 0.92 | 0.96 | 0.97 |
+| Stops his man | 0.53 | 0.65 | 0.73 | 0.86 |
+
+Measured on the engine after its third round (PR 13), with the harder one-on-one drills of PR 15. Defending takes the longest: about 130 attempts before he will judge a man, which is three sessions for a good coach and more than five for a poor one. Measure again when the engine changes how one on ones go.
 
 Shot stopping is not in that table. It uses the figure the scouts use. A club has only two or three keepers, so the coach says who is better and no more.
 

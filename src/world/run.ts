@@ -5,7 +5,7 @@ import type { MatchEvent, MatchSetup } from '../engine/types.ts';
 import { makeReport, pulse, type Report } from './report.ts';
 import { watch, type Notes } from './watch.ts';
 
-const SKIP = new Set(['pass', 'aerial', 'intercept', 'tackle', 'lost', 'throw', 'goalKick', 'clear', 'keyPass', 'takeOn']);
+const SKIP = new Set(['aerial', 'intercept', 'tackle', 'lost', 'throw', 'goalKick', 'clear', 'keyPass', 'takeOn']);
 
 export function runMatch(m: MatchSetup): Report {
   const S = createMatch(m);

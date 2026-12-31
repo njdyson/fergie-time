@@ -10,7 +10,7 @@ import { clubOf } from '../world/brains.ts';
 import type { Player } from '../world/player.ts';
 import type { Club } from '../world/types.ts';
 
-const GN: Record<Group, string> = { GK: 'Keepers', CB: 'Centre backs', FB: 'Full backs', DM: 'Holding midfielders', CM: 'Central midfielders', AM: 'Attacking midfielders', W: 'Wide players', ST: 'Strikers' };
+export const GN: Record<Group, string> = { GK: 'Keepers', CB: 'Centre backs', FB: 'Full backs', DM: 'Holding midfielders', CM: 'Central midfielders', AM: 'Attacking midfielders', W: 'Wide players', ST: 'Strikers' };
 export function Market(): JSX.Element {
   const w = W(), t = tab.value.market ?? 'find', c = me();
   return (
@@ -53,5 +53,5 @@ function Shortlist(): JSX.Element {
 
 function Offers(): JSX.Element {
   const w = W();
-  return <section class="panel"><header><h2>Offers for your players</h2></header>{!w.offers.length && <p class="empty">Nobody is asking. Put a player up for sale from his profile and clubs that need him will come.</p>}<ul class="list">{w.offers.map((o) => { const p = w.players[o.player]!; return <li key={o.id} class="row wrap"><Face p={p} size={52} /><div class="grow"><PlayerLink p={p} full /><div class="small mist"><ClubLink c={clubOf(w, o.from)} /> offer {money(o.fee)}. We value him at {money(p.value)}.</div></div><div class="row"><OfferButtons id={o.id} /></div></li>; })}</ul></section>;
+  return <section class="panel"><header><h2>Offers for your players</h2></header>{!w.offers.length && <p class="empty">Nobody is asking. Put a player up for sale under Contract on his profile and clubs that need him will come.</p>}<ul class="list">{w.offers.map((o) => { const p = w.players[o.player]!; return <li key={o.id} class="row wrap"><Face p={p} size={52} /><div class="grow"><PlayerLink p={p} full /><div class="small mist"><ClubLink c={clubOf(w, o.from)} /> offer {money(o.fee)}. We value him at {money(p.value)}.</div></div><div class="row"><OfferButtons id={o.id} /></div></li>; })}</ul></section>;
 }

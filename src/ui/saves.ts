@@ -69,15 +69,20 @@ function describe(id: string, w: World): Slot {
   return { id, manager: w.manager, club: c.name, short: c.short, colours: c.colours, season: seasonName(w.season), line: `${['First', 'Second'][c.div]} Division, ${place(w, c.id)}${['th', 'st', 'nd', 'rd'][place(w, c.id) % 100 > 10 && place(w, c.id) % 100 < 14 ? 0 : place(w, c.id) % 10] ?? 'th'}`, savedAt: Date.now() };
 }
 
-let busy = false, again: (() => void) | null = null;
+let busy = false, again: (() => void) | null = null, kept = true, waiting: Array<() => void> = [];
+/** Whether the latest career handed to save() is on this device. */
+export const isKept = (): boolean => kept && !again;
+/** Wait for any saving to finish. Says whether the career is on this device. */
+export async function settled(): Promise<boolean> { if (busy) await new Promise<void>((ok) => { waiting.push(ok); }); return isKept(); }
 /** Write the career. Calls that arrive while one is running are folded into the next. */
 export async function save(id: string, w: World): Promise<void> {
   if (busy) { again = () => { void save(id, w); }; return; }
-  busy = true;
+  busy = true; kept = false;
   saveState.value = { kind: 'saving' };
   try {
     const data = await pack(w), slot = describe(id, w);
     await tx('readwrite', (s) => s.put({ ...slot, data }));
+    kept = true;
     let cloud = false;
     if (account.value) {
       const res = await fetch(`/api/careers/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'X-Career': encodeURIComponent(JSON.stringify(slot)) }, body: data }).catch(() => null);
@@ -93,6 +98,7 @@ export async function save(id: string, w: World): Promise<void> {
   } finally {
     busy = false;
     const n = again; again = null; n?.();
+    if (!busy) { const xs = waiting; waiting = []; xs.forEach((f) => f()); }
   }
 }
 

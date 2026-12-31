@@ -7,6 +7,7 @@ import { cards, fetchReel, ours } from './cupboard.ts';
 import { Crest, plural, Seg } from './kit.tsx';
 import { clockAt, manAt, scoreAt, type Card, type Occasion, type Passage, type Reel } from '../match/film.ts';
 import type { Side } from '../engine/types.ts';
+import type { Pass } from '../match/hisday.ts';
 import { PitchView } from '../match/pitchview.ts';
 import { seasonName } from '../world/season.ts';
 
@@ -14,6 +15,8 @@ export interface Showing extends Occasion {
   passages: Passage[];
   /** only while the match is fresh: afterwards just the passages are kept */
   whole?: Passage;
+  /** every pass in it, if they were kept */
+  passes?: Pass[];
   /** where to begin */
   first: Passage;
 }
@@ -125,7 +128,7 @@ export async function wholeOf(match: string): Promise<Omit<Showing, 'first'> | n
   const c = cards.value.find((x) => x.match === match && x.part === 'match');
   if (!c) return null;
   const r = await fetchReel(c).catch(() => null);
-  return r?.whole ? { ...about(c, r), passages: r.passages, whole: r.whole } : null;
+  return r?.whole ? { ...about(c, r), passages: r.passages, whole: r.whole, ...(r.passes ? { passes: r.passes } : {}) } : null;
 }
 /** Get out everything kept from a match, and start with one scene of it. */
 export async function watchCard(match: string, from?: { part: Card['part']; n: number }): Promise<void> {

@@ -3,7 +3,7 @@ import { rand, type Rng } from '../engine/rng.ts';
 import { FORMATIONS, ROLES_FOR, fitFor } from '../engine/roles.ts';
 import type { MatchSetup, Pos, RoleId, Slot, Squaddie, Tactic, TeamSheet } from '../engine/types.ts';
 import { c01, clamp } from '../engine/pitch.ts';
-import { rate, type Player } from './player.ts';
+import { asSeen, rate, type Player } from './player.ts';
 import { roleFit } from './style.ts';
 import { SCHOOLS, schoolTactic } from './clubs.ts';
 import type { Club, Fixture, World } from './types.ts';
@@ -116,7 +116,7 @@ export function selectSide(w: World, c: Club): void {
 /** Patch holes in a side the user has not looked at. Never moves a fit man. */
 export function patchSide(w: World, c: Club): string[] {
   const changed: string[] = [];
-  const squad = squadOf(w, c);
+  const squad = squadOf(w, c).map(asSeen);
   const ok = (id: string | undefined): boolean => !!id && c.squad.includes(id) && available(w.players[id]!);
   const taken = new Set(c.xi.filter((id, i) => ok(id) && c.xi.indexOf(id) === i));
   c.xi = c.tactic.slots.map((s, i) => {

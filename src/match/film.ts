@@ -16,6 +16,7 @@ import { META, POS } from './live.ts';
 import { Tape } from './tape.ts';
 import type { Kit } from './pitchview.ts';
 import type { Words } from './words.ts';
+import { passesOf, type Pass } from './hisday.ts';
 
 export interface FilmGoal { t: number; side: Side; id: string; name: string; own: boolean }
 /** everything about a passage except the pictures; times are ticks on its own tape */
@@ -81,10 +82,10 @@ export function cut(p: Played, c: Pick<Clip, 'a' | 'b' | 'kind' | 'side' | 'weig
 
 /** The parts worth another look. */
 export const passages = (p: Played, watch: Exclude<Watch, 'full'>): Passage[] => pickClips(p.tape.events, p.ticks, watch).map((c) => cut(p, c));
-/** One shot, however hopeless: the passage it belongs to, or the few seconds around it. */
-export function around(whole: Passage, all: Passage[], t: number, side: Side, half: number): Passage {
+/** One shot, however hopeless, or anything else that happened: the passage it belongs to, or the few seconds around it. */
+export function around(whole: Passage, all: Passage[], t: number, side: Side, half: number, kind: Clip['kind'] = 'chance'): Passage {
   const a = Math.max(1, t - 70), b = Math.min(whole.b, t + 32);
-  return all.find((x) => x.a <= t && x.b >= t) ?? { ...whole, a, b, kind: 'chance', side, label: clockAt(whole, t, half), from: scoreAt(whole, a - 1), goals: whole.goals.filter((g) => g.t >= a && g.t <= b) };
+  return all.find((x) => x.a <= t && x.b >= t) ?? { ...whole, a, b, kind, side, label: clockAt(whole, t, half), from: scoreAt(whole, a - 1), goals: whole.goals.filter((g) => g.t >= a && g.t <= b) };
 }
 /** From the first whistle to the last. */
 export const wholeMatch = (p: Played): Passage => ({ ...cut(p, { a: 1, b: p.ticks, kind: 'flow', side: 0, weight: 0 }), label: '', text: '' });
@@ -96,8 +97,8 @@ export const clockAt = (s: Scene, t: number, half: number): string => minuteLabe
 // ── The tin ─────────────────────────────────────────────────────────────────
 
 const VERSION = 1;
-interface Head { half: number; kits: [Kit, Kit]; seed: number; scenes: Array<Scene & { thoughts: Thought[] }>; /** passages of the first scene, when that is the whole match */ within?: Scene[] }
-export interface Reel { half: number; kits: [Kit, Kit]; seed: number; passages: Passage[]; /** the match in full, whose tape the passages are cut from */ whole?: Passage }
+interface Head { half: number; kits: [Kit, Kit]; seed: number; scenes: Array<Scene & { thoughts: Thought[] }>; /** passages of the first scene, when that is the whole match */ within?: Scene[]; /** every pass, with a whole match. Missing from film made before this was kept */ passes?: Pass[] }
+export interface Reel { half: number; kits: [Kit, Kit]; seed: number; passages: Passage[]; /** the match in full, whose tape the passages are cut from */ whole?: Passage; passes?: Pass[] }
 
 /**
  * Players move smoothly, so what is written is how each path bends from tick to
@@ -114,7 +115,7 @@ export function packReel(r: Reel): Uint8Array<ArrayBuffer> {
       thoughts: tape.thoughts.filter((x) => x.t >= p.a && x.t <= p.b).map((x) => ({ ...x, t: x.t - off })),
     };
   });
-  const head = new TextEncoder().encode(JSON.stringify({ half: r.half, kits: r.kits, seed: r.seed, scenes, ...(r.whole ? { within: r.passages.map(({ tape: _, of: __, ...s }) => s) } : {}) } satisfies Head));
+  const head = new TextEncoder().encode(JSON.stringify({ half: r.half, kits: r.kits, seed: r.seed, scenes, ...(r.whole ? { within: r.passages.map(({ tape: _, of: __, ...s }) => s) } : {}), ...(r.passes ? { passes: r.passes } : {}) } satisfies Head));
   const size = scenes.reduce((n, s) => n + s.b * (POS * 2 + META), 0), out = new Uint8Array(5 + head.length + size);
   out[0] = VERSION; new DataView(out.buffer).setUint32(1, head.length); out.set(head, 5);
   let o = 5 + head.length;
@@ -149,7 +150,7 @@ export function openReel(data: Uint8Array): Reel {
     tape.n = n; tape.thoughts = thoughts;
     return { ...s, tape };
   });
-  const about = { half: h.half, kits: h.kits, seed: h.seed };
+  const about = { half: h.half, kits: h.kits, seed: h.seed, ...(h.passes ? { passes: h.passes } : {}) };
   return h.within ? { ...about, whole: film[0]!, passages: h.within.map((s) => ({ ...s, tape: film[0]!.tape })) } : { ...about, passages: film };
 }
 
@@ -158,7 +159,7 @@ export const listed = (ps: Passage[]): Card['scenes'] => ps.map((x) => ({ kind: 
 /** What a finished match leaves in the cupboard: every goal in one reel, the best of the rest in another, and for now all of it. */
 export function reelsOf(p: Played, about: Omit<Card, 'part' | 'scenes'>, kits: [Kit, Kit], seed: number): Array<{ card: Card; reel: Reel }> {
   const all = passages(p, 'key');
-  const full = { card: { ...about, part: 'match' as const, scenes: [] }, reel: { half: p.half, kits, seed, passages: passages(p, 'extended'), whole: wholeMatch(p) } };
+  const full = { card: { ...about, part: 'match' as const, scenes: [] }, reel: { half: p.half, kits, seed, passages: passages(p, 'extended'), whole: wholeMatch(p), passes: passesOf(p.tape) } };
   return [...(['goals', 'chances'] as const).flatMap((part) => {
     const ps = all.filter((x) => (x.goals.length > 0) === (part === 'goals'));
     if (!ps.length) return [];

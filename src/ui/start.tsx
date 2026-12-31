@@ -4,7 +4,7 @@ import { begin, hasWorld, mode, preseason, takeJob, W, say } from './store.ts';
 import { Crest, money } from './kit.tsx';
 import { target } from '../world/world.ts';
 import { levelOf, schoolOf, squadOf } from '../world/brains.ts';
-import { rate } from '../world/player.ts';
+import { guess } from '../world/player.ts';
 import { title } from '../world/style.ts';
 import { onFresh } from './title.tsx';
 import type { Club } from '../world/types.ts';
@@ -49,7 +49,7 @@ export function Start(): JSX.Element {
 }
 
 function Pitch({ c }: { c: Club }): JSX.Element {
-  const w = W(), sq = squadOf(w, c).sort((a, b) => rate(b) - rate(a)), star = sq[0]!, kid = sq.filter((p) => p.age < 21).sort((a, b) => b.ceiling - a.ceiling)[0];
+  const w = W(), sq = squadOf(w, c).sort((a, b) => guess(b, 'level').mid - guess(a, 'level').mid), star = sq[0]!, kid = sq.filter((p) => p.age < 21).sort((a, b) => guess(b, 'ceiling').mid - guess(a, 'ceiling').mid)[0];
   return (
     <div class="col">
       <div class="row"><Crest club={c} size={56} /><div><h2>{c.name}</h2><div class="mist small">{c.nick}, {c.ground}, {c.seats.toLocaleString('en-GB')} seats</div></div></div>

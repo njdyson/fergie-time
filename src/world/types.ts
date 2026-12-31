@@ -2,6 +2,8 @@ import type { Rng } from '../engine/rng.ts';
 import type { RefereeProfile, Tactic } from '../engine/types.ts';
 import type { Player } from './player.ts';
 import type { Report } from './report.ts';
+import type { Taught } from './learning.ts';
+import type { Numbers } from './numbers.ts';
 import type { Brief } from './scouting.ts';
 import type { Staff } from './staff.ts';
 import type { Training } from './coaching.ts';
@@ -120,7 +122,9 @@ export interface World {
   inbox: Msg[];
   past: SeasonSummary[];
   /** full reports of my recent matches, newest last */
-  reports: Array<{ fixture: number; season: number; report: Report }>;
+  reports: Array<{ fixture: number; season: number; report: Report; /** what it left in my players' heads. Missing from older saves */ taught?: Taught }>;
+  /** every figure of this season and the last, for the analysis room: see numbers.ts. Missing from older saves. */
+  numbers?: Numbers;
   /** what the matchday did to me: 'sacked' forces a job hunt */
   state: 'playing' | 'sacked' | 'seasonEnd';
   jobs: string[];

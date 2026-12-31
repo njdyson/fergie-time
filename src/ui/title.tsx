@@ -4,6 +4,7 @@ import { account, cloudSlots, dropCloud, dropSlot, listSlots, loadCloud, saveSta
 import { adopt, importCareer, mode, resume, say } from './store.ts';
 import { dropFilm } from './cupboard.ts';
 import { Crest, Dialog } from './kit.tsx';
+import { Running } from './version.tsx';
 
 const ago = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 const when = (t: number): string => { const m = (t - Date.now()) / 60000; return Math.abs(m) < 60 ? ago.format(Math.round(m), 'minute') : Math.abs(m) < 1440 ? ago.format(Math.round(m / 60), 'hour') : ago.format(Math.round(m / 1440), 'day'); };
@@ -30,6 +31,7 @@ export function Title(): JSX.Element {
           <label class="btn quiet" tabIndex={0}>Open a save file<input type="file" accept=".fergie" style="display:none" onChange={readFile} /></label>
           {account.value ? <button class="btn quiet" onClick={() => { void signOut(); }}>Sign out {account.value}</button> : <button class="btn quiet" onClick={() => setAsk('sign')}>Sign in</button>}
         </div>
+        <Running />
       </div>
       {ask === 'sign' && <SignIn close={() => setAsk(null)} />}
       {kill && <Dialog title={`Delete ${kill.s.club}?`} onClose={() => setKill(null)}><p class="note">{kill.s.manager}'s career will be removed from {kill.cloud ? 'the server' : 'this device'}. This cannot be undone.</p><div class="row end"><button class="btn quiet" onClick={() => setKill(null)}>Keep it</button><button class="btn warn" onClick={() => { const k = kill; setKill(null); void open(async () => { await (k.cloud ? dropCloud(k.s.id) : dropSlot(k.s.id)); if (!k.cloud) await dropFilm(k.s.id).catch(() => undefined); look(); }); }}>Delete career</button></div></Dialog>}

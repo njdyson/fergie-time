@@ -9,7 +9,7 @@ import { assistantOf } from '../world/staff.ts';
 import { fitFor, FORMATIONS, makeTactic } from '../engine/roles.ts';
 import { SCHOOLS } from '../world/clubs.ts';
 import { DRILL_NAMES, seasonTotal } from '../world/week.ts';
-import { keySkills, type Player } from '../world/player.ts';
+import { asSeen, keySkills, type Player } from '../world/player.ts';
 import { title } from '../world/style.ts';
 import type { Drill } from '../world/types.ts';
 import type { SkillKey, Tactic } from '../engine/types.ts';
@@ -31,18 +31,18 @@ const trouble = (p: Player, pos: Tactic['slots'][number]['pos']): string | null 
 function Side(): JSX.Element {
   const w = W(), c = me(), t = c.tactic, [sel, setSel] = useState<string | null>(null), [ball, setBall] = useState(true), [pane, setPane] = useState<'plan' | 'man'>('plan');
   const men = c.xi.map((id) => w.players[id] ?? null), si = sel ? c.xi.indexOf(sel) : -1, sp = sel ? w.players[sel] ?? null : null;
-  const others = squadOf(w, c).filter((p) => !c.xi.includes(p.id)), bench = c.bench.map((id) => w.players[id]!).filter(Boolean), rest = others.filter((p) => !c.bench.includes(p.id)).sort((a, b) => useIn(b, b.pos[0]!) - useIn(a, a.pos[0]!));
+  const others = squadOf(w, c).filter((p) => !c.xi.includes(p.id)), bench = c.bench.map((id) => w.players[id]!).filter(Boolean), rest = others.filter((p) => !c.bench.includes(p.id)).sort((a, b) => useIn(asSeen(b), b.pos[0]!) - useIn(asSeen(a), a.pos[0]!));
   const set = (f: (t: Tactic) => void): void => { act((x) => { f(x.clubs.find((k) => k.id === x.me)!.tactic); }); };
   const swap = (a: string, b: string): void => act(() => {
     const ia = c.xi.indexOf(a), ib = c.xi.indexOf(b), ba = c.bench.indexOf(a), bb = c.bench.indexOf(b);
     if (ia >= 0) c.xi[ia] = b; if (ib >= 0) c.xi[ib] = a;
     if (ba >= 0) c.bench[ba] = b; if (bb >= 0) c.bench[bb] = a;
     c.bench = c.bench.filter((id, i) => !c.xi.includes(id) && c.bench.indexOf(id) === i);
-    for (const [id, i] of [[b, ia], [a, ib]] as const) if (i >= 0 && !c.tactic.slots[i]!.role) c.tactic.slots[i]!.role = bestRole(w.players[id]!, c.tactic.slots[i]!.pos);
+    for (const [id, i] of [[b, ia], [a, ib]] as const) if (i >= 0 && !c.tactic.slots[i]!.role) c.tactic.slots[i]!.role = bestRole(asSeen(w.players[id]!), c.tactic.slots[i]!.pos);
   });
   const pick = (id: string): void => { if (sel && sel !== id) { const both = !c.xi.includes(sel) && !c.xi.includes(id); if (!both) { swap(sel, id); setSel(null); return; } } setSel(sel === id ? null : id); if (sel !== id) setPane('man'); };
-  const form = (f: string): void => act(() => { const old = c.tactic; c.tactic = { ...makeTactic(f), mentality: old.mentality, line: old.line, press: old.press, counterPress: old.counterPress, width: old.width, tempo: old.tempo, direct: old.direct, compact: old.compact, marking: old.marking, focus: old.focus, corners: old.corners, offsideTrap: old.offsideTrap, wasteTime: old.wasteTime }; const ids = pickEleven(c.xi.map((id) => w.players[id]!).filter(Boolean), c.tactic.slots); c.xi = ids.length === 11 ? ids : c.xi; c.tactic.slots.forEach((s, i) => { const p = w.players[c.xi[i]!]; if (p) s.role = bestRole(p, s.pos); }); });
-  const auto = (): void => { act(() => { c.xi = pickEleven(squadOf(w, c), c.tactic.slots); c.bench = pickBench(squadOf(w, c), c.xi); c.tactic.slots.forEach((s, i) => { s.role = bestRole(w.players[c.xi[i]!]!, s.pos); }); }); say(`${assistantOf(w).name} has picked the strongest side available.`); };
+  const form = (f: string): void => act(() => { const old = c.tactic; c.tactic = { ...makeTactic(f), mentality: old.mentality, line: old.line, press: old.press, counterPress: old.counterPress, width: old.width, tempo: old.tempo, direct: old.direct, compact: old.compact, marking: old.marking, focus: old.focus, corners: old.corners, offsideTrap: old.offsideTrap, wasteTime: old.wasteTime }; const ids = pickEleven(c.xi.map((id) => w.players[id]!).filter(Boolean).map(asSeen), c.tactic.slots); c.xi = ids.length === 11 ? ids : c.xi; c.tactic.slots.forEach((s, i) => { const p = w.players[c.xi[i]!]; if (p) s.role = bestRole(asSeen(p), s.pos); }); });
+  const auto = (): void => { act(() => { c.xi = pickEleven(squadOf(w, c).map(asSeen), c.tactic.slots); c.bench = pickBench(squadOf(w, c).map(asSeen), c.xi); c.tactic.slots.forEach((s, i) => { s.role = bestRole(asSeen(w.players[c.xi[i]!]!), s.pos); }); }); say(`${assistantOf(w).name} has picked the strongest side available.`); };
   const Row = ({ p }: { p: Player }): JSX.Element => { const s = status(p), fit = si >= 0 ? fitFor(p.pos, t.slots[si]!.pos) : 0; return <li><button class="row" style={`width:100%;padding:3px 6px;margin:0 -6px;border-radius:4px;${sel === p.id ? 'background:var(--seat)' : ''}`} onClick={() => pick(p.id)} aria-pressed={sel === p.id}><Face p={p} size={36} /><PosTag pos={p.pos[0]!} off={si >= 0 && fit < 0.6} /><span class="grow clip"><b style="font-weight:620">{p.last}</b></span>{s && <span class={`tag ${s.tone}`}>{s.text}</span>}<span style="width:38px"><Meter v={p.energy} label="Energy" /></span><Level p={p} /></button></li>; };
   return (
     <div class="cols side">
