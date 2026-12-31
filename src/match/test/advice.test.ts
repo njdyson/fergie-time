@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { labMatch, labTeam } from '../../../lab/setup.ts';
 import type { Staff } from '../../world/staff.ts';
-import { headOps, imagine, judge, speak, worth, type Plan, type Scene } from '../advice.ts';
+import { figures, headOps, imagine, judge, speak, worth, type Plan, type Scene } from '../advice.ts';
 import { glimpse, type Glimpse } from '../live.ts';
 
 const man = (x: Partial<Staff> = {}): Staff => ({ id: 's', job: 'assistant', first: 'Joe', last: 'Bell', name: 'J. Bell', nation: 'ENG', age: 50, since: 1, look: 1, face: 0, manner: 'blunt', bold: 0.5, eye: 0.5, ...x });
 const plans: Plan[] = [{ key: 'now', name: 'Stay as we are', dir: 0, tactic: null }, { key: 'go', name: 'Go for it', dir: 1, tactic: null }, { key: 'shut', name: 'Shut the door', dir: -1, tactic: null }];
-const scene = (x: Partial<Scene> = {}): Scene => ({ side: 0, score: [0, 0], knockout: false, minute: 0, ours: ['a', 'b'], theirs: ['x', 'y'], names: { a: 'Ames', b: 'Boon', x: 'Xander', y: 'Yates' }, ...x });
+const scene = (x: Partial<Scene> = {}): Scene => ({ side: 0, score: [0, 0], knockout: false, minute: 0, ours: ['a', 'b'], theirs: ['x', 'y'], squad: ['a', 'b', 'c'], names: { a: 'Ames', b: 'Boon', x: 'Xander', y: 'Yates' }, ...x });
 /** twenty evenings with these chances, give or take the same luck for every plan */
 const nights = (us: number, them: number, legs = 0.7): Glimpse[] => Array.from({ length: 20 }, (_, i) => { const l = ((i * 7) % 20) / 20 - 0.475, u = us + l * 0.6 + (i % 3) * 0.05; return { score: [0, 0], xg: [u, them - l * 0.4], by: { a: u * 0.8, b: u * 0.2, x: them * 0.5, y: them * 0.5 }, legs: { a: legs, b: 0.8 } }; });
 
@@ -43,6 +43,20 @@ describe('advice', () => {
     expect(v.spent).toEqual(['a']); expect(v.hero).toBe('a'); expect(v.danger).toBeNull();
     const said = speak(v, plans, scene(), man(), 0).because.join(' ');
     expect(said).toContain('Ames will not have much left'); expect(said).not.toContain('Xander');
+  });
+
+  it('shows figures that bear out what he says', () => {
+    const seen = [nights(1, 1.5), nights(2.2, 1.5), nights(0.6, 1.5)], v = judge(plans, seen, scene(), man()), f = figures(seen, scene(), v.pick), [now, go] = f.plans;
+    for (const p of f.plans) { expect(p.win + p.level + p.lose).toBeCloseTo(1, 6); expect(p.matches).toBe(20); }
+    expect(3 * go!.win + go!.level).toBeCloseTo(v.hope, 6);
+    expect(go!.gain).toBeCloseTo(3 * go!.win + go!.level - 3 * now!.win - now!.level, 6); expect(go!.gain).toBeGreaterThan(go!.give);
+    expect(f.ours[0]).toMatchObject({ id: 'a' }); expect(f.ours[0]!.legs).toBeCloseTo(0.7, 6);
+    expect(f.ours.reduce((n, p) => n + p.xg, 0)).toBeCloseTo(go!.made, 6); expect(f.theirs.map((p) => p.id).sort()).toEqual(['x', 'y']);
+    // a substitute who gets the chances is listed, and nobody on the pitch is given the credit
+    const sub = seen.map((gs) => gs.map((g) => ({ ...g, by: { a: g.xg[0] * 0.2, c: g.xg[0] * 0.8, x: g.xg[1] } })));
+    expect(judge(plans, sub, scene(), man()).hero).toBeNull(); expect(figures(sub, scene(), 1).ours[0]).toMatchObject({ id: 'c', legs: null });
+    // two down with little to play for
+    expect(figures(seen, scene({ score: [0, 2] }), 0).plans[0]!.lose).toBeGreaterThan(0.8);
   });
 
   it('has something to say in every voice, with no gaps in it', () => {
