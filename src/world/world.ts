@@ -10,6 +10,8 @@ import { makeCalendar, makeLeague, seasonName, table, winnerOf } from './season.
 import { makeTactic } from '../engine/roles.ts';
 import { fullName, makeName, settleName } from './names.ts';
 import { news } from './news.ts';
+import { fade, noteDown } from './seen.ts';
+import { coachOf, hireStaff } from './staff.ts';
 import { commonLesson, takeHome } from './learning.ts';
 import { story, transfer } from './market.ts';
 import { ordinal, seasonTotal } from './week.ts';
@@ -40,7 +42,7 @@ export function createWorld(seed: string, manager: string): World {
 }
 /** Give a newcomer a name nobody in the game has. */
 function christen(w: World, p: Player, c?: Club): void {
-  settleName(w.rng, p, new Set([...Object.values(w.players).map(fullName), ...w.clubs.map((x) => x.boss.name)]), new Set(c ? squadOf(w, c).map((q) => q.last) : []));
+  settleName(w.rng, p, new Set([...Object.values(w.players).map(fullName), ...w.clubs.map((x) => x.boss.name), ...(w.staff ?? []).map(fullName)]), new Set(c ? squadOf(w, c).map((q) => q.last) : []));
 }
 const round = (v: number): number => Math.round(v * 100) / 100;
 
@@ -70,6 +72,7 @@ export function landFriendlies(w: World, reps: Report[]): void {
   for (const rep of reps) for (const l of rep.lines) {
     const p = w.players[l.id];
     if (!p) continue;
+    noteDown(p, l);
     p.habits = takeHome(p, l, common, 0.8);
     for (const k of Object.keys(l.trace) as Array<keyof typeof l.trace>) p.trace[k] = Math.round(p.trace[k] + l.trace[k]);
     for (const [id, b] of Object.entries(l.bonds)) if (b > 0.2) p.bonds[id] = Math.round(b * 1000) / 1000;
@@ -88,7 +91,8 @@ export function takeCharge(w: World, clubId: string, rename?: { name: string; sh
   c.bench = pickBench(squadOf(w, c), c.xi);
   c.tactic.slots.forEach((s, i) => { s.role = bestRole(w.players[c.xi[i]!]!, s.pos); });
   for (const p of squadOf(w, c)) p.known = Math.max(p.known, 0.45);
-  w.offers = []; w.scouts = []; w.reports = [];
+  w.offers = []; w.scouts = []; w.briefs = []; w.reports = [];
+  hireStaff(w, c);
   w.board = target(w, c);
   news(w, 'board', `Welcome to ${c.name}`, `The board want you to ${w.board.text.toLowerCase()}. You have ${c.cash >= 1000 ? `£${(c.cash / 1000).toFixed(1)}m` : `£${c.cash}k`} to spend and the window is ${w.md < 7 ? 'open' : 'closed'}.`, { club: c.id });
 }
@@ -151,6 +155,7 @@ export function nextSeason(w: World): void {
     const c = w.clubs.find((x) => x.squad.includes(p.id));
     p.age++; p.growth = {}; p.yellows = 0; p.ban = 0; p.energy = 1; p.injury = Math.max(0, p.injury - 8); p.form = []; p.heat = undefined;
     for (const k of Object.keys(p.trace) as Array<keyof typeof p.trace>) p.trace[k] = Math.round(p.trace[k] * 0.45);
+    fade(p);
     p.content = clamp(p.content + 0.1, 0, 0.8); p.unhappy = p.content < 0.25;
     p.contract--;
     if (p.age >= 33 && chance(R, (p.age - 32) * 0.17 + (c ? 0 : 0.35))) {
@@ -214,7 +219,7 @@ function youth(w: World, c: Club): void {
     w.players[p.id] = p; c.squad.push(p.id);
     if (c.id === w.me) { names.push(`${p.first} ${p.last} (${pos}, ${p.age})`); story(w, p, 'Came through the academy'); }
   }
-  if (names.length) news(w, 'youth', 'This year\'s academy intake', `${names.join(', ')}. The coaches will know more once they have trained with them.`);
+  if (names.length) news(w, 'youth', 'This year\'s academy intake', `${names.join(', ')}. The coaches will know more once they have trained with them.`, { from: coachOf(w).id });
 }
 
 /** AI clubs keep a workable squad. */

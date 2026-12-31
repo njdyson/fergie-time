@@ -1,6 +1,8 @@
 import type { JSX } from 'preact';
 import { act, me, quit, W } from './store.ts';
-import { money } from './kit.tsx';
+import { money, StaffFace } from './kit.tsx';
+import { ageOf, assistantOf, character, JOB_NAME } from '../world/staff.ts';
+import { nationName } from '../world/names.ts';
 import { ordinal as ordinalOf } from '../world/week.ts';
 import { mood } from './home.tsx';
 import { exportFile } from './saves.ts';
@@ -33,8 +35,11 @@ export function Office(): JSX.Element {
             <div class="row between"><Stat n={k.p} l="Matches" /><Stat n={k.w} l="Won" /><Stat n={k.d} l="Drawn" /><Stat n={k.l} l="Lost" /></div>
             <p class="mist small" style="margin-top:14px">{k.p ? `You win ${Math.round((100 * k.w) / k.p)}% of your matches.` : 'No matches yet.'} {k.honours.length ? `Honours: ${k.honours.join(', ')}.` : ''}</p>
           </section>
+          <section class="panel"><header><h2>Your staff</h2></header>
+            <ul class="list">{(w.staff ?? []).map((s) => <li key={s.id} class="row top" style="gap:13px"><StaffFace s={s} size={54} /><div class="grow"><b>{s.first} {s.last}</b><div class="small mist">{JOB_NAME[s.job]}, {ageOf(w, s)}, {nationName(s.nation)}</div><p class="small" style="margin-top:3px">{character(s)}</p></div></li>)}</ul>
+          </section>
           <section class="panel col"><header><h2>Your way of working</h2></header>
-            <label class="check"><input type="checkbox" checked={w.settings.autoSubs} onChange={(e) => { const v = e.currentTarget.checked; act((x) => { x.settings.autoSubs = v; }); }} /><span>Let the assistant make substitutions<br /><span class="small mist">He reacts to tired legs, injuries and the score, as rival managers do.</span></span></label>
+            <label class="check"><input type="checkbox" checked={w.settings.autoSubs} onChange={(e) => { const v = e.currentTarget.checked; act((x) => { x.settings.autoSubs = v; }); }} /><span>Let {assistantOf(w).first} make substitutions<br /><span class="small mist">He reacts to tired legs, injuries and the score, as rival managers do.</span></span></label>
           </section>
           <section class="panel col"><header><h2>This career</h2></header><p class="note small">It is saved on this device after every match and every change.</p><div class="row wrap"><button class="btn" onClick={() => void exportFile(w)}>Download a copy</button><button class="btn quiet" onClick={quit}>Leave to title</button></div></section>
         </div>

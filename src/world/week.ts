@@ -5,10 +5,13 @@ import { c01, clamp } from '../engine/pitch.ts';
 import { SKILL_KEYS, keySkills, price, rate, type Player, type SeasonLine } from './player.ts';
 import type { Report } from './report.ts';
 import { clubOf, levelOf, patchSide, reflect, selectSide, setupFor, squadOf } from './brains.ts';
-import { clubOfPlayer, marketWeek, story, wageBill } from './market.ts';
+import { marketWeek, story, wageBill } from './market.ts';
 import { makeBoss, SCHOOLS, schoolTactic } from './clubs.ts';
 import { CUP_ROUNDS, drawCup, place, table, winnerOf } from './season.ts';
 import { news } from './news.ts';
+import { noteDown } from './seen.ts';
+import { scoutingWeek } from './scouting.ts';
+import { coachOf } from './staff.ts';
 import { commonLesson, takeHome, type Common } from './learning.ts';
 import { CUP_NAME, type Club, type Drill, type Fixture, type World } from './types.ts';
 
@@ -73,6 +76,7 @@ function applyReport(w: World, f: Fixture, rep: Report, common: Common): void {
   for (const l of rep.lines) {
     const p = w.players[l.id];
     if (!p) continue;
+    noteDown(p, l);
     const c = teams[l.side], own = rep.score[l.side], opp = rep.score[1 - l.side]!;
     const me = c.id === w.me;
     p.habits = takeHome(p, l, common);
@@ -276,7 +280,7 @@ export function closeMatchday(w: World, results: Array<{ id: number; report: Rep
     const wages = Math.round((wageBill(w, c) * days) / 7), tv = Math.round(((c.div === 0 ? 330 : 250) + 230 * c.rep) * days / 7);
     c.cash += tv - wages; c.books.wages += wages; c.books.tv += tv;
   }
-  scouting(w, days);
+  scoutingWeek(w, days, mins);
   marketWeek(w);
   dugouts(w);
   w.md++;
@@ -302,7 +306,7 @@ function meetAgain(w: World, f: Fixture, rep: Report): void {
       if (r > -0.72) continue;
       const mine = w.players[id];
       if (!mine || !chance(w.rng, 0.3)) continue;
-      news(w, 'coach', `${p.last} had the better of ${mine.last}`, `${mine.last} never worked him out, and he will remember it next time they meet.`, { player: mine.id });
+      news(w, 'coach', `${p.last} had the better of ${mine.last}`, `${mine.last} never worked him out, and he will remember it next time they meet.`, { player: mine.id, from: coachOf(w).id });
       told = true;
       break;
     }
@@ -323,22 +327,6 @@ function cupNext(w: World, played: Fixture[], round: number): void {
     news(w, 'cup', `${c.name} win the ${CUP_NAME}`, c.id === w.me ? 'Your name is on the trophy.' : `${c.boss.name} lifts it.`, { club: c.id });
   } else if (wasIn && !through.includes(w.me)) news(w, 'cup', `Out of the ${CUP_NAME}`, `Your run ends in the ${CUP_ROUNDS[round]!.toLowerCase()}.`);
 }
-
-function scouting(w: World, days: number): void {
-  const me = clubOf(w, w.me);
-  const done: string[] = [];
-  for (const j of w.scouts) {
-    const p = w.players[j.player];
-    if (!p) { done.push(j.player); continue; }
-    p.known = Math.min(0.92, r3(p.known + (0.1 + 0.12 * me.scouting) * (days / 7)));
-    j.weeks++;
-    if (p.known >= 0.85) { done.push(j.player); news(w, 'coach', `Scout report ready: ${p.first} ${p.last}`, `We know what we need to know about the ${clubOfPlayer(w, p.id)?.name ?? 'free agent'} man.`, { player: p.id }); }
-  }
-  w.scouts = w.scouts.filter((j) => !done.includes(j.player));
-  // living with a man teaches you about him
-  for (const p of squadOf(w, me)) p.known = Math.min(1, r3(p.known + 0.012 * (days / 7)));
-}
-export const SCOUTS = 3;
 
 /** Other clubs lose patience too. */
 function dugouts(w: World): void {

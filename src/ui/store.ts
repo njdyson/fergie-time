@@ -6,6 +6,8 @@ import { closeMatchday, openMatchday, type Today } from '../world/week.ts';
 import { clubOf } from '../world/brains.ts';
 import { normsOf, type Norms } from '../world/style.ts';
 import type { Report } from '../world/report.ts';
+import { landTests, landTrials, testsFor, trialsFor } from '../world/scouting.ts';
+import { cameOff } from '../world/drills.ts';
 import { pool } from '../match/pool.ts';
 import { loadSlot, save, saveState } from './saves.ts';
 import type { Club, Fixture } from '../world/types.ts';
@@ -61,7 +63,7 @@ let warm: Promise<void> | null = null;
 /** Build the world. Everybody plays three friendlies in the background while you choose a club. */
 export function begin(seed: string, manager: string): void {
   const w = createWorld(seed, manager);
-  world = w; norms = null;
+  world = w; norms = null; scoutsAt.value = {};
   slot = `c${Date.now().toString(36)}`;
   const games = friendlies(w);
   working.value = null;
@@ -80,9 +82,10 @@ export async function takeJob(club: string, rename?: { name: string; short: stri
 }
 export async function resume(id: string): Promise<void> { adopt(await loadSlot(id), id); }
 export function adopt(w: World, id: string): void {
-  world = w; slot = id; norms = null; rev.value++;
+  world = w; slot = id; norms = null; rev.value++; scoutsAt.value = {};
   mode.value = w.state === 'sacked' ? 'sacked' : w.state === 'seasonEnd' ? 'summer' : 'game';
   go('home');
+  workScouts();
 }
 export function quit(): void { saveNow(); mode.value = 'title'; sheets.value = []; }
 
@@ -113,6 +116,7 @@ export function afterDay(): void {
   const w = world!;
   mode.value = w.state === 'sacked' ? 'sacked' : w.state === 'seasonEnd' ? 'summer' : 'game';
   go('home');
+  workScouts();
 }
 
 /** A matchday I have no part in. */
@@ -131,4 +135,35 @@ export const jobOffers = (): string[] => offersForMe(W());
 export function newSeason(jobAt?: string): void {
   act((w) => { nextSeason(w); if (jobAt) takeCharge(w, jobAt); });
   norms = null; mode.value = 'game'; go('home'); saveNow();
+}
+
+// ── Scouts at work ──────────────────────────────────────────────────────────
+
+/** how far along each brief is, by brief id */
+export const scoutsAt = signal<Record<number, { done: number; of: number; drill: boolean }>>({});
+/**
+ * Let the scouts picture their men in our side, behind whatever else is going on.
+ * What is still to do is kept in the save, so closing the game loses nothing.
+ */
+export function workScouts(): void {
+  const w = world;
+  if (!w || !w.me || mode.value === 'start' || mode.value === 'title') return;
+  for (const b of w.briefs ?? []) if (b.due && !scoutsAt.value[b.id]) void work(w, b.id);
+}
+async function work(w: World, id: number): Promise<void> {
+  const brief = () => (world === w ? w.briefs?.find((b) => b.id === id) : undefined);
+  const at = (now: { done: number; of: number; drill: boolean } | null): void => { if (world !== w) return; const { [id]: _, ...rest } = scoutsAt.value; scoutsAt.value = now ? { ...rest, [id]: now } : rest; };
+  /** do them all, keeping count */
+  const all = <T, R>(xs: T[], drill: boolean, f: (x: T) => Promise<R>): Promise<R[]> => { let done = 0; at({ done, of: xs.length, drill }); return Promise.all(xs.map(async (x) => { const r = await f(x); at({ done: ++done, of: xs.length, drill }); return r; })); };
+  try {
+    const tests = testsFor(w, brief()!);
+    if (tests.length) { const res = await all(tests, true, async (t) => ({ k: t.k, id: t.id, v: cameOff(await pool().drill(t)) })); if (!brief()) return; act((x) => landTests(x, id, res)); }
+    const b = brief()!, games = b.finds.length ? trialsFor(w, b) : [];
+    if (!games.length) { act(() => { b.due = false; }); return; }
+    const res = await all(games, false, async (g) => ({ men: g.men, report: await pool().background(g.setup) }));
+    if (brief()) act((x) => landTrials(x, id, res));
+  } catch (e) {
+    const b = brief();
+    if (b) { act(() => { b.due = false; }); say(e instanceof Error ? `The scout could not finish: ${e.message}` : 'The scout could not finish.', true); }
+  } finally { at(null); }
 }

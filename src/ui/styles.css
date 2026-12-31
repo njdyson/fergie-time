@@ -16,7 +16,7 @@
 * { margin: 0; }
 html { background: var(--night); -webkit-text-size-adjust: 100%; }
 body { min-height: 100vh; color: var(--ink); background: var(--night); overflow-x: hidden; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; text-align: inherit; }
 button:disabled { cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; border-radius: 3px; }
@@ -81,8 +81,9 @@ h3 { font-size: 1.02rem; }
 .btn:disabled { opacity: 0.45; } .btn[aria-pressed="true"] { border-color: var(--lamp); color: var(--lamp); }
 .link { color: var(--ink); text-decoration: underline; text-decoration-color: var(--seat-2); text-underline-offset: 3px; font-weight: 600; } .link:hover { text-decoration-color: var(--lamp); }
 .field { display: grid; gap: 5px; } .field > span { font-size: 0.87rem; color: var(--mist); }
-input[type="text"], input[type="password"], input[type="number"], input[type="search"], select { background: var(--night); border: 1px solid var(--seat); border-radius: var(--r); padding: 8px 11px; min-height: 38px; width: 100%; }
-input:hover, select:hover { border-color: var(--seat-2); }
+input[type="text"], input[type="password"], input[type="number"], input[type="search"], select, textarea { background: var(--night); border: 1px solid var(--seat); border-radius: var(--r); padding: 8px 11px; min-height: 38px; width: 100%; }
+textarea { resize: vertical; line-height: 1.45; }
+input:hover, select:hover, textarea:hover { border-color: var(--seat-2); }
 select { padding-right: 26px; } select.slim { min-height: 30px; padding: 3px 22px 3px 8px; font-size: 0.88rem; }
 .seg { display: inline-flex; background: var(--night); border: 1px solid var(--seat); border-radius: var(--r); padding: 2px; } .seg button { padding: 5px 11px; border-radius: 3px; color: var(--mist); font-weight: 600; font-size: 0.9rem; white-space: nowrap; } .seg button[aria-pressed="true"] { background: var(--seat); color: var(--ink); }
 input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; cursor: pointer; }
@@ -113,6 +114,15 @@ tr.line td { border-bottom: 1px solid var(--lamp); } tr.dangerline td { border-b
 .tag { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border-radius: 3px; font-size: 0.79rem; font-weight: 650; background: var(--seat); white-space: nowrap; } .tag.bad { background: #5b1c35; color: #ffc2d0; } .tag.warn { background: #56400f; color: #ffe0a6; } .tag.good { background: #14502f; color: #bdf5d2; }
 .list { list-style: none; padding: 0; } .list > li { padding: 10px 0; border-bottom: 1px solid color-mix(in oklab, var(--seat) 55%, transparent); } .list > li:last-child { border-bottom: 0; }
 .big { font-size: 2.3rem; font-weight: 760; font-stretch: 104%; line-height: 1; }
+
+/* somebody on the staff, talking to you */
+.says { margin-top: 12px; padding: 12px 15px; border-radius: 3px 10px 10px 10px; background: var(--steel); display: grid; gap: 6px; max-width: 68ch; }
+.dots::after { content: "..."; animation: dots 1.4s infinite; } @keyframes dots { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+.figures table { font-size: 0.86rem; } .figures th, .figures td { padding: 5px 6px; } .figures th:first-child, .figures td:first-child { padding-left: 0; } .figures th { white-space: normal; vertical-align: bottom; }
+.more { margin-top: 12px; } .more > summary { cursor: pointer; color: var(--mist); font-size: 0.9rem; padding: 4px 0; } .more > summary:hover { color: var(--ink); }
+
+table.figs { font-size: 0.86rem; margin-top: 6px; } .figs td { vertical-align: top; } .figs td, .figs th { padding: 5px 4px; } .figs td:first-child, .figs th:first-child { padding-left: 0; } .figs + p { margin-top: 8px; max-width: 68ch; }
+.pair { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; align-items: start; }
 
 /* ── Sheets and notices ─────────────────────────────────── */
 .veil { position: fixed; inset: 0; margin: 0 !important; z-index: 40; background: rgba(4, 7, 20, 0.66); animation: fade 0.16s; }

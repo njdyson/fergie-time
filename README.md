@@ -23,8 +23,8 @@ npm test                     # engine, match, career and server tests
 | Folder | What it does | May import |
 |---|---|---|
 | `src/engine` | One match. Knows nothing about seasons, money or screens. | nothing else |
-| `src/world` | The career: clubs, players, market, training, seasons, the cup, the board. | `engine` |
-| `src/match` | Match day: runs the engine in workers, records it, picks highlights, writes commentary, draws the pitch. | `engine`, `world` |
+| `src/world` | The career: clubs, players, staff, market, training, seasons, the cup, the board. | `engine` |
+| `src/match` | Match day: runs the engine in workers, records it, works out the assistant's advice, picks highlights, writes commentary, draws the pitch. | `engine`, `world` |
 | `src/ui` | Screens (Preact and signals). | all of the above |
 | `server` | Accounts and saved careers. It stores the file and never looks inside. | none of the above |
 | `lab` | Plays large numbers of matches and reports what came out. | `engine`, `world`, `match` |
@@ -34,5 +34,6 @@ A match is a pure function of its two team sheets and a seed. The same input giv
 ## Read next
 
 - [How the match engine works](docs/ENGINE.md)
+- [How the scouts work](docs/SCOUTS.md)
 - [The original design brief](docs/match-engine-design-brief.docx)
 - [The plan for version two](.planning/V2-OVERHAUL.md)

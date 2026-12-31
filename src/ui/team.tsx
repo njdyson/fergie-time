@@ -4,6 +4,7 @@ import { act, me, openPlayer, say, tab, theNorms, W } from './store.ts';
 import { Face, guess, Level, Meter, money, PlayerLink, PosTag, promise, Rate, Seg, SKILL_NAME, status, Tabs, useSort, type Sorter } from './kit.tsx';
 import { Board, Levers, moveSlot, RolePick } from './tactics.tsx';
 import { available, bestRole, pickBench, pickEleven, squadOf, useIn } from '../world/brains.ts';
+import { assistantOf } from '../world/staff.ts';
 import { fitFor, FORMATIONS, makeTactic } from '../engine/roles.ts';
 import { SCHOOLS } from '../world/clubs.ts';
 import { DRILL_NAMES, seasonTotal } from '../world/week.ts';
@@ -40,7 +41,7 @@ function Side(): JSX.Element {
   });
   const pick = (id: string): void => { if (sel && sel !== id) { const both = !c.xi.includes(sel) && !c.xi.includes(id); if (!both) { swap(sel, id); setSel(null); return; } } setSel(sel === id ? null : id); if (sel !== id) setPane('man'); };
   const form = (f: string): void => act(() => { const old = c.tactic; c.tactic = { ...makeTactic(f), mentality: old.mentality, line: old.line, press: old.press, counterPress: old.counterPress, width: old.width, tempo: old.tempo, direct: old.direct, compact: old.compact, marking: old.marking, focus: old.focus, corners: old.corners, offsideTrap: old.offsideTrap, wasteTime: old.wasteTime }; const ids = pickEleven(c.xi.map((id) => w.players[id]!).filter(Boolean), c.tactic.slots); c.xi = ids.length === 11 ? ids : c.xi; c.tactic.slots.forEach((s, i) => { const p = w.players[c.xi[i]!]; if (p) s.role = bestRole(p, s.pos); }); });
-  const auto = (): void => { act(() => { c.xi = pickEleven(squadOf(w, c), c.tactic.slots); c.bench = pickBench(squadOf(w, c), c.xi); c.tactic.slots.forEach((s, i) => { s.role = bestRole(w.players[c.xi[i]!]!, s.pos); }); }); say('Your assistant has picked the strongest side available.'); };
+  const auto = (): void => { act(() => { c.xi = pickEleven(squadOf(w, c), c.tactic.slots); c.bench = pickBench(squadOf(w, c), c.xi); c.tactic.slots.forEach((s, i) => { s.role = bestRole(w.players[c.xi[i]!]!, s.pos); }); }); say(`${assistantOf(w).name} has picked the strongest side available.`); };
   const Row = ({ p }: { p: Player }): JSX.Element => { const s = status(p), fit = si >= 0 ? fitFor(p.pos, t.slots[si]!.pos) : 0; return <li><button class="row" style={`width:100%;padding:3px 6px;margin:0 -6px;border-radius:4px;${sel === p.id ? 'background:var(--seat)' : ''}`} onClick={() => pick(p.id)} aria-pressed={sel === p.id}><Face p={p} size={36} /><PosTag pos={p.pos[0]!} off={si >= 0 && fit < 0.6} /><span class="grow clip"><b style="font-weight:620">{p.last}</b></span>{s && <span class={`tag ${s.tone}`}>{s.text}</span>}<span style="width:38px"><Meter v={p.energy} label="Energy" /></span><Level p={p} /></button></li>; };
   return (
     <div class="cols side">

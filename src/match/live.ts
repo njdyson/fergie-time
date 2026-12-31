@@ -12,6 +12,7 @@ import { shootout, type SpotKick } from '../engine/shootout.ts';
 import { makeRng } from '../engine/rng.ts';
 import type { MatchEvent, MatchSetup, MatchState, PlayerStats, Pos, Side, Tactic, Thought } from '../engine/types.ts';
 import { halfAt, makeReport, pulse, rateLine, type Line, type Report } from '../world/report.ts';
+import { watch, type Notes } from '../world/watch.ts';
 
 /** ball x, y, z then x, y for each of 22 players, centimetres */
 export const POS = 47;
@@ -38,10 +39,11 @@ export interface Outcome { epoch: number; ticks: number; half: number; report: R
 export class LiveMatch {
   epoch = 0;
   private S: MatchState;
-  private snaps: Array<{ t: number; s: MatchState; ne: number; corners: [number, number]; sum: number; nf: number }> = [];
+  private snaps: Array<{ t: number; s: MatchState; ne: number; corners: [number, number]; sum: number; nf: number; notes: Notes }> = [];
   private ops: Array<{ t: number; op: Op }> = [];
   private events: MatchEvent[] = [];
   private flow: number[] = [];
+  private notes: Notes = {};
   private sum = 0;
   private corners: [number, number] = [0, 0];
   private setup: MatchSetup;
@@ -73,7 +75,7 @@ export class LiveMatch {
     const s = S();
     let so: { score: [number, number]; kicks: SpotKick[] } | null = null;
     if (this.setup.extraTime && s.score[0] === s.score[1]) so = shootout(structuredClone(s));
-    return { epoch: this.epoch, ticks: s.tick, half: halfAt(this.events), report: makeReport(s, this.events, this.flow, so) };
+    return { epoch: this.epoch, ticks: s.tick, half: halfAt(this.events), report: makeReport(s, this.events, this.flow, so, this.notes) };
   }
 
   private blank(from: number): Chunk {
@@ -82,9 +84,10 @@ export class LiveMatch {
 
   private tick(thoughts: Thought[] | null): void {
     const S = this.S;
-    if (S.tick % SNAP === 0 && this.snaps[this.snaps.length - 1]?.t !== S.tick) this.snaps.push({ t: S.tick, s: structuredClone(S), ne: this.events.length, corners: [...this.corners], sum: this.sum, nf: this.flow.length });
+    if (S.tick % SNAP === 0 && this.snaps[this.snaps.length - 1]?.t !== S.tick) this.snaps.push({ t: S.tick, s: structuredClone(S), ne: this.events.length, corners: [...this.corners], sum: this.sum, nf: this.flow.length, notes: structuredClone(this.notes) });
     for (const o of this.ops) if (o.t === S.tick) applyOp(S, o.op);
     step(S);
+    watch(S, this.notes);
     if (S.events.length) {
       for (const e of S.events) { this.events.push(e); if (e.kind === 'corner') this.corners[e.side]++; if (WORTH.has(e.kind)) this.notable = true; }
       S.events = [];
@@ -99,7 +102,7 @@ export class LiveMatch {
     while (this.snaps.length > 1 && this.snaps[this.snaps.length - 1]!.t > t) this.snaps.pop();
     const k = this.snaps[this.snaps.length - 1]!;
     this.S = structuredClone(k.s);
-    this.events.length = k.ne; this.flow.length = k.nf; this.sum = k.sum; this.corners = [...k.corners];
+    this.events.length = k.ne; this.flow.length = k.nf; this.sum = k.sum; this.corners = [...k.corners]; this.notes = structuredClone(k.notes);
     this.snaps.pop();
     while (this.S.tick < t) this.tick(null);
   }
@@ -172,18 +175,28 @@ function tidy(t: Thought): Thought {
 
 // ── What might happen ───────────────────────────────────────────────────────
 
-export interface Glimpse { score: [number, number]; xg: [number, number]; scorers: string[] }
+export interface Glimpse {
+  score: [number, number]; xg: [number, number];
+  /** whose chances they were: expected goals by player */
+  by: Record<string, number>;
+  /** what each man had left with twenty minutes to go, or when he came off if that was sooner */
+  legs: Record<string, number>;
+}
 
 /** Play one possible future. */
 export function glimpse(from: MatchState | MatchSetup, seed: string, ops: Op[]): Glimpse {
   const S = 'P' in from ? structuredClone(from) : createMatch({ ...from, seed });
   if ('P' in from) S.rng = makeRng(seed);
   for (const o of ops) applyOp(S, o);
-  const xg: [number, number] = [0, 0], scorers: string[] = [];
+  const xg: [number, number] = [0, 0], by: Record<string, number> = {}, legs: Record<string, number> = {};
+  const feel = (): void => { for (const p of [...S.P, ...S.benched]) if (!p.off) legs[p.id] = r2(p.energy); };
+  let felt = false;
   while (S.phase !== 'end' && S.tick < 90000) {
     step(S);
-    for (const e of S.events) { if (e.kind === 'shot') xg[e.side] += e.v; else if (e.kind === 'goal') scorers.push(e.id); }
+    for (const e of S.events) { if (e.kind === 'shot') { xg[e.side] += e.v; by[e.id] = (by[e.id] ?? 0) + e.v; } }
     S.events.length = 0; S.thoughts.length = 0;
+    if (!felt && S.half === 2 && S.clock >= 25 * 60) { felt = true; feel(); }
   }
-  return { score: [S.score[0], S.score[1]], xg: [r2(xg[0]), r2(xg[1])], scorers };
+  if (!felt) feel();
+  return { score: [S.score[0], S.score[1]], xg: [r2(xg[0]), r2(xg[1])], by, legs };
 }

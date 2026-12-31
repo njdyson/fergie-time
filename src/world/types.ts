@@ -2,6 +2,8 @@ import type { Rng } from '../engine/rng.ts';
 import type { RefereeProfile, Tactic } from '../engine/types.ts';
 import type { Player } from './player.ts';
 import type { Report } from './report.ts';
+import type { Brief } from './scouting.ts';
+import type { Staff } from './staff.ts';
 
 export type Comp = 'l0' | 'l1' | 'cup';
 
@@ -70,9 +72,9 @@ export interface Offer {
 }
 
 export type MsgKind = 'board' | 'offer' | 'injury' | 'result' | 'market' | 'player' | 'youth' | 'world' | 'cup' | 'award' | 'coach';
-export interface Msg { id: number; season: number; md: number; kind: MsgKind; title: string; body: string; read: boolean; player?: string; club?: string; offer?: number }
+export interface Msg { id: number; season: number; md: number; kind: MsgKind; title: string; body: string; read: boolean; player?: string; club?: string; offer?: number; /** the member of staff who wrote it */ from?: string }
 
-export interface ScoutJob { player: string; weeks: number }
+export interface ScoutJob { player: string; weeks: number; /** which of the scouts went: 0, 1 or 2 */ scout?: number }
 
 export interface SeasonSummary { season: number; champion: string; second: string; cup: string; up: string[]; down: string[]; scorer: [string, string, number]; player: [string, string, number]; mine: { club: string; div: 0 | 1; pos: number; pts: number } }
 
@@ -94,6 +96,10 @@ export interface World {
   players: Record<string, Player>;
   /** every portrait this career has used, retired men included */
   faces?: number[];
+  /** who works for me: see staff.ts */
+  staff?: Staff[];
+  /** every staff portrait this career has used */
+  staffFaces?: number[];
   fixtures: Fixture[];
   cupIn: string[];
   refs: RefereeProfile[];
@@ -101,6 +107,8 @@ export interface World {
   board: Goalpost;
   offers: Offer[];
   scouts: ScoutJob[];
+  /** what the scouts have been asked to find */
+  briefs?: Brief[];
   shortlist: string[];
   inbox: Msg[];
   past: SeasonSummary[];
