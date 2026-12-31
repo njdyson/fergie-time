@@ -9,6 +9,7 @@ import { answer } from '../world/market.ts';
 import { DRILL_NAMES, ordinal } from '../world/week.ts';
 import { rate, type Player } from '../world/player.ts';
 import { title } from '../world/style.ts';
+import type { Taught } from '../world/learning.ts';
 import type { Report } from '../world/report.ts';
 import { watchCard } from './film.tsx';
 import { ours } from './cupboard.ts';
@@ -27,9 +28,9 @@ export function Home(): JSX.Element {
 }
 
 /** My last match this season, with everything that was noted about it. */
-export function lastPlayed(w: World): { f: Fixture; report: Report } | null {
+export function lastPlayed(w: World): { f: Fixture; report: Report; taught: Taught | null } | null {
   const r = w.reports[w.reports.length - 1], f = r && r.season === w.season ? w.fixtures.find((x) => x.id === r.fixture) : undefined;
-  return r && f?.score && (f.home === w.me || f.away === w.me) ? { f, report: r.report } : null;
+  return r && f?.score && (f.home === w.me || f.away === w.me) ? { f, report: r.report, taught: r.taught ?? null } : null;
 }
 function LastTime(): JSX.Element | null {
   const w = W(), l = lastPlayed(w);

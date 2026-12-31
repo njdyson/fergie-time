@@ -1,9 +1,10 @@
 /** Charts. One axis each, hover on everything, and a table or labels behind every picture. */
-import { useRef, useState } from 'preact/hooks';
+import { useMemo, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren, JSX } from 'preact';
 import type { Report, ShotNote } from '../world/report.ts';
 import { minuteLabel } from '../world/report.ts';
 import type { Side } from '../engine/types.ts';
+import { COLS, lengthOf, ROWS, type Pass } from '../match/hisday.ts';
 
 export const Key = ({ of }: { of: Array<[string, string]> }): JSX.Element => <div class="row wrap small mist" style="gap:16px">{of.map(([c, l]) => <span key={l} class="row" style="gap:6px"><i style={{ width: '10px', height: '10px', borderRadius: '3px', background: c }} />{l}</span>)}</div>;
 
@@ -117,3 +118,61 @@ export function Versus({ a, b, label, show }: { a: number; b: number; label: str
   return <div class="versus num"><b class="r">{s(a)}</b><div class="lab"><span>{label}</span><div class="bars" aria-hidden="true"><i style={{ width: `${(100 * a) / t}%` }} /><i style={{ width: `${(100 * b) / t}%` }} /></div></div><b>{s(b)}</b></div>;
 }
 export { minuteLabel };
+
+/** Everywhere he went. Hover for how long he was around there. */
+export function MoveMap({ where, mean, colour }: { /** seconds in each square, column by column */ where: number[]; mean: Array<{ x: number; y: number; label: string }>; colour: string }): JSX.Element {
+  const { tip, show, hide, box } = useTip(), w = 105 / COLS, h = 68 / ROWS, at = (c: number, r: number): number => (c < 0 || r < 0 || c >= COLS || r >= ROWS ? 0 : where[c * ROWS + r]!);
+  /** squares within a couple of paces count too, the nearer the more */
+  const soft = useMemo(() => where.map((_, i) => { const c = Math.floor(i / ROWS), r = i % ROWS; let v = 0; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) v += at(c + a, r + b) * Math.exp(-(a * a + b * b) / 2.4); return v; }), [where]);
+  const top = Math.max(0.1, ...soft), near = (e: MouseEvent): void => {
+    const b = (e.currentTarget as Element).getBoundingClientRect(), x = ((e.clientX - b.left) / b.width) * 109 - 2, y = ((e.clientY - b.top) / b.height) * 72 - 2;
+    let s = 0; where.forEach((v, i) => { if (Math.hypot((Math.floor(i / ROWS) + 0.5) * w - x, ((i % ROWS) + 0.5) * h - y) < 8) s += v; });
+    show(e, s < 1 ? 'He was never around here' : `${s < 60 ? `${Math.round(s)} seconds` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`} around here`);
+  };
+  return (
+    <div ref={box} style="position:relative">
+      <svg viewBox="-2 -2 109 72" width="100%" role="img" aria-label="Where he was while the ball was in play, attacking left to right" onMouseMove={near} onMouseLeave={hide}>
+        <defs><filter id="soften" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.5" /></filter><clipPath id="grass"><rect width="105" height="68" /></clipPath></defs>
+        <rect width="105" height="68" fill="transparent" />
+        <g clip-path="url(#grass)"><g filter="url(#soften)">{soft.map((v, i) => (v > top * 0.015 ? <rect key={i} x={Math.floor(i / ROWS) * w} y={(i % ROWS) * h} width={w + 0.05} height={h + 0.05} fill={colour} opacity={Math.min(1, 0.06 + 0.94 * (v / top) ** 0.7)} /> : null))}</g></g>
+        <Marks />
+        {mean.map((m) => <g key={m.label}><circle cx={m.x} cy={m.y} r="2.7" fill="#fff" stroke="var(--stand)" stroke-width="0.7" /><text x={m.x} y={m.y + 1.05} text-anchor="middle" font-size="3" font-weight="750" fill="#0a1028">{m.label}</text></g>)}
+      </svg>
+      {tip}
+    </div>
+  );
+}
+
+/** Every pass he hit. The dot is where it ended up. */
+export function PassMap({ passes, colour, minute, watch }: { passes: Pass[]; colour: string; minute: (t: number) => string; watch: (p: Pass) => void }): JSX.Element {
+  const { tip, show, hide, box } = useTip();
+  return (
+    <div class="col" style="gap:8px">
+      <Key of={[[colour, 'His side kept it'], ['var(--haze)', 'They did not']]} />
+      <div ref={box} style="position:relative">
+        <svg viewBox="-2 -2 109 72" width="100%" role="group" aria-label="Every pass he hit, attacking left to right">
+          <Marks />
+          {[...passes].sort((a, b) => Number(a.ok) - Number(b.ok)).map((p) => {
+            const c = p.ok ? colour : 'var(--haze)', say = `${minute(p.t)}' ${Math.round(lengthOf(p))} metres, ${p.ok ? 'kept' : 'not kept'}`;
+            return <g key={p.t} class="pass" tabindex={0} role="button" aria-label={`Watch: ${say}`} style="cursor:pointer" onClick={() => watch(p)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); watch(p); } }} onMouseMove={(e) => show(e, say)} onFocus={(e) => show(e, say)} onMouseLeave={hide} onBlur={hide}>
+              <path d={`M${p.x} ${p.y}L${p.x2} ${p.y2}`} stroke="transparent" stroke-width="2.6" /><path d={`M${p.x} ${p.y}L${p.x2} ${p.y2}`} stroke={c} stroke-width="0.45" stroke-opacity={p.ok ? 0.85 : 0.75} stroke-dasharray={p.ok ? undefined : '1.4 1'} /><circle cx={p.x2} cy={p.y2} r="1" fill={p.ok ? c : 'var(--stand)'} stroke={c} stroke-width="0.4" />
+            </g>;
+          })}
+        </svg>
+        {tip}
+      </div>
+    </div>
+  );
+}
+
+/** One measure for each quarter of an hour. Nothing is drawn for time he was not on. */
+export function Quarters({ of, colour, label }: { of: Array<{ label: string; v: number | null; say: string }>; colour: string; label: string }): JSX.Element {
+  const { tip, show, hide, box } = useTip(), top = Math.max(1, ...of.map((x) => x.v ?? 0));
+  return (
+    <div ref={box} style="position:relative" role="img" aria-label={`${label}. ${of.filter((x) => x.v !== null).map((x) => `${x.label}: ${x.say}`).join('. ')}`}>
+      <h3 class="small mist" style="font-weight:600;margin-bottom:6px">{label}</h3>
+      <div class="quarters num">{of.map((x) => <div key={x.label} onMouseMove={(e) => show(e, `${x.label}: ${x.v === null ? 'not on' : x.say}`)} onMouseLeave={hide}><span class="tiny">{x.v === null ? '' : Math.round(x.v)}</span><i style={{ height: `${x.v === null ? 0 : Math.max(2, (84 * x.v) / top)}px`, background: colour }} /><span class="tiny haze">{x.label}</span></div>)}</div>
+      {tip}
+    </div>
+  );
+}

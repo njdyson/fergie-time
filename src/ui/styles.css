@@ -124,6 +124,13 @@ tr.line td { border-bottom: 1px solid var(--lamp); } tr.dangerline td { border-b
 table.figs { font-size: 0.86rem; margin-top: 6px; } .figs td { vertical-align: top; } .figs td, .figs th { padding: 5px 4px; } .figs td:first-child, .figs th:first-child { padding-left: 0; } .figs + p { margin-top: 8px; max-width: 68ch; }
 .pair { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; align-items: start; }
 
+/* after a match */
+.every { columns: 2; column-gap: 28px; } .every table { break-inside: avoid; margin: 0 0 16px; } .every th { color: var(--ink); } .every th + th { color: var(--haze); }
+@media (max-width: 600px) { .every { columns: 1; } }
+.facts { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-top: 12px; } #his-match { scroll-margin-top: 16px; }
+.pass:hover path:nth-child(2), .pass:focus path:nth-child(2) { stroke-width: 1; stroke-opacity: 1; } .pass:focus { outline: none; }
+.quarters { display: grid; grid-template-columns: repeat(6, 1fr); height: 128px; } .quarters > div { display: grid; justify-items: center; align-content: end; gap: 3px; } .quarters i { display: block; width: min(28px, 70%); border-radius: 4px 4px 0 0; }
+
 /* ── Sheets and notices ─────────────────────────────────── */
 .veil { position: fixed; inset: 0; margin: 0 !important; z-index: 40; background: rgba(4, 7, 20, 0.66); animation: fade 0.16s; }
 .sheet { position: fixed; z-index: 41; top: 0; right: 0; bottom: 0; width: min(680px, 100vw); background: var(--night); border-left: 1px solid var(--seat); overflow-y: auto; animation: slide 0.2s cubic-bezier(0.2, 0.8, 0.3, 1); padding: 0 24px 40px; }
@@ -187,5 +194,7 @@ aside .subnav { gap: 15px; font-size: 0.93rem; }
   .arena { grid-template-columns: minmax(0, 1fr); } .arena aside { border-left: 0; border-top: 1px solid var(--seat); max-height: none; position: static; } .pitchbox { min-height: 0; aspect-ratio: 1.28; flex: none; } .score { padding: 8px 12px; gap: 10px; } .score .side { font-size: 0.95rem; gap: 7px; } .score .now b { font-size: 1.6rem; } .controls { padding: 8px 12px; gap: 6px; } .controls .btn { padding-left: 10px; padding-right: 10px; } .controls .grow { display: none; }
 }
 @media (max-width: 600px) { .hide-xs { display: none !important; } table .face { width: 32px; height: 38px; } table .row { gap: 7px; } td, th { padding-left: 4px; padding-right: 4px; } .panel.flush td:first-child, .panel.flush th:first-child { padding-left: 10px; } .panel.flush td:last-child, .panel.flush th:last-child { padding-right: 10px; } .versus { gap: 10px; } .versus h1, .versus .wide { font-size: 1.15rem; } }
+/* on a narrow screen the two columns become one, with the assistant's comments at the top */
+@media (max-width: 960px) { .cols.two.after > .stack { display: contents; } .cols.two.after > .stack > * { margin-top: 0; min-width: 0; } .after .first { order: -1; } }
 @media (min-width: 961px) { .hide-l { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } .goalflash { animation: none; } }
