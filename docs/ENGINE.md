@@ -63,8 +63,10 @@ Tired legs go first. Pace, strength, tackling and dribbling suffer more from tir
 The same currency runs through everything, so nobody is told what to do.
 
 - **In possession** each player compares spots: his place, short for the ball, a pocket nearby, the space behind, the box. Each is worth the chance of getting the ball there times the danger of having it there, less what it costs his legs and the shape. Role, tactics and discipline set where his place is; character sets how often he leaves it.
-- **Out of possession** each man prices the same few jobs by how much they would take off the other side's chance of a goal: go to the ball, get behind the man who has, pick somebody up, or keep his place. He discounts what a team-mate is already doing. A unit appears when they read each other well, and a hole appears when they do not. Only the height of the back line is set for the whole side. The unit slides across with the ball, but less and less the nearer it is to its own goal.
-- **One against one** the defender stays on his feet while his man is in front of him and goes in when he is getting past, less eagerly with a team-mate behind him, in his own box or on a booking.
+- **Out of possession** each man prices the same few jobs by how much they would take off the other side's chance of a goal: go to the ball, get behind the man who has, pick somebody up, or keep his place. He discounts what a team-mate is already doing. A unit appears when they read each other well, and a hole appears when they do not. The unit slides across with the ball, but less and less the nearer it is to its own goal.
+- **The back line** is not drawn by anybody. Each defender has his own idea of how far up to stand, from the orders, the ball, whether the man on it has time to look up, and the pace of whoever might run off him. He also watches the men beside him. Good readers of the game keep it straight, and a man playing everyone onside is one who did not.
+- **One against one** a good defender goes to where his man is heading and is there first; a poor one runs at him. He then stays on his feet while his man is in front of him and goes in when he is getting past, less eagerly with a team-mate behind him, in his own box or on a booking.
+- **How good a chance is** (`xgFrom` in `src/engine/pitch.ts`) was fitted to what went in over 5,111 shots played by the engine. It depends mostly on how much of the goal the player can see. Before that, players rated chances from beside the goal line far too highly and took about five such shots a match. Now it is about 0.4.
 - **First-time finishes and headers** go through the same choice as any other ball.
 - **Runners try to stay onside** as well as they can judge the line.
 
@@ -119,22 +121,27 @@ node --import tsx lab/tale.ts <seed>   # read one match as commentary
 
 Measured on the engine as committed.
 
-**Is it football?** 36 of 40 measures land in range over 300 matches between random sides and styles. The sides in this run are now as good, and as unevenly matched, as the ones that meet in a season; they used to be further apart, which made for more goals and fewer draws than the league had. A full season played with the real engine, 511 matches, gave 2.78 goals a game (the English top flight had 2.93 in 2024/25), 47% home wins and 23% draws.
+**Is it football?** 35 of 40 measures land in range over 300 matches between random sides and styles, as good and as unevenly matched as the ones that meet in a season. A full season played with the real engine, 511 matches, gave 2.63 goals a game (the English top flight had 2.93 in 2024/25), 44% home wins and 23% draws.
 
 Still out of range, in the lab run:
 
 | Measure | Here | Aim |
 |---|---|---|
-| Home wins (47% in the season) | 50% | 39 to 48% |
-| Tackles won | 34.4 | 18 to 34 |
-| Aerial duels | 46.9 | 20 to 45 |
-| Goals after 75 minutes | 18.9% | 20 to 31% |
+| Headed shots | 21.7% | 11 to 20% |
+| Take-ons that work | 59% | 40 to 58% |
+| Aerial duels | 46.3 | 20 to 45 |
+| Corners | 7.6 | 8 to 12 |
+| Goals after 75 minutes | 19.3% | 20 to 31% |
 
 The aims for goals, passes, ball in play, yellow cards, distance and sprinting were checked against published figures. **The rest are general knowledge of the game and have not been checked against data.** Treat them as a loose guide.
 
-**What is a skill worth?** (`npm run lab:audit effects 500`, measured just before the last change to tiredness) Twenty points on the whole side, in expected goals a match, give or take 0.14: pace 0.62, stamina and dribbling 0.38, concentration 0.37, marking and technique 0.32, agility and acceleration 0.29, anticipation 0.28, passing and tackling 0.23, strength 0.20, jumping 0.19. Finishing shows in goals (0.26) and not in chances, as it should. Positioning, vision, crossing, heading, long shots and the keeping skills were too small to tell from luck in that run. In a man's own numbers, pace shows in 3 to 5 matches, passing in about 20, tackling and dribbling in about 20 to 30, a midfielder's vision in about 40.
+**What is a skill worth?** (`npm run lab:audit effects 500`, measured just before the last small change to finishing) Twenty points on the whole side, in expected goals a match, give or take 0.15: agility 0.50, pace 0.40, anticipation and technique 0.35, acceleration 0.32, concentration 0.31, tackling 0.29, passing 0.28, stamina 0.26, heading 0.22, vision 0.19, dribbling 0.18. The rest were too small to tell from luck in that run, finishing and the keeping skills among them.
 
-**Do vision, nerve and temper show?** Two equal sides, one with 80 and the other with 40, over 200 matches on the previous version (100 matches on this one agree about vision; nerve and temper were within luck):
+**Can it be read from the figures?** (the same run) Matches needed to tell apart two men 30 points different, from one figure in their own numbers. For a midfielder: pace 4 (sprints), passing 14 (through balls), tackling 20 (tackles won), dribbling 38 (men taken on), vision 40 (through balls), stamina 62 (sprints), positioning 77 (tackles). For a winger: crossing 17, dribbling 24. For a centre half: tackling 16, heading 22. **Hard to see:** finishing takes 100 matches or more, and nothing in this list of figures shows a goalkeeper's reflexes, handling or one-on-one work, or anybody's nerve or temper.
+
+**Does a one-on-one defender stand out?** (`node --import tsx lab/drills.ts none beat tackle`) The worst, middling and best of 60 defenders stop the same dribbler 11%, 22% and 34% of the time. After 100 tries the order agrees with their real quality at 0.80.
+
+**Do vision, nerve and temper show?** Two equal sides, one with 80 and the other with 40, over 200 matches on the previous version (not measured again since):
 
 | | Goals | Expected goals | What else |
 |---|---|---|---|
@@ -144,40 +151,42 @@ The aims for goals, passes, ball in play, yellow cards, distance and sprinting w
 
 That is a whole side 40 points apart. In one man, nerve and temper still take hundreds of matches to see.
 
-**Does each setting have a price?** (`npm run lab:audit dials 300`) Expected goals against the middle setting, give or take 0.14:
+**Does each setting have a price?** (`npm run lab:audit dials 300`) Expected goals against the middle setting, give or take 0.13:
 
 | Setting | At 10 | At 30 | At 70 | At 90 |
 |---|---|---|---|---|
-| Mentality | -0.33 | -0.12 | +0.02 | -0.06 |
-| Defensive line | -0.46 | -0.11 | -0.13 | -0.49 |
-| Pressing | -0.33 | -0.12 | +0.04 | -0.01 |
-| Compactness | -0.13 | -0.07 | +0.09 | +0.20 |
-| Tempo | +0.08 | +0.01 | +0.05 | +0.17 |
-| Directness | -0.03 | +0.01 | -0.07 | -0.21 |
+| Mentality | -0.47 | -0.18 | +0.08 | +0.06 |
+| Defensive line | -0.40 | -0.15 | +0.06 | +0.03 |
+| Pressing | -0.27 | -0.13 | +0.12 | +0.24 |
+| Marking | -0.35 | -0.13 | +0.04 | -0.01 |
+| Compactness | -0.14 | -0.03 | -0.05 | -0.18 |
+| Directness | 0.00 | +0.02 | -0.05 | -0.13 |
 
-Counter-pressing, width and marking are within luck of flat. Attacking and pressing beat sitting back, and are meant to: the owner's view is that attacking does in real life. Past the middle they stop paying.
+Counter-pressing, width and tempo are within luck of flat. Attacking and pressing beat sitting back, and are meant to: the owner's view is that attacking does in real life. A high line no longer costs anything against an ordinary side, because defenders drop off when they see trouble coming. What it costs depends on who you play (below). Hard pressing still pays all the way up in a single match. What it costs in tired legs over a season has not been measured.
 
-**Is there one best plan?** Not for everybody. The plan the audit recommends is attack, press, stay compact, mark tight and play quickly. Between equal sides it gained 0.33 expected goals on average against the preset styles (measured on the previous version). Whether to use it depends on who you have (`npm run lab:audit plans 360 hands`), in expected goals against playing it straight:
+**Is there one best plan?** No. The plan the audit recommends (attack, high line, press, mark tight) came out between -0.46 and +0.02 expected goals against the seven preset styles, give or take about 0.3. Whether to go for it depends on who you have (`npm run lab:audit plans 300 hands`), in expected goals against playing it straight:
 
 | Your side | Going for it | Sitting in and countering | Give or take |
 |---|---|---|---|
-| An even game | +0.38 | +0.13 | 0.31 |
-| Men who can run all day | +0.32 | -0.23 | 0.32 |
-| Men who tire | +0.10 | +0.10 | 0.33 |
-| Much the weaker side | -0.39 | +0.44 | 0.36 |
+| An even game | +0.36 | -0.09 | 0.34 |
+| Men who can run all day | +0.42 | -0.07 | 0.36 |
+| Men who tire | +0.14 | +0.15 | 0.37 |
+| Much the weaker side | -0.21 | +0.35 | 0.39 |
 
-**Does the right plan beat the right opponent?** (`npm run lab:audit plans 300`, on the previous version) The extra a plan earns against the side it is meant for, in expected goals:
+**Does the right plan beat the right opponent?** (`npm run lab:audit plans`, 300 to 600 matches a question; the width row had 1,280 of its own) The extra a plan earns against the side it is meant for, in expected goals:
 
 | Plan | Extra |
 |---|---|
-| Fast forwards against a high line | +0.72, give or take 0.50 |
-| Sitting deep against fast forwards | +0.60, give or take 0.45 |
-| Pressing men who are poor on the ball | +0.45, give or take 0.47 (not proven) |
-| Going long against a high press | +0.26, give or take 0.45 (not proven) |
-| Width against men weak in the air | +0.08, give or take 0.43 (nothing) |
-| Width against a narrow side | -0.12, give or take 0.43 (nothing) |
+| Fast forwards against a high line | +0.41, give or take 0.32 |
+| Pressing men who are poor on the ball | +0.30, give or take 0.39 (not proven) |
+| Sitting deep against fast forwards | +0.11, give or take 0.31, and +0.43, give or take 0.32, in a second set of matches |
+| Going long against a high press | +0.17, give or take 0.40 (not proven) |
+| Width against a narrow side | +0.15, give or take 0.18 (not proven) |
+| Width against men weak in the air | +0.05, give or take 0.47 (nothing) |
 
-**What does a deep block do?** (`lab/block.ts`, 80 matches) It faces about 20 shots instead of 14, more of them headers and shots from range, and each is worth about a third less (0.067 against 0.099 expected goals). In total it concedes about the same as an ordinary side, and it creates less than half as much. Its reward is against pace, and for much the weaker side.
+Width is plain to see in the figures even where it is not proven in goals: against a narrow side, going from narrow to wide takes crosses from 15 to 21 a match and switches from 23 to 40.
+
+**What does a deep block do?** (`lab/block.ts`, 80 matches) It concedes more than an ordinary side, 1.69 expected goals against 1.29, mostly headers and shots from range, and creates less than half as much (0.58 against 1.40). Its reward is against pace, and for much the weaker side.
 
 **Do identical teenagers become different footballers?** (`npm run lab:twins`, measured on the previous version of the engine) One 18-year-old midfielder was copied twelve times. Each copy spent 34 matches at a different club, then all twelve were put into the same side against the same opponents for 40 matches.
 
