@@ -19,7 +19,7 @@ import { makeRng, rand, type Rng } from '../engine/rng.ts';
 import { HABITS, type MatchState, type Mind, type MP, type Pos, type Skills, type Squaddie } from '../engine/types.ts';
 import { MIND_KEYS, SKILL_KEYS } from './player.ts';
 
-export type DrillKind = 'shoot' | 'save' | 'cross' | 'pass' | 'beat' | 'tackle' | 'sprint';
+export type DrillKind = 'shoot' | 'save' | 'cross' | 'pass' | 'beat' | 'tackle' | 'sprint' | 'repeat';
 export interface DrillAsk {
   kind: DrillKind; man: Squaddie; times: number;
   /** skip this many attempts first, to carry on from an earlier go */
@@ -94,7 +94,7 @@ function duel(S: MatchState, w: MP, d: MP): boolean {
 }
 const line = (w: MP, d: MP, r: Rng): void => { const y = 14 + 40 * rand(r); put(w, 66, y); put(d, 73, y + 2 * (rand(r) - 0.5)); };
 
-export const DRILLS: Record<Exclude<DrillKind, 'sprint'>, Drill> = {
+export const DRILLS: Record<Exclude<DrillKind, 'sprint' | 'repeat'>, Drill> = {
   /** quality: the chance a shot struck like that beats this keeper. The foe is the keeper. */
   shoot: { at: 9, foeAt: 11, foePos: 'GK', go: (S, man, foe, r) => shot(S, man, foe!, r, false) },
   /** quality: the chance he keeps that shot out. The foe is the striker. */
@@ -122,22 +122,22 @@ export const DRILLS: Record<Exclude<DrillKind, 'sprint'>, Drill> = {
   tackle: { at: 13, foeAt: 9, foePos: 'LW', go: (S, man, foe, r) => { line(foe!, man, r); const v = !duel(S, foe!, man); return { ok: v, quality: v ? 1 : 0 }; } },
 };
 
-/** Thirty metres flat out, fifteen seconds' rest, and again. Quality: his average speed, as a share of ten metres a second. These follow on from each other, so a tiring man fades. */
-function sprints(man: Squaddie, times: number, from: number): Try[] {
+/** Thirty metres flat out, a rest, and again. `sprint` gives him fifteen seconds to recover, `repeat` only four, which shows who tires. Quality: his average speed, as a share of ten metres a second. These follow on from each other, so a tiring man fades. */
+function sprints(man: Squaddie, times: number, from: number, rest: number): Try[] {
   const m = toPlayer({ ...man, energy: 1, morale: 0 }, 0, 0, 0, man.pos[0]!), out: Try[] = [];
   for (let k = 0; k < from + times; k++) {
     put(m, 5, 34); m.tx = 60; m.urg = 1; refreshLegs(m);
     let t = 0;
     while (m.x < 35 && t < 200) { move(m, false); refreshLegs(m); t++; }
     out.push({ ok: null, quality: clamp1(30 / (t / 10 - (m.x - 35) / Math.max(1, m.vx)) / 10) });
-    for (let q = 0; q < 150; q++) { m.tx = m.x; m.ty = m.y; m.urg = 0; move(m, false); }
+    for (let q = 0; q < rest; q++) { m.tx = m.x; m.ty = m.y; m.urg = 0; move(m, false); }
   }
   return out.slice(from);
 }
 
 /** Run a drill. The same ask always gives the same answer. */
 export function runDrill({ kind, man, times, from = 0, foe, seed = '', asThemselves = false }: DrillAsk): Try[] {
-  if (kind === 'sprint') return sprints(man, times, from);
+  if (kind === 'sprint' || kind === 'repeat') return sprints(man, times, from, kind === 'sprint' ? 150 : 40);
   const D = DRILLS[kind], out: Try[] = [], fight = kind === 'beat' || kind === 'tackle', level = fight && !asThemselves ? { mind: plain('', 'CM').mind, habits: HABITS.map(() => 0) } : {};
   const stand = (S: MatchState, q: Squaddie, i: number): MP => { const p = toPlayer({ ...q, ...level, energy: 1, morale: 0, bonds: {}, foes: {} }, i, i < 11 ? 0 : 1, i % 11, q.pos[0]!); return (S.P[i] = p); };
   for (let n = from; n < from + times; n++) {

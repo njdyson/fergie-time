@@ -8,6 +8,7 @@ import { normsOf, type Norms } from '../world/style.ts';
 import type { Report } from '../world/report.ts';
 import { landTests, landTrials, testsFor, trialsFor } from '../world/scouting.ts';
 import { cameOff } from '../world/drills.ts';
+import { askCoach, landSession, sessionFor, training } from '../world/coaching.ts';
 import { pool } from '../match/pool.ts';
 import { loadSlot, save, saveState } from './saves.ts';
 import type { Club, Fixture } from '../world/types.ts';
@@ -63,7 +64,7 @@ let warm: Promise<void> | null = null;
 /** Build the world. Everybody plays three friendlies in the background while you choose a club. */
 export function begin(seed: string, manager: string): void {
   const w = createWorld(seed, manager);
-  world = w; norms = null; scoutsAt.value = {};
+  world = w; norms = null; scoutsAt.value = {}; coachAt.value = null;
   slot = `c${Date.now().toString(36)}`;
   const games = friendlies(w);
   working.value = null;
@@ -82,10 +83,10 @@ export async function takeJob(club: string, rename?: { name: string; short: stri
 }
 export async function resume(id: string): Promise<void> { adopt(await loadSlot(id), id); }
 export function adopt(w: World, id: string): void {
-  world = w; slot = id; norms = null; rev.value++; scoutsAt.value = {};
+  world = w; slot = id; norms = null; rev.value++; scoutsAt.value = {}; coachAt.value = null;
   mode.value = w.state === 'sacked' ? 'sacked' : w.state === 'seasonEnd' ? 'summer' : 'game';
   go('home');
-  workScouts();
+  workScouts(); workCoach();
 }
 export function quit(): void { saveNow(); mode.value = 'title'; sheets.value = []; }
 
@@ -116,7 +117,7 @@ export function afterDay(): void {
   const w = world!;
   mode.value = w.state === 'sacked' ? 'sacked' : w.state === 'seasonEnd' ? 'summer' : 'game';
   go('home');
-  workScouts();
+  workScouts(); workCoach();
 }
 
 /** A matchday I have no part in. */
@@ -166,4 +167,24 @@ async function work(w: World, id: number): Promise<void> {
     const b = brief();
     if (b) { act(() => { b.due = false; }); say(e instanceof Error ? `The scout could not finish: ${e.message}` : 'The scout could not finish.', true); }
   } finally { at(null); }
+}
+
+// ── The coach at work ───────────────────────────────────────────────────────
+
+/** how far through his session he is */
+export const coachAt = signal<{ done: number; of: number } | null>(null);
+export function lookAt(id: string): void { if (act((w) => askCoach(w, id))) workCoach(); }
+/** Play the coach's session in the background. Who is waiting is kept in the save, so closing the game loses nothing. */
+export function workCoach(): void {
+  const w = world;
+  if (!w || !w.me || coachAt.value || !training(w)?.due.length) return;
+  const xs = sessionFor(w), t = w.training;
+  let done = 0;
+  coachAt.value = { done, of: xs.length };
+  const here = (): boolean => world === w && w.training === t;
+  void Promise.all(xs.map(async (x) => { const tries = await pool().drill(x.ask); if (here()) coachAt.value = { done: ++done, of: xs.length }; return { ...x, tries }; }))
+    .then((res) => { if (here()) act((x) => landSession(x, res)); })
+    .catch((e: unknown) => { if (here()) { act(() => { t!.due = []; }); say(e instanceof Error ? `The coach could not finish: ${e.message}` : 'The coach could not finish.', true); } })
+    // someone else may have been asked about while he was busy
+    .finally(() => { if (world === w) { coachAt.value = null; if (here()) workCoach(); } });
 }
