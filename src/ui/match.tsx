@@ -4,7 +4,9 @@ import { act, afterDay, go, keepFilm, land, me, mode, playOthers, say, theNorms,
 import { Crest, Face, list, Meter, PlayerLink, plural, PosTag, Rate, Seg, status, Tabs } from './kit.tsx';
 import { Board, Levers, moveSlot, RolePick } from './tactics.tsx';
 import { Versus } from './charts.tsx';
-import { PostMatch, type Before } from './postmatch.tsx';
+import { PostMatch } from './postmatch.tsx';
+import type { Shot } from './hismatch.tsx';
+import { passesOf } from '../match/hisday.ts';
 import { dangerMan, lastPlayed, oldScores } from './home.tsx';
 import { available, clubOf, prepare, schoolOf, setupFor, squadOf, useIn } from '../world/brains.ts';
 import { fitFor } from '../engine/roles.ts';
@@ -33,7 +35,7 @@ const WATCH: Array<[Watch, string]> = [['key', 'Key moments'], ['extended', 'Ext
 const remembered = (): Watch => { const w = localStorage.getItem('fergie-watch'); return w === 'extended' || w === 'full' ? w : 'key'; };
 
 export function Match(): JSX.Element {
-  const w = W(), [day] = useState<Today>(() => openMatchday(w)), [stage, setStage] = useState<'pre' | 'live' | 'post'>('pre'), [watch, setWatch] = useState<Watch>(remembered), sess = useRef<Session | null>(null), others = useRef<Promise<Result[]> | null>(null), [live] = useState(() => new Map<number, Report>()), before = useRef<Before | null>(null), [busy, setBusy] = useState(false);
+  const w = W(), [day] = useState<Today>(() => openMatchday(w)), [stage, setStage] = useState<'pre' | 'live' | 'post'>('pre'), [watch, setWatch] = useState<Watch>(remembered), sess = useRef<Session | null>(null), others = useRef<Promise<Result[]> | null>(null), [live] = useState(() => new Map<number, Report>()), after = useRef<Report | null>(null), [busy, setBusy] = useState(false);
   const mine = day.mine!, home = mine.home === w.me, side: Side = home ? 0 : 1, h = clubOf(w, mine.home), a = clubOf(w, mine.away), setup = day.setups.find((s) => s.id === mine.id)!;
   const [kits] = useState(() => kitsFor(h.colours, a.colours));
   useEffect(() => () => { sess.current?.close(); }, []);
@@ -55,13 +57,13 @@ export function Match(): JSX.Element {
   const card = (c: Club) => ({ id: c.id, name: c.name, short: c.short, colours: c.colours }), seed = mine.id * 31 + 7;
   const reel = useRef<Omit<Showing, 'first'> | null>(null);
   /** the match just played, ready to be watched back */
-  const film = (): Omit<Showing, 'first'> => (reel.current ??= { title: compName(mine), side, home: card(h), away: card(a), kits, seed, half: sess.current!.half(), passages: passages(played(), 'extended'), whole: wholeMatch(played()) });
+  const film = (): Omit<Showing, 'first'> => (reel.current ??= { title: compName(mine), side, home: card(h), away: card(a), kits, seed, half: sess.current!.half(), passages: passages(played(), 'extended'), whole: wholeMatch(played()), passes: passesOf(sess.current!.tape) });
   const finish = async (): Promise<void> => {
     const s = sess.current!, r = s.report()!;
     setBusy(true);
     try {
       const rest = await others.current!;
-      before.current = { report: r, habits: Object.fromEntries(squadOf(w, me()).map((p) => [p.id, [...p.habits]])), foes: Object.fromEntries(squadOf(w, me()).map((p) => [p.id, { ...(p.foes ?? {}) }])), md: w.md };
+      after.current = r;
       keepFilm(reelsOf(played(), { match: `${w.season}-${mine.id}`, season: w.season, md: w.md, comp: compName(mine), home: card(h), away: card(a), side, score: r.score, pens: r.pens }, kits, seed));
       // a man a scout is following may have been playing against us
       const film: Scouted[] = beingWatched(w).flatMap((who) => { const ps = passagesOf(played(), setup.setup, who); return ps.length ? [{ who, reel: { half: s.half(), kits, seed, passages: ps } }] : []; });
@@ -74,20 +76,21 @@ export function Match(): JSX.Element {
   const css = { '--club': me().colours[0], '--home': side === 0 ? 'var(--us)' : 'var(--them)', '--away': side === 0 ? 'var(--them)' : 'var(--us)' };
   if (stage === 'pre') return <div class="shell" style={css}><Preview f={mine} watch={watch} setWatch={setWatch} kick={kick} changed={day.changed} /></div>;
   if (stage === 'live') return <div class="match" style={css}><Live s={sess.current!} h={h} a={a} side={side} kits={kits} live={live} day={day} finish={finish} busy={busy} f={mine} rewatch={() => roll(film())} /></div>;
-  return <div class="shell" style={css}><PostMatch f={mine} side={side} before={before.current!} done={afterDay} watch={(t) => roll(film(), t)} /></div>;
+  return <div class="shell" style={css}><PostMatch f={mine} side={side} r={after.current!} taught={W().reports.find((x) => x.fixture === mine.id && x.season === w.season)?.taught ?? null} fresh done={afterDay} watch={(t) => roll(film(), t)} film={() => Promise.resolve(film())} /></div>;
 }
-/** Start the film at the beginning, or at a shot. */
-function roll(x: Omit<Showing, 'first'>, shot?: { t: number; side: Side }): void { showing.value = { ...x, first: shot && x.whole ? around(x.whole, x.passages, shot.t, shot.side, x.half) : opening(x) }; }
+/** Start the film at the beginning, or at something that happened. */
+function roll(x: Omit<Showing, 'first'>, shot?: Shot): void { showing.value = { ...x, first: shot && x.whole ? { ...around(x.whole, x.passages, shot.t, shot.side, x.half, shot.kind), ...(shot.who ? { focus: shot.who } : {}) } : opening(x) }; }
 
 /** The last match again: the same page as after it, for as long as the match is the last one. */
 export function Review(): JSX.Element {
   const w = W(), last = lastPlayed(w), back = (): void => { mode.value = 'game'; };
   useEffect(() => { if (!last) back(); else window.scrollTo(0, 0); }, []);
   if (!last) return <div class="shell" />;
-  const { f, report } = last, side: Side = f.home === w.me ? 0 : 1;
+  const { f, report, taught } = last, side: Side = f.home === w.me ? 0 : 1;
   const css = { '--club': me().colours[0], '--home': side === 0 ? 'var(--us)' : 'var(--them)', '--away': side === 0 ? 'var(--them)' : 'var(--us)' };
-  const watch = (shot?: { t: number; side: Side }): void => { void wholeOf(`${w.season}-${f.id}`).then((x) => { if (x) roll(x, shot); else say('The film of that match is not on this device.', true); }); };
-  return <div class="shell" style={css}><PostMatch f={f} side={side} before={{ report, habits: null, foes: {}, md: f.md }} done={back} watch={watch} /></div>;
+  const film = () => wholeOf(`${w.season}-${f.id}`);
+  const watch = (shot?: Shot): void => { void film().then((x) => { if (x) roll(x, shot); else say('The film of that match is not on this device.', true); }); };
+  return <div class="shell" style={css}><PostMatch f={f} side={side} r={report} taught={taught} done={back} watch={watch} film={film} /></div>;
 }
 
 // ── Before ──────────────────────────────────────────────────────────────────
