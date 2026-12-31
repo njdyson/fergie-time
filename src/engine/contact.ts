@@ -514,15 +514,16 @@ export function duels(S: MatchState): void {
     }
     if (gap > 1.5) continue;
     const behind = Math.cos(Math.atan2(d.y - c.y, d.x - c.x) - c.face) < -0.2;
-    let rate = 0.0235 * (0.55 + 0.95 * d.md.aggression) * (d.act === Act.PRESS ? 1.25 : 0.55);
+    let rate = 0.0235 * (0.55 + 0.95 * d.md.aggression + 0.9 * d.frus) * (d.act === Act.PRESS ? 1.25 : 0.55);
     if (behind) rate *= 0.75 - 0.35 * c.sk.strength;
     rate *= 1 - 0.45 * Math.max(0, d.respect[c.idx % 11]!);
-    if (d.yellow) rate *= 0.55 + 0.4 * (1 - d.md.discipline);
+    // on a booking a sensible man stays on his feet; a man who has lost his head does not
+    if (d.yellow) rate *= Math.min(1, 0.22 + 0.5 * (1 - d.md.discipline) + 0.7 * d.frus);
     // in his own box a mistimed one is a penalty, and he knows it
     if (inOwnBox(S, d)) rate *= 0.8;
     // No need to dive in while he is in front of you. Once he is going past, it is now or never, unless a mate is behind you.
     const going = c01((fx(S, c.side, c.x + c.vx * 0.4) - fx(S, c.side, d.x) + 1.2) / 1.6);
-    rate *= 0.12 + 4.6 * going * (1 - 0.6 * covered(S, d, c));
+    rate *= 0.12 + 4.2 * going * (1 - 0.6 * covered(S, d, c));
     if (chance(R, rate) && challenge(S, d, c, false)) return;
   }
 }
@@ -552,11 +553,11 @@ function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
   d.st.tackles++;
   if (takeOn) c.st.takeOns++;
   // mistimed?
-  let dirty = (won ? 0.025 : 0.17) + 0.2 * (d.md.aggression - 0.35) + 0.22 * d.frus * d.md.temper - 0.13 * ef(d, 'tackling') + 0.06 * (1 - d.energy) + 0.08 * (S.ref.strict - 0.5);
+  let dirty = (won ? 0.025 : 0.17) + 0.2 * (d.md.aggression - 0.35) + 0.3 * d.frus - 0.13 * ef(d, 'tackling') + 0.06 * (1 - d.energy) + 0.08 * (S.ref.strict - 0.5);
   if (box) dirty *= 0.1;
-  if (d.yellow) dirty *= 0.75;
+  if (d.yellow) dirty *= 0.5;
   if (chance(R, clamp(dirty, 0.006, 0.6))) {
-    const nasty = 0.2 + 0.45 * d.md.aggression * rand(R) + 0.4 * d.frus * d.md.temper + rush * 0.2;
+    const nasty = 0.2 + 0.45 * d.md.aggression * rand(R) + 0.45 * d.frus + rush * 0.2;
     if (takeOn) { c.st.takeOnsOk++; learnDuel(c, d, true); }
     foul(S, d, c, nasty);
     return true;

@@ -122,7 +122,7 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
   const skill = header ? 0.65 * ef(p, 'heading') + 0.35 * ef(p, 'finishing')
     : mode === 'free' ? 0.5 * ef(p, 'longShots') + 0.5 * ef(p, 'technique')
       : boxy ? ef(p, 'finishing') : 0.75 * ef(p, 'longShots') + 0.25 * ef(p, 'technique');
-  const st = steadiness(S, p, press * 0.7);
+  const st = steadiness(S, p, press * 0.7, Math.min(0.9, 1.3 * xg));
   let s = (0.036 + 0.15 * Math.pow(1 - skill, 1.25)) * st;
   if (header) s *= 3.3;
   else if (first && b.z > 0.35) s *= 1.45 - 0.3 * ef(p, 'technique');
