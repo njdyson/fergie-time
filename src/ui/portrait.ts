@@ -426,86 +426,10 @@ const MOUTH_VARIANTS = [
   },
 ] as const;
 
-const ALL_PORTRAIT_PIXELS: readonly (readonly Pixel[])[] = [
-  SKIN_BASE,
-  EAR_LEFT_BASE,
-  EAR_RIGHT_BASE,
-  EYE_LEFT_WHITE,
-  EYE_RIGHT_WHITE,
-  MOUTH_BASE,
-  FACIAL_HAIR_BASE,
-  NECK,
-  FOREHEAD_HIGHLIGHT,
-  LEFT_CHEEK_HIGHLIGHT,
-  RIGHT_CHEEK_HIGHLIGHT,
-  LEFT_CHEEK_SHADE,
-  RIGHT_CHEEK_SHADE,
-  CHIN_SHADE,
-  LEFT_BROW,
-  RIGHT_BROW,
-  LEFT_IRIS,
-  RIGHT_IRIS,
-  LEFT_PUPIL,
-  RIGHT_PUPIL,
-  LEFT_EYE_SHADOW,
-  RIGHT_EYE_SHADOW,
-  NOSE_BRIDGE,
-  NOSE_TIP,
-  NOSE_SIDE_SHADE,
-  UPPER_LIP,
-  LOWER_LIP,
-  MOUTH_SHADE,
-  BEARD_EXTRA,
-  ...SILHOUETTE_VARIANTS.flatMap((variant) => [
-    variant.skinAdd,
-    variant.neckAdd,
-    variant.earLeftAdd,
-    variant.earRightAdd,
-    variant.foreheadHighlightAdd,
-    variant.cheekShadeAdd,
-    variant.chinShadeAdd,
-  ]),
-  ...HAIR_VOLUME_VARIANTS.flatMap((variant) => [variant.backAdd, variant.frontAdd, variant.highlightAdd]),
-  ...HAIRLINE_VARIANTS.flatMap((variant) => [variant.fill, variant.highlight]),
-  ...FACE_SHAPE_VARIANTS.flatMap((variant) => [variant.cheekHighlight, variant.jawShade]),
-  ...EYE_VARIANTS.flatMap((variant) => [variant.browExtra, variant.lowerLid]),
-  ...NOSE_VARIANTS.flatMap((variant) => [variant.bridge, variant.nostrils]),
-  ...MOUTH_VARIANTS.flatMap((variant) => [variant.corners, variant.philtrum]),
-  ...HAIR_STYLES.flatMap((style) => [style.back, style.front, style.highlight]),
-];
-
-const CONTENT_BOUNDS = ALL_PORTRAIT_PIXELS.reduce(
-  (bounds, pixels) => {
-    for (const [gx, gy] of pixels) {
-      bounds.minX = Math.min(bounds.minX, gx);
-      bounds.maxX = Math.max(bounds.maxX, gx);
-      bounds.minY = Math.min(bounds.minY, gy);
-      bounds.maxY = Math.max(bounds.maxY, gy);
-    }
-    return bounds;
-  },
-  { minX: Number.POSITIVE_INFINITY, maxX: Number.NEGATIVE_INFINITY, minY: Number.POSITIVE_INFINITY, maxY: Number.NEGATIVE_INFINITY },
-);
-
-const CONTENT_W = CONTENT_BOUNDS.maxX - CONTENT_BOUNDS.minX + 1;
-const CONTENT_H = CONTENT_BOUNDS.maxY - CONTENT_BOUNDS.minY + 1;
-const CONTENT_PADDING = 1;
-
 function getRenderMetrics(canvas: HTMLCanvasElement): RenderMetrics {
-  const scale = Math.max(
-    1,
-    Math.floor(Math.min(
-      canvas.width / (CONTENT_W + CONTENT_PADDING * 2),
-      canvas.height / (CONTENT_H + CONTENT_PADDING * 2),
-    )),
-  );
-  const drawnWidth = CONTENT_W * scale;
-  const drawnHeight = CONTENT_H * scale;
-  return {
-    scale,
-    offsetX: Math.floor((canvas.width - drawnWidth) / 2) - CONTENT_BOUNDS.minX * scale,
-    offsetY: Math.floor((canvas.height - drawnHeight) / 2) - CONTENT_BOUNDS.minY * scale,
-  };
+  // the whole 40 by 48 sheet, so the shirt shows
+  const scale = Math.max(1, Math.floor(Math.min(canvas.width / GRID_W, canvas.height / 48)));
+  return { scale, offsetX: Math.floor((canvas.width - GRID_W * scale) / 2), offsetY: canvas.height - 48 * scale };
 }
 
 function setPixelLegacy(ctx: CanvasRenderingContext2D, metrics: RenderMetrics, gx: number, gy: number, colour: string): void {
@@ -637,7 +561,7 @@ export function paintPortrait(canvas: HTMLCanvasElement, player: Sitter, backgro
   if (player.shirt) {
     const [body, trim] = player.shirt;
     const px = (x: number, y: number, w: number, h: number, c: string): void => { ctx.fillStyle = c; ctx.fillRect(metrics.offsetX + x * metrics.scale, metrics.offsetY + y * metrics.scale, w * metrics.scale, h * metrics.scale + 1); };
-    px(8, 42, 24, 6, body); px(4, 44, 32, 4, body); px(14, 41, 12, 2, trim); px(4, 46, 4, 2, trim); px(32, 46, 4, 2, trim);
+    px(9, 41, 22, 7, body); px(6, 42, 28, 6, body); px(4, 44, 32, 4, body); px(14, 40, 12, 2, trim); px(4, 46, 4, 2, trim); px(32, 46, 4, 2, trim);
   }
   drawLayer(ctx, metrics, neck, skinShade);
   drawLayer(ctx, metrics, skin, skinColour);

@@ -191,6 +191,7 @@ export function release(w: World, id: string): string {
 }
 export function money(k: number): string {
   const s = k < 0 ? '-' : '', v = Math.abs(k);
+  if (v < 0.5) return '£0';
   if (v >= 1000) return `${s}£${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}m`;
   return `${s}£${Math.round(v)}k`;
 }

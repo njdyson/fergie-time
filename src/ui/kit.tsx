@@ -48,7 +48,7 @@ export function Pips({ form }: { form: string }): JSX.Element {
   if (!form) return <span class="haze small">No games yet</span>;
   return <span class="pips" aria-label={`Form ${form.slice(-5)}`}>{[...form.slice(-5)].map((x, i) => <i key={i} class={`pip ${x}`} style="font-style:normal">{x}</i>)}</span>;
 }
-export const Rate = ({ v }: { v: number }): JSX.Element => <span class={`rate ${v >= 8 ? 'top' : v >= 7.2 ? 'hi' : v < 6 ? 'lo' : ''}`}>{v ? v.toFixed(1) : '-'}</span>;
+export const Rate = ({ v }: { v: number }): JSX.Element => !v ? <span class="haze">-</span> : <span class={`rate ${v >= 8 ? 'top' : v >= 7.2 ? 'hi' : v < 6 ? 'lo' : ''}`}>{v.toFixed(1)}</span>;
 export function Meter({ v, colour, label }: { v: number; colour?: string; label: string }): JSX.Element {
   const c = colour ?? (v > 0.66 ? 'var(--good)' : v > 0.4 ? 'var(--amber)' : 'var(--bad)');
   return <div class="meter" role="img" aria-label={`${label} ${Math.round(v * 100)} percent`} title={`${label} ${Math.round(v * 100)}%`}><i style={{ width: `${Math.round(v * 100)}%`, background: c }} /></div>;
@@ -95,6 +95,7 @@ export function guess(p: Player, k: SkillKey | 'level' | 'ceiling'): { lo: numbe
   return { lo: Math.max(0.01, mid - w * 0.6), hi: Math.min(0.99, mid + w * 0.6), mid };
 }
 export function Level({ p }: { p: Player }): JSX.Element {
+  W(); // redraw when the world changes: the player object itself stays the same
   const g = guess(p, 'level'), a = Math.round(g.lo * 100), b = Math.round(g.hi * 100);
   return <span class="num nowrap">{b - a < 2 ? <b>{Math.round(g.mid * 100)}</b> : <span class="mist" title="We have not seen enough of him to be sure">{a} to {b}</span>}</span>;
 }

@@ -1,2 +1,286 @@
-import type { JSX } from "preact";
-export function Match(): JSX.Element { return <p>soon</p>; }
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { JSX } from 'preact';
+import { act, afterDay, go, land, me, mode, playOthers, say, theNorms, W } from './store.ts';
+import { Crest, Face, list, Meter, PlayerLink, plural, PosTag, Rate, Seg, status, Tabs } from './kit.tsx';
+import { Board, Levers, moveSlot, RolePick } from './tactics.tsx';
+import { Versus } from './charts.tsx';
+import { PostMatch, type Before } from './postmatch.tsx';
+import { compName, dangerMan, oldScores } from './home.tsx';
+import { available, clubOf, prepare, schoolOf, setupFor, squadOf } from '../world/brains.ts';
+import { openMatchday, type Today } from '../world/week.ts';
+import type { Report } from '../world/report.ts';
+import type { Club, Fixture } from '../world/types.ts';
+import type { Player } from '../world/player.ts';
+import { title } from '../world/style.ts';
+import { imagine, Session, type Forecast, type Plan } from '../match/session.ts';
+import { kitsFor, PitchView, type Kit } from '../match/pitchview.ts';
+import type { Watch } from '../match/highlights.ts';
+import type { Man } from '../match/live.ts';
+import { pool } from '../match/pool.ts';
+import type { Side, Tactic } from '../engine/types.ts';
+import type { Talk } from '../engine/manager.ts';
+
+const c01 = (v: number): number => Math.min(0.95, Math.max(0.05, Math.round(v * 100) / 100));
+const bend = (t: Tactic, d: Partial<Record<'mentality' | 'line' | 'press' | 'counterPress' | 'width' | 'tempo' | 'direct' | 'compact' | 'marking', number>>): Tactic => { const o = structuredClone(t); for (const [k, v] of Object.entries(d)) { const q = k as 'mentality'; o[q] = c01(o[q] + v); } return o; };
+const WATCH: Array<[Watch, string]> = [['key', 'Key moments'], ['extended', 'Extended'], ['full', 'Every minute']];
+const remembered = (): Watch => { const w = localStorage.getItem('fergie-watch'); return w === 'extended' || w === 'full' ? w : 'key'; };
+
+export function Match(): JSX.Element {
+  const w = W(), [day] = useState<Today>(() => openMatchday(w)), [stage, setStage] = useState<'pre' | 'live' | 'post'>('pre'), [watch, setWatch] = useState<Watch>(remembered), sess = useRef<Session | null>(null), others = useRef<Promise<Array<{ id: number; report: Report }>> | null>(null), [live] = useState(() => new Map<number, Report>()), before = useRef<Before | null>(null), [busy, setBusy] = useState(false);
+  const mine = day.mine!, home = mine.home === w.me, side: Side = home ? 0 : 1, h = clubOf(w, mine.home), a = clubOf(w, mine.away), setup = day.setups.find((s) => s.id === mine.id)!;
+  const [kits] = useState(() => kitsFor(h.colours, a.colours));
+  useEffect(() => () => { sess.current?.close(); }, []);
+  const kick = (talk: Talk | null): void => {
+    pool().clear();
+    setup.setup = setupFor(w, mine);
+    // our own match first, then the other grounds, so nobody waits for the kick-off
+    let start = (): void => undefined;
+    const go = new Promise<void>((ok) => { start = ok; });
+    others.current = go.then(() => playOthers(day, mine.id, (id, r) => { live.set(id, r); }));
+    others.current.catch(() => undefined);
+    sess.current = new Session(setup.setup, side, watch, talk ? [{ kind: 'talk', side, talk, weight: 1 }] : []);
+    sess.current.ready = start;
+    if (import.meta.env.DEV) (window as unknown as { sess: Session }).sess = sess.current;
+    localStorage.setItem('fergie-watch', watch);
+    setStage('live'); window.scrollTo(0, 0);
+  };
+  const finish = async (): Promise<void> => {
+    const s = sess.current!, r = s.report()!;
+    setBusy(true);
+    try {
+      const rest = await others.current!;
+      before.current = { report: r, habits: Object.fromEntries(squadOf(w, me()).map((p) => [p.id, [...p.habits]])), foes: Object.fromEntries(squadOf(w, me()).map((p) => [p.id, { ...(p.foes ?? {}) }])), md: w.md };
+      s.close();
+      land(day, [...rest, { id: mine.id, report: r }]);
+      setStage('post'); window.scrollTo(0, 0);
+    } catch (e) { say(`The other matches did not finish: ${(e as Error).message}`, true); }
+    setBusy(false);
+  };
+  const css = { '--club': me().colours[0], '--home': side === 0 ? 'var(--us)' : 'var(--them)', '--away': side === 0 ? 'var(--them)' : 'var(--us)' };
+  if (stage === 'pre') return <div class="shell" style={css}><Preview f={mine} watch={watch} setWatch={setWatch} kick={kick} changed={day.changed} /></div>;
+  if (stage === 'live') return <div class="match" style={css}><Live s={sess.current!} h={h} a={a} side={side} kits={kits} live={live} day={day} finish={finish} busy={busy} f={mine} /></div>;
+  return <div class="shell" style={css}><PostMatch f={mine} side={side} before={before.current!} done={afterDay} /></div>;
+}
+
+// ── Before ──────────────────────────────────────────────────────────────────
+
+function Preview({ f, watch, setWatch, kick, changed }: { f: Fixture; watch: Watch; setWatch: (w: Watch) => void; kick: (t: Talk | null) => void; changed: string[] }): JSX.Element {
+  const w = W(), c = me(), home = f.home === w.me, o = clubOf(w, home ? f.away : f.home), nm = theNorms(), [talk, setTalk] = useState<Talk | null>(null), ref = w.refs[(f.id * 7 + w.season) % w.refs.length]!;
+  const prep = useMemo(() => prepare(w, o, c, !home), []), keen = w.drill === 'matchPrep' ? 9 : c.scouting > 0.55 ? 1 : 0, notes = prep.notes.slice(0, keen), ex = squadOf(w, o).filter((p) => p.story?.some((s) => s.text.includes(c.name))).slice(0, 1);
+  const out = squadOf(w, o).filter((p) => !available(p) && p.value > 1500).slice(0, 4), rows = oldScores(w, c, o).slice(0, 4), d = dangerMan(w, o), men = c.xi.map((id) => w.players[id]!), tired = men.filter((p) => p.energy < 0.7);
+  return (
+    <main class="page" style="max-width:1180px">
+      <div class="row between wrap"><button class="btn quiet" onClick={() => { mode.value = 'game'; }}>Back to the office</button><span class="mist">{compName(f)}</span></div>
+      <div class="row wrap" style="gap:22px;justify-content:center;text-align:center"><Head c={clubOf(w, f.home)} /><span class="wide haze" style="font-size:1.6rem">v</span><Head c={clubOf(w, f.away)} /></div>
+      <div class="cols two">
+        <div class="stack">
+          <section class="panel lit"><header><h2>What we know about them</h2></header>
+            <ul class="list">
+              <li><b>{o.boss.name}</b><span class="mist">'s side {schoolOf(o).say}. Expect {o.tactic.name}.</span></li>
+              {notes.map((n) => <li key={n}><span class="amber">From training this week:</span> he {n}.</li>)}
+              {keen === 0 && <li class="small haze">A week of match preparation would tell us more about what he has planned.</li>}
+              <li class="row"><Face p={d} size={38} /><div><PlayerLink p={d} full /><div class="small mist">{title(d, nm)}. The one to stop.</div></div></li>
+              {out.length > 0 && <li><span class="mist">Missing for them:</span> {out.map((p, i) => <span key={p.id}>{i ? ', ' : ''}<PlayerLink p={p} /></span>)}</li>}
+              {rows.map((r) => <li key={r.p.id + r.q.id}><PlayerLink p={r.p} /> <span class="mist">{r.v > 0 ? 'had a hard time against' : 'got the better of'}</span> <PlayerLink p={r.q} /> <span class="mist">{r.v > 0 ? 'before. Is that the match-up you want?' : 'before. He will fancy it.'}</span></li>)}
+              {ex.map((p) => <li key={p.id}><PlayerLink p={p} /> <span class="mist">used to play for you.</span></li>)}
+              <li><b>{ref.name}</b> <span class="mist">has the whistle. {ref.strict > 0.62 ? 'He blows for everything.' : ref.strict < 0.38 ? 'He lets a lot go.' : 'A fair referee.'} {ref.cards > 0.62 ? 'Quick to his pocket.' : ''} {ref.generous > 0.66 ? 'He adds on every second.' : ref.generous < 0.34 ? 'He does not hang about at the end.' : ''}</span></li>
+            </ul></section>
+          <Assistant key="a" plans={[{ key: 'now', name: 'Our plan', tactic: null }, { key: 'deep', name: 'Sit in and break', tactic: bend(c.tactic, { mentality: -0.2, line: -0.25, compact: 0.2, direct: 0.15 }) }, { key: 'press', name: 'Go and hunt them', tactic: bend(c.tactic, { press: 0.3, line: 0.2, counterPress: 0.3, mentality: 0.08 }) }, { key: 'keep', name: 'Keep the ball', tactic: bend(c.tactic, { direct: -0.28, tempo: -0.12, press: 0.05 }) }]}
+            each={18} ask={(plans, each, tell) => { const su = setupFor(w, f); return imagine(plans, each, home ? 0 : 1, (seed, p) => pool().glimpse(su, seed, p.tactic ? [{ kind: 'tactic', side: home ? 0 : 1, tactic: p.tactic }] : []), tell); }}
+            use={(p) => { if (p.tactic) { act(() => { c.tactic = structuredClone(p.tactic!); }); say(`${p.name}. The players have been told.`); } }} />
+        </div>
+        <div class="stack">
+          <section class="panel"><header><h2>Your side</h2><button class="btn small" onClick={() => { mode.value = 'game'; go('team', 'side'); }}>Change it</button></header>
+            {changed.length > 0 && <p class="small amber" style="margin-bottom:8px">Your assistant had to bring in {list(changed.map((id) => w.players[id]!.last))}.</p>}
+            <p class="small mist" style="margin-bottom:8px">{c.tactic.name}{tired.length ? `. Heavy legs: ${list(tired.map((p) => p.last))}` : ''}</p>
+            <ul class="list small">{men.map((p, i) => <li key={p.id} class="row" style="padding:5px 0"><PosTag pos={c.tactic.slots[i]!.pos} /><span class="grow"><PlayerLink p={p} /></span>{status(p) && <span class={`tag ${status(p)!.tone}`}>{status(p)!.text}</span>}<span style="width:46px"><Meter v={p.energy} label="Energy" /></span></li>)}</ul></section>
+          <section class="panel col"><h2>Last word before they go out</h2><p class="small mist">It does not land the same way with everyone. Big egos like a challenge. Nervous players do not.</p>
+            <div class="cols even" style="gap:8px">{([['encourage', 'You are good enough'], ['demand', 'I expect a win'], ['calm', 'Play your own game'], [null, 'Say nothing']] as Array<[Talk | null, string]>).map(([k, l]) => <button key={l} class="btn" aria-pressed={talk === k} onClick={() => setTalk(k)}>{l}</button>)}</div>
+            <div class="field"><span>Watch</span><Seg label="How much to watch" of={WATCH} value={watch} onPick={setWatch} /></div>
+            <button class="btn main big" onClick={() => kick(talk)}>Kick off</button></section>
+        </div>
+      </div>
+    </main>
+  );
+}
+const Head = ({ c }: { c: Club }): JSX.Element => <div class="col" style="align-items:center;gap:6px;min-width:150px"><Crest club={c} size={78} /><h1 style="font-size:1.5rem">{c.name}</h1></div>;
+
+function Assistant({ plans, each, ask, use, verb = 'Use this' }: { plans: Plan[]; each: number; ask: (p: Plan[], n: number, tell: (f: Forecast[]) => void) => Promise<Forecast[]>; use: (p: Plan) => void; verb?: string }): JSX.Element {
+  const [f, set] = useState<Forecast[] | null>(null), [busy, setBusy] = useState(false);
+  const run = async (): Promise<void> => { setBusy(true); set(null); try { set(await ask(plans, each, set)); } catch (e) { if ((e as Error).message !== 'cancelled') say((e as Error).message, true); } setBusy(false); };
+  const pts = (x: Forecast): number => (x.n ? (3 * x.w + x.d) / x.n : 0), ord = f ? [...f].sort((a, b) => pts(b) - pts(a)) : [], best = ord[0], now = f?.[0], done = f?.reduce((a, x) => a + x.n, 0) ?? 0, gap = best && now ? pts(best) - pts(now) : 0;
+  return (
+    <section class="panel"><header><h2>Your assistant</h2>{f && !busy && <button class="btn quiet small" onClick={() => void run()}>Think again</button>}</header>
+      {!f && !busy ? <><p class="note">He can play this out in his head, {each} times for each of {plans.length} plans, and tell you how it tends to go.</p><button class="btn" style="margin-top:12px" onClick={() => void run()}>Ask him</button></> : <>
+        <div class="row wrap small mist" style="gap:14px;margin-bottom:6px"><KeyDot c="var(--good)" l="Win" /><KeyDot c="var(--haze)" l="Draw" /><KeyDot c="var(--bad)" l="Lose" /></div>
+        <ul class="list">{(f ?? plans.map((p) => ({ key: p.key, name: p.name, n: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 }))).map((x) => <li key={x.key}><div class="row between"><b>{x.name}</b><span class="small mist num">{x.n ? `${(x.gf / x.n).toFixed(1)} to ${(x.ga / x.n).toFixed(1)} on average` : 'Thinking'}</span>{x.key !== 'now' && !busy && <button class="btn small" onClick={() => use(plans.find((p) => p.key === x.key)!)}>{verb}</button>}</div>
+          <div style="display:flex;gap:2px;height:12px;margin-top:7px" role="img" aria-label={`Won ${x.w}, drew ${x.d}, lost ${x.l} of ${x.n}`}>{([[x.w, 'var(--good)'], [x.d, 'var(--haze)'], [x.l, 'var(--bad)']] as const).map(([v, c], i) => v ? <i key={i} style={{ flex: `${v} 0 0`, background: c, borderRadius: '3px' }} /> : null)}{!x.n && <i style="flex:1;background:var(--seat);border-radius:3px" />}</div><div class="tiny haze num" style="margin-top:3px">{x.n ? `Won ${x.w}, drew ${x.d}, lost ${x.l}` : ' '}</div></li>)}</ul>
+        <p class="small mist" style="margin-top:8px" role="status">{busy ? `Match ${done} of ${plans.length * each}` : best && now ? (gap < 0.45 ? 'There is not much in it. With this few imagined matches I would trust your own eyes.' : `If it were me: ${best.name.toLowerCase()}. It came out clearly better in my head, though it is only a feeling.`) : ''}</p></>}
+    </section>
+  );
+}
+const KeyDot = ({ c, l }: { c: string; l: string }): JSX.Element => <span class="row" style="gap:6px"><i style={{ width: '10px', height: '10px', borderRadius: '3px', background: c }} />{l}</span>;
+
+// ── During ──────────────────────────────────────────────────────────────────
+
+type Pane = 'feed' | 'stats' | 'team' | 'plan' | 'help';
+function Live({ s, h, a, side, kits, live, day, finish, busy, f }: { s: Session; h: Club; a: Club; side: Side; kits: [Kit, Kit]; live: Map<number, Report>; day: Today; finish: () => void; busy: boolean; f: Fixture }): JSX.Element {
+  void s.beat.value;
+  const cv = useRef<HTMLCanvasElement>(null), [pane, setPane] = useState<Pane>('feed'), [minds, setMinds] = useState(true), [legs, setLegs] = useState(false), look = useRef({ minds, legs });
+  look.current = { minds, legs };
+  useEffect(() => {
+    const v = new PitchView(cv.current!); v.colours = h.colours; v.seed = f.id * 31 + 7;
+    let id = 0, last = performance.now();
+    const loop = (now: number): void => {
+      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      s.advance(dt);
+      const sm = s.sample(), man = (i: number): Man | undefined => sm?.men[i];
+      v.draw(s.tape, s.t, dt, { kits, names: (i) => { const m = man(i); return { num: m?.num ?? 0, name: m?.name ?? '' }; }, minds: look.current.minds, legs: look.current.legs ? (i) => man(i)?.energy ?? 1 : null, watch: s.cur || s.stage !== 'play' ? 1 : 0, focus: -1 });
+      id = requestAnimationFrame(loop);
+    };
+    id = requestAnimationFrame(loop);
+    const key = (e: KeyboardEvent): void => { if (e.code === 'Space' && !(e.target as HTMLElement).closest('input,select,button,textarea')) { e.preventDefault(); s.playing = !s.playing; s.beat.value++; } };
+    window.addEventListener('keydown', key);
+    return () => { cancelAnimationFrame(id); window.removeEventListener('keydown', key); };
+  }, [s]);
+  const sc = s.score(), sm = s.sample(), said = s.words.filter((x) => x.t <= s.t), top = [...said].reverse().find((x) => s.t - x.t < (s.cur ? 60 : 900)), fl = s.flash.value;
+  const by = (k: Side): JSX.Element[] => s.tape.events.filter((e) => e.t <= s.t && (e.kind === 'goal' || e.kind === 'ownGoal') && e.side === k).map((e) => <span key={e.t}>{nameOf(s, e.id)} {s.clock(e.t)}{e.kind === 'ownGoal' ? ' (og)' : ''}</span>);
+  return (
+    <>
+      <header class="score">
+        <div class="side"><Crest club={h} size={40} /><div style="min-width:0"><div class="clip">{h.name}</div><div class="tiny mist row wrap hide-s" style="gap:2px 9px;font-weight:500;font-stretch:100%">{by(0)}</div></div></div>
+        <div class="now"><b aria-live="polite">{sc[0]} - {sc[1]}</b><span>{s.stage === 'waiting' ? 'Kick-off' : s.stage === 'half' ? 'Half-time' : s.stage === 'full' ? 'Full-time' : `${s.clock()}'`}</span></div>
+        <div class="side r"><div style="min-width:0"><div class="clip">{a.name}</div><div class="tiny mist row wrap end hide-s" style="gap:2px 9px;font-weight:500;font-stretch:100%">{by(1)}</div></div><Crest club={a} size={40} /></div>
+      </header>
+      <div class="arena" style={pane === 'plan' ? '--aside:470px' : ''}>
+        <div class="main">
+          <div class="pitchbox">
+            <canvas ref={cv} aria-label="The match from above" />
+            {s.error && <div class="busy" style="position:absolute"><h2>The match engine stopped</h2><p class="note">{s.error}</p><button class="btn main" onClick={() => { mode.value = 'game'; }}>Back to the office</button></div>}
+            {fl && s.t - fl.n < 40 && s.t >= fl.n && <div key={fl.n} class="goalflash" style={{ '--glow': kits[fl.side].body }}><b>{fl.own ? 'Own goal' : 'Goal'}</b><span>{nameOf(s, fl.name)}, {fl.side === 0 ? h.name : a.name}</span></div>}
+            {s.stage === 'half' ? <HalfTime s={s} side={side} open={setPane} /> : s.stage === 'full' ? <FullTime s={s} h={h} a={a} finish={finish} busy={busy} /> : top && !(fl && s.t - fl.n < 34 && s.t >= fl.n) ? <div class="shoutout"><span class="min">{top.label}'</span>{top.text}</div> : null}
+          </div>
+          <Momentum s={s} side={side} />
+          <div class="controls">
+            <button class="btn main" style="min-width:92px" disabled={s.stage !== 'play'} onClick={() => { s.playing = !s.playing; s.beat.value++; }}>{s.playing ? 'Pause' : 'Play'}</button>
+            <button class="btn" disabled={s.stage !== 'play'} onClick={() => s.skip('clip')}>Next moment</button>
+            <button class="btn quiet" disabled={s.stage !== 'play'} onClick={() => s.skip('break')}>Skip to {s.t > s.half() ? 'full-time' : 'half-time'}</button>
+            <button class="btn quiet" disabled={s.stage !== 'play' || !s.outcome} onClick={() => s.replay()}>Watch again</button>
+            <span class="grow" />
+            <select class="slim" style="width:auto" aria-label="How much to watch" value={s.watch} onChange={(e) => { s.setWatch(e.currentTarget.value as Watch); localStorage.setItem('fergie-watch', s.watch); }}>{WATCH.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            <select class="slim" style="width:auto" aria-label="Speed" value={s.pace} onChange={(e) => { s.pace = Number(e.currentTarget.value); s.beat.value++; }}><option value={0.5}>Half speed</option><option value={1}>Real speed</option><option value={1.6}>Brisk</option><option value={2.5}>Fast</option></select>
+            <button class="btn small quiet" aria-pressed={minds} title="Show what the player on the ball is weighing up" onClick={() => setMinds(!minds)}>Minds</button>
+            <button class="btn small quiet" aria-pressed={legs} title="Show how much each player has left" onClick={() => setLegs(!legs)}>Legs</button>
+          </div>
+        </div>
+        <aside>
+          <div style="padding:4px 18px 0"><Tabs of={[['feed', 'Commentary'], ['team', 'Players'], ['plan', 'Tactics'], ['help', 'Assistant'], ['stats', 'Scores']]} value={pane} onPick={(k) => setPane(k as Pane)} /></div>
+          <div class="body">
+            {pane === 'feed' && <><Shouts s={s} /><ul class="feed">{[...said].reverse().slice(0, 60).map((x, i) => <li key={`${x.t}${i}`} class={x.kind}><span class="m">{x.label}'</span><span>{x.text}</span></li>)}</ul></>}
+            {pane === 'stats' && sm && <><Numbers s={s} h={h} a={a} /><h3 style="margin:20px 0 4px">Elsewhere</h3><Elsewhere s={s} live={live} day={day} /></>}
+            {pane === 'team' && sm && <Men s={s} side={side} />}
+            {pane === 'plan' && sm && <Planner s={s} side={side} />}
+            {pane === 'help' && <div style="margin:10px -18px 0"><Assistant key={Math.floor(s.seen / 3000)} plans={[{ key: 'now', name: 'Carry on', tactic: null }, { key: 'go', name: 'Go for it', tactic: bend(s.plan, { mentality: 0.3, line: 0.15, tempo: 0.15, press: 0.15 }) }, { key: 'shut', name: 'Shut the door', tactic: bend(s.plan, { mentality: -0.3, line: -0.25, compact: 0.2, tempo: -0.15 }) }]} each={12} ask={(p, n, tell) => s.forecast(p, n, tell)} verb="Do it" use={(p) => { if (p.tactic) { s.plan = structuredClone(p.tactic); s.send([{ kind: 'tactic', side, tactic: structuredClone(p.tactic) }]); say(`${p.name}. The message is on its way.`); setPane('feed'); } }} /></div>}
+          </div>
+        </aside>
+      </div>
+    </>
+  );
+}
+const nameOf = (s: Session, id: string): string => { for (const t of [s.setup.home, s.setup.away]) for (const q of [...t.xi, ...t.bench]) if (q.id === id) return q.name; return ''; };
+const min = (s: Session): number => { const h = s.half(); return s.t > h ? 45 + Math.min(45, (s.t - h) / 600) : Math.min(45, s.t / 600); };
+
+function Momentum({ s, side }: { s: Session; side: Side }): JSX.Element {
+  void s.beat.value;
+  const pts = s.tape.samples.filter((x) => x.t <= s.seen && x.t % 600 === 0), sgn = side === 0 ? 1 : -1, n = 96;
+  const goals = s.tape.events.filter((e) => e.t <= s.seen && (e.kind === 'goal' || e.kind === 'ownGoal'));
+  return (
+    <div style="padding:7px 16px 4px;background:var(--stand);border-top:1px solid var(--seat)">
+      <svg viewBox={`0 0 ${n} 16`} preserveAspectRatio="none" width="100%" height="34" role="img" aria-label="Who has been on top, minute by minute">
+        <path d={`M0 8H${n}`} stroke="var(--seat-2)" stroke-width="1" vector-effect="non-scaling-stroke" />
+        {pts.map((x) => { const v = Math.max(-1, Math.min(1, x.flow * sgn * 1.6)), hh = Math.abs(v) * 7.4; return <rect key={x.t} x={x.t / 600 - 0.88} width="0.76" y={v > 0 ? 8 - hh : 8} height={Math.max(0.1, hh)} fill={v > 0 ? 'var(--us)' : 'var(--them)'}><title>{s.clock(x.t)}'</title></rect>; })}
+        {goals.map((g) => <path key={g.t} d={`M${g.t / 600} ${g.side === side ? 0 : 16}V8`} stroke="#fff" stroke-width="2.5" vector-effect="non-scaling-stroke" />)}
+        <path d={`M${s.t / 600} 0V16`} stroke="var(--amber)" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+      </svg>
+      <div class="row between tiny haze"><span>Above the line: you on top. White marks: goals.</span></div>
+    </div>
+  );
+}
+
+function Shouts({ s }: { s: Session }): JSX.Element {
+  void s.beat.value;
+  const wait = s.talkWait(), on = s.stage === 'play' || s.stage === 'waiting';
+  return <div style="padding:10px 0 4px"><div class="row wrap" style="gap:6px">{([['encourage', 'Encourage'], ['demand', 'Demand more'], ['calm', 'Calm down'], ['praise', 'Well played']] as Array<[Talk, string]>).map(([k, l]) => <button key={k} class="btn small" disabled={!on || wait > 0} onClick={() => { s.say(k, 0.55); }}>{l}</button>)}</div>{wait > 0 && on && <p class="tiny haze" style="margin-top:5px">They have just heard you. Give it {plural(wait, 'minute')}.</p>}</div>;
+}
+
+function Numbers({ s, h, a }: { s: Session; h: Club; a: Club }): JSX.Element {
+  void s.beat.value;
+  const [x, y] = s.sample()!.teams, pc = (v: number): string => `${v}%`;
+  return <div style="padding-top:12px"><div class="row between small" style="margin-bottom:8px"><b class="row" style="gap:7px"><i style="width:10px;height:10px;border-radius:3px;background:var(--home)" />{h.short}</b><b class="row" style="gap:7px">{a.short}<i style="width:10px;height:10px;border-radius:3px;background:var(--away)" /></b></div>
+    <Versus a={x.poss} b={y.poss} label="Possession" show={pc} /><Versus a={x.shots} b={y.shots} label="Shots" /><Versus a={x.on} b={y.on} label="On target" /><Versus a={x.xg} b={y.xg} label="Expected goals" show={(v) => v.toFixed(2)} /><Versus a={x.passes} b={y.passes} label="Passes" /><Versus a={Math.round((100 * x.ok) / Math.max(1, x.passes))} b={Math.round((100 * y.ok) / Math.max(1, y.passes))} label="Passes found" show={pc} /><Versus a={x.tackles} b={y.tackles} label="Tackles won" /><Versus a={x.corners} b={y.corners} label="Corners" /><Versus a={x.fouls} b={y.fouls} label="Fouls" /></div>;
+}
+
+const heart = (m: Man): { t: string; c: string } | null => (m.off ? { t: 'Sent off', c: 'bad' } : m.hurt > 0.4 ? { t: 'Hurt', c: 'bad' } : m.frus > 0.55 ? { t: 'Losing his head', c: 'bad' } : m.note > 0.42 ? { t: 'Being given a hard time', c: 'amber' } : m.conf > 0.4 ? { t: 'Full of belief', c: 'good' } : m.conf < -0.32 ? { t: 'Gone into his shell', c: 'amber' } : null);
+function Men({ s, side }: { s: Session; side: Side }): JSX.Element {
+  void s.beat.value;
+  const w = W(), sm = s.sample()!, off = side * 11, men = sm.men.slice(off, off + 11), sheet = side === 0 ? s.setup.home : s.setup.away, [out, setOut] = useState<string | null>(null);
+  const on = new Set(sm.men.map((m) => m.id)), came = new Set(s.tape.events.filter((e) => e.kind === 'sub' && e.t <= s.t).flatMap((e) => [e.id, e.qid])), asked = s.asked.filter((x) => !came.has(x.on)), left = 5 - s.tape.events.filter((e) => e.kind === 'sub' && e.t <= s.t && e.side === side).length - asked.length;
+  const bench = sheet.bench.filter((q) => !on.has(q.id) && !came.has(q.id) && !asked.some((x) => x.on === q.id)), o = men.find((m) => m.id === out);
+  return (
+    <div style="padding-top:8px">
+      <p class="small mist">{left > 0 ? `${plural(left, 'change')} left. Press a player to take him off.` : 'You have made all your changes.'}</p>
+      <ul class="list">{men.map((m, i) => { const st = heart(m), p = asked.find((x) => x.out === m.id); return <li key={m.id} style="padding:5px 0"><button class="row" style="width:100%" disabled={m.off || left <= 0 || !!p || s.stage === 'full'} aria-expanded={out === m.id} onClick={() => setOut(out === m.id ? null : m.id)}><PosTag pos={s.plan.slots[i]!.pos} /><span class="grow" style="min-width:0"><b class="clip" style="font-weight:620;display:block">{m.name}{m.yellow ? <span title="Booked" style="display:inline-block;width:8px;height:11px;background:var(--amber);border-radius:1px;margin-left:6px" /> : null}{m.goals ? <span class="tiny good"> {plural(m.goals, 'goal')}</span> : null}</b>{p ? <span class="tiny amber">Coming off for {nameOf(s, p.on)}</span> : st ? <span class={`tiny ${st.c}`}>{st.t}</span> : null}</span><span style="width:44px"><Meter v={m.energy} label="Energy" /></span><Rate v={m.rating} /></button>
+        {o && out === m.id && <div class="col" style="gap:4px;padding:6px 0 4px 40px"><span class="small mist">Who comes on?</span>{bench.map((q) => { const pl = w.players[q.id]; return <button key={q.id} class="btn small" style="justify-content:flex-start" onClick={() => { s.sub(m.id, q.id); setOut(null); }}><PosTag pos={q.pos[0]!} />{q.name}<span class="grow" />{pl && <span class="tiny mist">{Math.round(pl.energy * 100)}%</span>}</button>; })}{!bench.length && <span class="small haze">Nobody left on the bench.</span>}</div>}</li>; })}</ul>
+      {asked.length > 0 && <p class="small amber">Changes are made when the ball next goes dead.</p>}
+    </div>
+  );
+}
+
+function Planner({ s, side }: { s: Session; side: Side }): JSX.Element {
+  void s.beat.value;
+  const w = W(), sm = s.sample()!, men: Array<Player | null> = sm.men.slice(side * 11, side * 11 + 11).map((m) => (m.off ? null : w.players[m.id] ?? null)), [t, setT] = useState<Tactic>(() => structuredClone(s.plan)), [sel, setSel] = useState<string | null>(null), [ball, setBall] = useState(true), dirty = JSON.stringify(t) !== JSON.stringify(s.plan), si = men.findIndex((p) => p?.id === sel), club = clubOf(w, w.me);
+  const set = (f: (t: Tactic) => void): void => { const n = structuredClone(t); f(n); setT(n); }, energy = (id: string): number => sm.men.find((m) => m.id === id)?.energy ?? 1;
+  return (
+    <div class="col" style="padding-top:10px">
+      <div class="row between"><Seg label="Show the shape" of={[['on', 'With the ball'], ['off', 'Without it']]} value={ball ? 'on' : 'off'} onPick={(k) => setBall(k === 'on')} /><button class="btn main small" disabled={!dirty || s.stage === 'full'} onClick={() => { s.plan = structuredClone(t); s.send([{ kind: 'tactic', side, tactic: structuredClone(t) }]); say(s.cur ? 'They will hear it when this passage ends.' : 'Message sent.'); }}>Tell the players</button></div>
+      <Board t={t} men={men} club={club} ball={ball} sel={sel} onPick={(id) => setSel(sel === id ? null : id)} energy={energy} onMove={(i, x, y) => { const n = structuredClone(t), err = moveSlot(n, i, x, y, men[i] ?? undefined); if (err) say(err, true); else setT(n); }} onSwap={(p, q) => set((n) => { const x = n.slots[p]!; n.slots[p] = n.slots[q]!; n.slots[q] = x; })} />
+      {si >= 0 && men[si] && <div><h3 style="margin:4px 0 8px">{men[si]!.last} at {t.slots[si]!.pos}</h3><RolePick p={men[si]!} slot={t.slots[si]!} set={(r) => set((n) => { n.slots[si]!.role = r; })} /></div>}
+      <Levers t={t} set={set} />
+    </div>
+  );
+}
+
+function Elsewhere({ s, live, day }: { s: Session; live: Map<number, Report>; day: Today }): JSX.Element {
+  void s.beat.value;
+  const w = W(), m = min(s), mine = day.mine!, fs = day.fixtures.filter((f) => f.id !== mine.id && (mine.comp === 'cup' || f.comp === mine.comp));
+  return <ul class="list">{fs.map((f) => { const r = live.get(f.id), g = r?.goals.filter((x) => x.min <= m || s.stage === 'full') ?? [], sc = [0, 0]; g.forEach((x) => { sc[x.side]!++; }); return <li key={f.id} style="padding:7px 0"><div style="display:grid;grid-template-columns:1fr auto 1fr;gap:9px;align-items:center"><span class="clip" style="text-align:right">{clubOf(w, f.home).name}</span><b class="num">{r ? `${sc[0]} - ${sc[1]}` : '-'}</b><span class="clip">{clubOf(w, f.away).name}</span></div>{g.length > 0 && <div class="tiny haze" style="text-align:center">{g.map((x) => `${x.name.replace(/^\S+\.\s/, '')} ${x.label}`).join(', ')}</div>}</li>; })}</ul>;
+}
+
+function HalfTime({ s, side, open }: { s: Session; side: Side; open: (p: Pane) => void }): JSX.Element {
+  void s.beat.value;
+  const sm = s.sample(), men = sm?.men.slice(side * 11, side * 11 + 11).filter((m) => !m.off) ?? [], [said, setSaid] = useState<Talk | null>(null), low = men.filter((m) => m.conf < -0.22).map((m) => m.name), hot = men.filter((m) => m.frus > 0.5).map((m) => m.name), dead = men.filter((m) => m.energy < 0.5).map((m) => m.name), fly = men.filter((m) => m.conf > 0.4).map((m) => m.name);
+  const T: Array<[Talk, string, string]> = [['encourage', 'Pick them up', 'Good for those who have lost belief'], ['demand', 'Read the riot act', 'Fires up the strong, frightens the nervous'], ['calm', 'Take the heat out', 'Settles tempers, takes the edge off too'], ['praise', 'Tell them they were superb', 'Only works if it is true']];
+  return (
+    <div style="position:absolute;inset:0;background:rgba(6,10,28,.9);overflow:auto;display:grid;place-items:center;padding:18px"><div class="col" style="width:min(560px,100%);gap:14px">
+      <h2 style="font-size:1.7rem">Half-time</h2>
+      <ul class="list small">{low.length > 0 && <li><b>{list(low)}</b> <span class="mist">{low.length > 1 ? 'have' : 'has'} gone quiet.</span></li>}{hot.length > 0 && <li><b>{list(hot)}</b> <span class="mist">{hot.length > 1 ? 'are' : 'is'} close to losing it.</span></li>}{dead.length > 0 && <li><b>{list(dead)}</b> <span class="mist">{dead.length > 1 ? 'are' : 'is'} running on empty.</span></li>}{fly.length > 0 && <li><b>{list(fly)}</b> <span class="mist">{fly.length > 1 ? 'think' : 'thinks'} anything is possible.</span></li>}{!low.length && !hot.length && !dead.length && !fly.length && <li class="mist">Heads are clear. Nobody stands out.</li>}</ul>
+      <div class="cols even" style="gap:8px">{T.map(([k, l, d]) => <button key={k} class="btn" style="display:block;white-space:normal;text-align:left;padding:10px 12px" disabled={said !== null} aria-pressed={said === k} onClick={() => { setSaid(k); s.say(k, 1); }}>{l}<br /><span class="tiny mist" style="font-weight:450">{d}</span></button>)}</div>
+      <div class="row wrap"><button class="btn main" disabled={!s.outcome} onClick={() => s.secondHalf()}>Second half</button><button class="btn" onClick={() => open('plan')}>Change tactics</button><button class="btn" onClick={() => open('team')}>Change players</button><button class="btn quiet" onClick={() => open('stats')}>See the stats</button></div>
+    </div></div>
+  );
+}
+
+function FullTime({ s, h, a, finish, busy }: { s: Session; h: Club; a: Club; finish: () => void; busy: boolean }): JSX.Element {
+  void s.beat.value;
+  const r = s.report()!, [k, setK] = useState(0), pens = r.kicks.length > 0, over = !pens || k >= r.kicks.length;
+  useEffect(() => { if (!pens || over) return undefined; const id = setTimeout(() => setK(k + 1), k === 0 ? 1400 : 1150); return () => clearTimeout(id); }, [k]);
+  const shown = r.kicks.slice(0, k), sc = [0, 1].map((x) => shown.filter((q) => q.side === x && q.scored).length);
+  return (
+    <div style="position:absolute;inset:0;background:rgba(6,10,28,.86);overflow:auto;display:grid;place-items:center;padding:18px;text-align:center"><div class="col" style="align-items:center;gap:16px;width:min(560px,100%)">
+      <h2 style="font-size:1.6rem">{pens ? 'Penalties' : 'Full-time'}</h2>
+      <div class="row" style="gap:20px"><Crest club={h} size={60} /><span class="big num" style="font-size:3.6rem">{pens ? `${sc[0]} - ${sc[1]}` : `${r.score[0]} - ${r.score[1]}`}</span><Crest club={a} size={60} /></div>
+      {pens && <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 26px;width:100%" aria-live="polite">{[0, 1].map((x) => <div key={x} class="col" style={`gap:4px;text-align:${x ? 'left' : 'right'}`}>{shown.filter((q) => q.side === x).map((q, i) => <span key={i} class={q.scored ? 'good' : 'bad'}>{q.name}: {q.how === 'in' ? 'scores' : q.how === 'saved' ? 'saved' : q.how === 'post' ? 'hits the post' : q.how === 'over' ? 'over the bar' : 'wide'}</span>)}</div>)}</div>}
+      <div class="row wrap" style="justify-content:center">{!over && <button class="btn" onClick={() => setK(r.kicks.length)}>Show me the end</button>}{over && <button class="btn main big" disabled={busy} onClick={finish}>{busy ? 'Waiting for the other grounds' : 'Into the dressing room'}</button>}</div>
+    </div></div>
+  );
+}

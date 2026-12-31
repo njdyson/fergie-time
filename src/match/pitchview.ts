@@ -148,7 +148,7 @@ export class PitchView {
 
     if (running) this.shape(pt, look);
     const th = !running && look.minds ? tape.thoughtAt(ti) : null;
-    if (th) this.mind(th, pt);
+    if (th && (own === th.p || ti - th.t < 4)) this.mind(th, pt);
 
     // where the ball has just been
     if (!running) {

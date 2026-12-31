@@ -22,7 +22,7 @@ export function Home(): JSX.Element {
   );
 }
 
-const compName = (f: Fixture): string => (f.comp === 'cup' ? `${CUP_NAME}, ${CUP_ROUNDS[f.round]!.toLowerCase()}` : `League, round ${f.round + 1}`);
+export const compName = (f: Fixture): string => (f.comp === 'cup' ? `${CUP_NAME}, ${CUP_ROUNDS[f.round]!.toLowerCase()}` : `League, round ${f.round + 1}`);
 
 /** Players on both sides who have not forgotten each other. */
 export function oldScores(w: World, mine: Club, them: Club): Array<{ p: Player; q: Player; v: number }> {
@@ -35,7 +35,7 @@ const threatOf = (p: Player): number => rate(p) + (['ST', 'LW', 'RW', 'AM'].incl
 
 function Next({ f }: { f: Fixture }): JSX.Element {
   const w = W(), c = me(), home = f.home === w.me, o = clubOf(w, home ? f.away : f.home), d = dangerMan(w, o), rows = oldScores(w, c, o).slice(0, 2), nm = theNorms();
-  const team = (x: Club): JSX.Element => <div class="col" style="align-items:center;text-align:center;gap:8px;min-width:0"><Crest club={x} size={72} /><h2 style="font-size:1.35rem">{x.id === w.me ? x.name : <ClubLink c={x} />}</h2><span class="small mist">{ordinal(place(w, x.id))}{x.div !== c.div ? ` in the ${x.div === 0 ? 'First' : 'Second'}` : ''}</span><Pips form={x.form} /></div>;
+  const team = (x: Club): JSX.Element => <div class="col" style="align-items:center;text-align:center;gap:8px;min-width:0"><Crest club={x} size={72} /><h2 style="font-size:1.35rem">{x.id === w.me ? x.name : <ClubLink c={x} />}</h2><span class="small mist">{x.form ? ordinal(place(w, x.id)) : schoolOf(x).name}{x.div !== c.div ? ` in the ${x.div === 0 ? 'First' : 'Second'}` : ''}</span><Pips form={x.form} /></div>;
   return (
     <section class="panel lit">
       <header><h3 class="mist">{compName(f)}</h3><span class="small mist">{f.comp === 'cup' && f.round === 4 ? 'National stadium' : clubOf(w, f.home).ground}</span></header>
@@ -62,7 +62,7 @@ function Inbox(): JSX.Element {
       <header><h2>Messages</h2>{w.inbox.some((m) => !m.read) && <button class="btn quiet small" onClick={() => act((x) => { x.inbox.forEach((m) => { m.read = true; }); })}>Mark all read</button>}</header>
       {ms.length === 0 && <p class="empty">Nothing yet. News, offers and problems will turn up here.</p>}
       <ul class="list">{ms.map((m) => <li key={m.id}>
-        <button style="width:100%" aria-expanded={open === m.id} onClick={() => read(m)}><span class="row"><i style={{ width: 8, height: 8, borderRadius: 4, flex: 'none', background: m.read ? 'transparent' : 'var(--trail)' }} /><b class="grow" style={m.read ? 'font-weight:560;color:var(--mist)' : ''}>{m.title}</b><span class="tiny haze nowrap">{m.season === w.season ? `Matchday ${m.md + 1}` : 'Last season'}</span></span></button>
+        <button style="width:100%" aria-expanded={open === m.id} onClick={() => read(m)}><span class="row"><i style={{ width: '8px', height: '8px', borderRadius: '4px', flex: 'none', background: m.read ? 'transparent' : 'var(--trail)' }} /><b class="grow" style={m.read ? 'font-weight:560;color:var(--mist)' : ''}>{m.title}</b><span class="tiny haze nowrap">{m.season === w.season ? `Matchday ${m.md + 1}` : 'Last season'}</span></span></button>
         {(open === m.id || (m.offer && w.offers.some((o) => o.id === m.offer))) && <div class="col" style="padding:6px 0 4px 18px"><p class="note">{m.body}</p><div class="row wrap">{m.player && w.players[m.player] && <button class="btn small" onClick={() => openPlayer(m.player!)}>See {w.players[m.player]!.last}</button>}{m.offer && <OfferButtons id={m.offer} />}</div></div>}
       </li>)}</ul>
       {w.inbox.length > 9 && <button class="btn quiet small" onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show older messages'}</button>}

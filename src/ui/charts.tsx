@@ -5,7 +5,7 @@ import type { Report, ShotNote } from '../world/report.ts';
 import { minuteLabel } from '../world/report.ts';
 import type { Side } from '../engine/types.ts';
 
-export const Key = ({ of }: { of: Array<[string, string]> }): JSX.Element => <div class="row wrap small mist" style="gap:16px">{of.map(([c, l]) => <span key={l} class="row" style="gap:6px"><i style={{ width: 10, height: 10, borderRadius: 3, background: c }} />{l}</span>)}</div>;
+export const Key = ({ of }: { of: Array<[string, string]> }): JSX.Element => <div class="row wrap small mist" style="gap:16px">{of.map(([c, l]) => <span key={l} class="row" style="gap:6px"><i style={{ width: '10px', height: '10px', borderRadius: '3px', background: c }} />{l}</span>)}</div>;
 
 function useTip(): { tip: JSX.Element | null; show: (e: MouseEvent | FocusEvent, c: ComponentChildren) => void; hide: () => void; box: { current: HTMLDivElement | null } } {
   const box = useRef<HTMLDivElement>(null);
@@ -13,7 +13,7 @@ function useTip(): { tip: JSX.Element | null; show: (e: MouseEvent | FocusEvent,
   return {
     box, hide: () => set(null),
     show: (e, c) => { const r = box.current!.getBoundingClientRect(); const m = e.target as Element, b = m.getBoundingClientRect(); const x = 'clientX' in e ? e.clientX - r.left : b.left + b.width / 2 - r.left, y = 'clientY' in e ? e.clientY - r.top : b.top - r.top; set({ x: Math.min(Math.max(x, 70), r.width - 70), y, c }); },
-    tip: t ? <div class="small" style={{ position: 'absolute', left: t.x, top: t.y - 10, transform: 'translate(-50%,-100%)', background: 'var(--ink)', color: '#0a1028', padding: '5px 10px', borderRadius: 4, pointerEvents: 'none', zIndex: 5, whiteSpace: 'nowrap', fontWeight: 600 }}>{t.c}</div> : null,
+    tip: t ? <div class="small" style={{ position: 'absolute', left: `${t.x}px`, top: `${t.y - 10}px`, transform: 'translate(-50%,-100%)', background: 'var(--ink)', color: '#0a1028', padding: '5px 10px', borderRadius: '4px', pointerEvents: 'none', zIndex: 5, whiteSpace: 'nowrap', fontWeight: 600 }}>{t.c}</div> : null,
   };
 }
 
@@ -34,7 +34,7 @@ export function ShotMap({ r, us, names }: { r: Report; us: Side; names: [string,
       <div ref={box} style="position:relative">
         <svg viewBox="-2 -2 109 72" width="100%" role="img" aria-label="Every shot in the match, larger for better chances">
           <Marks />
-          {[...r.shots].sort((a, b) => b.xg - a.xg).map((s, i) => {
+          {[...r.shots].sort((a, b) => Number(a.out === 'goal') - Number(b.out === 'goal') || b.xg - a.xg).map((s, i) => {
             const mine = s.side === us, x = mine ? s.x : 105 - s.x, y = mine ? s.y : 68 - s.y, rad = 0.9 + Math.sqrt(s.xg) * 3.1, c = mine ? 'var(--us)' : 'var(--them)', g = s.out === 'goal';
             const say = `${s.min}' ${s.name}. ${OUT[s.out]}, ${Math.round(s.xg * 100)}% chance`;
             return <g key={i} tabindex={0} onMouseMove={(e) => show(e, say)} onFocus={(e) => show(e, say)} onMouseLeave={hide} onBlur={hide}><circle cx={x} cy={y} r={Math.max(rad + 0.8, 2.4)} fill="transparent" /><circle cx={x} cy={y} r={rad} fill={g ? c : 'color-mix(in oklab, ' + c + ' 28%, var(--stand))'} stroke={g ? '#fff' : c} stroke-width={g ? 0.6 : 0.4} />{g && <path d={`M${x - rad * 0.4} ${y}h${rad * 0.8}M${x} ${y - rad * 0.4}v${rad * 0.8}`} stroke="#fff" stroke-width="0.5" />}</g>;
@@ -62,7 +62,7 @@ export function FlowChart({ r, us, names }: { r: Report; us: Side; names: [strin
           {f.map((v, i) => { const h = (Math.abs(v) / top) * 14.5; return <g key={i} onMouseMove={(e) => show(e, `Minute ${i + 1}: ${Math.abs(v) < 0.03 ? 'even' : `${names[v > 0 ? us : 1 - us]} on top`}`)} onMouseLeave={hide}><rect x={i * bw} y="0" width={bw} height="34" fill="transparent" /><rect x={i * bw + bw * 0.12} y={v > 0 ? 17 - h : 17} width={bw * 0.76} height={Math.max(0.15, h)} fill={v > 0 ? 'var(--us)' : 'var(--them)'} /></g>; })}
           <path d="M0 17H100" stroke="var(--haze)" stroke-width="0.8" vector-effect="non-scaling-stroke" />
         </svg>
-        {r.goals.map((g, i) => <span key={i} title={`${g.label}' ${g.name}`} style={{ position: 'absolute', left: `${(Math.min(g.t, r.ticks) / 600 / n) * 100}%`, top: g.side === us ? -2 : 'auto', bottom: g.side === us ? 'auto' : -2, transform: 'translateX(-50%)', width: 11, height: 11, borderRadius: '50%', background: '#fff', border: '2px solid var(--stand)' }} />)}
+        {r.goals.map((g, i) => <span key={i} title={`${g.label}' ${g.name}`} style={{ position: 'absolute', left: `${(Math.min(g.t, r.ticks) / 600 / n) * 100}%`, top: g.side === us ? '-2px' : 'auto', bottom: g.side === us ? 'auto' : '-2px', transform: 'translateX(-50%)', width: '11px', height: '11px', borderRadius: '50%', background: '#fff', border: '2px solid var(--stand)' }} />)}
         {tip}
       </div>
       <p class="tiny haze">White dots are goals.</p>
@@ -105,7 +105,7 @@ export function Fingerprint({ of }: { of: Array<{ key: string; label: string; v:
       {of.map((x) => (
         <div key={x.key} style="display:grid;grid-template-columns:128px 1fr;gap:12px;align-items:center" title={`${x.label}: ${x.v > 0.62 ? 'much more than most' : x.v > 0.54 ? 'more than most' : x.v < 0.38 ? 'much less than most' : x.v < 0.46 ? 'less than most' : 'about the norm'}`}>
           <span class="small mist">{x.label}</span>
-          <div style="position:relative;height:14px"><i style="position:absolute;left:0;right:0;top:6px;height:2px;background:var(--seat);border-radius:1px" /><i style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--haze)" /><i style={{ position: 'absolute', top: 4, height: 6, borderRadius: 3, background: x.v >= 0.5 ? 'var(--us)' : 'var(--third)', left: `${Math.min(x.v, 0.5) * 100}%`, width: `${Math.abs(x.v - 0.5) * 100}%` }} /><i style={{ position: 'absolute', top: 2, width: 10, height: 10, marginLeft: -5, borderRadius: 5, left: `${x.v * 100}%`, background: x.v >= 0.5 ? 'var(--us)' : 'var(--third)', border: '2px solid var(--stand)', boxSizing: 'content-box', marginTop: -2 }} /></div>
+          <div style="position:relative;height:14px"><i style="position:absolute;left:0;right:0;top:6px;height:2px;background:var(--seat);border-radius:1px" /><i style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--haze)" /><i style={{ position: 'absolute', top: '4px', height: '6px', borderRadius: '3px', background: x.v >= 0.5 ? 'var(--us)' : 'var(--third)', left: `${Math.min(x.v, 0.5) * 100}%`, width: `${Math.abs(x.v - 0.5) * 100}%` }} /><i style={{ position: 'absolute', top: '2px', width: '10px', height: '10px', marginLeft: '-5px', borderRadius: '5px', left: `${x.v * 100}%`, background: x.v >= 0.5 ? 'var(--us)' : 'var(--third)', border: '2px solid var(--stand)', boxSizing: 'content-box', marginTop: '-2px' }} /></div>
         </div>
       ))}
       <div style="display:grid;grid-template-columns:128px 1fr;gap:12px" class="tiny haze"><span /><span class="row between"><span>Less than most</span><span>More than most</span></span></div>

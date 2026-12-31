@@ -19,6 +19,7 @@ export const POS = 47;
 export const META = 24;
 export const CHUNK = 3000;
 const SNAP = 600, SAMPLE = 300;
+const WORTH = new Set(['shot', 'goal', 'ownGoal', 'save', 'sub', 'yellow', 'red', 'injury', 'corner']);
 
 export type Op =
   | { kind: 'tactic'; side: Side; tactic: Tactic }
@@ -44,8 +45,10 @@ export class LiveMatch {
   private sum = 0;
   private corners: [number, number] = [0, 0];
   private setup: MatchSetup;
+  /** something happened that the panels should show at once */
+  private notable = false;
 
-  constructor(setup: MatchSetup) { this.setup = setup; this.S = createMatch(setup); }
+  constructor(setup: MatchSetup, first: Op[] = []) { this.setup = setup; this.S = createMatch(setup); this.ops = first.map((op) => ({ t: this.S.tick, op })); }
 
   /** Play on from here to the end, handing over tape as it is made. */
   play(send: (c: Chunk) => void): Outcome {
@@ -62,7 +65,7 @@ export class LiveMatch {
     while (S().phase !== 'end' && S().tick < 90000) {
       this.tick(c.thoughts);
       write(S(), c);
-      if (S().tick % SAMPLE === 0) c.samples.push(this.sample());
+      if (S().tick % SAMPLE === 0 || this.notable) { this.notable = false; c.samples.push(this.sample()); }
       if (c.n === CHUNK) flush();
     }
     c.samples.push(this.sample());
@@ -83,7 +86,7 @@ export class LiveMatch {
     for (const o of this.ops) if (o.t === S.tick) applyOp(S, o.op);
     step(S);
     if (S.events.length) {
-      for (const e of S.events) { this.events.push(e); if (e.kind === 'corner') this.corners[e.side]++; }
+      for (const e of S.events) { this.events.push(e); if (e.kind === 'corner') this.corners[e.side]++; if (WORTH.has(e.kind)) this.notable = true; }
       S.events = [];
     }
     if (S.thoughts.length) { if (thoughts) for (const t of S.thoughts) thoughts.push(tidy(t)); S.thoughts = []; }

@@ -35,7 +35,7 @@ function Table({ div }: { div: 0 | 1 }): JSX.Element {
 export function Result({ f, all }: { f: Fixture; all?: boolean }): JSX.Element {
   const w = W(), h = clubOf(w, f.home), a = clubOf(w, f.away), mine = f.home === w.me || f.away === w.me, won = f.score ? winnerOf(f) ?? '' : '';
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto minmax(0,1fr)', gap: 10, alignItems: 'center', padding: '7px 8px', borderRadius: 4, background: mine ? 'color-mix(in oklab, var(--club) 24%, transparent)' : undefined }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto minmax(0,1fr)', gap: '10px', alignItems: 'center', padding: '7px 8px', borderRadius: '4px', background: mine ? 'color-mix(in oklab, var(--club) 24%, transparent)' : undefined }}>
       <span class="row end" style={{ opacity: won && won !== h.id ? 0.7 : 1 }}><span class="clip"><ClubLink c={h} /></span><Crest club={h} size={22} /></span>
       <b class="num nowrap" style="min-width:52px;text-align:center">{f.score ? `${f.score[0]} - ${f.score[1]}` : <span class="haze" style="font-weight:500">v</span>}</b>
       <span class="row" style={{ opacity: won && won !== a.id ? 0.7 : 1 }}><Crest club={a} size={22} /><span class="clip"><ClubLink c={a} /></span></span>

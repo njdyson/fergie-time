@@ -8,7 +8,7 @@ import { glimpse, LiveMatch, type Chunk, type Glimpse, type Op, type Outcome } f
 export type Ask =
   | { do: 'run'; id: number; setup: MatchSetup }
   | { do: 'glimpse'; id: number; from: MatchState | MatchSetup; seed: string; ops: Op[] }
-  | { do: 'live'; id: number; setup: MatchSetup }
+  | { do: 'live'; id: number; setup: MatchSetup; ops: Op[] }
   | { do: 'change'; id: number; t: number; ops: Op[] }
   | { do: 'state'; id: number; t: number };
 export type Tell =
@@ -29,7 +29,7 @@ self.onmessage = (ev: MessageEvent<Ask>) => {
     switch (a.do) {
       case 'run': say({ id: a.id, report: runMatch(a.setup) }); break;
       case 'glimpse': say({ id: a.id, glimpse: glimpse(a.from, a.seed, a.ops) }); break;
-      case 'live': live = new LiveMatch(a.setup); roll(); break;
+      case 'live': live = new LiveMatch(a.setup, a.ops); roll(); break;
       case 'change': if (live) { live.change(a.t, a.ops); roll(); } break;
       case 'state': if (live) say({ id: a.id, state: live.stateAt(a.t) }); break;
     }

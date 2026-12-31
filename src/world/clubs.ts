@@ -89,6 +89,7 @@ export function makeSquad(r: Rng, rep: number): Player[] {
     const age = i % 6 === 5 ? int(r, 17, 21) : clamp(Math.round(26 + gauss(r) * 4), 18, 36);
     const p = makePlayer(r, { level: L + d + gauss(r) * 0.018 - (age < 21 ? 0.035 : 0), pos, age, homeGrown: 0.5 });
     p.known = 0.12;
+    p.joined = -int(r, 0, Math.min(6, age - 17));
     for (let k = 0; k < 8 && taken.has(p.last); k++) { const n = makeName(r, 0.5); p.first = n.first; p.last = n.last; p.nation = n.nation; p.name = `${n.first[0]}. ${n.last}`; }
     taken.add(p.last);
     return p;

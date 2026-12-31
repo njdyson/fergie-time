@@ -89,7 +89,7 @@ export function Board({ t, men, club, ball, sel, onPick, onMove, onSwap, bad, en
             <span class="shirt" style={{ background: s.pos === 'GK' ? '#f4c430' : club.colours[0], color: s.pos === 'GK' ? '#0b1026' : inkOn(club.colours[0]), borderColor: s.pos === 'GK' ? '#0b1026' : club.colours[1] }}>{p ? p.num : '?'}</span>
             <span class="nm">{p ? p.last : 'Empty'}</span>
             <span class="rl">{ROLES[s.role].name}</span>
-            {p && <span style={{ width: 34, height: 4, borderRadius: 2, background: 'rgba(8,13,32,.6)', overflow: 'hidden' }}><i style={{ display: 'block', height: '100%', width: `${Math.round(e * 100)}%`, background: e > 0.78 ? 'var(--good)' : e > 0.55 ? 'var(--amber)' : 'var(--bad)' }} /></span>}
+            {p && <span style={{ width: '34px', height: '4px', borderRadius: '2px', background: 'rgba(8,13,32,.6)', overflow: 'hidden' }}><i style={{ display: 'block', height: '100%', width: `${Math.round(e * 100)}%`, background: e > 0.78 ? 'var(--good)' : e > 0.55 ? 'var(--amber)' : 'var(--bad)' }} /></span>}
           </button>
         );
       })}

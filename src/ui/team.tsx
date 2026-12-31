@@ -43,7 +43,7 @@ function Side(): JSX.Element {
   const auto = (): void => { act(() => { c.xi = pickEleven(squadOf(w, c), c.tactic.slots); c.bench = pickBench(squadOf(w, c), c.xi); c.tactic.slots.forEach((s, i) => { s.role = bestRole(w.players[c.xi[i]!]!, s.pos); }); }); say('Your assistant has picked the strongest side available.'); };
   const Row = ({ p }: { p: Player }): JSX.Element => { const s = status(p), fit = si >= 0 ? fitFor(p.pos, t.slots[si]!.pos) : 0; return <li><button class="row" style={`width:100%;padding:3px 6px;margin:0 -6px;border-radius:4px;${sel === p.id ? 'background:var(--seat)' : ''}`} onClick={() => pick(p.id)} aria-pressed={sel === p.id}><Face p={p} size={28} /><PosTag pos={p.pos[0]!} off={si >= 0 && fit < 0.6} /><span class="grow clip"><b style="font-weight:620">{p.last}</b></span>{s && <span class={`tag ${s.tone}`}>{s.text}</span>}<span style="width:38px"><Meter v={p.energy} label="Energy" /></span><Level p={p} /></button></li>; };
   return (
-    <div class="cols" style="grid-template-columns:minmax(0,1.05fr) minmax(0,.72fr) minmax(0,.85fr)" id="side">
+    <div class="cols side">
       <section class="panel lit col">
         <div class="row between wrap"><label class="row"><span class="mist small">Shape</span><select class="slim" value={FORMATIONS[t.name] ? t.name : ''} onChange={(e) => { if (e.currentTarget.value) form(e.currentTarget.value); }}>{!FORMATIONS[t.name] && <option value="">{t.name}, your own</option>}{Object.keys(FORMATIONS).map((f) => <option key={f}>{f}</option>)}</select></label>
           <Seg label="Show the shape" of={[['on', 'With the ball'], ['off', 'Without it']]} value={ball ? 'on' : 'off'} onPick={(k) => setBall(k === 'on')} /></div>

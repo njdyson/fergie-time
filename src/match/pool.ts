@@ -49,7 +49,7 @@ export class LiveLink {
   private waiting = new Map<number, (s: MatchState) => void>();
   private onChunk: (c: Chunk) => void;
   private onDone: (o: Outcome) => void;
-  constructor(setup: MatchSetup, onChunk: (c: Chunk) => void, onDone: (o: Outcome) => void, onError: (m: string) => void) {
+  constructor(setup: MatchSetup, onChunk: (c: Chunk) => void, onDone: (o: Outcome) => void, onError: (m: string) => void, first: Op[] = []) {
     this.onChunk = onChunk; this.onDone = onDone;
     this.w.onmessage = (ev: MessageEvent<Tell>) => {
       const m = ev.data;
@@ -58,7 +58,7 @@ export class LiveLink {
       else if ('state' in m) { this.waiting.get(m.id)?.(m.state); this.waiting.delete(m.id); } else if ('error' in m) onError(m.error);
     };
     this.w.onerror = (e) => onError(e.message || 'The match engine stopped');
-    this.w.postMessage({ do: 'live', id: this.id++, setup });
+    this.w.postMessage({ do: 'live', id: this.id++, setup, ops: first });
   }
   change(t: number, ops: Op[]): void { this.w.postMessage({ do: 'change', id: this.id++, t, ops }); }
   state(t: number): Promise<MatchState> { const id = this.id++; return new Promise((ok) => { this.waiting.set(id, ok); this.w.postMessage({ do: 'state', id, t }); }); }
