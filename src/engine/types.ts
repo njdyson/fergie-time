@@ -192,10 +192,10 @@ export interface PlayerStats {
   aerials: number; aerialsOk: number;
   fouls: number; fouled: number; offsides: number; lost: number; won: number;
   saves: number; claims: number; conceded: number;
-  /** How much better his shots were once struck than most men make of the same chances, in goals: with his feet, and with his head. */
-  feet: number; head: number;
-  /** Shots that were headers. */
-  headed: number;
+  /** How much better his shots were once struck than most men make of the same chances, in goals: by foot in the box, by foot from further out, and with his head. */
+  close: number; range: number; head: number;
+  /** How many shots were from range, and how many were headers. */
+  ranged: number; headed: number;
   /** A keeper's shots on target: how many, how many an ordinary keeper would have let in, and how many fewer he did. */
   tested: number; faced: number; kept: number;
   dist: number; sprint: number;

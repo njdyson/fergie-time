@@ -34,10 +34,10 @@ describe('the season in figures', () => {
     for (const l of ls) { expect(l.way!.fwd + l.way!.back).toBeLessThanOrEqual(l.st.passes); expect(l.way!.kept).toBeGreaterThan(0); expect(l.way!.len / l.way!.kept).toBeGreaterThan(5); }
   });
   it('does not count matches from before a figure was kept', () => {
-    const s = w.numbers!.now, id = rep.lines.find((l) => l.st.shots > l.st.headed)!.id, t = tallyOf(s, id, '')!, f = figBy('feet/kicked');
-    const older = { n: t.n.map((v, i) => (i < COLS.indexOf('feet') ? v * 2 : v)), q: t.q };
+    const s = w.numbers!.now, id = rep.lines.find((l) => l.st.shots > l.st.headed + l.st.ranged)!.id, t = tallyOf(s, id, '')!, f = figBy('close/closed');
+    const older = { n: t.n.map((v, i) => (i < COLS.indexOf('close') ? v * 2 : v)), q: t.q };
     expect(valueOf(f, older.n)).toBeCloseTo(valueOf(f, t.n)!, 6);
-    const never = { n: t.n.slice(0, COLS.indexOf('feet')), q: t.q.slice(0, COLS.indexOf('feet')) };
+    const never = { n: t.n.slice(0, COLS.indexOf('close')), q: t.q.slice(0, COLS.indexOf('close')) };
     expect(valueOf(f, never.n)).toBeNull(); expect(wobble(f, never, 0.1)).toBeNull();
   });
   it('gives every figure and its likely range as a number, or nothing', () => {

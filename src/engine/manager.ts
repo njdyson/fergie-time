@@ -13,7 +13,7 @@ export function blankStats(): PlayerStats {
     ticks: 0, touches: 0, passes: 0, passesOk: 0, progressive: 0, keyPasses: 0, crosses: 0, crossesOk: 0, through: 0, longBalls: 0,
     switches: 0, firstTime: 0, shots: 0, onTarget: 0, goals: 0, assists: 0, ownGoals: 0, xg: 0, xa: 0, threat: 0, carries: 0, carryDist: 0,
     takeOns: 0, takeOnsOk: 0, tackles: 0, tacklesOk: 0, interceptions: 0, blocks: 0, clearances: 0, aerials: 0, aerialsOk: 0,
-    fouls: 0, fouled: 0, offsides: 0, lost: 0, won: 0, saves: 0, claims: 0, conceded: 0, feet: 0, head: 0, headed: 0, tested: 0, faced: 0, kept: 0, dist: 0, sprint: 0, sumX: 0, sumY: 0, nPos: 0,
+    fouls: 0, fouled: 0, offsides: 0, lost: 0, won: 0, saves: 0, claims: 0, conceded: 0, close: 0, range: 0, head: 0, ranged: 0, headed: 0, tested: 0, faced: 0, kept: 0, dist: 0, sprint: 0, sumX: 0, sumY: 0, nPos: 0,
   };
 }
 

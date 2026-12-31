@@ -6,7 +6,7 @@ The game is meant to reward the manager who reads the data best. So the room sho
 
 Every match in both divisions is played in full. `keepNumbers` in `src/world/numbers.ts` keeps, for the season being played:
 
-- each player's totals, 60 columns, separately for each kind of position he has played
+- each player's totals, 62 columns, separately for each kind of position he has played
 - the same columns for both sides in every match, with the score, possession and shape
 - every shot: who, when, where, how good, what came of it
 - where each side received the ball, 12 squares by 8
@@ -20,10 +20,10 @@ The columns are a saved format: add to the end only. A figure added while career
 
 Goals mix up four things: how good the chance was, how well it was hit, how good the keeper was, and luck. So each shot is valued twice. Expected goals says how good the chance was before he hit it. Once it is struck, the engine asks how often an ordinary keeper, stood where this one is, would let that very shot in (`armKeeper` in `src/engine/kick.ts`).
 
-- **Goals added by finishing, or by heading:** the value of the shot once struck, less what most men make of a chance like that, for every ten tries. The keeper and anybody who blocks it have no part in it.
+- **Goals added, in the box, from range and by heading:** the value of the shot once struck, less what most men make of a chance like that, for every ten tries. The three are kept apart because they need different skills. The keeper and anybody who blocks it have no part in it.
 - **Goals kept out:** what an ordinary keeper would have let in from the shots on target he faced, less what went in.
 
-Nobody's true qualities are used, only what the shot did. What most men make of a chance was fitted to 6,900 shots, so nought is about average for lab players. It is a figure, not a verdict: see how far to trust it, below.
+Nobody's true qualities are used, only what the shot did. What most men make of a chance was fitted to 11,000 shots by league sides, so nought is about the average man in the league. It is a figure, not a verdict: see how far to trust it, below.
 
 ## How far to trust a figure
 
