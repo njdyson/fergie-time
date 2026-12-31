@@ -4,7 +4,7 @@ import type { JSX } from 'preact';
 import { act, groundAt, me, W } from './store.ts';
 import { Dialog, PlayerLink, plural, Seg } from './kit.tsx';
 import { squadOf } from '../world/brains.ts';
-import { turnAgain, type Session } from '../world/growing.ts';
+import { turnAgain, type Copied, type Session } from '../world/growing.ts';
 import { STAND_IN, WORKS, type Work } from '../world/ground.ts';
 import type { Player } from '../world/player.ts';
 import { DRILL_NAMES } from '../world/week.ts';
@@ -15,7 +15,8 @@ import { META, POS } from '../match/live.ts';
 import type { Reel } from '../match/reel.ts';
 
 const NAME: Record<Work, string> = { duel: 'One on one', finish: 'Finishing', pass: 'Passing', cross: 'Crossing', race: 'Sprints', game: 'Practice match' };
-const COPIED: Record<Work, string> = { duel: 'one on one', finish: 'finishing', pass: 'passing', cross: 'crossing', race: 'sprinting', game: 'playing' };
+const COPIED: Record<Work, [string, string?]> = { duel: ['going past people', 'defending one on one'], finish: ['finishing', 'stopping shots'], pass: ['passing'], cross: ['crossing', 'meeting crosses'], race: ['sprinting'], game: ['playing'] };
+const at = (c: Copied): string => COPIED[c.work][c.other ? 1 : 0] ?? COPIED[c.work][0];
 
 function what(s: Session, i: number): { title: string; how: string } {
   const t = s.turns[i]!, name = (id: string): string => (id.startsWith(STAND_IN) ? 'a youth player' : s.men[id]!.name), [a, b] = t.men.map(name), tally = s.tally[i]!, of = (k: number): { n: number; ok: number } | undefined => tally.find((x) => x.id === t.men[k]);
@@ -37,16 +38,16 @@ function Row({ s, i, watch }: { s: Session; i: number; watch: (i: number) => voi
 
 /** The whole squad's week, for the training page. */
 export function Ground(): JSX.Element {
-  const w = W(), s = w.session, at = groundAt.value, [work, setWork] = useState<Work>('duel'), [see, setSee] = useState<number | null>(null), [all, setAll] = useState(false);
+  const w = W(), s = w.session, busy = groundAt.value, [work, setWork] = useState<Work>('duel'), [see, setSee] = useState<number | null>(null), [all, setAll] = useState(false);
   const kinds = s ? WORKS.filter((k) => s.turns.some((t) => t.work === k)) : [], now = kinds.includes(work) ? work : kinds[0], rows = s ? s.turns.map((_, i) => i).filter((i) => s.turns[i]!.work === now) : [];
   const copied = (s?.copied ?? []).filter((c) => w.players[c.id] && w.players[c.from]);
   return (
-    <section class="panel"><header><div><h2>On the training ground</h2><p class="small mist">{at ? <span class="dots">The squad is out there now</span> : s ? `The last session: ${DRILL_NAMES[s.drill][0].toLowerCase()}. Players learn from what they do here, and from each other.` : 'The squad trains after every match. You can watch what they did here.'}</p></div></header>
+    <section class="panel"><header><div><h2>On the training ground</h2><p class="small mist">{busy ? <span class="dots">The squad is out there now</span> : s ? `The last session: ${DRILL_NAMES[s.drill][0].toLowerCase()}. Players learn from what they do here, and from each other.` : 'The squad trains after every match. You can watch what they did here.'}</p></div></header>
       {s && now && <div class="col">
         <div class="scroll"><Seg label="Drill" of={kinds.map((k): [Work, string] => [k, NAME[k]])} value={now} onPick={(k) => { setWork(k); setAll(false); }} /></div>
         <ul class="list">{rows.slice(0, all ? 99 : 6).map((i) => <Row key={i} s={s} i={i} watch={setSee} />)}</ul>
         {rows.length > 6 && !all && <div><button class="btn quiet small" onClick={() => setAll(true)}>Show all {rows.length}</button></div>}
-        {copied.length > 0 && <div><h3 class="mist" style="margin-bottom:4px">Picked up from a team-mate</h3><ul class="list" style="--pad:5px">{copied.slice(0, 6).map((c) => <li key={`${c.id}${c.work}`} class="small"><PlayerLink p={w.players[c.id]!} /> learned from <PlayerLink p={w.players[c.from]!} /> at {COPIED[c.work]}</li>)}</ul></div>}
+        {copied.length > 0 && <div><h3 class="mist" style="margin-bottom:4px">Picked up from a team-mate</h3><ul class="list" style="--pad:5px">{copied.slice(0, 6).map((c) => <li key={`${c.id}${at(c)}`} class="small"><PlayerLink p={w.players[c.id]!} /> learned from <PlayerLink p={w.players[c.from]!} /> at {at(c)}</li>)}</ul></div>}
       </div>}
       {see !== null && s && <Watch s={s} i={see} onClose={() => setSee(null)} />}
     </section>
@@ -62,16 +63,16 @@ export function HisWeek({ p }: { p: Player }): JSX.Element | null {
   return (
     <section class="panel"><header><h2>His last week in training</h2></header>
       <ul class="list">{mine.map((i) => <Row key={i} s={s} i={i} watch={setSee} />)}</ul>
-      {from.length > 0 && <p class="small" style="margin-top:8px">He learned from watching {from.map((c, i) => <span key={c.work}>{i ? ', and ' : ''}<PlayerLink p={w.players[c.from]!} /> at {COPIED[c.work]}</span>)}.</p>}
+      {from.length > 0 && <p class="small" style="margin-top:8px">He learned from watching {from.map((c, i) => <span key={at(c)}>{i ? ', and ' : ''}<PlayerLink p={w.players[c.from]!} /> at {at(c)}</span>)}.</p>}
       {see !== null && <Watch s={s} i={see} onClose={() => setSee(null)} />}
     </section>
   );
 }
 
 /** Who he is put with: against each other in one on ones, side by side in everything else. */
-export function Partner({ p }: { p: Player }): JSX.Element {
+export function Partner({ p, slim }: { p: Player; slim?: boolean }): JSX.Element {
   const w = W(), sq = squadOf(w, me()).filter((q) => q.id !== p.id).sort((a, b) => a.last.localeCompare(b.last));
-  return <select class="slim" style="min-width:140px" aria-label={`Training partner for ${p.last}`} value={sq.some((q) => q.id === p.partner) ? p.partner! : ''} onChange={(e) => { const v = e.currentTarget.value; act(() => { p.partner = v || null; }); }}><option value="">Anyone</option>{sq.map((q) => <option key={q.id} value={q.id}>{q.last}, {q.pos[0]}</option>)}</select>;
+  return <select class={slim ? 'slim' : ''} style={slim ? 'min-width:140px' : ''} aria-label={`Training partner for ${p.last}`} value={sq.some((q) => q.id === p.partner) ? p.partner! : ''} onChange={(e) => { const v = e.currentTarget.value; act(() => { p.partner = v || null; }); }}><option value="">Anyone</option>{sq.map((q) => <option key={q.id} value={q.id}>{q.last}, {q.pos[0]}</option>)}</select>;
 }
 
 /** How much closer to stand than for a match. */

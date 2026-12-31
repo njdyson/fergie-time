@@ -107,7 +107,7 @@ function Training(): JSX.Element {
         <div class="scroll"><table><thead><tr><th>Player</th><th class="r">Age</th><th class="hide-s">What the coaches say</th><th>Extra work on</th><th>Trains with</th><th>Habit to work on</th><th>This season</th></tr></thead><tbody>{sq.map((p) => <tr key={p.id}>
           <td><span class="row"><Face p={p} size={36} /><span><PlayerLink p={p} /><div class="tiny haze">{p.pos[0]}</div></span></span></td><td class="r">{p.age}</td><td class="hide-s small mist">{promise(p)}</td>
           <td><select class="slim" style="min-width:128px" aria-label={`Extra work for ${p.last}`} value={p.focus ?? ''} onChange={(e) => { const v = e.currentTarget.value; act(() => { p.focus = (v || null) as Player['focus']; }); }}><option value="">Nothing extra</option><option value="rest">Lighter load</option>{keySkills(p.pos[0]!).map((k) => <option key={k} value={k}>{SKILL_NAME[k]}</option>)}</select></td>
-          <td><Partner p={p} /></td>
+          <td><Partner p={p} slim /></td>
           <td><select class="slim" style="min-width:150px" aria-label={`Habit for ${p.last}`} value={p.coach ? `${p.coach.habit}|${p.coach.dir}` : ''} onChange={(e) => { const v = e.currentTarget.value; act(() => { const [h, d] = v.split('|'); p.coach = v ? { habit: Number(h), dir: Number(d) as 1 | -1 } : null; }); }}><option value="">Let him play</option>{p.pos[0] !== 'GK' && HABIT_ASK.map(([h, d, s]) => <option key={`${h}${d}`} value={`${h}|${d}`}>{s}</option>)}</select></td>
           <td class="small nowrap">{grow(p).length ? grow(p).map(([k, v]) => <div key={k} class={v > 0 ? 'good' : 'bad'}>{v > 0 ? '▴' : '▾'} {SKILL_NAME[k]}</div>) : <span class="haze">No change yet</span>}</td></tr>)}</tbody></table></div>
       </section>

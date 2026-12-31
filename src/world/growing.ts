@@ -21,7 +21,7 @@ import type { Club, Drill, World } from './types.ts';
 /** Training that has been set and not yet held. */
 export interface Pending { season: number; md: number; days: number; drill: Drill }
 /** What one of ours picked up from watching another. */
-export interface Copied { id: string; from: string; work: Work }
+export interface Copied { id: string; from: string; work: Work; /** true for the second man in the drill: the defender, the keeper, the one meeting the cross */ other?: boolean }
 /** The last session of my own squad, kept so it can be watched. */
 export interface Session { season: number; md: number; drill: Drill; /** everyone as he was that day */ men: Record<string, Squaddie>; turns: Array<Omit<Turn, 'men'> & { men: string[] }>; tally: Array<Array<{ id: string; n: number; ok: number }>>; copied: Copied[] }
 
@@ -161,7 +161,7 @@ function watchMates(p: Player, mates: Map<string, Array<{ p: Player; n: number; 
     if (better < 0.1) continue;
     for (const k in best.reps) { const n = 0.5 * better * best.reps[k as SkillKey]![0]; addReps(reps, { [k]: [n, n / 2] }); }
     if (!job.endsWith('1')) for (const h of SHOWN[work] ?? []) { const i = HABIT_INDEX[h]; p.habits[i] = r3(p.habits[i]! + 0.03 * better * (best.p.habits[i]! - p.habits[i]!)); }
-    got.push({ id: p.id, from: best.p.id, work });
+    got.push({ id: p.id, from: best.p.id, work, ...(job.endsWith('1') ? { other: true } : {}) });
   }
   return got;
 }
