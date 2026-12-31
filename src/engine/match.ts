@@ -8,7 +8,7 @@ import { decide, type Option } from './onball.ts';
 import { strikeClear, strikePass, strikeShot } from './kick.ts';
 import { duels, freeTouches } from './contact.ts';
 import { homeSpot, thinkAttack } from './offball.ts';
-import { assignChase, assignDefence, updateLine } from './defend.ts';
+import { assignChase, steer, thinkDefend, updateLine } from './defend.ts';
 import { checkOut, dangerous, runRestart, setRestart } from './rules.ts';
 import { applySubs, manage, meetFor, remember, toPlayer } from './manager.ts';
 import { move, refreshLegs, turn } from './move.ts';
@@ -163,7 +163,12 @@ export function step(S: MatchState): void {
       const def = (1 - S.poss) as Side;
       updateLine(S, 0); updateLine(S, 1);
       if (b.own < 0 && t % 2 === 0) assignChase(S);
-      if (t % 3 === 0) assignDefence(S, def);
+      for (let i = from(def), e = i + 11; i < e; i++) {
+        const p = P[i]!;
+        if (p.off) continue;
+        if (p.pos !== 'GK' && t >= p.think && p.act !== Act.CHASE) thinkDefend(S, p);
+        else if (t % 2 === 0) steer(S, p);
+      }
       const s = from(S.poss);
       for (let i = s; i < s + 11; i++) {
         const p = P[i]!;
