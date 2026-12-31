@@ -518,7 +518,8 @@ export function duels(S: MatchState): void {
     if (behind) rate *= 0.75 - 0.35 * c.sk.strength;
     rate *= 1 - 0.45 * Math.max(0, d.respect[c.idx % 11]!);
     if (d.yellow) rate *= 0.55 + 0.4 * (1 - d.md.discipline);
-    if (inOwnBox(S, d)) rate *= 1.25;
+    // in his own box a mistimed one is a penalty, and he knows it
+    if (inOwnBox(S, d)) rate *= 0.8;
     // No need to dive in while he is in front of you. Once he is going past, it is now or never, unless a mate is behind you.
     const going = c01((fx(S, c.side, c.x + c.vx * 0.4) - fx(S, c.side, d.x) + 1.2) / 1.6);
     rate *= 0.12 + 4.6 * going * (1 - 0.6 * covered(S, d, c));
