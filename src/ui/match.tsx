@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { act, afterDay, go, keepFilm, land, me, mode, playOthers, say, theNorms, W } from './store.ts';
+import { act, afterDay, go, keepFilm, land, me, mode, playOthers, say, theNorms, W, type Played as Result, type Scouted } from './store.ts';
 import { Crest, Face, list, Meter, PlayerLink, plural, PosTag, Rate, Seg, status, Tabs } from './kit.tsx';
 import { Board, Levers, moveSlot, RolePick } from './tactics.tsx';
 import { Versus } from './charts.tsx';
 import { PostMatch, type Before } from './postmatch.tsx';
-import { compName, dangerMan, lastPlayed, oldScores } from './home.tsx';
+import { dangerMan, lastPlayed, oldScores } from './home.tsx';
 import { available, clubOf, prepare, schoolOf, setupFor, squadOf, useIn } from '../world/brains.ts';
 import { fitFor } from '../engine/roles.ts';
 import { openMatchday, type Today } from '../world/week.ts';
@@ -13,6 +13,9 @@ import type { Report } from '../world/report.ts';
 import type { Club, Fixture } from '../world/types.ts';
 import type { Player } from '../world/player.ts';
 import { title } from '../world/style.ts';
+import { compName } from '../world/season.ts';
+import { beingWatched } from '../world/scouting.ts';
+import { passagesOf } from '../match/scoutfilm.ts';
 import { Session } from '../match/session.ts';
 import { headOps, type Plan, type Scene } from '../match/advice.ts';
 import { Advice, before, during, useAdvice } from './advice.tsx';
@@ -30,7 +33,7 @@ const WATCH: Array<[Watch, string]> = [['key', 'Key moments'], ['extended', 'Ext
 const remembered = (): Watch => { const w = localStorage.getItem('fergie-watch'); return w === 'extended' || w === 'full' ? w : 'key'; };
 
 export function Match(): JSX.Element {
-  const w = W(), [day] = useState<Today>(() => openMatchday(w)), [stage, setStage] = useState<'pre' | 'live' | 'post'>('pre'), [watch, setWatch] = useState<Watch>(remembered), sess = useRef<Session | null>(null), others = useRef<Promise<Array<{ id: number; report: Report }>> | null>(null), [live] = useState(() => new Map<number, Report>()), before = useRef<Before | null>(null), [busy, setBusy] = useState(false);
+  const w = W(), [day] = useState<Today>(() => openMatchday(w)), [stage, setStage] = useState<'pre' | 'live' | 'post'>('pre'), [watch, setWatch] = useState<Watch>(remembered), sess = useRef<Session | null>(null), others = useRef<Promise<Result[]> | null>(null), [live] = useState(() => new Map<number, Report>()), before = useRef<Before | null>(null), [busy, setBusy] = useState(false);
   const mine = day.mine!, home = mine.home === w.me, side: Side = home ? 0 : 1, h = clubOf(w, mine.home), a = clubOf(w, mine.away), setup = day.setups.find((s) => s.id === mine.id)!;
   const [kits] = useState(() => kitsFor(h.colours, a.colours));
   useEffect(() => () => { sess.current?.close(); }, []);
@@ -60,8 +63,10 @@ export function Match(): JSX.Element {
       const rest = await others.current!;
       before.current = { report: r, habits: Object.fromEntries(squadOf(w, me()).map((p) => [p.id, [...p.habits]])), foes: Object.fromEntries(squadOf(w, me()).map((p) => [p.id, { ...(p.foes ?? {}) }])), md: w.md };
       keepFilm(reelsOf(played(), { match: `${w.season}-${mine.id}`, season: w.season, md: w.md, comp: compName(mine), home: card(h), away: card(a), side, score: r.score, pens: r.pens }, kits, seed));
+      // a man a scout is following may have been playing against us
+      const film: Scouted[] = beingWatched(w).flatMap((who) => { const ps = passagesOf(played(), setup.setup, who); return ps.length ? [{ who, reel: { half: s.half(), kits, seed, passages: ps } }] : []; });
       s.close();
-      land(day, [...rest, { id: mine.id, report: r }]);
+      land(day, [...rest, { id: mine.id, report: r, film }]);
       setStage('post'); window.scrollTo(0, 0);
     } catch (e) { say(`The other matches did not finish: ${(e as Error).message}`, true); }
     setBusy(false);

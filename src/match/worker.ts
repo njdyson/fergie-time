@@ -2,6 +2,8 @@
 /** Runs off the main thread: one match you are watching, or any number you are not. */
 import { runDrill, type DrillAsk, type Try } from '../world/drills.ts';
 import type { MatchSetup, MatchState } from '../engine/types.ts';
+import { filmMatch, type Footage } from './scoutfilm.ts';
+import type { Kit } from './pitchview.ts';
 import { runMatch } from '../world/run.ts';
 import type { Report } from '../world/report.ts';
 import { glimpse, LiveMatch, type Chunk, type Glimpse, type Op, type Outcome } from './live.ts';
@@ -9,6 +11,7 @@ import { glimpse, LiveMatch, type Chunk, type Glimpse, type Op, type Outcome } f
 export type Ask =
   | { do: 'drill'; id: number; ask: DrillAsk }
   | { do: 'run'; id: number; setup: MatchSetup }
+  | { do: 'film'; id: number; setup: MatchSetup; men: string[]; kits: [Kit, Kit]; seed: number }
   | { do: 'glimpse'; id: number; from: MatchState | MatchSetup; seed: string; ops: Op[] }
   | { do: 'live'; id: number; setup: MatchSetup; ops: Op[] }
   | { do: 'change'; id: number; t: number; ops: Op[] }
@@ -16,6 +19,7 @@ export type Ask =
 export type Tell =
   | { id: number; tries: Try[] }
   | { id: number; report: Report }
+  | { id: number; report: Report; footage: Footage[] }
   | { id: number; glimpse: Glimpse }
   | { id: number; chunk: Chunk }
   | { id: number; outcome: Outcome }
@@ -32,6 +36,7 @@ self.onmessage = (ev: MessageEvent<Ask>) => {
     switch (a.do) {
       case 'drill': say({ id: a.id, tries: runDrill(a.ask) }); break;
       case 'run': say({ id: a.id, report: runMatch(a.setup) }); break;
+      case 'film': { const f = filmMatch(a.setup, a.men, a.kits, a.seed); say({ id: a.id, ...f }, f.footage.map((x) => x.data.buffer)); break; }
       case 'glimpse': say({ id: a.id, glimpse: glimpse(a.from, a.seed, a.ops) }); break;
       case 'live': live = new LiveMatch(a.setup, a.ops); roll(); break;
       case 'change': if (live) { live.change(a.t, a.ops); roll(); } break;
