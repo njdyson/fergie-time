@@ -1,17 +1,20 @@
 /// <reference lib="webworker" />
 /** Runs off the main thread: one match you are watching, or any number you are not. */
+import { runDrill, type DrillAsk, type Try } from '../world/drills.ts';
 import type { MatchSetup, MatchState } from '../engine/types.ts';
 import { runMatch } from '../world/run.ts';
 import type { Report } from '../world/report.ts';
 import { glimpse, LiveMatch, type Chunk, type Glimpse, type Op, type Outcome } from './live.ts';
 
 export type Ask =
+  | { do: 'drill'; id: number; ask: DrillAsk }
   | { do: 'run'; id: number; setup: MatchSetup }
   | { do: 'glimpse'; id: number; from: MatchState | MatchSetup; seed: string; ops: Op[] }
   | { do: 'live'; id: number; setup: MatchSetup; ops: Op[] }
   | { do: 'change'; id: number; t: number; ops: Op[] }
   | { do: 'state'; id: number; t: number };
 export type Tell =
+  | { id: number; tries: Try[] }
   | { id: number; report: Report }
   | { id: number; glimpse: Glimpse }
   | { id: number; chunk: Chunk }
@@ -27,6 +30,7 @@ self.onmessage = (ev: MessageEvent<Ask>) => {
   try {
     const roll = (): void => { say({ id: a.id, outcome: live!.play((c) => say({ id: a.id, chunk: c }, [c.pos.buffer as ArrayBuffer, c.meta.buffer as ArrayBuffer])) }); };
     switch (a.do) {
+      case 'drill': say({ id: a.id, tries: runDrill(a.ask) }); break;
       case 'run': say({ id: a.id, report: runMatch(a.setup) }); break;
       case 'glimpse': say({ id: a.id, glimpse: glimpse(a.from, a.seed, a.ops) }); break;
       case 'live': live = new LiveMatch(a.setup, a.ops); roll(); break;

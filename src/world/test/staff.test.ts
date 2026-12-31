@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { dealFaces, STAFF_FACES, staffPortrait } from '../faces.ts';
 import { fullName } from '../names.ts';
 import { assistantOf, fillStaff, scoutNo } from '../staff.ts';
-import { SCOUTS } from '../week.ts';
+import { SCOUTS } from '../scouting.ts';
 import { createWorld, takeCharge } from '../world.ts';
 
 const start = (seed: string) => { const w = createWorld(seed, 'Tester'); takeCharge(w, w.clubs[4]!.id); return w; };

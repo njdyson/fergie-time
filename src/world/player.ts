@@ -55,6 +55,8 @@ export interface Player extends Squaddie {
   story?: Array<{ s: number; md: number; text: string }>;
   /** touches by zone, 12 by 8, my players only */
   heat?: number[];
+  /** what people have seen him do in matches; the columns are in seen.ts */
+  seen?: number[];
 }
 
 type P = Partial<Record<SkillKey, number>>;
@@ -201,3 +203,14 @@ export function price(p: Player): void {
 }
 /** What he would expect to be paid, thousands a week. */
 export const wageFor = (p: Player): number => Math.max(1, Math.round(Math.exp((rate(p) - 0.45) * 9) * 4.6));
+
+const hash = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+/** What we think a number is. The less we know him, the wider and the less centred the guess. */
+export function guess(p: Player, k: SkillKey | 'level' | 'ceiling'): { lo: number; hi: number; mid: number } {
+  const v = k === 'level' ? rate(p) : k === 'ceiling' ? p.ceiling : p.skills[k];
+  const w = Math.max(0, 1 - p.known / 0.95) * (k === 'level' ? 0.1 : k === 'ceiling' ? 0.17 : 0.24) + (k === 'ceiling' && p.age < 24 ? 0.03 : 0);
+  if (w < 0.012) return { lo: v, hi: v, mid: v };
+  const lean = ((hash(p.id + k) % 1000) / 1000 - 0.5) * 0.8;
+  const mid = Math.min(0.99, Math.max(0.01, v + lean * w));
+  return { lo: Math.max(0.01, mid - w * 0.6), hi: Math.min(0.99, mid + w * 0.6), mid };
+}
