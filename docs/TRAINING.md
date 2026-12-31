@@ -61,4 +61,4 @@ Over two whole seasons the average first division side went from 68.9 to 70.4 an
 
 ## Known weak spot
 
-In one on ones a lone defender is beaten far too often. After the engine's third round (PR 13), 15 attackers from five clubs got past their club's best defender 84% of the time and its weakest 87%, and learned about 6% more dribbling from a week against the best one. So a good defender is not yet a much better training partner than a poor one. That should widen when the engine gives lone defenders a better chance.
+A better training partner in one on ones helps, but not by much. On the engine after its fourth round (PR 23), 15 attackers from five clubs got past their club's best defender 68% of the time and its weakest 81%, and learned about 9% more dribbling from a session against the best one. Before that round it was 84%, 87% and 6%.
