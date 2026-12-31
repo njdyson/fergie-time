@@ -19,7 +19,7 @@ export function move(p: MP, holdBall: boolean): void {
   let ax = wx - p.vx, ay = wy - p.vy;
   const need = hyp(ax, ay);
   const slowing = want < hyp(p.vx, p.vy);
-  const lim = (slowing ? brake : acc) * (0.92 + 0.19 * p.sk.agility) * DT;
+  const lim = (slowing ? brake : acc) * (0.97 + 0.11 * p.sk.agility) * DT;
   if (need > lim) { ax *= lim / need; ay *= lim / need; }
   p.vx += ax; p.vy += ay;
   p.x = clamp(p.x + p.vx * DT, -2.5, 107.5);
@@ -30,7 +30,7 @@ export function move(p: MP, holdBall: boolean): void {
   p.st.dist += m;
   const f = v / p.vmax;
   if (v > 7) p.st.sprint += m;
-  p.energy = Math.max(0.05, p.energy - (0.0000035 + 0.00011 * f * f * f * f * f + 0.000004 * f + 0.000016 * Math.min(need, lim)) * (1.6 - 1.05 * p.sk.stamina));
+  p.energy = Math.max(0.05, p.energy - (0.0000035 + 0.000095 * f * f * f * f * f + 0.000004 * f + 0.000016 * Math.min(need, lim)) * (1.4 - 0.72 * p.sk.stamina));
   p.wind = clamp(p.wind + (f > 0.78 ? -0.011 * (1.1 - 0.6 * p.sk.stamina) : 0.0052 * (0.74 + 0.6 * p.sk.stamina)), 0, 1);
 }
 

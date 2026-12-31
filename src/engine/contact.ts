@@ -164,7 +164,7 @@ export function freeTouches(S: MatchState, x0: number, y0: number, z0: number): 
   if (isShot) {
     for (const c of C) {
       if (hyp(c.p.x - b.fromX, c.p.y - b.fromY) < 0.7) continue;
-      if (chance(R, 0.46 + 0.25 * c.p.sk.positioning + 0.15 * c.p.md.aggression)) { block(S, c.p); return; }
+      if (chance(R, 0.41 + 0.25 * c.p.sk.positioning + 0.15 * c.p.md.aggression)) { block(S, c.p); return; }
       c.p.busy = S.tick + 5;
     }
     return;
@@ -315,7 +315,7 @@ function aerial(S: MatchState, lead: MP, z: number): void {
     if (p.off || p.busy > S.tick || p.down > S.tick || (i === b.kicker && S.tick - b.kickedAt < 5)) continue;
     const gk = p.pos === 'GK' && inOwnBox(S, p);
     const top = gk ? 2.8 : p.height + 0.18 + 0.5 * p.sk.jumping;
-    if (hyp(p.x - b.x, p.y - b.y) < (gk ? 1.9 : 1.05) && z <= top + 0.12) up.push(p);
+    if (hyp(p.x - b.x, p.y - b.y) < (gk ? 1.9 : 1) && z <= top + 0.12) up.push(p);
   }
   if (!up.includes(lead)) up.push(lead);
   const both = up.some((p) => p.side === 0) && up.some((p) => p.side === 1);
@@ -347,7 +347,7 @@ function aerial(S: MatchState, lead: MP, z: number): void {
         p.busy = S.tick + 5;
         if (p.side !== best.side) {
           p.st.aerials++;
-          if (chance(R, (0.05 + 0.07 * p.md.aggression * S.ref.strict) * (inOwnBox(S, p) ? 0.2 : 1))) { foul(S, p, best, 0.25); return; }
+          if (chance(R, (0.05 + 0.07 * p.md.aggression * S.ref.strict) * (inOwnBox(S, p) ? 0.12 : 1))) { foul(S, p, best, 0.25); return; }
         }
       }
     }
@@ -514,7 +514,7 @@ export function duels(S: MatchState): void {
     }
     if (gap > 1.5) continue;
     const behind = Math.cos(Math.atan2(d.y - c.y, d.x - c.x) - c.face) < -0.2;
-    let rate = 0.027 * (0.55 + 0.95 * d.md.aggression) * (d.act === Act.PRESS ? 1.25 : 0.55);
+    let rate = 0.0235 * (0.55 + 0.95 * d.md.aggression) * (d.act === Act.PRESS ? 1.25 : 0.55);
     if (behind) rate *= 0.75 - 0.35 * c.sk.strength;
     rate *= 1 - 0.45 * Math.max(0, d.respect[c.idx % 11]!);
     if (d.yellow) rate *= 0.55 + 0.4 * (1 - d.md.discipline);
@@ -537,7 +537,7 @@ function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
   if (takeOn) c.st.takeOns++;
   // mistimed?
   let dirty = (won ? 0.035 : 0.24) + 0.2 * (d.md.aggression - 0.35) + 0.22 * d.frus * d.md.temper - 0.13 * ef(d, 'tackling') + 0.06 * (1 - d.energy) + 0.08 * (S.ref.strict - 0.5);
-  if (box) dirty *= 0.15;
+  if (box) dirty *= 0.1;
   if (d.yellow) dirty *= 0.75;
   if (chance(R, clamp(dirty, 0.006, 0.6))) {
     const nasty = 0.2 + 0.45 * d.md.aggression * rand(R) + 0.4 * d.frus * d.md.temper + rush * 0.2;

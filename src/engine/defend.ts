@@ -11,7 +11,7 @@ export function updateLine(S: MatchState, side: Side): void {
   const bx = fx(S, side, S.ball.x);
   const ment = clamp(t.mentality + T.push, 0, 1);
   const lever = 0.75 * (t.line - 0.5) + 0.25 * (ment - 0.5);
-  let want = 5.5 + bx * 0.5 + lever * 32 * c01(bx / 45) + (t.offsideTrap ? 3.5 * c01((bx - 20) / 25) : 0);
+  let want = 6.5 + bx * 0.5 + lever * 32 * c01(bx / 45) + (t.offsideTrap ? 3.5 * c01((bx - 20) / 25) : 0);
   if (bx < 26) want = Math.min(want, Math.max(5.5, bx * 0.62));
   want = clamp(want, 4.5, 58);
   T.lineX += clamp(want - T.lineX, t.offsideTrap ? -0.42 : -0.62, t.offsideTrap ? 0.6 : 0.45);
@@ -37,7 +37,7 @@ function readDanger(S: MatchState, att: Side, carrier: MP | null): void {
     const x = q.x + q.vx * 0.7, y = q.y + q.vy * 0.7;
     const there = q === carrier ? 1 : 0.8 * Math.exp(-hyp(x - b.x, y - b.y) / 34);
     // in front of goal one touch is enough
-    danger[i] = (threat(S, att, x, y) + 0.5 * xgFrom(fx(S, att, x), fy(S, att, y), 0.3, 0.3, true, 0)) * there;
+    danger[i] = (threat(S, att, x, y) + 0.25 * xgFrom(fx(S, att, x), fy(S, att, y), 0.3, 0.3, true, 0)) * there;
   }
 }
 
@@ -82,7 +82,9 @@ export function thinkDefend(S: MatchState, p: MP): void {
     const cx = carrier.x + carrier.vx * 0.35, cy = carrier.y + carrier.vy * 0.35;
     const near = Math.exp(-Math.max(0, reachTime(p, cx, cy) - 0.5) / 1.5);
     const fresh = c01(1 - (S.tick - S.turnover) / 60);
-    const told = Math.exp((2.7 * (t.press - 0.07) + 2.4 * (t.counterPress - 0.35) * fresh + 2 * ROLES[slot.role].press) * obey);
+    // however patient the plan, nobody stands off a man in front of their own goal
+    const go = t.press + (Math.max(t.press, 0.7) - t.press) * c01((44 - fx(S, side, b.x)) / 18);
+    const told = Math.exp((2.7 * (go - 0.07) + 2.4 * (t.counterPress - 0.35) * fresh + 2 * ROLES[slot.role].press) * obey);
     const keen = Math.exp(1.1 * (m.aggression - 0.5) + 0.5 * (m.workRate - 0.5) - 0.8 * Math.max(0, p.respect[carrier.idx % 11]!) - (p.yellow ? 0.25 : 0));
     // stop them there, and have it ourselves this close to their goal
     const prize = danger[carrier.idx]! * 0.9 + threat(S, side, cx, cy) * 0.12;
@@ -126,7 +128,7 @@ export function steer(S: MatchState, p: MP): void {
       // a man who has been beaten gives him a yard, and so does a man on a booking
       const wary = 0.6 + 1.3 * Math.max(0, p.respect[q.idx % 11]!) + 0.7 * (0.5 - p.md.aggression) + (p.yellow ? 0.4 : 0);
       const bite = clamp(0.34 + 0.24 * t.press + 0.35 * (p.md.aggression - 0.5) + c01((60 - bx) / 20) * 0.7, 0, 1);
-      const stand = clamp(dist(p, { x: cx, y: cy }) > 7 ? 2.2 : wary * 0.5 + 3 * (1 - bite), 0.1, 3.6);
+      const stand = clamp(dist(p, { x: cx, y: cy }) > 7 ? 2.2 : wary * 0.5 + 3 * (1 - bite) * (1 - 0.6 * deepness(S, p)), 0.1, 3.6);
       p.tx = cx + ux * stand; p.ty = cy + uy * stand;
       p.urg = clamp(0.78 + 0.14 * t.press + 0.24 * (p.md.workRate - 0.5) + 0.22 * deepness(S, p), 0.45, 1) * (0.7 + 0.3 * p.wind);
     } else {

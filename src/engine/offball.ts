@@ -38,6 +38,8 @@ export function homeSpot(S: MatchState, p: MP, inPoss: boolean): Pt {
   const wid = 40 - 12 * (t.compact - 0.5) + (bx > 60 ? 6 : 0);
   out.x = T.lineX + slot.ox * depth * clamp(0.4 + bx / 84, 0.48, 1.12);
   if (slot.ox > 0.8) out.x = Math.max(out.x, Math.min(bx - 4 + 16 * (t.press - 0.5), T.lineX + depth + 16 * (ment - 0.3)));
+  // a side that is not hunting leaves its forwards up the pitch: a man less to defend with, and somewhere to hit when they win it
+  if (slot.ox > 0.8) out.x = Math.max(out.x, Math.min(48, bx + 9 + 40 * (0.55 - t.press)));
   // near their own goal the midfield gets goal-side of the ball
   if (slot.ox > 0.15 && slot.ox < 0.8 && bx < 55) {
     const back = bx - 5 + 9 * slot.ox + 22 * (ment - 0.5) + (bx > 34 ? (bx - 34) * 0.5 : 0);
@@ -174,7 +176,7 @@ export function thinkAttack(S: MatchState, p: MP): void {
   }
   if (act === Act.BOX) { put(S, p, tx, ty, 0.58 + 0.25 * m.workRate, Act.BOX); return; }
   const gap = hyp(tx - ax, ty - ay);
-  const urg = clamp(0.18 + gap * 0.019 + 0.14 * (m.workRate - 0.5) + (tx > ax + 8 ? 0.1 * (0.5 + ment) : 0), 0.18, 0.86);
+  const urg = clamp(0.17 + gap * 0.018 + 0.14 * (m.workRate - 0.5) + (tx > ax + 8 ? 0.1 * (0.5 + ment) : 0), 0.18, 0.86);
   put(S, p, tx, ty, urg * (0.72 + 0.28 * p.energy), Act.SUPPORT);
 }
 
