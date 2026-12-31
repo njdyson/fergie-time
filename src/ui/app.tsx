@@ -62,7 +62,7 @@ function Shell(): JSX.Element {
         <button class="btn quiet exit" onClick={quit} title="Save and go to the title screen">Exit</button>
         <button class="btn main" onClick={goOn}>{nextUp(w).label}</button>
       </header>
-      <main class="page"><Body /></main>
+      <main class={`page ${p === 'team' ? 'wide-page' : ''}`}><Body /></main>
       <nav class="tabbar" aria-label="Main">{PAGES.map(([k, l]) => <button key={k} aria-current={k === p ? 'page' : undefined} onClick={() => go(k)}>{l}{badge(k) ? <span class="dot">{badge(k)}</span> : null}</button>)}</nav>
     </div>
   );
