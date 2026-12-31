@@ -131,7 +131,7 @@ Still out of range, in the lab run:
 | Home wins (41% in the season) | 48.7% | 39 to 48% |
 | Away wins | 25.7% | 26 to 37% |
 | Shots on target | 10.9 | 7.5 to 10.5 |
-| Goals less expected goals (-0.3 in the season) | +0.36 | -0.3 to +0.3 |
+| Goals less expected goals (-0.30 in the season) | +0.36 | -0.3 to +0.3 |
 | Headed shots | 22.1% | 11 to 20% |
 | Take-ons that work | 59% | 40 to 58% |
 | Aerial duels | 45.7 | 20 to 45 |
