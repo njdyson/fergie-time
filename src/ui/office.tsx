@@ -1,11 +1,10 @@
 import type { JSX } from 'preact';
-import { act, me, quit, W } from './store.ts';
+import { act, exportCareer, me, quit, W } from './store.ts';
 import { money, StaffFace } from './kit.tsx';
 import { ageOf, assistantOf, character, JOB_NAME } from '../world/staff.ts';
 import { nationName } from '../world/names.ts';
 import { ordinal as ordinalOf } from '../world/week.ts';
 import { mood } from './home.tsx';
-import { exportFile } from './saves.ts';
 import { wageBill, windowNote } from '../world/market.ts';
 import { place, seasonName } from '../world/season.ts';
 import { LEAGUE_NAMES } from '../world/types.ts';
@@ -41,7 +40,7 @@ export function Office(): JSX.Element {
           <section class="panel col"><header><h2>Your way of working</h2></header>
             <label class="check"><input type="checkbox" checked={w.settings.autoSubs} onChange={(e) => { const v = e.currentTarget.checked; act((x) => { x.settings.autoSubs = v; }); }} /><span>Let {assistantOf(w).first} make substitutions<br /><span class="small mist">He reacts to tired legs, injuries and the score, as rival managers do.</span></span></label>
           </section>
-          <section class="panel col"><header><h2>This career</h2></header><p class="note small">It is saved on this device after every match and every change.</p><div class="row wrap"><button class="btn" onClick={() => void exportFile(w)}>Download a copy</button><button class="btn quiet" onClick={quit}>Leave to title</button></div></section>
+          <section class="panel col"><header><h2>This career</h2></header><p class="note small">It is saved on this device after every match and every change. A copy takes the goals on this device with it.</p><div class="row wrap"><button class="btn" onClick={() => void exportCareer()}>Download a copy</button><button class="btn quiet" onClick={quit}>Leave to title</button></div></section>
         </div>
       </div>
     </>

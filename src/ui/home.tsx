@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { act, go, me, nextFixture, openPlayer, say, theNorms, W } from './store.ts';
+import { act, go, me, mode, nextFixture, openPlayer, say, theNorms, W } from './store.ts';
 import { ClubLink, Crest, Dialog, Face, list, money, Pips, PlayerLink, Rate, StaffFace, status } from './kit.tsx';
 import { JOB_NAME, staffById } from '../world/staff.ts';
 import { clubOf, available, schoolOf, squadOf } from '../world/brains.ts';
@@ -9,6 +9,9 @@ import { answer } from '../world/market.ts';
 import { DRILL_NAMES, ordinal } from '../world/week.ts';
 import { rate, type Player } from '../world/player.ts';
 import { title } from '../world/style.ts';
+import type { Report } from '../world/report.ts';
+import { watchCard } from './film.tsx';
+import { ours } from './cupboard.ts';
 import { CUP_NAME, type Club, type Drill, type Fixture, type Msg, type World } from '../world/types.ts';
 
 export function Home(): JSX.Element {
@@ -16,7 +19,7 @@ export function Home(): JSX.Element {
   return (
     <>
       <div class="cols two">
-        <div class="stack">{f ? <Next f={f} /> : <NoGame />}<Inbox /></div>
+        <div class="stack">{f ? <Next f={f} /> : <NoGame />}<LastTime /><Inbox /></div>
         <div class="stack"><Around /><Board /><Week /></div>
       </div>
     </>
@@ -24,6 +27,21 @@ export function Home(): JSX.Element {
 }
 
 export const compName = (f: Fixture): string => (f.comp === 'cup' ? `${CUP_NAME}, ${CUP_ROUNDS[f.round]!.toLowerCase()}` : `League, round ${f.round + 1}`);
+
+/** My last match this season, with everything that was noted about it. */
+export function lastPlayed(w: World): { f: Fixture; report: Report } | null {
+  const r = w.reports[w.reports.length - 1], f = r && r.season === w.season ? w.fixtures.find((x) => x.id === r.fixture) : undefined;
+  return r && f?.score && (f.home === w.me || f.away === w.me) ? { f, report: r.report } : null;
+}
+function LastTime(): JSX.Element | null {
+  const w = W(), l = lastPlayed(w);
+  if (!l) return null;
+  const key = `${w.season}-${l.f.id}`, h = clubOf(w, l.f.home), a = clubOf(w, l.f.away);
+  return (
+    <section class="panel row between wrap"><div class="row"><Crest club={h} size={34} /><div><b>{h.name} <span class="num">{l.f.score![0]} - {l.f.score![1]}</span> {a.name}</b><div class="small mist">Your last match. {compName(l.f)}</div></div><Crest club={a} size={34} /></div>
+      <div class="row">{ours().some((c) => c.match === key) && <button class="btn" onClick={() => void watchCard(key)}>Watch it back</button>}<button class="btn quiet" onClick={() => { mode.value = 'review'; }}>The figures</button></div></section>
+  );
+}
 
 /** Players on both sides who have not forgotten each other. */
 export function oldScores(w: World, mine: Club, them: Club): Array<{ p: Player; q: Player; v: number }> {

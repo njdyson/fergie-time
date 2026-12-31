@@ -7,6 +7,7 @@ import { HABIT_ASK, habitAsk } from './team.tsx';
 import { OfferButtons } from './home.tsx';
 import { CoachView } from './coach.tsx';
 import { HisWeek, Partner } from './ground.tsx';
+import { HisGoals } from './film.tsx';
 import { agree, asking, bid, clubOfPlayer, demand, refuses, release, renew, sign, windowNote, windowOpen } from '../world/market.ts';
 import { fingerprint, lessons, nature, natureSeen, readings, title } from '../world/style.ts';
 import { seasonTotal } from '../world/week.ts';
@@ -51,6 +52,7 @@ export function PlayerSheet({ id }: { id: string }): JSX.Element {
       {mine && p.heat && p.heat.some((x) => x > 0) && <section class="panel"><header><h2>Where he gets it</h2><span class="tiny haze">Attacking left to right</span></header><HeatMap heat={p.heat} /></section>}
       <section class="panel"><header><h2>Skills</h2></header><div class="cols even" style="gap:18px 28px">{(p.pos[0] === 'GK' ? KEEP : GROUP).map(([n, ks]) => <div key={n}><h3 class="mist" style="margin-bottom:7px">{n}</h3>{ks.map((k) => <Skill key={k} p={p} k={k} main={key.has(k)} />)}</div>)}</div>{p.known < 0.9 && <p class="tiny haze" style="margin-top:12px">A wide bar means we are not sure. The more you see of him, the narrower it gets.</p>}</section>
       {(bonds.length > 0 || foes.length > 0) && <section class="panel"><header><h2>People</h2></header><ul class="list">{bonds.map(([q, v]) => <li key={q}><span class="mist">{v > 0.65 ? 'Could find him blindfolded:' : v > 0.45 ? 'On the same wavelength:' : 'Getting to know his game:'}</span> <PlayerLink p={w.players[q]!} full /></li>)}{foes.map(([q, v]) => <li key={q}><span class="mist">{v > 0 ? 'Given a hard time by' : 'Has had the better of'}</span> <PlayerLink p={w.players[q]!} full /></li>)}</ul></section>}
+      <HisGoals id={id} />
       <Seasons p={p} tot={tot} />
       {p.story && p.story.length > 0 && <section class="panel"><header><h2>His story</h2></header><ul class="list">{[...p.story].reverse().slice(0, 14).map((s, i) => <li key={i} class="row top"><span class="tiny haze nowrap" style="width:66px;flex:none;padding-top:3px">{seasonName(s.s)}</span><span class="mist">{s.text}</span></li>)}</ul></section>}
     </div>

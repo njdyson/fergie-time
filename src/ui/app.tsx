@@ -14,7 +14,8 @@ import { Market } from './market.tsx';
 import { Office } from './office.tsx';
 import { PlayerSheet } from './player.tsx';
 import { ClubSheet } from './clubsheet.tsx';
-import { Match } from './match.tsx';
+import { Match, Review } from './match.tsx';
+import { Film, showing } from './film.tsx';
 import { Sacked, Summer } from './summer.tsx';
 
 const PAGES: Array<[Page, string]> = [['home', 'Home'], ['team', 'Team'], ['league', 'League'], ['market', 'Market'], ['club', 'Club']];
@@ -23,8 +24,9 @@ export function App(): JSX.Element {
   const m = mode.value;
   return (
     <>
-      {m === 'title' || !hasWorld() ? <Title /> : m === 'start' ? <Start /> : m === 'match' ? <Match /> : m === 'summer' ? <Summer /> : m === 'sacked' ? <Sacked /> : <Shell />}
+      {m === 'title' || !hasWorld() ? <Title /> : m === 'start' ? <Start /> : m === 'match' ? <Match /> : m === 'review' ? <Review /> : m === 'summer' ? <Summer /> : m === 'sacked' ? <Sacked /> : <Shell />}
       {m !== 'title' && hasWorld() && <Sheets />}
+      {showing.value && hasWorld() && <Film s={showing.value} />}
       {working.value && <div class="busy" role="status"><h2>{working.value.text}</h2><div class="meter" style="width:260px"><i style={{ width: `${(100 * working.value.done) / Math.max(1, working.value.of)}%`, background: 'var(--lamp)', transition: 'width .2s' }} /></div><span class="mist num">{working.value.done} of {working.value.of} {working.value.what ?? 'matches'}</span></div>}
       {toast.value && <div class={`toast ${toast.value.bad ? 'bad' : ''}`} role="status">{toast.value.text}</div>}
     </>
