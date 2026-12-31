@@ -182,11 +182,11 @@ function fancy(S: MatchState, p: MP, h: Habit): number {
     case 'long': e += 0.7 * (m.directness - 0.5) + 0.3 * (m.risk - 0.5) + 1.5 * (t.direct - 0.5) * obey + r.long * obey; break;
     case 'through': e += -0.3 + 1.1 * (m.creativity - 0.5) + 0.6 * (m.risk - 0.5) + 0.5 * (t.direct - 0.5) * obey + r.through * obey; break;
     case 'switch': e += 0.6 * (m.creativity - 0.5) + 0.7 * (t.width - 0.5) * obey; break;
-    case 'cross': e += -0.5 + r.cross * obey + 0.7 * (t.width - 0.5) * obey + 0.3 * (m.directness - 0.5); break;
+    case 'cross': e += -0.68 + r.cross * obey + 0.7 * (t.width - 0.5) * obey + 0.3 * (m.directness - 0.5); break;
     case 'carry': e += 0.9 * (m.dribble - 0.5) + 0.3 * (m.directness - 0.5) - 0.5 * (t.tempo - 0.5) * obey + r.carry * obey; break;
-    case 'takeOn': e += -1.3 + 1.7 * (m.dribble - 0.5) + 0.7 * (m.risk - 0.5) + r.carry * obey + 0.25 * p.conf; break;
+    case 'takeOn': e += -1.5 + 1.7 * (m.dribble - 0.5) + 0.7 * (m.risk - 0.5) + r.carry * obey + 0.25 * p.conf; break;
     case 'shootBox': e += 0.7 * (m.ego - 0.5) + 0.5 * r.shoot * obey + 0.2 * p.conf; break;
-    case 'shootFar': e += 0.5 + 1.7 * (m.ego - 0.5) + 0.5 * (m.risk - 0.5) + r.shoot * obey + 0.3 * p.conf; break;
+    case 'shootFar': e += -0.36 + 1.7 * (m.ego - 0.5) + 0.5 * (m.risk - 0.5) + r.shoot * obey + 0.3 * p.conf; break;
     case 'hold': e += r.hold * obey - 0.8 * (m.tempo - 0.5) - 0.8 * (t.tempo - 0.5) * obey; break;
     default: break;
   }
@@ -328,7 +328,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
         const kind: KickKind = crossing ? 'cross' : Math.abs(ly - by) > 30 ? 'switch' : 'long';
         const f = kind === 'cross' ? fCross : kind === 'switch' ? fSwitch : fLong;
         const v = crossing
-          ? Math.max(spotValue(S, side, lx, ly, -1, Tf) * 0.7, xgFrom(fx(S, side, lx), fy(S, side, ly), 0.5, 0.4, true, 0.25) * (0.7 + 0.6 * q.sk.heading))
+          ? Math.max(spotValue(S, side, lx, ly, -1, Tf) * 0.7, xgFrom(fx(S, side, lx), fy(S, side, ly), 0.6, 1.1, true, 0.1) * (0.7 + 0.6 * q.sk.heading))
           : worth(spotValue(S, side, lx, ly, -1, Tf) * look) * 0.85;
         add(kind, i, lx, ly, true, ok, ok * v * (crossing ? look : 1) * f - (1 - ok) * lossAt(S, side, lx, ly) * lossW * 0.8);
       }

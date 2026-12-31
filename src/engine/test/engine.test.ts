@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createMatch, setTactic, step } from '../match.ts';
 import { queueSub } from '../manager.ts';
 import { shootout } from '../shootout.ts';
+import { BACK } from '../offball.ts';
+import { xgFrom } from '../pitch.ts';
 import { FORMATIONS, makeTactic } from '../roles.ts';
 import type { MatchSetup, MatchState, MindKey, SkillKey } from '../types.ts';
 import { labMatch, labTeam } from '../../../lab/setup.ts';
@@ -51,6 +53,32 @@ describe('the engine keeps its promises', () => {
     // the other side may have lost a man to injury meanwhile
     expect(S.benched.filter((p) => p.side === 0)).toHaveLength(1);
     expect(S.teams[0].tactic.slots[1]!.role).toBe(makeTactic('5-3-2').slots[1]!.role);
+  });
+  it('sees no chance where there is no goal to aim at', () => {
+    // two metres from the goal line, by the corner flag
+    expect(xgFrom(103, 4, 0, 0, false, 0)).toBeLessThan(0.02);
+    expect(xgFrom(94, 34, 0, 0, false, 0)).toBeGreaterThan(3 * xgFrom(75, 34, 0, 0, false, 0));
+    expect(xgFrom(97, 34, 0, 0, true, 0)).toBeLessThan(xgFrom(97, 34, 0, 0, false, 0));
+  });
+  it('lets every defender keep his own line, and good readers keep it straighter', () => {
+    const ragged = (skill: number): number => {
+      let sum = 0, n = 0;
+      for (const seed of ['l1', 'l2', 'l3']) {
+        const h = labTeam(`${seed}h`, 0.63, '4-4-2');
+        for (const p of h.xi) { p.skills.positioning = skill; p.skills.concentration = skill; }
+        const S = createMatch(labMatch(seed, h, labTeam(`${seed}a`, 0.63, '4-3-3')));
+        while (S.tick < 9000) {
+          step(S); S.events.length = 0; S.thoughts.length = 0;
+          if (S.tick % 20) continue;
+          const back = S.P.slice(0, 11).filter((p) => !p.off && p.pos !== 'GK' && S.teams[0].tactic.slots[p.slot]!.ox < BACK).map((p) => p.line);
+          sum += Math.max(...back) - Math.min(...back); n++;
+        }
+      }
+      return sum / n;
+    };
+    const poor = ragged(0.2), good = ragged(0.9);
+    expect(good).toBeGreaterThan(0);
+    expect(good).toBeLessThan(poor);
   });
   it('accepts every formation', () => {
     for (const f of Object.keys(FORMATIONS)) {

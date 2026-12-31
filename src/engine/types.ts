@@ -232,13 +232,12 @@ export interface MP {
   /** Learned wariness of each opponent slot, -1..1. */
   respect: number[];
 
+  /** how far from his own goal he thinks the back line should be, if he is in it */
+  line: number;
+
   act: Act;
   /** Index of the player he is dealing with, -1 none. */
   who: number;
-  /** Defensive job handed out by the unit. */
-  job: Act;
-  jobWho: number;
-  jobX: number; jobY: number;
   think: number;
   busy: number;
   down: number;
@@ -326,7 +325,7 @@ export interface TeamState {
   pendingSubs: Array<{ out: number; on: string }>;
   auto: boolean;
   bold: number;
-  /** metres from own goal, smoothed */
+  /** where the back line is, metres from own goal: the average of what its members think */
   lineX: number;
   nextManage: number;
   poss: number;

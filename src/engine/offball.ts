@@ -5,6 +5,9 @@ import { CY, H, W, c01, clamp, from, fx, fy, hyp, offsideLine, reachTime, sig, t
 import { ROLES } from './roles.ts';
 import { learn } from './mind.ts';
 
+/** Slots this deep belong to the back line. */
+export const BACK = 0.12;
+
 export interface Pt { x: number; y: number }
 const out: Pt = { x: 0, y: 0 };
 
@@ -36,7 +39,8 @@ export function homeSpot(S: MatchState, p: MP, inPoss: boolean): Pt {
   const depth = 27.5 - 8 * (t.compact - 0.5) + 26 * (t.press - 0.5);
   const s = slot.oy - 0.5;
   const wid = 37 - 26 * (t.compact - 0.5) + (bx > 60 ? 6 : 0);
-  out.x = T.lineX + slot.ox * depth * clamp(0.4 + bx / 84, 0.48, 1.12);
+  // a defender stands on his own line, everyone else takes his bearings from the lot of them
+  out.x = (slot.ox < BACK ? p.line : T.lineX) + slot.ox * depth * clamp(0.4 + bx / 84, 0.48, 1.12);
   if (slot.ox > 0.8) out.x = Math.max(out.x, Math.min(bx - 4 + 16 * (t.press - 0.5), T.lineX + depth + 16 * (ment - 0.3)));
   // a side that is not hunting leaves its forwards up the pitch: a man less to defend with, and somewhere to hit when they win it
   if (slot.ox > 0.8) out.x = Math.max(out.x, Math.min(48, bx + 9 + 40 * (0.55 - t.press)));
@@ -165,7 +169,7 @@ export function thinkAttack(S: MatchState, p: MP): void {
       const x = W - 4 - rand(R) * 13, y = CY + (rand(R) - 0.5) * 18;
       const wx = flip ? W - x : x, wy = flip ? H - y : y;
       const flagged = x > line + 0.3 && x > bx ? 0.25 : 1;
-      weigh(Act.BOX, x, y, 0.45 * (0.3 + openness(S, side, wx, wy)) * flagged * Math.exp(-hyp(x - ax, y - ay) / 18), (xgFrom(x, y, 0.4, 0.3, true, 0) + 0.02) * like * forward, leaving(x, y) * 0.3 + legs * hyp(x - ax, y - ay));
+      weigh(Act.BOX, x, y, 0.45 * (0.3 + openness(S, side, wx, wy)) * flagged * Math.exp(-hyp(x - ax, y - ay) / 18), (xgFrom(x, y, 0.5, 1, true, 0) + 0.02) * like * forward, leaving(x, y) * 0.3 + legs * hyp(x - ax, y - ay));
     }
   }
 

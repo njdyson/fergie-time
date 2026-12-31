@@ -23,7 +23,7 @@ export function toPlayer(q: Squaddie, idx: number, side: Side, slot: number, pos
     sk: { ...q.skills }, md: { ...q.mind }, hab: [...q.habits], habStart: [...q.habits], foot: q.foot, weak: q.weakFoot, height: q.height, bonds: { ...q.bonds }, foes: { ...(q.foes ?? {}) },
     x: 0, y: 0, vx: 0, vy: 0, face: 0, vmax: 8, tx: 0, ty: 0, urg: 0.4,
     energy: q.energy, wind: 1, conf: clamp(q.morale * 0.5, -0.6, 0.6), morale: q.morale, frus: 0, respect: new Array<number>(11).fill(0),
-    act: Act.SHAPE, who: -1, job: Act.SHAPE, jobWho: -1, jobX: 0, jobY: 0,
+    line: 30, act: Act.SHAPE, who: -1,
     think: 0, busy: 0, down: 0, runUntil: 0, gotAt: -99, kickAt: -99, kick: null, ax: -1, ay: 0,
     yellow: 0, off: false, hurt: 0, since: 0, st: blankStats(),
   };
