@@ -43,7 +43,8 @@ export function demand(w: World, p: Player, to: Club): number {
 /** Would he come? Returns the reason he would not. */
 export function refuses(w: World, p: Player, to: Club): string | null {
   const from = clubOfPlayer(w, p.id);
-  if (!from) return null;
+  // without a club he can afford to wait, until the weeks start to go by
+  if (!from) return rate(p) - levelFor(to.rep) > 0.07 + 0.004 * w.md ? 'is waiting for a bigger club than yours' : null;
   const drop = from.rep - to.rep;
   if (drop > 0.22 + 0.25 * (0.5 - p.mind.ego) + (p.unhappy ? 0.2 : 0) + (p.age > 30 ? 0.15 : 0)) return 'does not want to drop down to your level';
   if (to.rep - from.rep < 0.15 && rate(p) - levelFor(to.rep) > 0.14 + 0.1 * (0.5 - p.mind.ego) && p.age < 32) return 'is waiting for a bigger club than yours';
@@ -139,9 +140,9 @@ export function bid(w: World, id: string, fee: number): { ok: boolean; say: stri
   const p = w.players[id]!, me = clubOf(w, w.me), c = clubOfPlayer(w, id);
   if (!windowOpen(w)) return { ok: false, say: 'The window is closed.' };
   if (me.squad.length >= 30) return { ok: false, say: 'Your squad is full at 30. Move someone on first.' };
-  if (!c) return sign(w, id, 0);
   const no = refuses(w, p, me);
   if (no) return { ok: false, say: `${p.last} ${no}.` };
+  if (!c) return sign(w, id, 0);
   if (fee > me.cash) return { ok: false, say: `You have ${money(me.cash)} to spend.` };
   if (c.squad.length <= 18) return { ok: false, say: `${c.name} are too short of players to sell.` };
   const ask = asking(w, c, p);

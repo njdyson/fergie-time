@@ -23,7 +23,8 @@ async function squeeze(data: Uint8Array<ArrayBuffer>, how: 'zip' | 'unzip'): Pro
 export async function pack(w: World): Promise<Uint8Array<ArrayBuffer>> { return squeeze(new TextEncoder().encode(JSON.stringify({ app: 'fergie-time', format: 2, world: w })), 'zip'); }
 export async function unpack(data: Uint8Array): Promise<World> {
   const copy = new Uint8Array(data.byteLength); copy.set(data);
-  const o = JSON.parse(new TextDecoder().decode(await squeeze(copy, 'unzip'))) as { app?: string; format?: number; world?: World };
+  let o: { app?: string; format?: number; world?: World };
+  try { o = JSON.parse(new TextDecoder().decode(await squeeze(copy, 'unzip'))) as typeof o; } catch { throw new Error('This is not a Fergie Time save, or the file is damaged.'); }
   if (o.app !== 'fergie-time' || !o.world) throw new Error('This is not a Fergie Time save.');
   if (o.format !== 2) throw new Error(`This save is from another version of the game (format ${o.format}).`);
   return o.world;

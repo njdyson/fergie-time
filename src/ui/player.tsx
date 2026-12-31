@@ -81,7 +81,7 @@ function Mine({ p }: { p: Player }): JSX.Element {
 }
 
 function Theirs({ p }: { p: Player }): JSX.Element {
-  const w = W(), c = clubOfPlayer(w, p.id), my = me(), scouting = w.scouts.some((s) => s.player === p.id), listed = w.shortlist.includes(p.id), [deal, setDeal] = useState(false), no = c ? refuses(w, p, my) : null, open = windowOpen(w);
+  const w = W(), c = clubOfPlayer(w, p.id), my = me(), scouting = w.scouts.some((s) => s.player === p.id), listed = w.shortlist.includes(p.id), [deal, setDeal] = useState(false), no = refuses(w, p, my), open = windowOpen(w);
   return (
     <section class="panel col">
       <div class="row wrap">

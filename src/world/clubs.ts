@@ -125,7 +125,7 @@ export function makeClubs(r: Rng): { clubs: Club[]; players: Player[] } {
     const seats = Math.round((7000 + 48000 * rep * rep * (0.8 + 0.4 * rand(r))) / 500) * 500;
     return {
       id: c[1].toLowerCase(), name: c[0], short: c[1], nick: c[2], ground: c[3], seats, colours: [c[4], c[5]], div, rep: Math.round(rep * 1000) / 1000,
-      cash: Math.round((2500 + 30000 * rep * rep) * (0.7 + 0.6 * rand(r))), squad: squad.map((p) => p.id), tactic: schoolTactic(r, boss, form), xi: [], bench: [], boss,
+      cash: Math.round((6500 + 56000 * rep * rep) * (0.7 + 0.6 * rand(r))), squad: squad.map((p) => p.id), tactic: schoolTactic(r, boss, form), xi: [], bench: [], boss,
       youth: Math.round(range(r, 0.25, 0.5) * 100 + 40 * rep) / 100, coaching: Math.round(range(r, 0.25, 0.5) * 100 + 40 * rep) / 100, scouting: Math.round(range(r, 0.25, 0.5) * 100 + 30 * rep) / 100,
       form: '', history: [], honours: [], books: blankBooks(),
     };

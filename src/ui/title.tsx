@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { account, cloudSlots, dropCloud, dropSlot, listSlots, loadCloud, signIn, signOut, unpack, type Slot } from './saves.ts';
+import { account, cloudSlots, dropCloud, dropSlot, listSlots, loadCloud, saveState, signIn, signOut, unpack, type Slot } from './saves.ts';
 import { adopt, mode, resume, say } from './store.ts';
 import { Crest, Dialog } from './kit.tsx';
 
@@ -10,7 +10,7 @@ const when = (t: number): string => { const m = (t - Date.now()) / 60000; return
 export function Title(): JSX.Element {
   const [slots, set] = useState<Slot[] | null>(null), [cloud, setCloud] = useState<Slot[]>([]), [ask, setAsk] = useState<'sign' | null>(null), [kill, setKill] = useState<{ s: Slot; cloud: boolean } | null>(null), [busy, setBusy] = useState(false);
   const look = (): void => { listSlots().then(set).catch((e: Error) => { set([]); say(`${e.message} Your career will not be kept on this device.`, true); }); void cloudSlots().then(setCloud); };
-  useEffect(look, [account.value]);
+  useEffect(look, [account.value, saveState.value]);
   const open = async (f: () => Promise<void>): Promise<void> => { setBusy(true); try { await f(); } catch (e) { say((e as Error).message, true); } setBusy(false); };
   const readFile = async (e: Event): Promise<void> => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) await open(async () => adopt(await unpack(new Uint8Array(await f.arrayBuffer())), `c${Date.now().toString(36)}`)); };
   // server copies worth showing: ones this device does not have, or has an older version of

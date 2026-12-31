@@ -115,7 +115,7 @@ tr.line td { border-bottom: 1px solid var(--lamp); } tr.dangerline td { border-b
 .big { font-size: 2.3rem; font-weight: 760; font-stretch: 104%; line-height: 1; }
 
 /* ── Sheets and notices ─────────────────────────────────── */
-.veil { position: fixed; inset: 0; z-index: 40; background: rgba(4, 7, 20, 0.66); animation: fade 0.16s; }
+.veil { position: fixed; inset: 0; margin: 0 !important; z-index: 40; background: rgba(4, 7, 20, 0.66); animation: fade 0.16s; }
 .sheet { position: fixed; z-index: 41; top: 0; right: 0; bottom: 0; width: min(680px, 100vw); background: var(--night); border-left: 1px solid var(--seat); overflow-y: auto; animation: slide 0.2s cubic-bezier(0.2, 0.8, 0.3, 1); padding: 0 24px 40px; }
 .sheet .bar { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; margin: 0 -24px; padding: 10px 24px; background: color-mix(in oklab, var(--night) 90%, transparent); backdrop-filter: blur(8px); }
 .dialog { position: fixed; z-index: 51; inset: 0; margin: auto; width: min(480px, calc(100vw - 32px)); height: fit-content; max-height: calc(100vh - 32px); overflow: auto; background: var(--stand); border-radius: 8px; padding: 24px; border: 1px solid var(--seat); }
