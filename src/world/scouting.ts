@@ -15,7 +15,7 @@ import { asking, clubOfPlayer, demand, refuses } from './market.ts';
 import { news } from './news.ts';
 import { guess, type Player } from './player.ts';
 import type { Report } from './report.ts';
-import { addRows, mark, matchesIn, rowOf, sayOf, shiftOf, usual, type Mark, type Row, type Trait } from './seen.ts';
+import { addRows, mark, matchesIn, rowOf, sayOf, shiftsOf, usual, type Mark, type Row, type Shift, type Trait, type Usual } from './seen.ts';
 import { scoutNo } from './staff.ts';
 import { groupOf } from './style.ts';
 import type { Club, World } from './types.ts';
@@ -36,6 +36,8 @@ export interface Brief extends Wish {
   season: number; md: number;
   /** what each man did when tried in our side, our own men included */
   trials: Record<string, Row>;
+  /** the spot in our side where each was tried */
+  spots: Record<string, Pos>;
   /** our own men for that position when he was last tried */
   ours: string[];
   goes: number;
@@ -92,7 +94,7 @@ export function scoutingWeek(w: World, days: number, mins: Map<string, number>):
 export function giveBrief(w: World, wish: Wish): Brief | null {
   const scout = busyScouts(w) < SCOUTS ? freeScout(w) : -1;
   if (scout < 0 || !wish.group || !wish.want.length) return null;
-  const b: Brief = { text: wish.text, group: wish.group, pos: wish.pos, want: [...wish.want], limits: { ...wish.limits }, id: w.ids++, scout, season: w.season, md: w.md, trials: {}, ours: [], goes: 0, due: true, finds: [], told: false };
+  const b: Brief = { text: wish.text, group: wish.group, pos: wish.pos, want: [...wish.want], limits: { ...wish.limits }, id: w.ids++, scout, season: w.season, md: w.md, trials: {}, spots: {}, ours: [], goes: 0, due: true, finds: [], told: false };
   (w.briefs ??= []).push(b);
   rankFinds(w, b);
   return b;
@@ -115,11 +117,12 @@ export function inLimits(w: World, p: Player, L: Limits, c: Club | null = clubOf
   if (L.foot !== undefined && p.foot !== L.foot) return false;
   if (L.free && c) return false;
   if (L.sale && c && !(p.listed || p.unhappy || p.contract <= 1)) return false;
-  if (L.fee !== undefined && c && asking(w, c, p) > L.fee) return false;
+  // no point falling for a man we cannot pay for
+  if (c && asking(w, c, p) > (L.fee ?? Math.max(1, clubOf(w, w.me).cash))) return false;
   if (L.wage !== undefined && demand(w, p, clubOf(w, w.me)) > L.wage) return false;
   return true;
 }
-/** Everyone he could be asked to look at: right position, would come, inside the limits, and not plainly below us. */
+/** Everyone he could be asked to look at: right position, would come, inside the limits and the budget, and not plainly below us. */
 export function field(w: World, b: Wish): Player[] {
   const me = clubOf(w, w.me), ours = ourMen(w, b), bar = Math.min(levelOf(w, me), ...ours.map(level)) - 0.05;
   const home = new Map<string, Club>(); for (const c of w.clubs) for (const id of c.squad) home.set(id, c);
@@ -132,14 +135,15 @@ export function field(w: World, b: Wish): Player[] {
 /** One number from several marks. A man who does half the job is not half as useful, so the weakest counts extra. */
 const fitOf = (ms: Mark[]): number => { const z = ms.map((m) => m.z); return 0.7 * (z.reduce((a, b) => a + b, 0) / z.length) + 0.3 * Math.min(...z); };
 
+const shiftsFor = (w: World, b: Brief, u: Usual): Record<string, Shift> => shiftsOf(b.group!, u, Object.keys(b.trials).filter((id) => w.players[id]).map((id) => ({ seen: w.players[id]!.seen, trial: b.trials[id]!, spot: b.spots[id] ?? '' })));
+
 /** Work out the list again from everything seen so far. */
 export function rankFinds(w: World, b: Brief, keep = TRIED): void {
   const g = b.group!, u = usual(Object.values(w.players), g);
-  const tried = Object.keys(b.trials).filter((id) => w.players[id]);
-  const shift = shiftOf(g, u, tried.map((id) => ({ seen: w.players[id]!.seen, trial: b.trials[id]! })));
+  const shifts = shiftsFor(w, b, u);
   const bar = Math.max(0.01, ...ourMen(w, b).map(level)), bold = scoutNo(w, b.scout).bold;
   b.finds = field(w, b).filter((p) => matchesIn(p.seen) >= 1 || b.trials[p.id]).map((p): Find & { by: number } => {
-    const ms = b.want.map((k) => ({ k, ...mark(k, g, u, p.seen, b.trials[p.id], shift) }));
+    const ms = b.want.map((k) => ({ k, ...mark(k, g, u, p.seen, b.trials[p.id], shifts[b.spots[p.id]!]) }));
     const fit = fitOf(ms), sure = ms.reduce((a, m) => a + m.sure, 0) / ms.length, gap = Math.min(0.2, Math.max(0, guess(p, 'ceiling').mid - level(p)));
     // some scouts like a gamble on talent, some want to be sure
     const taste = 1.5 * bold * gap - 0.6 * (1 - bold) * (1 - sure);
@@ -154,9 +158,8 @@ function keepTried(w: World, b: Brief): void {
 export function marksOf(w: World, b: Brief, id: string): Find | null {
   const p = w.players[id], g = b.group!;
   if (!p) return null;
-  const u = usual(Object.values(w.players), g), tried = Object.keys(b.trials).filter((x) => w.players[x]);
-  const shift = shiftOf(g, u, tried.map((x) => ({ seen: w.players[x]!.seen, trial: b.trials[x]! })));
-  const ms = b.want.map((k) => ({ k, ...mark(k, g, u, p.seen, b.trials[id], shift) }));
+  const u = usual(Object.values(w.players), g), shifts = shiftsFor(w, b, u);
+  const ms = b.want.map((k) => ({ k, ...mark(k, g, u, p.seen, b.trials[id], shifts[b.spots[id]!]) }));
   return { player: id, fit: fitOf(ms), marks: ms };
 }
 
@@ -179,6 +182,7 @@ export function trialsFor(w: World, b: Brief): Trial[] {
   if (!tactic.slots.some(fits)) { const f = Object.keys(FORMATIONS).find((k) => FORMATIONS[k]!.some(fits)); if (!f) return []; tactic = { ...makeTactic(f), line: me.tactic.line, press: me.tactic.press, tempo: me.tactic.tempo, direct: me.tactic.direct, mentality: me.tactic.mentality, width: me.tactic.width, compact: me.tactic.compact }; }
   const xi = whole(w, me, tactic.slots), at = tactic.slots.map((s, i) => (fits(s) ? i : -1)).filter((i) => i >= 0);
   b.ours = at.map((i) => xi[i]!);
+  for (const i of at) b.spots[xi[i]!] = tactic.slots[i]!.pos;
   const rivals = w.clubs.filter((c) => c.div === me.div && c !== me).sort((x, y) => x.id < y.id ? -1 : 1);
   const out: Trial[] = [], each = looks(scoutNo(w, b.scout).eye);
   for (let k = 0; k < each; k++) {
@@ -193,6 +197,7 @@ export function trialsFor(w: World, b: Brief): Trial[] {
       if (xi.includes(p.id) || away.xi.some((q) => q.id === p.id)) { away.xi = away.xi.map((q) => (q.id === p.id ? { ...q, id: `${q.id}'` } : q)); }
       // his own flank if there is one
       const i = at.find((x) => tactic.slots[x]!.pos === p.pos[0]) ?? at.find((x) => p.pos.includes(tactic.slots[x]!.pos)) ?? at[0]!;
+      b.spots[p.id] = tactic.slots[i]!.pos;
       play([p.id], xi.map((id, j) => (j === i ? p.id : id)));
     }
   }
@@ -229,6 +234,7 @@ export function evidence(w: World, b: Brief, id: string, k: Trait): string {
 /** The best and the worst of him, against the brief. */
 export function verdict(w: World, b: Brief, f: Find): string {
   const p = w.players[f.player]!, s = [...f.marks].sort((x, y) => y.z - x.z), best = s[0]!, last = s[s.length - 1]!;
-  const cap = `In our side he ${evidence(w, b, p.id, best.k)}.`;
+  const ours = b.ours.map((id) => w.players[id]).filter((q): q is Player => !!q && !!b.trials[q.id] && q.id !== p.id), him = ours.find((q) => q.pos[0] === p.pos[0]) ?? ours[0];
+  const cap = `In our side he ${evidence(w, b, p.id, best.k)}.${him ? ` ${him.last} ${evidence(w, b, him.id, best.k)}.` : ''}`;
   return s.length > 1 && last.z < 0.3 ? `${cap} The doubt is that he ${evidence(w, b, p.id, last.k)}.` : cap;
 }

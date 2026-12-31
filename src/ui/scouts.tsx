@@ -42,7 +42,7 @@ function Ask(): JSX.Element {
   const drop = (k: keyof Limits): void => { if (r) { const limits = { ...r.limits }; delete limits[k]; setR({ ...r, limits }); } };
   const n = r?.group ? field(w, r).length : 0, ls = r ? limitWords(r.limits) : [];
   return (
-    <section class="panel lit col"><header style="margin-bottom:0"><h2>What do we need?</h2>{!full && <ScoutTag n={free} />}</header>
+    <section class="panel lit col"><header style="margin-bottom:0;align-items:center"><h2>What do we need?</h2>{!full && <ScoutTag n={free} />}</header>
       <label class="field"><span>Say it in your own words</span><textarea rows={2} value={text} placeholder={TRY[0]} onInput={(e) => hear(e.currentTarget.value)} /></label>
       {!r && <div class="row wrap">{TRY.map((t) => <button key={t} class="btn small" style="white-space:normal;text-align:left" onClick={() => hear(t)}>{t}</button>)}</div>}
       {r && <>
@@ -52,7 +52,7 @@ function Ask(): JSX.Element {
         {r.cannot.length > 0 && <p class="small amber">I can't judge {r.cannot.join('; or ')}.</p>}
         {r.lost.length > 0 && <p class="small amber">I did not follow: {r.lost.map((x) => `"${x}"`).join(', ')}.</p>}
         {!r.group && <p class="small amber">Tell me which position you mean.</p>}
-        <div class="row wrap between"><span class="small mist" role="status">{r.group ? (n ? `${plural(n, 'player')} would come and could do a job at our level.` : 'Nobody fits those limits. Loosen one.') : ''}</span>
+        <div class="row wrap between"><span class="small mist" role="status">{r.group ? (n ? `${plural(n, 'player')} would come, can be afforded and could do a job at our level.` : 'Nobody we could get fits that. Loosen a limit.') : ''}</span>
           <button class="btn main" disabled={full || !r.group || !r.want.length || !n} onClick={() => { const b = act((x) => giveBrief(x, r)); if (b) { workScouts(); setText(''); setR(null); say(`${scoutNo(w, b.scout).first} ${scoutNo(w, b.scout).last} is on it.`); } }}>{full ? 'All three scouts are busy' : 'Send him looking'}</button></div>
       </>}
     </section>
@@ -66,13 +66,13 @@ const DOING = (b: Brief, at: { done: number; of: number } | undefined): string =
 function Report({ b }: { b: Brief }): JSX.Element {
   const w = W(), at = scoutsAt.value[b.id], [open, setOpen] = useState<string | null>(null), ls = limitWords(b.limits), ours = b.ours.map((id) => marksOf(w, b, id)).filter((x): x is Find => !!x);
   return (
-    <section class="panel"><header><h2>{wanted(b)[0]!.toUpperCase() + wanted(b).slice(1)}</h2><ScoutTag n={b.scout} /></header>
+    <section class="panel"><header style="align-items:center"><h2>{wanted(b)[0]!.toUpperCase() + wanted(b).slice(1)}</h2><ScoutTag n={b.scout} /></header>
       <p class="note">{b.text ? `"${b.text}"` : ''}</p>
       <p class="small mist" style="margin-top:6px">Looking for: {list(b.want.map((k) => LOOKS[k].name.toLowerCase()))}{ls.length ? `. Must be: ${list(ls.map((x) => x[1]))}` : ''}.</p>
       <div class="row wrap between" style="margin-top:8px"><span class="small haze" role="status">{DOING(b, at)}{at ? '' : '.'}</span>{at && <div style="width:120px"><Meter v={at.done / at.of} colour="var(--lamp)" label="Progress" /></div>}<button class="btn quiet small" onClick={() => act((x) => endBrief(x, b.id))}>Call him off</button></div>
       {!b.finds.length ? <p class="empty">{at || b.due ? 'No names yet.' : 'Nobody he has seen fits. He will look again after the next round, or you can call him off and loosen the brief.'}</p>
         : <ul class="list" style="margin-top:6px">{b.finds.map((f, i) => <Man key={f.player} b={b} f={f} first={i === 0 && !!b.trials[f.player]} ours={ours} open={(open ?? b.finds[0]!.player) === f.player} flip={() => setOpen((open ?? b.finds[0]!.player) === f.player ? '' : f.player)} />)}</ul>}
-      {ours.length > 0 && b.finds.length > 0 && <p class="tiny haze" style="margin-top:10px">The white line on each bar is {list(ours.map((o) => w.players[o.player]!.last))}, who {ours.length > 1 ? 'play' : 'plays'} there for us now. The middle of the bar is a usual man in that position.</p>}
+      {ours.length > 0 && b.finds.length > 0 && <p class="tiny haze" style="margin-top:10px">The white line on each bar is our own man: {list(ours.map((o) => w.players[o.player]!.last))}{ours.length > 1 ? ', whichever plays on that side' : ''}. The middle of the bar is a usual man in that position.</p>}
     </section>
   );
 }

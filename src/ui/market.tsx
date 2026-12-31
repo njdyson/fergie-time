@@ -16,7 +16,7 @@ export function Market(): JSX.Element {
   return (
     <>
       <div class="row between wrap"><h1>Transfer market</h1><span class="mist">{windowNote(w)}. <b class="num" style="color:var(--ink)">{money(c.cash)}</b> to spend, wages {money(wageBill(w, c))} a week.</span></div>
-      <Tabs of={[['find', 'Find a player'], ['scouts', 'Scouts', (w.briefs ?? []).length], ['list', 'Shortlist', w.shortlist.length], ['offers', 'Offers', w.offers.length]]} value={t} onPick={(k) => { tab.value = { ...tab.value, market: k }; }} />
+      <Tabs of={[['find', 'Find a player'], ['scouts', 'Scouts'], ['list', 'Shortlist'], ['offers', 'Offers', w.offers.length]]} value={t} onPick={(k) => { tab.value = { ...tab.value, market: k }; }} />
       {t === 'find' ? <Find /> : t === 'scouts' ? <Scouts /> : t === 'list' ? <Shortlist /> : <Offers />}
     </>
   );

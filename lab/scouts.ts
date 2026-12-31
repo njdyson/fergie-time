@@ -17,7 +17,7 @@ import { createWorld, friendlies, landFriendlies, takeCharge } from '../src/worl
 import { closeMatchday, openMatchday } from '../src/world/week.ts';
 import { readBrief } from '../src/world/brief.ts';
 import { field, giveBrief, landTrials, rankFinds, trialsFor, wanted, TRIED, type Trial } from '../src/world/scouting.ts';
-import { addRows, LOOKS, mark, matchesIn, measure, rowOf, shiftOf, traitsFor, usual, type Row } from '../src/world/seen.ts';
+import { addRows, LOOKS, mark, matchesIn, measure, rowOf, shiftsOf, traitsFor, usual, type Row } from '../src/world/seen.ts';
 import { groupOf, type Group } from '../src/world/style.ts';
 import { rate } from '../src/world/player.ts';
 import type { World } from '../src/world/types.ts';
@@ -64,12 +64,12 @@ if (isMainThread) {
     // the wider list: his men, and an even spread of the others
     const rest = pool.filter((p) => !paper.includes(p.id)), wide = [...paper, ...rest.filter((_, i) => i % Math.ceil(rest.length / 14) === 0).map((p) => p.id)];
     const truth = new Map<string, Row>(), all: Trial[] = [];
-    const probe = { ...b, id: b.id + 1000, trials: {} };
+    const probe = { ...b, id: b.id + 1000, trials: {}, spots: {} };
     for (let from = 0; from < wide.length; from += TRIED) for (const goes of [4, 5, 6]) all.push(...trialsFor(w, { ...probe, goes, finds: wide.slice(from, from + TRIED).map((player) => ({ player, fit: 0, marks: [] })) }).filter((x) => from === 0 || x.men.some((m) => wide.includes(m))));
     const rs = await play(all.map((x) => x.setup));
     all.forEach((x, i) => { for (const m of x.men) { const l = rs[i]!.lines.find((q) => q.id === m), r = l && rowOf(l); if (r) truth.set(m, addRows(truth.get(m), r)); } });
-    const u = usual(Object.values(w.players), g), ids = [...truth.keys()], shift = shiftOf(g, u, ids.map((id) => ({ seen: undefined, trial: truth.get(id)! })));
-    const real = new Map(ids.map((id) => { const z = b.want.map((k) => mark(k, g, u, undefined, truth.get(id)!, shift).z); return [id, { z, v: 0.7 * z.reduce((p, q) => p + q, 0) / z.length + 0.3 * Math.min(...z) }]; }));
+    const u = usual(Object.values(w.players), g), ids = [...truth.keys()], shifts = shiftsOf(g, u, ids.map((id) => ({ seen: w.players[id]!.seen, trial: truth.get(id)!, spot: probe.spots[id]! })));
+    const real = new Map(ids.map((id) => { const z = b.want.map((k) => mark(k, g, u, undefined, truth.get(id)!, shifts[probe.spots[id]!]).z); return [id, { z, v: 0.7 * z.reduce((p, q) => p + q, 0) / z.length + 0.3 * Math.min(...z) }]; }));
     const mean = (xs: string[]): string => (xs.reduce((s, id) => s + (real.get(id)?.v ?? 0), 0) / Math.max(1, xs.length)).toFixed(2);
     rankFinds(w, b, 999);
     const guessed = b.finds.filter((f) => real.has(f.player));

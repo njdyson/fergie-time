@@ -124,20 +124,27 @@ export function mark(k: Trait, g: Group, u: Usual, seen: Row | undefined, trial?
   return n ? { z: z / n, sure: sure / n } : { z: 0, sure: 0 };
 }
 export type Shift = Partial<Record<Trait, number[]>>;
-/** Playing for us changes the numbers for everybody. Measure that on the men we tried, and take it off. */
-export function shiftOf(g: Group, u: Usual, men: Array<{ seen: Row | undefined; trial: Row }>): Shift {
-  const out: Shift = {};
-  for (const k of traitsFor(g)) out[k] = LOOKS[k].parts.map((part, i) => {
+export interface Tried { seen: Row | undefined; trial: Row; /** where in our side he was tried */ spot: string }
+/**
+ * Playing for us changes the numbers for everybody, and more on one flank than
+ * the other if we ask different things of them. Measure that on the men we tried
+ * in each spot, and take it off. With few men in a spot, lean on the others.
+ */
+export function shiftsOf(g: Group, u: Usual, men: Tried[]): Record<string, Shift> {
+  const out: Record<string, Shift> = {};
+  for (const m of men) out[m.spot] ??= {};
+  for (const k of traitsFor(g)) for (const spot in out) out[spot]![k] = LOOKS[k].parts.map((part, i) => {
     const nm = u[k]?.[i];
     if (!nm) return 0;
-    const need = part.by?.[g] ?? part.settles, d: number[] = [];
+    const need = part.by?.[g] ?? part.settles;
+    let all = 0, n = 0, here = 0, h = 0;
     for (const x of men) {
       const vb = part.of(tally(x.trial)), va = x.seen && matchesIn(x.seen) > 0.3 ? part.of(tally(x.seen)) : null;
       if (vb === null) continue;
-      const wa = va === null ? 0 : Math.min(3, matchesIn(x.seen) / need);
-      d.push((vb - nm.m) / nm.s - (va === null ? 0 : (wa / (1 + wa)) * ((va - nm.m) / nm.s)));
+      const wa = va === null ? 0 : Math.min(3, matchesIn(x.seen) / need), d = (vb - nm.m) / nm.s - (va === null ? 0 : (wa / (1 + wa)) * ((va - nm.m) / nm.s));
+      all += d; n++; if (x.spot === spot) { here += d; h++; }
     }
-    return d.length ? d.reduce((p, q) => p + q, 0) / d.length : 0;
+    return n ? (here + all / n) / (h + 1) : 0;
   });
   return out;
 }
