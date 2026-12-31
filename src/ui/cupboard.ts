@@ -88,13 +88,15 @@ const at = (career: string): string => `/api/careers/${career}/film`;
 function toTin(t: Tin): Uint8Array<ArrayBuffer> { const c = new TextEncoder().encode(JSON.stringify(t.card)), out = new Uint8Array(4 + c.length + t.data.length); new DataView(out.buffer).setUint32(0, c.length); out.set(c, 4); out.set(t.data, 4 + c.length); return out; }
 function fromTin(b: Uint8Array<ArrayBuffer>): Tin { const n = new DataView(b.buffer, b.byteOffset).getUint32(0); return { card: JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))) as Card, data: b.slice(4 + n) }; }
 
-let busy = false;
+let busy = false, again = false;
 /**
  * Bring the server into line with this device. Called each time the career
- * itself has reached the server; anything that fails is tried again then.
+ * itself has reached the server, and when new film has been put away; anything that fails is tried again then.
  */
 export async function syncFilm(career: string, season: number): Promise<void> {
-  if (busy || career !== open || !account.value || (synced && !fresh.size)) return;
+  if (career !== open || !account.value || (synced && !fresh.size)) return;
+  // a reel may have been put away while the last round was going on
+  if (busy) { again = true; return; }
   busy = true;
   try {
     const r = await fetch(at(career));
@@ -115,5 +117,5 @@ export async function syncFilm(career: string, season: number): Promise<void> {
       if (open !== career) return;
     }
     synced = all;
-  } catch { /* no connection: the next save tries again */ } finally { busy = false; }
+  } catch { /* no connection: the next save tries again */ } finally { busy = false; if (again) { again = false; void syncFilm(career, season); } }
 }
