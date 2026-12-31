@@ -5,6 +5,8 @@ import type { Report } from '../src/world/report.ts';
 import { runMatch } from '../src/world/run.ts';
 import { createWorld, friendlies, landFriendlies, nextSeason, summarise, takeCharge } from '../src/world/world.ts';
 import { closeMatchday, openMatchday, seasonTotal } from '../src/world/week.ts';
+import { hold, type Held, type Turn } from '../src/world/ground.ts';
+import { allTurns, landGround } from '../src/world/growing.ts';
 import { clubOf, levelOf, squadOf } from '../src/world/brains.ts';
 import { table } from '../src/world/season.ts';
 import { normsOf, readings, title } from '../src/world/style.ts';
@@ -13,6 +15,7 @@ import { wageBill } from '../src/world/market.ts';
 import { isMainThread } from 'node:worker_threads';
 import { writeFileSync } from 'node:fs';
 
+export const train = (t: Turn): Held => hold(t);
 export const job = (m: MatchSetup): Report => runMatch(m);
 if (isMainThread) {
   const seasons = Number(process.argv[2] ?? 1), seed = process.argv[3] ?? 'lab';
@@ -30,6 +33,7 @@ if (isMainThread) {
       const reps = await runAll<MatchSetup, Report>(import.meta.url, 'job', d.setups.map((x) => x.setup));
       reps.forEach((r) => { goals += r.score[0] + r.score[1]; n++; if (r.score[0] > r.score[1]) hw++; if (r.score[0] === r.score[1]) dr++; });
       closeMatchday(w, d.setups.map((x, i) => ({ id: x.id, report: reps[i]! })));
+      const turns = allTurns(w); landGround(w, await runAll<Turn, Held>(import.meta.url, 'train', turns), turns);
       if ((w.state as string) === 'sacked') { console.log(`sacked on matchday ${w.md}`); w.state = w.md >= w.calendar.length ? 'seasonEnd' : 'playing'; w.board.confidence = 50; }
     }
     const sum = summarise(w);

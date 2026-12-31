@@ -9,6 +9,7 @@ import { chooseFormation, clubOf, pickBench, pickEleven, selectSide, sheet, squa
 import { makeCalendar, makeLeague, seasonName, table, winnerOf } from './season.ts';
 import { makeTactic } from '../engine/roles.ts';
 import { fullName, makeName, settleName } from './names.ts';
+import { trainNow } from './growing.ts';
 import { news } from './news.ts';
 import { fade, noteDown } from './seen.ts';
 import { coachOf, hireStaff } from './staff.ts';
@@ -127,6 +128,7 @@ export function offersForMe(w: World): string[] {
 }
 
 export function nextSeason(w: World): void {
+  trainNow(w);
   const R = w.rng, s = summarise(w);
   resetSerial(w.serial);
   w.past.push(s);

@@ -1,8 +1,8 @@
 /** Time passing: results land, bodies mend, boys become men, bills arrive. */
-import { chance, gauss, int, rand } from '../engine/rng.ts';
-import type { MatchSetup, MindKey, SkillKey } from '../engine/types.ts';
+import { chance, gauss, int } from '../engine/rng.ts';
+import type { MatchSetup, MindKey } from '../engine/types.ts';
 import { c01, clamp } from '../engine/pitch.ts';
-import { SKILL_KEYS, keySkills, price, rate, type Player, type SeasonLine } from './player.ts';
+import { price, rate, type Player, type SeasonLine } from './player.ts';
 import type { Report } from './report.ts';
 import { clubOf, levelOf, patchSide, reflect, selectSide, setupFor, squadOf } from './brains.ts';
 import { marketWeek, story, wageBill } from './market.ts';
@@ -12,6 +12,8 @@ import { news } from './news.ts';
 import { noteDown } from './seen.ts';
 import { scoutingWeek } from './scouting.ts';
 import { coachOf } from './staff.ts';
+import { addReps, repsOf } from './ground.ts';
+import { drillOf, trainNow } from './growing.ts';
 import { commonLesson, takeHome, type Common } from './learning.ts';
 import { CUP_NAME, type Club, type Drill, type Fixture, type World } from './types.ts';
 
@@ -24,6 +26,8 @@ export interface Today { fixtures: Fixture[]; mine: Fixture | null; setups: Arra
 
 /** Everything that will be played today. My own side is only patched, never chosen. */
 export function openMatchday(w: World): Today {
+  // anyone who has not held the week's training by now holds it here
+  trainNow(w);
   const fixtures = w.fixtures.filter((f) => f.md === w.md && !f.score);
   const me = clubOf(w, w.me);
   let changed: string[] = [];
@@ -77,6 +81,7 @@ function applyReport(w: World, f: Fixture, rep: Report, common: Common): void {
     const p = w.players[l.id];
     if (!p) continue;
     noteDown(p, l);
+    p.did = addReps(p.did ?? {}, repsOf(l));
     const c = teams[l.side], own = rep.score[l.side], opp = rep.score[1 - l.side]!;
     const me = c.id === w.me;
     p.habits = takeHome(p, l, common);
@@ -151,62 +156,21 @@ function paperRound(w: World, played: Fixture[]): void {
 
 // ── The week ────────────────────────────────────────────────────────────────
 
-const DRILLS: Record<Drill, { up: SkillKey[]; tire: number; injure: number; grow: number }> = {
-  balanced: { up: [], tire: 0, injure: 1, grow: 1 },
-  possession: { up: ['passing', 'technique', 'vision'], tire: 0, injure: 1, grow: 1 },
-  finishing: { up: ['finishing', 'longShots', 'heading', 'crossing'], tire: 0, injure: 1, grow: 1 },
-  defending: { up: ['tackling', 'marking', 'positioning', 'concentration'], tire: 0, injure: 1, grow: 1 },
-  fitness: { up: ['stamina', 'strength', 'pace', 'accel', 'agility', 'jumping'], tire: 0.12, injure: 1.5, grow: 1.05 },
-  setPieces: { up: ['crossing', 'heading', 'jumping', 'longShots'], tire: 0, injure: 0.9, grow: 0.9 },
-  rest: { up: [], tire: -0.35, injure: 0.5, grow: 0.35 },
-  matchPrep: { up: ['anticipation', 'positioning', 'concentration'], tire: 0, injure: 0.9, grow: 0.7 },
+const DRILLS: Record<Drill, { tire: number; injure: number }> = {
+  balanced: { tire: 0, injure: 1 },
+  possession: { tire: 0, injure: 1 },
+  finishing: { tire: 0, injure: 1 },
+  defending: { tire: 0, injure: 1 },
+  fitness: { tire: 0.12, injure: 1.5 },
+  setPieces: { tire: 0, injure: 0.9 },
+  rest: { tire: -0.35, injure: 0.5 },
+  matchPrep: { tire: 0, injure: 0.9 },
 };
 export const DRILL_NAMES: Record<Drill, [string, string]> = {
-  balanced: ['Balanced', 'A bit of everything.'], possession: ['Keep the ball', 'Passing, touch and vision. Bonds between players form faster.'], finishing: ['Finishing', 'Shooting, crossing and heading.'],
-  defending: ['Defending', 'Tackling, marking and shape.'], fitness: ['Fitness', 'Builds engines and speed. Legs are heavier on matchday and injuries are likelier.'], setPieces: ['Dead balls', 'Deliveries, headers and free kicks.'],
-  rest: ['Rest', 'Little growth, fresh legs.'], matchPrep: ['Match preparation', 'Reading the game. Helps you to know the next opponent.'],
+  balanced: ['Balanced', 'A bit of everything.'], possession: ['Keep the ball', 'Long spells of passing in pairs, and a longer practice match. Partners get to know each other.'], finishing: ['Finishing', 'Shot after shot against our keepers, and crosses to meet.'],
+  defending: ['Defending', 'One against one, over and over. Your attackers get the same practice at going past people.'], fitness: ['Fitness', 'Sprints against each other. Legs are heavier on matchday and injuries are likelier.'], setPieces: ['Dead balls', 'Crosses to be headed, and some shooting.'],
+  rest: ['Rest', 'A little passing and nothing else. Fresh legs.'], matchPrep: ['Match preparation', 'A long practice match. Helps you to know the next opponent.'],
 };
-
-/** How much a body and brain still have to give at this age. */
-const springs = (age: number): number => (age <= 18 ? 1.25 : age <= 20 ? 1.1 : age <= 22 ? 0.85 : age <= 24 ? 0.58 : age <= 26 ? 0.34 : age <= 28 ? 0.16 : 0.05);
-const LEGS: SkillKey[] = ['pace', 'accel', 'agility', 'stamina', 'jumping'];
-const WISE: SkillKey[] = ['anticipation', 'positioning', 'concentration', 'vision', 'command'];
-
-function develop(w: World, c: Club, p: Player, days: number, drill: Drill): void {
-  const R = w.rng, wk = days / 7, D = DRILLS[drill];
-  const last = p.lines[p.lines.length - 1];
-  const share = last && last.season === w.season ? c01(last.mins / Math.max(90, 90 * (w.md + 1) * 0.86)) : 0.15;
-  const room = c01((p.ceiling - rate(p)) / 0.09);
-  const g = springs(p.age) * Math.sqrt(room) * (0.7 + 0.6 * c.coaching) * (0.45 + 0.85 * share) * D.grow * (0.8 + 0.4 * p.mind.workRate) * (p.injury > 0 ? 0.15 : 1) * wk;
-  const keys = keySkills(p.pos[0]!);
-  const t = p.trace, n = Math.max(80, t.n);
-  // you become what you do
-  const does: Partial<Record<SkillKey, number>> = { dribbling: (t.takeOn + t.carry * 0.3) / n * 5, crossing: t.cross / n * 9, longShots: t.shootFar / n * 16, finishing: t.shootBox / n * 14, vision: (t.through + t.switch) / n * 7, passing: t.short / n * 0.7 };
-  for (const k of SKILL_KEYS) {
-    const at = keys.indexOf(k);
-    const base = at < 0 ? 0.12 : 1.25 - 0.07 * at;
-    const w_ = base * (D.up.includes(k) ? 1.7 : D.up.length ? 0.85 : 1) * (p.focus === k ? 2.8 : p.focus && p.focus !== 'rest' ? 0.86 : 1) + 0.25 * Math.min(1.5, does[k] ?? 0);
-    let d = 0.00125 * g * w_ * (0.4 + 1.2 * rand(R));
-    if (p.age > 29 && LEGS.includes(k)) d -= 0.00036 * (p.age - 29) * wk * (0.6 + 0.8 * rand(R)) * (1.25 - 0.5 * p.skills.stamina);
-    if (p.age > 32 && !WISE.includes(k) && !LEGS.includes(k)) d -= 0.00022 * (p.age - 32) * wk;
-    if (p.age > 23 && p.age < 35 && WISE.includes(k)) d += 0.0002 * share * wk * (at >= 0 || k === 'concentration' ? 1 : 0.3);
-    if (d === 0) continue;
-    const v = clamp(p.skills[k] + d, 0.02, 0.985);
-    p.growth[k] = r3((p.growth[k] ?? 0) + v - p.skills[k]);
-    p.skills[k] = Math.round(v * 1e4) / 1e4;
-  }
-  // growing up
-  if (p.age < 25) p.mind.composure = r3(c01(p.mind.composure + 0.0006 * share * wk));
-  if (p.age > 27) p.mind.temper = r3(c01(p.mind.temper - 0.0004 * wk));
-  // form fades from the legs of habit
-  p.habits = p.habits.map((h) => r3(h * (1 - 0.004 * wk)));
-  if (p.coach) {
-    const i = p.coach.habit, h = p.habits[i]!;
-    // some listen, some nod
-    const listens = 0.35 + 0.55 * p.mind.discipline + 0.3 * p.content - 0.3 * p.mind.ego;
-    p.habits[i] = r3(clamp(h + p.coach.dir * 0.034 * wk * clamp(listens, 0.1, 1.1) * (0.7 + 0.6 * c.coaching) * (1 - Math.abs(h) * (Math.sign(h) === p.coach.dir ? 0.9 : 0)), -0.95, 0.95));
-  }
-}
 
 /** The dressing room: old heads rub off on young ones who play alongside them. */
 function rubOff(w: World, c: Club, days: number): void {
@@ -267,16 +231,15 @@ export function closeMatchday(w: World, results: Array<{ id: number; report: Rep
   if (day.kind === 'cup') cupNext(w, played, day.round);
   const next = w.calendar[w.md + 1];
   const days = next ? next.day - day.day : 7;
+  w.ground = { season: w.season, md: w.md, days, drill: w.drill };
   for (const c of w.clubs) {
-    const drill = c.id === w.me ? w.drill : days < 5 ? 'rest' : 'balanced';
+    const drill = drillOf(w, c, w.drill, days);
     for (const p of squadOf(w, c)) {
       brood(w, c, p, busy.has(c.id), mins.get(p.id) ?? 0);
-      develop(w, c, p, days, drill);
       mend(w, c, p, days, drill);
       if (w.md % 4 === 0) price(p);
     }
     rubOff(w, c, days);
-    if (c.id === w.me && drill === 'possession') for (const p of squadOf(w, c)) for (const id in p.bonds) p.bonds[id] = r3(Math.min(0.95, p.bonds[id]! + 0.003));
     const wages = Math.round((wageBill(w, c) * days) / 7), tv = Math.round(((c.div === 0 ? 330 : 250) + 230 * c.rep) * days / 7);
     c.cash += tv - wages; c.books.wages += wages; c.books.tv += tv;
   }

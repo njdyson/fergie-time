@@ -8,6 +8,7 @@ import { normsOf, type Norms } from '../world/style.ts';
 import type { Report } from '../world/report.ts';
 import { landTests, landTrials, testsFor, trialsFor } from '../world/scouting.ts';
 import { cameOff } from '../world/drills.ts';
+import { allTurns, landGround } from '../world/growing.ts';
 import { askCoach, landSession, sessionFor, training } from '../world/coaching.ts';
 import { pool } from '../match/pool.ts';
 import { loadSlot, save, saveState } from './saves.ts';
@@ -22,7 +23,7 @@ export const rev = signal(0);
 export const sheets = signal<Array<{ kind: 'player' | 'club'; id: string }>>([]);
 export const toast = signal<{ text: string; bad?: boolean; n: number } | null>(null);
 /** a long job, with how far along it is */
-export const working = signal<{ text: string; done: number; of: number } | null>(null);
+export const working = signal<{ text: string; done: number; of: number; what?: string } | null>(null);
 
 let world: World | null = null;
 let slot = '';
@@ -64,7 +65,7 @@ let warm: Promise<void> | null = null;
 /** Build the world. Everybody plays three friendlies in the background while you choose a club. */
 export function begin(seed: string, manager: string): void {
   const w = createWorld(seed, manager);
-  world = w; norms = null; scoutsAt.value = {}; coachAt.value = null;
+  world = w; norms = null; scoutsAt.value = {}; coachAt.value = null; groundAt.value = null; training_ = null;
   slot = `c${Date.now().toString(36)}`;
   const games = friendlies(w);
   working.value = null;
@@ -83,10 +84,10 @@ export async function takeJob(club: string, rename?: { name: string; short: stri
 }
 export async function resume(id: string): Promise<void> { adopt(await loadSlot(id), id); }
 export function adopt(w: World, id: string): void {
-  world = w; slot = id; norms = null; rev.value++; scoutsAt.value = {}; coachAt.value = null;
+  world = w; slot = id; norms = null; rev.value++; scoutsAt.value = {}; coachAt.value = null; groundAt.value = null; training_ = null;
   mode.value = w.state === 'sacked' ? 'sacked' : w.state === 'seasonEnd' ? 'summer' : 'game';
   go('home');
-  workScouts(); workCoach();
+  void workGround(); workScouts(); workCoach();
 }
 export function quit(): void { saveNow(); mode.value = 'title'; sheets.value = []; }
 
@@ -113,11 +114,39 @@ export function land(day: Today, results: Array<{ id: number; report: Report }>)
   rev.value++;
   saveNow();
 }
+
+// ── The training ground ─────────────────────────────────────────────────────
+
+/** how many squads have trained, while they are at it */
+export const groundAt = signal<{ done: number; of: number } | null>(null);
+let training_: Promise<void> | null = null;
+/** Every squad trains in the background once the matches are over. What is still to do is in the save. */
+export function workGround(): Promise<void> {
+  const w = world, g = w?.ground;
+  if (!w || !g) return Promise.resolve();
+  if (training_ && groundAt.value) return training_;
+  const turns = allTurns(w), here = (): boolean => world === w && w.ground === g, clubs = w.clubs.map((c) => turns.filter((t) => t.club === c.id));
+  let done = 0;
+  groundAt.value = { done, of: clubs.length };
+  return (training_ = Promise.all(clubs.map(async (ts) => { const h = await pool().train(ts); if (here()) groundAt.value = { done: ++done, of: clubs.length }; return h; }))
+    .then((all) => { if (here()) act((x) => landGround(x, all.flat(), turns)); })
+    .catch((e: unknown) => { if (here()) { act((x) => landGround(x, [])); say(e instanceof Error ? `Training was cut short: ${e.message}` : 'Training was cut short.', true); } })
+    .finally(() => { if (world === w) groundAt.value = null; }));
+}
+/** Time cannot move on until they are back in. */
+export async function trained(): Promise<void> {
+  if (!world?.ground) return;
+  const p = workGround();
+  working.value = { text: 'Finishing training', done: groundAt.value?.done ?? 0, of: groundAt.value?.of ?? 1, what: 'squads' };
+  const stop = groundAt.subscribe((v) => { if (v) working.value = { text: 'Finishing training', ...v, what: 'squads' }; });
+  try { await p; } finally { stop(); working.value = null; }
+}
+
 export function afterDay(): void {
   const w = world!;
   mode.value = w.state === 'sacked' ? 'sacked' : w.state === 'seasonEnd' ? 'summer' : 'game';
   go('home');
-  workScouts(); workCoach();
+  void workGround(); workScouts(); workCoach();
 }
 
 /** A matchday I have no part in. */

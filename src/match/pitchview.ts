@@ -15,13 +15,17 @@ export interface Look {
   /** 1 while watching properly, 0 while the clock is running on */
   watch: number;
   focus: number;
+  /** where to look, when that is not at the ball */
+  at?: [number, number];
+  /** a drill, not a match: how much closer to stand, with everyone's name showing */
+  near?: number;
 }
 
 const OUT = 5.2;
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 
 /** Where the grass, the lines and the crowd are painted once. */
-function backdrop(scale: number, colours: [string, string], seed: number): HTMLCanvasElement {
+function backdrop(scale: number, colours: [string, string], seed: number, crowd: boolean): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = Math.ceil((W + OUT * 2) * scale); c.height = Math.ceil((H + OUT * 2) * scale);
   const g = c.getContext('2d')!;
@@ -32,7 +36,7 @@ function backdrop(scale: number, colours: [string, string], seed: number): HTMLC
   const r = (): number => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
   const cols = [colours[0], colours[0], colours[1], '#2b3768', '#39477f', '#1c2650', '#d9a066'];
   const px = 0.62;
-  for (let x = -OUT; x < W + OUT; x += px + 0.16) for (let y = -OUT; y < H + OUT; y += px + 0.2) {
+  if (crowd) for (let x = -OUT; x < W + OUT; x += px + 0.16) for (let y = -OUT; y < H + OUT; y += px + 0.2) {
     if (x > -2.9 && x < W + 2.4 && y > -2.9 && y < H + 2.4) continue;
     if (r() < 0.16) continue;
     g.globalAlpha = 0.35 + 0.55 * r(); g.fillStyle = cols[Math.floor(r() * cols.length)]!; g.fillRect(x, y, px, px * 0.8);
@@ -105,8 +109,8 @@ export class PitchView {
     if (cw === 0 || ch === 0) return;
     if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
     const fit = Math.min(cv.width / (W + OUT * 2), cv.height / (H + OUT * 2));
-    const key = `${Math.round(fit * 10)}|${this.colours.join()}`;
-    if (key !== this.backKey) { this.back = backdrop(fit * (cw < 700 ? 2 : 1.35), this.colours, this.seed); this.backKey = key; }
+    const near = look.near ?? 1, key = `${Math.round(fit * 10)}|${this.colours.join()}|${near}`;
+    if (key !== this.backKey) { this.back = backdrop(fit * (cw < 700 ? 2 : 1.35) * Math.min(1.6, near), this.colours, this.seed, !look.near); this.backKey = key; }
     if (tape.n < 2) { g.fillStyle = '#0a0f26'; g.fillRect(0, 0, cv.width, cv.height); return; }
     const ti = clamp(Math.floor(t), 1, tape.n), jumped = Math.abs(t - this.lastT) > 30 && look.watch > 0;
     this.lastT = t;
@@ -128,8 +132,8 @@ export class PitchView {
     if (jumped || running) this.trail.length = 0;
 
     // camera
-    const small = cw < 700, zw = running ? 1 : small ? 1.75 : 1.3;
-    const cxT = running ? W / 2 : clamp(bx, 0, W), cyT = running ? H / 2 : clamp(by, 0, H);
+    const small = cw < 700, zw = running ? 1 : (small ? 1.75 : 1.3) * near;
+    const cxT = running ? W / 2 : clamp(look.at?.[0] ?? bx, 0, W), cyT = running ? H / 2 : clamp(look.at?.[1] ?? by, 0, H);
     const e = jumped ? 1 : 1 - Math.exp(-dt * (running ? 3 : 2.4));
     this.cam.z = mix(this.cam.z, zw, 1 - Math.exp(-dt * 2.5)); this.cam.x = mix(this.cam.x, cxT, e); this.cam.y = mix(this.cam.y, cyT, e);
     const sc = fit * this.cam.z, vw = cv.width / sc, vh = cv.height / sc;
@@ -144,7 +148,7 @@ export class PitchView {
 
     const pt = (i: number): [number, number] => (running ? [this.soft[i * 2]!, this.soft[i * 2 + 1]!] : this.read(tape, t, i));
     const own = tape.owner(ti);
-    const R = small ? 1.55 : 1.22;
+    const R = (small ? 1.55 : 1.22) / Math.sqrt(near);
 
     if (running) this.shape(pt, look);
     const th = !running && look.minds ? tape.thoughtAt(ti) : null;
@@ -175,10 +179,11 @@ export class PitchView {
       if (look.legs) { g.strokeStyle = l > 0.62 ? '#5fe08a' : l > 0.42 ? '#ffb84d' : '#ff5a7a'; g.lineWidth = 0.3; g.beginPath(); g.arc(x, y, R + 0.3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * l); g.stroke(); }
       const info = look.names(i);
       g.fillStyle = kit.ink; g.font = `700 ${R * 1.02}px "Archivo Variable", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(info.num), x, y + R * 0.07);
-      if (has || i === look.focus) {
-        const fs = small ? 2 : 1.6; g.font = `650 ${fs}px "Archivo Variable", sans-serif`;
+      if (has || i === look.focus || (look.near && info.name)) {
+        const fs = (small ? 2 : 1.6) / Math.sqrt(near); g.font = `650 ${fs}px "Archivo Variable", sans-serif`;
         const w = g.measureText(info.name).width + 1;
-        g.fillStyle = 'rgba(8,13,36,0.82)'; g.fillRect(x - w / 2, y + R + 0.6, w, fs * 1.3); g.fillStyle = '#ffffff'; g.fillText(info.name, x, y + R + 0.6 + fs * 0.7);
+        const top = look.near && i > 10 ? y - R - 0.6 - fs * 1.3 : y + R + 0.6; // close up, the two sides' names must not cover each other
+        g.fillStyle = 'rgba(8,13,36,0.82)'; g.fillRect(x - w / 2, top, w, fs * 1.3); g.fillStyle = '#ffffff'; g.fillText(info.name, x, top + fs * 0.7);
       }
     }
 

@@ -156,7 +156,7 @@ export function applyOp(S: MatchState, op: Op): void {
   }
 }
 
-function write(S: MatchState, c: Chunk): void {
+export function write(S: MatchState, c: Chunk): void {
   let o = c.n * POS;
   const q = (v: number): number => Math.max(-3000, Math.min(13000, Math.round(v * 100)));
   const b = S.ball;

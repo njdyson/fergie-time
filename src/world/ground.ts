@@ -1,0 +1,169 @@
+/**
+ * The training ground. Between matches every squad does real drills and plays a
+ * real practice match, all of it in the match engine, and the men learn from
+ * what they did there. Nothing says "passing week, so passing goes up": a man
+ * gets better at what he has tried, and most at what he could only just do.
+ *
+ * This is the only place outside a match where a player learns anything. The
+ * drills scouts and coaches use to judge people (drills.ts, coaching.ts) and the
+ * matches an assistant plays in his head keep nothing.
+ */
+import { createMatch, step } from '../engine/match.ts';
+import { toPlayer } from '../engine/manager.ts';
+import { move, refreshLegs } from '../engine/move.ts';
+import { strikePass, strikeShot } from '../engine/kick.ts';
+import { predict } from '../engine/ball.ts';
+import { makeTactic } from '../engine/roles.ts';
+import { makeRng, rand, type Rng } from '../engine/rng.ts';
+import { HABITS, type MatchEvent, type MatchState, type MP, type Pos, type SkillKey, type Squaddie } from '../engine/types.ts';
+import { empty, give, plain, put } from './drills.ts';
+import { makeReport, type Line } from './report.ts';
+
+export const WORKS = ['duel', 'finish', 'pass', 'cross', 'race', 'game'] as const;
+export type Work = (typeof WORKS)[number];
+/** One thing going on at the training ground. The same ask always goes the same way. */
+export interface Turn { club: string; work: Work; men: Squaddie[]; times: number; seed: string }
+/** Attempts at something, and how many came off. */
+export type Reps = Partial<Record<SkillKey, [n: number, ok: number]>>;
+export interface Lesson { id: string; /** his place in the drill */ at: number; reps: Reps; /** how his habits moved */ hab: number[]; bonds: Record<string, number>; /** goes he had, and how many came off */ n: number; ok: number }
+export interface Held { club: string; work: Work; lessons: Lesson[] }
+/** Called after every tick of a drill, for anyone who is watching. `said` is set at the end of a go. */
+export type Film = (S: MatchState, said?: string) => void;
+
+export function addReps(to: Reps, more: Reps): Reps {
+  for (const k in more) { const a = (to[k as SkillKey] ??= [0, 0]), b = more[k as SkillKey]!; a[0] += b[0]; a[1] += b[1]; }
+  return to;
+}
+const one = (keys: SkillKey[], ok: boolean, n = 1): Reps => Object.fromEntries(keys.map((k) => [k, [n, ok ? n : 0]]));
+
+/** What a man tried in a match, or a practice match, skill by skill. */
+export function repsOf(l: Line): Reps {
+  const s = l.st, m = l.mins / 90, r: Reps = {}, far = l.trace.shootFar, box = l.trace.shootBox, on = s.shots ? s.onTarget / s.shots : 0;
+  const put = (k: SkillKey, n: number, ok: number): void => { if (n > 0) r[k] = [n, Math.min(n, ok)]; };
+  put('passing', s.passes, s.passesOk);
+  put('technique', s.touches, s.touches - s.lost);
+  put('vision', s.through + s.switches + s.keyPasses, s.keyPasses);
+  put('anticipation', s.interceptions * 2 + s.won, s.interceptions * 2);
+  put('concentration', 6 * m, 3 * m);
+  put('stamina', s.dist / 1000, s.dist / 2000);
+  put('strength', s.aerials + s.tackles + s.fouled, s.aerialsOk + s.tacklesOk);
+  put('jumping', s.aerials, s.aerialsOk); put('heading', s.aerials, s.aerialsOk);
+  for (const k of ['pace', 'accel'] as const) put(k, s.sprint / 100, s.sprint / 200);
+  put('agility', s.takeOns + s.tackles, s.takeOnsOk + s.tacklesOk);
+  if (l.pos === 'GK') {
+    const faced = s.saves + s.conceded;
+    for (const k of ['reflexes', 'oneOnOne'] as const) put(k, faced, s.saves);
+    put('handling', faced + s.claims, s.saves + s.claims); put('command', s.claims * 1.5, s.claims);
+    put('kicking', s.passes, s.passesOk);
+    put('positioning', faced, s.saves);
+    return r;
+  }
+  put('dribbling', s.takeOns + s.carries * 0.2, s.takeOnsOk + s.carries * 0.17);
+  put('crossing', s.crosses, s.crossesOk);
+  put('finishing', box, box * on); put('longShots', far, far * on);
+  put('tackling', s.tackles, s.tacklesOk);
+  put('marking', s.tackles + s.interceptions + s.blocks + s.clearances, s.tacklesOk + s.interceptions);
+  put('positioning', s.interceptions + s.blocks + s.clearances + s.tackles, s.interceptions + s.blocks + s.tacklesOk);
+  return r;
+}
+
+// ── The drills ──────────────────────────────────────────────────────────────
+
+/** Give two men a fresh pitch, themselves as they are now, and whatever they have picked up so far today. */
+interface Pal { q: Squaddie; hab: number[]; bonds: Record<string, number>; reps: Reps; n: number; ok: number }
+const stand = (S: MatchState, a: Pal, i: number): MP => (S.P[i] = Object.assign(toPlayer({ ...a.q, energy: 1, morale: 0, foes: {} }, i, i < 11 ? 0 : 1, i % 11, a.q.pos[0]!), { hab: a.hab, bonds: a.bonds }));
+const count = (a: Pal, ok: boolean, keys: SkillKey[]): void => { a.n++; if (ok) a.ok++; addReps(a.reps, one(keys, ok)); };
+type Go = (S: MatchState, a: Pal, b: Pal, r: Rng, film: Film, n: number) => string;
+
+const GO: Record<Exclude<Work, 'race' | 'game'>, Go> = {
+  /** Down the wing at a defender. First man attacks. */
+  duel(S, a, b, r, film) {
+    const w = stand(S, a, 9), d = stand(S, b, 13), k = S.P[11]!, y = 14 + 40 * rand(r);
+    k.off = false; put(k, 103, 34); put(w, 66, y); put(d, 73, y + 2 * (rand(r) - 0.5));
+    w.face = 0; d.face = Math.PI; give(S, w); w.think = S.tick + 1; d.think = S.tick;
+    for (let j = 0; j < 90 && S.phase === 'play' && S.ball.own < 11 && w.x <= d.x + 1.5; j++) { step(S); film(S); }
+    const past = S.ball.own === w.idx && w.x > d.x;
+    count(a, past, ['dribbling', 'agility', 'accel']); count(b, !past, ['tackling', 'marking', 'positioning', 'agility']);
+    return past ? `${a.q.name} gets past ${b.q.name}` : `${b.q.name} stops him`;
+  },
+  /** One on one with the keeper, second man. */
+  finish(S, a, b, r, film) {
+    const s = stand(S, a, 9), k = stand(S, b, 11), far = rand(r) < 0.25;
+    put(s, (far ? 78 : 88) + 8 * rand(r), 24 + 20 * rand(r)); give(S, s); put(k, 102, 34 + (s.y - 34) * 0.12);
+    s.face = Math.atan2(34 - s.y, 105 - s.x); film(S);
+    strikeShot(S, s, false, false);
+    const on = !!S.shotFrom?.on; let goal = false, saved = false;
+    for (let j = 0; j < 40 && S.phase === 'play' && !saved; j++) { step(S); film(S); for (const e of S.events) { goal ||= e.kind === 'goal'; saved ||= e.kind === 'save'; } S.events = []; }
+    count(a, goal, [far ? 'longShots' : 'finishing', 'technique']);
+    if (on) count(b, !goal, ['reflexes', 'handling', 'oneOnOne', 'agility']);
+    return goal ? `${a.q.name} scores` : saved ? `${b.q.name} saves` : on ? 'Kept out' : 'Off target';
+  },
+  /** To each other, 12 to 30 metres apart. */
+  pass(S, a, b, r, film, n) {
+    if (n % 2) [a, b] = [b, a];
+    const p = stand(S, a, 6), q = stand(S, b, 7), d = 12 + 18 * rand(r), t = (rand(r) - 0.5) * 2.4;
+    put(p, 45, 34); put(q, 45 + d * Math.cos(t), 34 + d * Math.sin(t)); give(S, p); p.face = 0; q.face = t + Math.PI; q.think = S.tick + 99; film(S);
+    strikePass(S, p, 'short', q.x, q.y, q.idx, false, 0.85, false);
+    predict(S);
+    for (let j = 0; j < 45 && S.phase === 'play' && S.ball.own < 0; j++) { step(S); film(S); }
+    const ok = S.ball.own === q.idx && Math.hypot(q.x - 45 - d * Math.cos(t), q.y - 34 - d * Math.sin(t)) < 3;
+    count(a, ok, ['passing', ...(a.q.pos[0] === 'GK' ? ['kicking' as const] : ['technique' as const])]); addReps(b.reps, one(['technique'], ok, 0.5));
+    return ok ? `${a.q.name} finds ${b.q.name}` : `${a.q.name} makes ${b.q.name} chase it`;
+  },
+  /** From wide, for the second man to meet by the penalty spot. */
+  cross(S, a, b, r, film) {
+    const c = stand(S, a, 9), h = stand(S, b, 10), k = S.P[11]!;
+    k.off = false; put(k, 104, 34); put(c, 90 + 10 * rand(r), rand(r) < 0.5 ? 6 : 62); put(h, 93, 34 + 6 * (rand(r) - 0.5)); give(S, c); c.face = Math.atan2(34 - c.y, 96 - c.x); film(S);
+    strikePass(S, c, 'cross', 96, 34, h.idx, true, 0.4, false);
+    let near = 99, tried = false, goal = false, met = false;
+    for (let j = 0; j < S.path.n; j++) if (S.path.z[j]! < 2.6) near = Math.min(near, Math.hypot(S.path.x[j]! - 96, S.path.y[j]! - 34));
+    for (let j = 0; j < 40 && S.phase === 'play' && S.ball.own < 0; j++) { step(S); film(S); met ||= S.ball.last === h.idx; for (const e of S.events) { tried ||= e.kind === 'shot'; goal ||= e.kind === 'goal'; } S.events = []; }
+    count(a, near < 2, ['crossing']);
+    if (tried || met) count(b, goal || S.ball.own === h.idx, ['heading', 'jumping']);
+    return goal ? `${b.q.name} scores from it` : near < 2 ? `A good ball from ${a.q.name}` : `${a.q.name} misses his man`;
+  },
+};
+
+/** Shuttles, side by side: thirty metres flat out, a breather, and again. */
+function race(men: Pal[], times: number, film: Film): void {
+  const S = empty(), ps = men.map((a, i) => { const p = stand(S, a, i); return p; });
+  S.ball.x = 45; S.ball.y = -25; // nobody needs it
+  for (let n = 0; n < times; n++) {
+    ps.forEach((p, i) => { put(p, 30, 14 + (40 * (i + 0.5)) / ps.length); p.tx = 85; p.urg = 1; refreshLegs(p); });
+    const home: number[] = [];
+    for (let t = 0; t < 90 && home.length < ps.length; t++) { S.tick++; ps.forEach((p, i) => { move(p, false); refreshLegs(p); if (p.x >= 60 && !home.includes(i)) home.push(i); }); film(S); }
+    men.forEach((a, i) => count(a, home[0] === i, ['pace', 'accel', 'stamina', 'agility']));
+    film(S, home.length ? `${men[home[0]!]!.q.name} is first home` : '');
+    for (let t = 0; t < 40; t++) for (const p of ps) { p.tx = p.x; p.ty = p.y; p.urg = 0; move(p, false); }
+  }
+}
+
+/** Bibs against non-bibs on a full pitch. */
+function game(men: Pal[], minutes: number, seed: string, film: Film): Line[] {
+  const t = makeTactic('4-4-2'), side = (s: 0 | 1) => ({ id: s ? 'bibs' : 'shirts', name: s ? 'Bibs' : 'Shirts', tactic: t, xi: men.slice(s * 11, s * 11 + 11).map((a) => ({ ...a.q, energy: 1, foes: {} })), bench: [], autoManage: false, managerBoldness: 0.5 });
+  const S = createMatch({ seed, home: side(0), away: side(1), referee: { name: '', strict: 0.2, cards: 0, generous: 0.5 }, crowd: 0 }), events: MatchEvent[] = [];
+  while (S.phase !== 'end' && S.tick < minutes * 600) { step(S); film(S); for (const e of S.events) { events.push(e); if (e.kind === 'goal') film(S, `${S.P.find((p) => p.id === e.id)?.name ?? 'Someone'} scores`); } S.events.length = 0; S.thoughts.length = 0; }
+  return makeReport(S, events, [], null).lines;
+}
+
+const quiet: Film = () => undefined;
+/** Hold one drill. Nothing is changed in the men handed over: what they learned comes back. */
+export function hold(t: Turn, film: Film = quiet): Held {
+  const men: Pal[] = t.men.map((q) => ({ q, hab: [...q.habits], bonds: { ...q.bonds }, reps: {}, n: 0, ok: 0 }));
+  if (t.work === 'game') {
+    const lines = new Map(game(men, t.times, t.seed, film).map((l) => [l.id, l]));
+    for (const a of men) { const l = lines.get(a.q.id)!; a.hab = l.hab; a.bonds = l.bonds; a.reps = repsOf(l); a.n = l.st.passes; a.ok = l.st.passesOk; }
+  } else if (t.work === 'race') race(men, t.times, film);
+  else for (let n = 0; n < t.times; n++) {
+    const S = empty();
+    S.rng = makeRng(`${t.seed}k${n}`);
+    film(S, GO[t.work](S, men[0]!, men[1]!, makeRng(`${t.seed}s${n}`), film, n));
+  }
+  return { club: t.club, work: t.work, lessons: men.map((a, at) => ({ a, at })).filter(({ a }) => !a.q.id.startsWith(STAND_IN)).map(({ a, at }) => ({
+    id: a.q.id, at, reps: a.reps, n: a.n, ok: a.ok, hab: a.hab.map((h, i) => Math.round((h - a.q.habits[i]!) * 1e4) / 1e4),
+    bonds: Object.fromEntries(Object.entries(a.bonds).filter(([id, b]) => !id.startsWith(STAND_IN) && b - (a.q.bonds[id] ?? 0.2) > 0.0005).map(([id, b]) => [id, Math.round(1e4 * (b - (a.q.bonds[id] ?? 0.2))) / 1e4])),
+  })) };
+}
+/** A lad from the youth side, to make up the numbers. */
+export const STAND_IN = 'lad-';
+export const lad = (i: number, pos: Pos): Squaddie => ({ ...plain(`${STAND_IN}${i}`, pos), name: 'Youth player', num: 60 + i, habits: HABITS.map(() => 0) });

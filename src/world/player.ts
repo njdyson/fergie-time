@@ -55,6 +55,10 @@ export interface Player extends Squaddie {
   story?: Array<{ s: number; md: number; text: string }>;
   /** touches by zone, 12 by 8, my players only */
   heat?: number[];
+  /** what he has tried since he last trained, skill by skill */
+  did?: Partial<Record<SkillKey, [number, number]>>;
+  /** the team-mate he is put with in training, only for my players */
+  partner?: string | null;
   /** what people have seen him do in matches; the columns are in seen.ts */
   seen?: number[];
 }
