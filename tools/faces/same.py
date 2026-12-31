@@ -2,7 +2,7 @@
 import sys, os, json, numpy as np
 from multiprocessing import Pool
 from PIL import Image
-from look import cell
+from look import cell, fresh
 def lab(rgb):
     c = np.asarray(rgb, float)/255; c = np.where(c > .04045, ((c+.055)/1.055)**2.4, c/12.92)@np.array([[.4124, .2126, .0193], [.3576, .7152, .1192], [.1805, .0722, .9505]])/[.9505, 1, 1.089]
     f = np.where(c > .008856, np.cbrt(c), 7.787*c+16/116); return np.stack([116*f[..., 1]-16, 500*(f[..., 0]-f[..., 1]), 200*(f[..., 1]-f[..., 2])], -1)
@@ -17,7 +17,7 @@ def sheet(a):
     folder, s = a; z = np.load(f"{folder}/{s['file'][:-4]}.npz"); im = Image.open(f"{folder}/{s['file']}").convert('RGB')
     return [[tones(cell(im, s['first'], i, st), z['marks'][i, st]) if st >= s['first'] else None for st in range(3)] for i in range(len(s['men']))]
 if __name__ == '__main__':
-    folder = sys.argv[1]; plan = [s for s in json.load(open(f'{folder}/plan.json')) if os.path.exists(f"{folder}/{s['file'][:-4]}.npz")]
+    folder = sys.argv[1]; plan = [s for s in fresh(folder) if os.path.exists(f"{folder}/{s['file'][:-4]}.npz")]
     with Pool(4) as p: T = [x for r in p.map(sheet, [(folder, s) for s in plan]) for x in r]
     json.dump(T, open(f'{folder}/tones.json', 'w')); V = np.concatenate([np.load(f"{folder}/{s['file'][:-4]}.npz")['V'][:, :, 0] for s in plan]); out = []
     for m, t in enumerate(T):

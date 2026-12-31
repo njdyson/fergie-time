@@ -1,10 +1,10 @@
-"""Cut the finished portraits and write them into the game.
-python build.py <folder> <public/faces> <src/world/faces.data.ts> [men to leave out, comma separated]
-Saved careers remember a man by his number, so once a library is live only ever add to the end of it."""
-import sys, os, json, numpy as np
+"""Cut the new portraits, add them to the ones in the game, and update library/ so the next batch can follow on.
+python build.py <folder> <public/faces> <src/world/faces.data.ts> [new men to leave out, by number, comma separated]
+Saved careers remember a man by his number, so men already in the game are never touched."""
+import sys, os, json, shutil, numpy as np
 from multiprocessing import Pool
 from PIL import Image
-from look import cell
+from look import cell, shipped, LIBRARY
 from shape import bend
 from cut import cut
 def tidy(pic):
@@ -21,14 +21,17 @@ def one(a):
     return size
 if __name__ == '__main__':
     folder, out, data = sys.argv[1:4]; skip = set(map(int, sys.argv[4].split(','))) if len(sys.argv) > 4 and sys.argv[4] else set(); os.makedirs(out, exist_ok=True)
-    men = [b for m, b in enumerate(json.load(open(f'{folder}/bones.json'))) if m not in skip]
-    with Pool(4) as p: size = sum(p.imap_unordered(one, [(folder, out, n, b) for n, b in enumerate(men)], chunksize=8))
+    men = json.load(open(f'{folder}/bones.json')); L = len(shipped('bones.json')); assert men[:L] == shipped('bones.json'), 'run pick.py again: the library has changed since'
+    keep = [m for m in range(len(men)) if m < L or m not in skip]; men = [men[m] for m in keep]; V = np.load(f'{folder}/measured.npz')['V'][keep]
+    with Pool(4) as p: size = sum(p.imap_unordered(one, [(folder, out, n, b) for n, b in enumerate(men) if n >= L], chunksize=8))
     open(data, 'w').write("/** Made by tools/faces/build.py. One letter per man: his group, and the youngest age he was drawn at. Saves count on the order: only ever add to the end. */\nexport const LIBRARY = '" + ''.join(chr(65 + GROUPS.index(b['group'])*3 + b['first']) for b in men) + "';\n")
     # nothing green may be left above the collar
     left = []
-    for n, b in enumerate(men):
+    for n, b in list(enumerate(men))[L:]:
         for st in range(b['first'], 3):
             f = np.asarray(Image.open(f'{out}/{n}-{st}.webp').convert('RGB')).astype(int)[:130]
             if ((f[..., 1] > f[..., 0]*1.35) & (f[..., 1] > f[..., 2]*1.35) & (f[..., 1] > 90)).mean() > .002: left.append(f'{n}-{st}')
     print('green left on', len(left), left[:20])
-    print(len(men), 'men,', sum(3-b['first'] for b in men), 'portraits,', round(size/1e6, 1), 'MB')
+    os.makedirs(LIBRARY, exist_ok=True); json.dump(men, open(LIBRARY + 'bones.json', 'w')); np.savez_compressed(LIBRARY + 'measured.npz', V=V); shutil.copy(f'{folder}/plan.json', LIBRARY + 'plan.json')
+    lost = [f'{n}-{st}' for n, b in enumerate(men) for st in range(b['first'], 3) if not os.path.exists(f'{out}/{n}-{st}.webp')]; print('portraits missing', len(lost), lost[:9])
+    print(len(men)-L, 'men added,', round(size/1e6, 1), 'MB;', len(men), 'men and', sum(3-b['first'] for b in men), 'portraits in all')

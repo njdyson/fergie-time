@@ -1,0 +1,26 @@
+# Fergie Time: notes for whoever works on it next
+
+A browser football management game. Start with [README.md](README.md), then [docs/ENGINE.md](docs/ENGINE.md) for how matches work and which realism measures are still off.
+
+## What matters most
+
+- The engine comes first: play should emerge from 22 different people making choices, never from scripted results. Players should be recognisably unique, on the pitch and off it.
+- The original design brief in `docs/` still stands. Version 1 was a sketch and is gone. In `.planning/`, only `V2-OVERHAUL.md` describes the current game; the rest is version 1 history.
+- The look is a neon stadium at night, with painted portraits.
+
+## Working on it
+
+- `npm run dev` runs the game, `npm test` runs every test (about 30 seconds), `npx tsc --noEmit` checks types. Run the engine tests alone if the machine is busy: vitest can report a timeout that is not a real failure.
+- After changing the engine, run `npm run lab` and compare with the tables in `docs/ENGINE.md`. Passing tests do not prove it still looks like football.
+- Imports only go one way: `engine` knows nothing of `world`, and `world` nothing of `match` or `ui`. The table is in the README.
+- A match must give the same result from the same team sheets and seed. Use the seeded generator in `src/engine/rng.ts`, never `Math.random`, in `engine` and `world`.
+- Saves belong to people with careers under way. Give new fields a default when an old save is opened (`unpack` in `src/ui/saves.ts`).
+- Look at screens in a real browser, at desktop and phone size, before calling them finished.
+
+## Going live
+
+Pushing to `main` deploys to the live site within a couple of minutes (`.github/workflows/deploy.yml`). Work on a branch and get the owner's go-ahead first.
+
+## Player faces
+
+1,803 invented men, enough for about ten seasons of a career. Nobody's face is used twice in one career, and players get a silhouette once the faces run out. Adding more is described in [tools/faces/README.md](tools/faces/README.md); it costs money on an image account, about half a cent a man, so ask first. Never reorder or remove men: saves remember them by number.

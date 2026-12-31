@@ -19,7 +19,7 @@ const FROM: Record<Nation, Mix> = {
   SWE: { north: 82, black: 9, mixed: 6, maghreb: 3 }, DEN: { north: 86, black: 6, mixed: 5, maghreb: 3 }, JPN: { asia: 1 }, KOR: { asia: 1 }, CRO: { south: 50, north: 50 }, USA: { north: 50, south: 20, black: 18, mixed: 12 }, MAR: { maghreb: 1 },
 };
 /** Some names say more about a family than the passport does. */
-const NAMED: Record<string, FaceGroup> = { Diabaté: 'black', Camara: 'black', Traoré: 'black', Sissako: 'black', Moussa: 'black', Ibrahim: 'black', Yanis: 'maghreb', Rayan: 'maghreb', Yildirim: 'maghreb', Emre: 'maghreb' };
+const NAMED: Record<string, FaceGroup> = { Diabaté: 'black', Camara: 'black', Traoré: 'black', Sissako: 'black', Moussa: 'black', Ibrahim: 'black', Sékou: 'black', Sylla: 'black', Touré: 'black', Yanis: 'maghreb', Rayan: 'maghreb', Yildirim: 'maghreb', Emre: 'maghreb' };
 /** Who stands in when a group has been used up. */
 const NEXT: Record<FaceGroup, FaceGroup[]> = { north: ['south'], south: ['north', 'maghreb'], black: ['mixed'], mixed: ['black', 'maghreb'], maghreb: ['south', 'mixed'], asia: ['south'], desi: ['maghreb', 'mixed'] };
 

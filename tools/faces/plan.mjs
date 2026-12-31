@@ -1,13 +1,15 @@
-/** Decides who is in the library.   node plan.mjs <folder>   writes <folder>/plan.json, adding to the men already there. */
+/** Decides who is in the library.   node plan.mjs <folder>   writes <folder>/plan.json, adding to the men already there.
+ * To make the library bigger, raise the numbers in NEED and run it on an empty folder: it starts from the men already in the game. */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { invent } from './people.mjs';
 import { PER_SHEET } from './sheet.mjs';
 /** Most men of each kind that any of eight ten-season careers needed: [seen from 18, from 25, only at 33]. */
 const NEED = { north: [547, 277, 80], black: [201, 120, 32], mixed: [100, 54, 19], south: [83, 66, 22], maghreb: [26, 22, 8], desi: [19, 9, 4], asia: [14, 17, 6] };
-const folder = process.argv[2], file = `${folder}/plan.json`;
-const plan = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [], have = plan.flatMap((s) => s.men);
+const folder = process.argv[2], file = `${folder}/plan.json`, library = new URL('library/', import.meta.url).pathname;
+const read = (name) => { const f = [`${folder}/${name}`, `${library}${name}`].find(existsSync); return f && JSON.parse(readFileSync(f, 'utf8')); };
+const plan = read('plan.json') ?? [], have = plan.flatMap((s) => s.men);
 // a man whose boyhood picture had to be dropped counts from twenty-five, so top up the boys
-const bones = existsSync(`${folder}/bones.json`) ? JSON.parse(readFileSync(`${folder}/bones.json`, 'utf8')) : plan.flatMap((s) => s.men.map((m) => ({ group: m.group, first: s.first })));
+const bones = read('bones.json') ?? plan.flatMap((s) => s.men.map((m) => ({ group: m.group, first: s.first })));
 const made = (g, f) => bones.filter((m) => m.group === g && m.first === f).length;
 const fresh = [];
 for (const first of [0, 1, 2]) {

@@ -6,6 +6,11 @@ from PIL import Image
 from shape import bend, LIMIT
 TRIES, SPAN = 5, (3, 2, 1)
 AGES = (18, 25, 33)
+LIBRARY = os.path.dirname(os.path.abspath(__file__)) + '/library/'
+def shipped(name): return json.load(open(LIBRARY + name)) if os.path.exists(LIBRARY + name) else []
+def fresh(folder):
+    """The sheets in this folder whose men are not in the game yet."""
+    old = {s['file'] for s in shipped('plan.json')}; return [s for s in json.load(open(f'{folder}/plan.json')) if s['file'] not in old]
 def start():
     global find, shape, embed
     import dlib
@@ -45,6 +50,6 @@ def sheet(a):
             marks[i, st] = [[sh.part(k).x, sh.part(k).y] for k in range(5)]; V[i, st] = measure(pic, sh, marks[i, st], bones); odd += [[i, st, x] for x in faults(p, d)]
     np.savez(out + '.part.npz', V=V.astype('float32'), marks=marks, odd=json.dumps(odd)); os.replace(out + '.part.npz', out); return 1
 if __name__ == '__main__':
-    folder = sys.argv[1]; until = time.time() + float(sys.argv[2] if len(sys.argv) > 2 else 1e9); plan = json.load(open(f'{folder}/plan.json'))
+    folder = sys.argv[1]; until = time.time() + float(sys.argv[2] if len(sys.argv) > 2 else 1e9); plan = fresh(folder)
     todo = lambda: [(folder, s, until) for s in plan if os.path.exists(f"{folder}/{s['file']}") and not os.path.exists(f"{folder}/{s['file'][:-4]}.npz")]
     with Pool(4, start) as p: print('looked at', sum(p.imap_unordered(sheet, todo())), 'sheets;', len(todo()), 'waiting')

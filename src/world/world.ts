@@ -8,7 +8,7 @@ import { makeBoss, makeClubs, levelFor, schoolTactic, shirt, blankBooks } from '
 import { chooseFormation, clubOf, pickBench, pickEleven, selectSide, sheet, squadOf, bestRole } from './brains.ts';
 import { makeCalendar, makeLeague, seasonName, table, winnerOf } from './season.ts';
 import { makeTactic } from '../engine/roles.ts';
-import { makeName } from './names.ts';
+import { fullName, makeName, settleName } from './names.ts';
 import { news } from './news.ts';
 import { commonLesson, takeHome } from './learning.ts';
 import { story, transfer } from './market.ts';
@@ -24,6 +24,7 @@ export function createWorld(seed: string, manager: string): World {
     const p = makePlayer(r, { level: levelFor(0.05 + 0.4 * rand(r)) - 0.02, pos: pick(r, ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as Pos[]), age: int(r, 19, 34) });
     p.contract = 0; players.push(p);
   }
+  const taken = new Set(clubs.map((c) => c.boss.name)); for (const p of players) settleName(r, p, taken);
   const refs = Array.from({ length: 14 }, () => { const n = makeName(r, 2); return { name: `${n.first} ${n.last}`, strict: round(clamp(0.5 + gauss(r) * 0.2, 0.08, 0.95)), cards: round(clamp(0.5 + gauss(r) * 0.2, 0.08, 0.95)), generous: round(clamp(0.5 + gauss(r) * 0.24, 0.05, 0.98)) }; });
   const w: World = {
     v: 2, seed, rng: r, ids: 1, serial: 0, season: 1, md: 0, calendar: makeCalendar(), me: '', manager, clubs,
@@ -36,6 +37,10 @@ export function createWorld(seed: string, manager: string): World {
   w.serial = serialNow();
   dealFaces(w);
   return w;
+}
+/** Give a newcomer a name nobody in the game has. */
+function christen(w: World, p: Player, c?: Club): void {
+  settleName(w.rng, p, new Set([...Object.values(w.players).map(fullName), ...w.clubs.map((x) => x.boss.name)]), new Set(c ? squadOf(w, c).map((q) => q.last) : []));
 }
 const round = (v: number): number => Math.round(v * 100) / 100;
 
@@ -178,7 +183,7 @@ export function nextSeason(w: World): void {
   }
   while (Object.values(w.players).filter((p) => !w.clubs.some((c) => c.squad.includes(p.id))).length < 18) {
     const p = makePlayer(R, { level: levelFor(0.05 + 0.4 * rand(R)) - 0.02, pos: pick(R, ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as Pos[]), age: int(R, 19, 33), season: w.season });
-    p.contract = 0; w.players[p.id] = p;
+    christen(w, p); p.contract = 0; w.players[p.id] = p;
   }
   w.calendar = makeCalendar();
   w.cupIn = w.clubs.map((c) => c.id);
@@ -199,6 +204,7 @@ function youth(w: World, c: Club): void {
   for (let i = 0; i < n; i++) {
     const pos = pick(R, ['GK', 'CB', 'CB', 'LB', 'RB', 'DM', 'CM', 'CM', 'AM', 'LW', 'RW', 'ST', 'ST'] as Pos[]);
     const p = makePlayer(R, { level: levelFor(c.rep) - 0.115 + gauss(R) * 0.03 + 0.03 * c.youth, pos, age: int(R, 16, 18), homeGrown: 2, season: w.season });
+    christen(w, p, c);
     // once in a while, one of those
     const gift = Math.pow(rand(R), 3.2) * (0.13 + 0.1 * c.youth);
     p.ceiling = clamp(rate(p) + 0.07 + 0.09 * rand(R) + gift, 0.4, 0.92);
@@ -226,6 +232,7 @@ function restock(w: World, c: Club): void {
       if (free) transfer(w, free, c, 0, wageFor(free));
       else {
         const p = makePlayer(R, { level: levelFor(c.rep) - 0.02 + gauss(R) * 0.02, pos: pick(R, ps), age: int(R, 19, 28), season: w.season });
+        christen(w, p, c);
         p.num = shirt(R, p.pos[0]!, new Set(squadOf(w, c).map((q) => q.num)));
         w.players[p.id] = p; c.squad.push(p.id);
       }

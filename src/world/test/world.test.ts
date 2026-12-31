@@ -93,6 +93,7 @@ describe('a career', () => {
       expect(new Set(ids).size, 'nobody plays for two clubs').toBe(ids.length);
       for (const id of ids) expect(w.players[id], id).toBeDefined();
       const faces = Object.values(w.players).map((p) => p.face); expect(faces.includes(undefined), 'everybody has a face').toBe(false); expect(new Set(faces).size, 'nobody shares a face').toBe(faces.length);
+      const called = Object.values(w.players).map((p) => `${p.first} ${p.last}`); expect(new Set(called).size, 'nobody shares a name').toBe(called.length);
       for (const c of w.clubs) { const n = squadOf(w, c); expect(n.length, c.name).toBeGreaterThanOrEqual(18); expect(n.length, c.name).toBeLessThanOrEqual(36); expect(n.some((p) => p.pos[0] === 'GK'), `${c.name} has a keeper`).toBe(true); expect(Number.isFinite(c.cash)).toBe(true); }
       for (const p of people(w)) for (const v of [...Object.values(p.skills), ...Object.values(p.mind)]) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(1); }
     }
