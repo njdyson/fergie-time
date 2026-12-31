@@ -22,4 +22,5 @@ Look at every sheet and at `pairs.png` before building. Some sheets come back wi
 - `library/` holds what the next batch needs: every man's description (`plan.json`), his bones (`bones.json`) and the measurements of his finished face (`measured.npz`). The painted sheets themselves are not kept.
 - Saves remember a man by his number, so men are only ever added to the end.
 - The library is sized for about ten seasons, taking the most men of each kind that any of eight test careers needed. After that, players without a face get a plain silhouette until more are added.
+- `STAFF_FACES` in `src/world/faces.ts` lists 43 older-looking men kept back for the manager's staff. Players only get one when every other face has gone.
 - Men who start older only have the pictures they need: one if they start past thirty, two if they start in their prime.

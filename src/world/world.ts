@@ -10,6 +10,7 @@ import { makeCalendar, makeLeague, seasonName, table, winnerOf } from './season.
 import { makeTactic } from '../engine/roles.ts';
 import { fullName, makeName, settleName } from './names.ts';
 import { news } from './news.ts';
+import { coachOf, hireStaff } from './staff.ts';
 import { commonLesson, takeHome } from './learning.ts';
 import { story, transfer } from './market.ts';
 import { ordinal, seasonTotal } from './week.ts';
@@ -40,7 +41,7 @@ export function createWorld(seed: string, manager: string): World {
 }
 /** Give a newcomer a name nobody in the game has. */
 function christen(w: World, p: Player, c?: Club): void {
-  settleName(w.rng, p, new Set([...Object.values(w.players).map(fullName), ...w.clubs.map((x) => x.boss.name)]), new Set(c ? squadOf(w, c).map((q) => q.last) : []));
+  settleName(w.rng, p, new Set([...Object.values(w.players).map(fullName), ...w.clubs.map((x) => x.boss.name), ...(w.staff ?? []).map(fullName)]), new Set(c ? squadOf(w, c).map((q) => q.last) : []));
 }
 const round = (v: number): number => Math.round(v * 100) / 100;
 
@@ -89,6 +90,7 @@ export function takeCharge(w: World, clubId: string, rename?: { name: string; sh
   c.tactic.slots.forEach((s, i) => { s.role = bestRole(w.players[c.xi[i]!]!, s.pos); });
   for (const p of squadOf(w, c)) p.known = Math.max(p.known, 0.45);
   w.offers = []; w.scouts = []; w.reports = [];
+  hireStaff(w, c);
   w.board = target(w, c);
   news(w, 'board', `Welcome to ${c.name}`, `The board want you to ${w.board.text.toLowerCase()}. You have ${c.cash >= 1000 ? `£${(c.cash / 1000).toFixed(1)}m` : `£${c.cash}k`} to spend and the window is ${w.md < 7 ? 'open' : 'closed'}.`, { club: c.id });
 }
@@ -214,7 +216,7 @@ function youth(w: World, c: Club): void {
     w.players[p.id] = p; c.squad.push(p.id);
     if (c.id === w.me) { names.push(`${p.first} ${p.last} (${pos}, ${p.age})`); story(w, p, 'Came through the academy'); }
   }
-  if (names.length) news(w, 'youth', 'This year\'s academy intake', `${names.join(', ')}. The coaches will know more once they have trained with them.`);
+  if (names.length) news(w, 'youth', 'This year\'s academy intake', `${names.join(', ')}. The coaches will know more once they have trained with them.`, { from: coachOf(w).id });
 }
 
 /** AI clubs keep a workable squad. */
