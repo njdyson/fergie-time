@@ -228,6 +228,7 @@ aside .subnav { gap: 15px; font-size: 0.93rem; }
 @media (max-width: 600px) { .hide-xs { display: none !important; } table .face { width: 32px; height: 38px; } table .row { gap: 7px; } td, th { padding-left: 4px; padding-right: 4px; } .panel.flush td:first-child, .panel.flush th:first-child { padding-left: 10px; } .panel.flush td:last-child, .panel.flush th:last-child { padding-right: 10px; } .versus { gap: 10px; } .versus h1, .versus .wide { font-size: 1.15rem; } }
 /* phones: nothing wider than the screen, and nothing that moves when a word gets longer */
 @media (max-width: 600px) {
+  .page .subnav { gap: 18px; }
   .seg { flex-wrap: wrap; max-width: 100%; } .seg button { padding: 5px 8px; font-size: 0.86rem; } .twolines { min-height: 2.9em; }
   .topbar .btn.main { white-space: normal; text-align: center; line-height: 1.15; padding: 4px 12px; min-height: 42px; max-width: 150px; }
   .tabbar .dot { position: absolute; top: 3px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; margin: 0; font-size: 0.66rem; }
