@@ -4,7 +4,7 @@ import type { Staff } from '../../world/staff.ts';
 import { headOps, imagine, judge, speak, worth, type Plan, type Scene } from '../advice.ts';
 import { glimpse, type Glimpse } from '../live.ts';
 
-const man = (x: Partial<Staff> = {}): Staff => ({ id: 's', job: 'assistant', first: 'Joe', last: 'Bell', name: 'J. Bell', nation: 'ENG', age: 50, since: 1, look: 1, manner: 'blunt', bold: 0.5, eye: 0.5, ...x });
+const man = (x: Partial<Staff> = {}): Staff => ({ id: 's', job: 'assistant', first: 'Joe', last: 'Bell', name: 'J. Bell', nation: 'ENG', age: 50, since: 1, look: 1, face: 0, manner: 'blunt', bold: 0.5, eye: 0.5, ...x });
 const plans: Plan[] = [{ key: 'now', name: 'Stay as we are', dir: 0, tactic: null }, { key: 'go', name: 'Go for it', dir: 1, tactic: null }, { key: 'shut', name: 'Shut the door', dir: -1, tactic: null }];
 const scene = (x: Partial<Scene> = {}): Scene => ({ side: 0, score: [0, 0], knockout: false, minute: 0, ours: ['a', 'b'], theirs: ['x', 'y'], names: { a: 'Ames', b: 'Boon', x: 'Xander', y: 'Yates' }, ...x });
 /** twenty evenings with these chances, give or take the same luck for every plan */

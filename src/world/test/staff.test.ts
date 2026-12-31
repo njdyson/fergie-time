@@ -1,5 +1,6 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { portrait } from '../faces.ts';
+import { dealFaces, STAFF_FACES, staffPortrait } from '../faces.ts';
 import { fullName } from '../names.ts';
 import { assistantOf, fillStaff, scoutNo } from '../staff.ts';
 import { SCOUTS } from '../week.ts';
@@ -8,12 +9,14 @@ import { createWorld, takeCharge } from '../world.ts';
 const start = (seed: string) => { const w = createWorld(seed, 'Tester'); takeCharge(w, w.clubs[4]!.id); return w; };
 
 describe('staff', () => {
-  it('are named people with faces nobody else has', () => {
-    const w = start('staff'), s = w.staff!, faces = [...s, ...Object.values(w.players)].map((x) => x.face);
+  it('are named people, each with a face of his own from the staff pictures', () => {
+    const w = start('staff'), s = w.staff!, faces = s.map((x) => x.face), dealt = [...w.faces!];
     expect(s.map((x) => x.job)).toEqual(['assistant', 'coach', ...Array<string>(SCOUTS).fill('scout')]);
-    expect(faces.every((f) => f !== undefined)).toBe(true);
     expect(new Set(faces).size).toBe(faces.length);
-    for (const x of s) { expect(portrait({ face: x.face, age: 60 })).toMatch(/-2\.webp$/); expect(w.faces).toContain(x.face); }
+    for (const x of s) { expect(x.age).toBeGreaterThanOrEqual(35); expect(x.age).toBeLessThanOrEqual(70); }
+    for (let i = 0; i < STAFF_FACES; i++) expect(existsSync(`public${staffPortrait(i)}`)).toBe(true);
+    // the players' pictures are left to the players
+    dealFaces(w); expect(w.faces).toEqual(dealt);
     const names = [...s, ...Object.values(w.players)].map(fullName); expect(new Set(names).size).toBe(names.length);
     expect(scoutNo(w, 0)).toBe(s[2]); expect(scoutNo(w, 2)).toBe(s[4]);
   });
@@ -28,5 +31,6 @@ describe('staff', () => {
   it('do not follow you to the next club', () => {
     const w = start('move'), was = assistantOf(w).id;
     takeCharge(w, w.clubs[9]!.id); expect(assistantOf(w).id).not.toBe(was);
+    expect(new Set(w.staffFaces).size).toBe(10);
   });
 });
