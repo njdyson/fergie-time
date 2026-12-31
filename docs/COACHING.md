@@ -7,7 +7,7 @@ Open one of your own players and ask the coach to look at him. The coach puts th
 - **One session between matches.** Each adds to the last, so he grows surer. After five he has seen enough. After fourteen matchdays, or a new season, it is out of date and he starts again.
 - **A better coach sees more.** His `eye` sets how many attempts he gets through in a session, from about 20 to 60. No false error is added.
 - **He says when he does not know.** Each drill has a `settles` number: the attempts after which half of what you see is the man and not the luck. Until he is 60% sure he will not place a man, and says so if it matters in that position.
-- **He talks like a coach.** No drill counts or timings in what he says. The numbers are under "What he saw", for anyone who wants them.
+- **He talks like a coach.** No drill counts or timings in what he says. "Show the figures" under his report has every number he went on, with the squad's average and best, and the figures from real matches.
 - **Match evidence** comes from the same notes the scouts keep (`seen.ts`).
 
 `npm run lab:coach` measures how soon each drill ranks the outfield players of one squad correctly, against 600 other attempts:

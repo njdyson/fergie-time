@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { clubOf, squadOf } from '../brains.ts';
-import { askCoach, cannotLook, goes, landSession, reportOn, ROUNDS, sessionFor, standing, SURE, training } from '../coaching.ts';
+import { askCoach, cannotLook, figuresFor, goes, landSession, reportOn, ROUNDS, sessionFor, standing, SURE, training } from '../coaching.ts';
 import { runDrill } from '../drills.ts';
 import { coachOf } from '../staff.ts';
 import type { World } from '../types.ts';
@@ -23,6 +23,8 @@ describe('the coach', () => {
     const f = reportOn(w, fast)!, s = reportOn(w, slow)!, quick = (r: typeof f) => r.marks.find((m) => m.k === 'quick')!;
     expect(quick(f).place).toBeLessThanOrEqual(3); expect(quick(s).z).toBeLessThan(-0.8);
     expect(f.say.length).toBeGreaterThan(1); expect(f.say.join(' ')).not.toMatch(/undefined|\d/);
+    const fig = figuresFor(w, fast); expect(fig.map((x) => x.k)).toEqual(f.marks.map((m) => m.k));
+    for (const x of fig) { expect(x.best.score.v).toBeGreaterThanOrEqual(x.him.v); expect(x.avg.v).toBeLessThanOrEqual(x.best.score.v); }
     expect(w.inbox[0]!.from).toBe(coachOf(w).id);
   }, 60_000);
 

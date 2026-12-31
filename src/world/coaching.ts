@@ -13,7 +13,7 @@ import { clubOf, squadOf } from './brains.ts';
 import { cameOff, howWell, type DrillAsk, type DrillKind, type Try } from './drills.ts';
 import { news } from './news.ts';
 import type { Player } from './player.ts';
-import { LOOKS, mark, matchesIn, traitsFor, usual, type Trait } from './seen.ts';
+import { LOOKS, mark, matchesIn, sayOf, traitsFor, usual, type Trait } from './seen.ts';
 import { coachOf, type Staff } from './staff.ts';
 import { groupOf, type Group } from './style.ts';
 import type { World } from './types.ts';
@@ -160,6 +160,29 @@ function marksFor(w: World, t: Training, p: Player): CoachMark[] {
     const m = mean(all), sd = Math.sqrt(mean(all.map((v) => (v - m) ** 2))) || 1, sure = s.n / (s.n + TEST[k].settles);
     return [{ k, z: Math.round(sure * ((s.v - m) / sd) * 100) / 100, sure: Math.round(sure * 100) / 100, place: 1 + all.filter((v) => v > s.v).length, of: all.length, level: all.filter((v) => v === s.v).length > 2, score: s }];
   });
+}
+
+/** The bare numbers, for a manager who would rather judge for himself. */
+export interface Figure {
+  k: TestKey; him: Score; place: number; of: number; early: boolean;
+  /** the average and the best of those who did it; the best by how well it was done, as in the placing */
+  avg: { share: number; v: number }; best: { name: string; score: Score };
+}
+export function figuresFor(w: World, p: Player): Figure[] {
+  const t = training(w), mine = t?.men[p.id];
+  if (!t || !mine || t.asked[p.id] === undefined) return [];
+  const all = squadOf(w, clubOf(w, w.me)).filter((q) => (q.pos[0] === 'GK') === (p.pos[0] === 'GK') && t.men[q.id]?.rounds === mine.rounds);
+  return marksFor(w, t, p).map((m) => {
+    const did = all.map((q) => ({ name: q.last, score: t.men[q.id]!.t[m.k]! })).filter((x) => x.score?.n);
+    const best = did.reduce((a, b) => (b.score.v > a.score.v ? b : a));
+    return { k: m.k, him: m.score, place: m.place, of: m.of, early: m.sure < SURE, avg: { share: mean(did.map((x) => x.score.ok / x.score.n)), v: mean(did.map((x) => x.score.v)) }, best };
+  });
+}
+/** Everything the coach has noted from his real matches, in figures, and how that compares with others in his position. */
+export function matchFigures(w: World, p: Player): Array<{ k: Trait; text: string; z: number; sure: number }> {
+  if (matchesIn(p.seen) < 1) return [];
+  const g = groupOf(p.pos[0]!), u = usual(Object.values(w.players), g);
+  return traitsFor(g).filter((k) => !LOOKS[k].drill).map((k) => ({ k, text: sayOf(k, p.seen!), ...mark(k, g, u, p.seen) }));
 }
 
 const ORD = ['', '', 'second ', 'third '];
