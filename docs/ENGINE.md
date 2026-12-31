@@ -48,7 +48,7 @@ Choosing a pass and hitting it are separate. The strike has error in direction a
 | **Bonds** | How well he knows each team-mate. He sees a friend's run sooner. | Every match together |
 | **Scars** | Opponents who got the better of him, or whom he got the better of. | Fades, but carries into the next meeting |
 
-Habits are the interesting part. After an action comes off, or does not, he compares it with what he expected. A pleasant surprise makes him lean that way a little more; a nasty one, a little less. Two identical teenagers in different teams become different footballers. You can see what each match taught your players on the page after it.
+Habits are the interesting part. After an action comes off, or does not, he compares it with what he expected. A pleasant surprise makes him lean that way a little more; a nasty one, a little less. Two identical teenagers in different teams become different footballers (measured below). What everybody in his position learned that day is taken off first, so that lessons are about him and not about the game. You can see what each match taught your players on the page after it.
 
 During a match he also carries confidence, frustration, tired legs and a running opinion of his direct opponent. A full back who has been beaten twice backs off, which gives the winger more room, which is how a good afternoon turns into a nightmare. Nothing scripts that.
 
@@ -96,8 +96,41 @@ npm run lab -- 160           # forty measurements against real football
 npm run lab:sense            # does each skill, trait and lever make a difference?
 npm run lab:styles -- 40     # every style of play against every other
 npm run lab:season           # play a whole season with the real engine
+npm run lab:twins            # do identical players grow apart?
+node --import tsx lab/chase.ts         # does going for it save matches?
 node --import tsx lab/decades.ts 12    # many seasons, with dice for matches, to see if the world stays healthy
 node --import tsx lab/tale.ts <seed>   # read one match as commentary
 ```
 
-<!-- RESULTS -->
+## What the lab says today
+
+Measured on the engine as committed.
+
+**Is it football?** 34 of 40 measures land in range over 300 matches between random sides and styles. Two full seasons played with the real engine, 511 matches each, gave 2.75 and 2.95 goals a game (the English top flight had 2.93 in 2024/25), home wins 47 to 48%, draws 21 to 22%, and top scorers on 23 and 30.
+
+Still out of range, in the lab run:
+
+| Measure | Here | Aim |
+|---|---|---|
+| Draws | 19.7% | 20 to 29% |
+| Passes a match | 1,087 | 780 to 1,050 |
+| Tackles won | 38.6 | 18 to 34 |
+| Throw-ins | 53 | 30 to 48 |
+| Offsides | 2.4 | 2.5 to 5.5 |
+| Metres sprinted per outfielder | 563 | 150 to 450 |
+
+The aims for goals, passes, ball in play, yellow cards, distance and sprinting were checked against published figures. **The rest are general knowledge of the game and have not been checked against data.** Treat them as a loose guide.
+
+**Do identical teenagers become different footballers?** (`npm run lab:twins`) One 18-year-old midfielder was copied twelve times. Each copy spent 34 matches at a different club, then all twelve were put into the same side against the same opponents for 40 matches.
+
+| Share of his actions | The twelve, after a season apart | Twelve untouched copies |
+|---|---|---|
+| Short passes | 61% to 84% | 70% to 74% |
+| Long balls | 4% to 31% | 11% to 14% |
+| Switches of play | 4% to 16% | 7% to 9% |
+
+For those three, odd and even matches agree almost perfectly on who is who (correlation 0.98 to 1.00), so the difference is the player and not luck. For take-ons, carries and shots the twins did not separate reliably: a central midfielder does too few of them in one season for experience to tell.
+
+**Is there one best style?** (`npm run lab:styles`) Seven styles, 110 matches for each pairing. Six average between -0.06 and +0.12 goals a match. All-out attack averaged -0.22; it was softened a little afterwards and still costs about 0.2 between equal sides. It is meant for chasing a game.
+
+**Does chasing a game work?** (`lab/chase.ts`) From 364 positions a goal down after 70 minutes, carrying on saved the match 22% of the time, going for it 26%, shutting the door 17%. Going for it also let in more.

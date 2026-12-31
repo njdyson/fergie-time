@@ -1,6 +1,8 @@
 # Fergie Time V2: Overhaul Plan
 
-Written 2026-12-30 against commit `236e343`. Nothing in the game has been changed yet.
+Written 2026-12-30 against commit `236e343`, before any of it was built.
+
+> **Status, 2026-12-31:** built on branch `claude/practical-mayer-laiffk`. This is kept as the record of what was planned. For what exists now, read [README](../README.md) and [How the match engine works](../docs/ENGINE.md).
 
 ## 1. Summary
 
