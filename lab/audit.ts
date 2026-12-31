@@ -1,9 +1,10 @@
 /**
- * Is the football emergent, readable and fair?  npm run lab:audit [effects|plans|all] [matches]
+ * Is the football emergent, readable and fair?  npm run lab:audit [effects|dials|plans|all] [matches]
  *
  * effects  Every skill, trait and setting of both sides is drawn at random for every match, so one batch measures all of
  *          them at once: what each is worth, and how many matches it takes to see it in a man's own numbers. Then it
  *          builds the plan the numbers recommend and plays it against every style, to see if one plan beats them all.
+ * dials    Same men, random settings: does each setting have a price, or is more always better?
  * plans    Does a plan pay more against the opponent it is meant to beat?
  */
 import { isMainThread } from 'node:worker_threads';
@@ -100,6 +101,24 @@ async function rivals(plan: Partial<Tactic>, n: number): Promise<void> {
   for (const [k, s] of Object.entries(SCHOOLS)) { const r = await versus({ tac: plan }, { tac: s.t }, n); console.log(`  against ${k.padEnd(9)} ${r.gd.toFixed(2).padStart(6)} goals ${r.xgd.toFixed(2).padStart(6)} xG  ±${(2 * r.se).toFixed(2)}`); }
 }
 
+// ── What each setting costs ─────────────────────────────────────────────────
+
+/** Even sides, random settings. Returns each side's settings, and the xG difference. */
+export const mixed = (i: number): { a: number[]; b: number[]; xgd: number } => {
+  const r = makeRng(`mix${i}`), form = pick(r, Object.keys(FORMATIONS));
+  const side = (id: string): { v: number[]; sheet: TeamSheet } => { const v = DIALS.map(() => rand(r)); return { v, sheet: labTeam(`${id}${i}`, 0.62, form, Object.fromEntries(DIALS.map((k, j) => [k, v[j]!])), false) }; };
+  const A = side('ma'), B = side('mb'), s = playOut(labMatch(`mix${i}`, A.sheet, B.sheet, 0));
+  return { a: A.v, b: B.v, xgd: s.team[0]!.xg! - s.team[1]!.xg! };
+};
+async function dials(N: number): Promise<void> {
+  const T = await runAll<number, ReturnType<typeof mixed>>(import.meta.url, 'mixed', Array.from({ length: N }, (_, i) => i));
+  // a straight line and a hump for each: the hump says there is such a thing as too much
+  const row = (v: number[]): number[] => [...v.map((x) => x - 0.5), ...v.map((x) => (x - 0.5) ** 2)];
+  const r = fit(T.map((t) => { const a = row(t.a), b = row(t.b); return a.map((x, i) => x - b[i]!); }), T.map((t) => t.xgd)), K = DIALS.length;
+  console.log(`\nWhat each setting is worth against the middle one, in xG, over ${N} matches (±${(2 * r.se[0]! * 0.4).toFixed(2)})\n${''.padEnd(16)}    at 10    at 30    at 70    at 90`);
+  DIALS.forEach((k, i) => console.log(`  ${k.padEnd(14)}${[-0.4, -0.2, 0.2, 0.4].map((x) => (r.b[i]! * x + r.b[K + i]! * x * x).toFixed(2).padStart(9)).join('')}`));
+}
+
 // ── Plans against opponents ─────────────────────────────────────────────────
 
 interface Twist { tac?: Partial<Tactic>; sk?: Partial<Record<SkillKey, number>>; md?: Partial<Record<MindKey, number>>; pos?: string[]; tall?: number }
@@ -142,6 +161,7 @@ async function plans(N: number, only = ''): Promise<void> {
 }
 if (isMainThread) {
   const what = process.argv[2] ?? 'all', N = Number(process.argv[3] ?? 1200);
-  if (what !== 'plans') await effects(N);
-  if (what !== 'effects') await plans(Math.min(N, 1000), process.argv[4]);
+  if (what === 'effects' || what === 'all') await effects(N);
+  if (what === 'dials' || what === 'all') await dials(N);
+  if (what === 'plans' || what === 'all') await plans(Math.min(N, 1000), process.argv[4]);
 }

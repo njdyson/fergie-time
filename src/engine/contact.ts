@@ -307,7 +307,7 @@ function aerial(S: MatchState, lead: MP, z: number): void {
     if (p.off || p.busy > S.tick || p.down > S.tick || (i === b.kicker && S.tick - b.kickedAt < 5)) continue;
     const gk = p.pos === 'GK' && inOwnBox(S, p);
     const top = gk ? 2.8 : p.height + 0.18 + 0.5 * p.sk.jumping;
-    if (hyp(p.x - b.x, p.y - b.y) < (gk ? 1.9 : 1.5) && z <= top + 0.12) up.push(p);
+    if (hyp(p.x - b.x, p.y - b.y) < (gk ? 1.9 : 1.2) && z <= top + 0.12) up.push(p);
   }
   if (!up.includes(lead)) up.push(lead);
   const both = up.some((p) => p.side === 0) && up.some((p) => p.side === 1);
@@ -355,9 +355,9 @@ function aerial(S: MatchState, lead: MP, z: number): void {
     return;
   }
   // he got up first, but with another man in his face it may come off anywhere
-  if (both && !chance(R, sig((bs - top[(1 - p.side) as Side] - 0.2) / 0.12))) {
-    if (fx(S, p.side, p.x) < 17 && chance(R, 0.6)) { deflectWide(S, p); return; }
-    spill(S, p, 0.45, 0.9, 3);
+  if (both && !chance(R, sig((bs - top[(1 - p.side) as Side] - 0.32) / 0.14))) {
+    if (fx(S, p.side, p.x) < 17 && chance(R, 0.8)) { deflectWide(S, p); return; }
+    spill(S, p, 0.45, 0.9, 1);
     return;
   }
   headIt(S, p, both);
@@ -506,7 +506,7 @@ export function duels(S: MatchState): void {
     }
     if (gap > 1.5) continue;
     const behind = Math.cos(Math.atan2(d.y - c.y, d.x - c.x) - c.face) < -0.2;
-    let rate = 0.05 * (0.55 + 0.95 * d.md.aggression) * (d.act === Act.PRESS ? 1.25 : 0.55);
+    let rate = 0.042 * (0.55 + 0.95 * d.md.aggression) * (d.act === Act.PRESS ? 1.25 : 0.55);
     if (behind) rate *= 0.75 - 0.35 * c.sk.strength;
     rate *= 1 - 0.45 * Math.max(0, d.respect[c.idx % 11]!);
     if (d.yellow) rate *= 0.55 + 0.4 * (1 - d.md.discipline);
@@ -522,7 +522,7 @@ function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
   const def = 0.45 * (ef(d, 'tackling') - 0.55) + 0.5 * ef(d, 'tackling') + 0.17 * ef(d, 'positioning') + 0.13 * ef(d, 'agility') + 0.12 * ef(d, 'strength') + 0.08 * ef(d, 'anticipation');
   // a man arriving at full tilt is easy to sidestep, and out of the game when he is
   const rush = c01((hyp(d.vx, d.vy) - 2) / 4.5);
-  const flying = 0.85 * rush;
+  const flying = 1.2 * rush;
   const won = chance(R, sig((def - att) * 4.4 + (takeOn ? 1.25 : -0.4) - flying - 0.18 * (c.conf - d.conf)));
   const box = inOwnBox(S, d);
   d.st.tackles++;

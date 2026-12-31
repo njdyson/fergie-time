@@ -11,9 +11,9 @@ export function updateLine(S: MatchState, side: Side): void {
   const bx = fx(S, side, S.ball.x);
   const ment = clamp(t.mentality + T.push, 0, 1);
   const lever = 0.75 * (t.line - 0.5) + 0.25 * (ment - 0.5);
-  let want = 3 + bx * 0.5 + lever * 26 * c01(bx / 45) + (t.offsideTrap ? 3.5 * c01((bx - 20) / 25) : 0);
+  let want = 5.5 + bx * 0.5 + lever * 32 * c01(bx / 45) + (t.offsideTrap ? 3.5 * c01((bx - 20) / 25) : 0);
   if (bx < 26) want = Math.min(want, Math.max(5.5, bx * 0.62));
-  want = clamp(want, 4.5, 56);
+  want = clamp(want, 4.5, 58);
   T.lineX += clamp(want - T.lineX, t.offsideTrap ? -0.42 : -0.62, t.offsideTrap ? 0.6 : 0.45);
 }
 
@@ -82,7 +82,7 @@ export function thinkDefend(S: MatchState, p: MP): void {
     const cx = carrier.x + carrier.vx * 0.35, cy = carrier.y + carrier.vy * 0.35;
     const near = Math.exp(-Math.max(0, reachTime(p, cx, cy) - 0.5) / 1.5);
     const fresh = c01(1 - (S.tick - S.turnover) / 60);
-    const told = Math.exp((3.2 * (t.press - 0.5) + 2.4 * (t.counterPress - 0.35) * fresh + 2 * ROLES[slot.role].press) * obey);
+    const told = Math.exp((3.4 * (t.press - 0.05) + 2.4 * (t.counterPress - 0.35) * fresh + 2 * ROLES[slot.role].press) * obey);
     const keen = Math.exp(1.1 * (m.aggression - 0.5) + 0.5 * (m.workRate - 0.5) - 0.8 * Math.max(0, p.respect[carrier.idx % 11]!) - (p.yellow ? 0.25 : 0));
     // stop them there, and have it ourselves this close to their goal
     const prize = danger[carrier.idx]! * 0.9 + threat(S, side, cx, cy) * 0.12;
@@ -125,10 +125,10 @@ export function steer(S: MatchState, p: MP): void {
     if (p.act === Act.PRESS) {
       // a man who has been beaten gives him a yard, and so does a man on a booking
       const wary = 0.6 + 1.3 * Math.max(0, p.respect[q.idx % 11]!) + 0.7 * (0.5 - p.md.aggression) + (p.yellow ? 0.4 : 0);
-      const bite = clamp(0.75 * t.press + 0.35 * (p.md.aggression - 0.5) + c01((60 - bx) / 20) * 0.7, 0, 1);
+      const bite = clamp(0.34 + 0.24 * t.press + 0.35 * (p.md.aggression - 0.5) + c01((60 - bx) / 20) * 0.7, 0, 1);
       const stand = clamp(dist(p, { x: cx, y: cy }) > 7 ? 2.2 : wary * 0.5 + 3 * (1 - bite), 0.1, 3.6);
       p.tx = cx + ux * stand; p.ty = cy + uy * stand;
-      p.urg = clamp(0.66 + 0.36 * t.press + 0.24 * (p.md.workRate - 0.5) + 0.22 * deepness(S, p), 0.45, 1) * (0.7 + 0.3 * p.wind);
+      p.urg = clamp(0.78 + 0.14 * t.press + 0.24 * (p.md.workRate - 0.5) + 0.22 * deepness(S, p), 0.45, 1) * (0.7 + 0.3 * p.wind);
     } else {
       const back = 6.2 - 2.4 * Math.max(t.press, deepness(S, p));
       p.tx = cx + ux * back + (p.x - cx) * 0.12; p.ty = cy + uy * back + (p.y - cy) * 0.12;
@@ -161,8 +161,8 @@ function deepness(S: MatchState, p: MP): number { return c01((62 - fx(S, p.side,
 
 function chaseUrg(S: MatchState, p: MP, x: number, y: number, floor: number): number {
   const gap = hyp(x - fx(S, p.side, p.x), y - fy(S, p.side, p.y));
-  const recover = fx(S, p.side, p.x) > x + 6 ? 0.13 : 0;
-  return clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.5 + gap * (0.03 + 0.03 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy), 0.16, 0.74 + 0.22 * deepness(S, p) * c01((gap - 4) / 12));
+  const recover = fx(S, p.side, p.x) > x + 6 ? 0.1 : 0;
+  return clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.5 + gap * (0.03 + 0.03 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy), 0.16, 0.68 + 0.2 * deepness(S, p) * c01((gap - 4) / 12));
 }
 
 /** When the ball is loose, the men who can get there first go. */

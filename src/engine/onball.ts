@@ -222,8 +222,8 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
   const heat = occasion(S);
   const ment = clamp(tac.mentality + T.push, 0, 1);
   // How much he minds giving it away.
-  const lossW = Math.exp(1.5 * (0.5 - m.risk) + 0.9 * (0.5 - ment) * obey + (lead > 0 ? 0.35 : lead < 0 ? -0.3 : 0) * heat * obey + 0.25 * p.conf * -0.6);
-  const gainW = 1 + 0.9 * (m.directness - 0.5) + 0.4 * (tac.direct - 0.5) * obey + 0.6 * (ment - 0.5) * obey;
+  const lossW = Math.exp(1.5 * (0.5 - m.risk) + 0.9 * (0.15 - ment) * obey + (lead > 0 ? 0.35 : lead < 0 ? -0.3 : 0) * heat * obey + 0.25 * p.conf * -0.6);
+  const gainW = 1 + 0.9 * (m.directness - 0.5) + 0.4 * (tac.direct - 0.5) * obey + 0.6 * (ment - 0.15) * obey;
   const here = spotValue(S, side, p.x, p.y);
   const worth = (v: number): number => (v > here ? here + (v - here) * gainW : v);
   const vis = ef(p, 'vision') * (1 - 0.35 * Math.min(1, press) * (1.1 - m.composure));
@@ -264,7 +264,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     const n0 = n;
     if (seen && !(restart === 'throw' && d > maxAir) && d < 44) {
       // to feet, or just ahead of him
-      const va = 8 + 0.11 * d + 1.6 * (tac.tempo - 0.5);
+      const va = 8 + 0.11 * d + 2.6 * (tac.tempo - 0.5);
       const v0 = Math.min(27, rollLaunch(d, va));
       const tf = d / (v0 * 0.86);
       const lx = clamp(q.x + q.vx * tf * 0.75, 1, W - 1), ly = clamp(q.y + q.vy * tf * 0.75, 1, H - 1);
@@ -344,7 +344,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     const believed = c01(xg * mine * turn * (first ? 0.85 : 1) * Math.exp(gauss(R) * 0.25 * (1.3 - sk.anticipation)));
     const f = fancy(S, p, box ? 'shootBox' : 'shootFar');
     const urge = 1 + 0.45 * heat * (lead <= 0 ? 1 : 0) * (1 - m.composure);
-    add('shot', -1, gx, CY, true, believed, believed * f * urge * 0.75 - (1 - believed) * 0.017 * lossW);
+    add('shot', -1, gx, CY, true, believed, believed * f * urge * 0.75 - (1 - believed) * 0.021 * lossW);
   }
 
   // or simply bring it under control

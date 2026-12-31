@@ -76,7 +76,7 @@ export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty:
     b.vz = l.vz * (1 + gauss(R) * s * 1.2);
     b.curl = cross ? (rand(R) - 0.5) * 0.06 : 0;
   } else {
-    const va = kind === 'through' ? 3.6 : 8 + 0.11 * d + 1.6 * (S.teams[p.side].tactic.tempo - 0.5);
+    const va = kind === 'through' ? 3.6 : 8 + 0.11 * d + 2.6 * (S.teams[p.side].tactic.tempo - 0.5);
     const v = Math.min(29, rollLaunch(d, va)) * pace;
     b.vx = Math.cos(ang) * v; b.vy = Math.sin(ang) * v; b.vz = 0; b.z = 0; b.curl = 0;
   }
