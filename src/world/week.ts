@@ -11,6 +11,7 @@ import { CUP_ROUNDS, drawCup, place, table, winnerOf } from './season.ts';
 import { news } from './news.ts';
 import { noteDown } from './seen.ts';
 import { scoutingWeek } from './scouting.ts';
+import { coachOf } from './staff.ts';
 import { commonLesson, takeHome, type Common } from './learning.ts';
 import { CUP_NAME, type Club, type Drill, type Fixture, type World } from './types.ts';
 
@@ -305,7 +306,7 @@ function meetAgain(w: World, f: Fixture, rep: Report): void {
       if (r > -0.72) continue;
       const mine = w.players[id];
       if (!mine || !chance(w.rng, 0.3)) continue;
-      news(w, 'coach', `${p.last} had the better of ${mine.last}`, `${mine.last} never worked him out, and he will remember it next time they meet.`, { player: mine.id });
+      news(w, 'coach', `${p.last} had the better of ${mine.last}`, `${mine.last} never worked him out, and he will remember it next time they meet.`, { player: mine.id, from: coachOf(w).id });
       told = true;
       break;
     }

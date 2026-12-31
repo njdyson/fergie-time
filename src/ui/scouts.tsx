@@ -2,7 +2,8 @@
 import { useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { act, say, scoutsAt, theNorms, W, workScouts } from './store.ts';
-import { ClubLink, Face, Level, list, Meter, money, PlayerLink, plural, PosTag } from './kit.tsx';
+import { ClubLink, Face, Level, list, Meter, money, PlayerLink, plural, PosTag, StaffFace } from './kit.tsx';
+import { character, scoutNo } from '../world/staff.ts';
 import { asking, GROUPS } from '../world/market.ts';
 import { readBrief, type Limits, type Reading } from '../world/brief.ts';
 import { busyScouts, endBrief, evidence, field, freeScout, giveBrief, GOES, marksOf, SCOUTS, verdict, wanted, type Brief, type Find } from '../world/scouting.ts';
@@ -12,8 +13,8 @@ import { title, type Group } from '../world/style.ts';
 const JOB: Record<Group, string> = { GK: 'Keeper', CB: 'Centre back', FB: 'Full back', DM: 'Holding midfielder', CM: 'Central midfielder', AM: 'Attacking midfielder', W: 'Wide player', ST: 'Striker' };
 const TRY = ['A full back who can get up and down the line quickly all game and not tire', 'A tall centre half who is good in the air, under £2m', 'A young winger who beats his man and makes chances'];
 
-/** Which scout this is. The one place his name and face go. */
-export const ScoutTag = ({ n }: { n: number }): JSX.Element => <span class="tag">Scout {n + 1}</span>;
+/** Which scout this is. */
+function ScoutTag({ n }: { n: number }): JSX.Element { const s = scoutNo(W(), n); return <span class="row small" style="gap:8px" title={character(s)}><StaffFace s={s} size={34} /><span class="mist">{s.first} {s.last}</span></span>; }
 
 const limitWords = (l: Limits): Array<[keyof Limits, string]> => ([
   ['maxAge', l.maxAge && `${l.maxAge} or younger`], ['minAge', l.minAge && `${l.minAge} or older`], ['fee', l.fee !== undefined && `up to ${money(l.fee)}`], ['wage', l.wage !== undefined && `wants up to ${money(l.wage)} a week`],
@@ -52,7 +53,7 @@ function Ask(): JSX.Element {
         {r.lost.length > 0 && <p class="small amber">I did not follow: {r.lost.map((x) => `"${x}"`).join(', ')}.</p>}
         {!r.group && <p class="small amber">Tell me which position you mean.</p>}
         <div class="row wrap between"><span class="small mist" role="status">{r.group ? (n ? `${plural(n, 'player')} would come and could do a job at our level.` : 'Nobody fits those limits. Loosen one.') : ''}</span>
-          <button class="btn main" disabled={full || !r.group || !r.want.length || !n} onClick={() => { const b = act((x) => giveBrief(x, r)); if (b) { workScouts(); setText(''); setR(null); say(`Scout ${b.scout + 1} is on it.`); } }}>{full ? 'All three scouts are busy' : 'Send him looking'}</button></div>
+          <button class="btn main" disabled={full || !r.group || !r.want.length || !n} onClick={() => { const b = act((x) => giveBrief(x, r)); if (b) { workScouts(); setText(''); setR(null); say(`${scoutNo(w, b.scout).first} ${scoutNo(w, b.scout).last} is on it.`); } }}>{full ? 'All three scouts are busy' : 'Send him looking'}</button></div>
       </>}
     </section>
   );

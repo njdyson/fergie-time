@@ -16,12 +16,13 @@ import { news } from './news.ts';
 import { guess, type Player } from './player.ts';
 import type { Report } from './report.ts';
 import { addRows, mark, matchesIn, rowOf, sayOf, shiftOf, usual, type Mark, type Row, type Trait } from './seen.ts';
+import { scoutNo } from './staff.ts';
 import { groupOf } from './style.ts';
 import type { Club, World } from './types.ts';
 
 export const SCOUTS = 3;
-/** Men tried at one go, matches each, and how many goes a brief gets before the scout has seen enough. */
-export const TRIED = 6, EACH = 4, GOES = 3;
+/** Men tried at one go, and how many goes a brief gets before the scout has seen enough. */
+export const TRIED = 6, GOES = 3;
 
 export interface Find {
   player: string;
@@ -43,6 +44,9 @@ export interface Brief extends Wish {
   finds: Find[];
   told: boolean;
 }
+
+/** Matches each man gets in one go. A scout with a better eye takes in more in the same time. */
+export const looks = (eye: number): number => 2 + Math.round(3 * eye);
 
 export const busyScouts = (w: World): number => w.scouts.length + (w.briefs?.length ?? 0);
 /** The lowest numbered scout with nothing to do, or -1. */
@@ -72,7 +76,7 @@ export function scoutingWeek(w: World, days: number, mins: Map<string, number>):
     if (!p) { done.push(j.player); continue; }
     p.known = Math.max(p.known, Math.min(0.92, r3(p.known + learned(me.scouting, days, mins.get(p.id) ?? 0))));
     j.weeks++;
-    if (p.known >= 0.85) { done.push(j.player); news(w, 'coach', `Scout report ready: ${p.first} ${p.last}`, `We know what we need to know about the ${clubOfPlayer(w, p.id)?.name ?? 'free agent'} man.`, { player: p.id }); }
+    if (p.known >= 0.85) { done.push(j.player); news(w, 'coach', `Scout report ready: ${p.first} ${p.last}`, `We know what we need to know about the ${clubOfPlayer(w, p.id)?.name ?? 'free agent'} man.`, { player: p.id, from: scoutNo(w, j.scout ?? 0).id }); }
   }
   w.scouts = w.scouts.filter((j) => !done.includes(j.player));
   // living with a man teaches you about him
@@ -133,11 +137,13 @@ export function rankFinds(w: World, b: Brief, keep = TRIED): void {
   const g = b.group!, u = usual(Object.values(w.players), g);
   const tried = Object.keys(b.trials).filter((id) => w.players[id]);
   const shift = shiftOf(g, u, tried.map((id) => ({ seen: w.players[id]!.seen, trial: b.trials[id]! })));
-  const bar = Math.max(0.01, ...ourMen(w, b).map(level));
+  const bar = Math.max(0.01, ...ourMen(w, b).map(level)), bold = scoutNo(w, b.scout).bold;
   b.finds = field(w, b).filter((p) => matchesIn(p.seen) >= 1 || b.trials[p.id]).map((p): Find & { by: number } => {
     const ms = b.want.map((k) => ({ k, ...mark(k, g, u, p.seen, b.trials[p.id], shift) }));
-    const fit = fitOf(ms);
-    return { player: p.id, fit: Math.round(fit * 100) / 100, marks: ms.map((m) => ({ k: m.k, z: Math.round(m.z * 100) / 100, sure: Math.round(m.sure * 100) / 100 })), by: fit + Math.max(-0.5, Math.min(0.5, (level(p) - bar) * 6)) };
+    const fit = fitOf(ms), sure = ms.reduce((a, m) => a + m.sure, 0) / ms.length, gap = Math.min(0.2, Math.max(0, guess(p, 'ceiling').mid - level(p)));
+    // some scouts like a gamble on talent, some want to be sure
+    const taste = 1.5 * bold * gap - 0.6 * (1 - bold) * (1 - sure);
+    return { player: p.id, fit: Math.round(fit * 100) / 100, marks: ms.map((m) => ({ k: m.k, z: Math.round(m.z * 100) / 100, sure: Math.round(m.sure * 100) / 100 })), by: fit + taste + Math.max(-0.5, Math.min(0.5, (level(p) - bar) * 6)) };
   }).sort((x, y) => y.by - x.by || (x.player < y.player ? -1 : 1)).slice(0, keep).map(({ by: _, ...f }) => f);
 }
 function keepTried(w: World, b: Brief): void {
@@ -174,9 +180,9 @@ export function trialsFor(w: World, b: Brief): Trial[] {
   const xi = whole(w, me, tactic.slots), at = tactic.slots.map((s, i) => (fits(s) ? i : -1)).filter((i) => i >= 0);
   b.ours = at.map((i) => xi[i]!);
   const rivals = w.clubs.filter((c) => c.div === me.div && c !== me).sort((x, y) => x.id < y.id ? -1 : 1);
-  const out: Trial[] = [];
-  for (let k = 0; k < EACH; k++) {
-    const n = b.goes * EACH + k, opp = rivals[(b.id * 5 + n * 4) % rivals.length]!;
+  const out: Trial[] = [], each = looks(scoutNo(w, b.scout).eye);
+  for (let k = 0; k < each; k++) {
+    const n = b.goes * 5 + k, opp = rivals[(b.id * 5 + n * 4) % rivals.length]!;
     const away = fair(sheet(w, { ...opp, xi: whole(w, opp, opp.tactic.slots), bench: [] }, opp.tactic, false));
     const play = (men: string[], ids: string[]): void => {
       out.push({ men, setup: { seed: `${w.seed}-look-${b.id}-${n}`, home: fair(sheet(w, { ...me, xi: ids, bench: [] }, tactic, false)), away, referee: w.refs[n % w.refs.length]!, crowd: 0.3 } });
@@ -206,9 +212,9 @@ export function landTrials(w: World, id: number, results: Array<{ men: string[];
   // he only puts forward men he has pictured in the side
   keepTried(w, b);
   for (const f of b.finds) { const p = w.players[f.player]!; p.known = Math.max(p.known, Math.min(0.7, Math.round((p.known + 0.12) * 1000) / 1000)); }
-  const top = b.finds[0] && w.players[b.finds[0].player];
-  if (top && !b.told) news(w, 'coach', `${b.finds.length} ${b.finds.length === 1 ? 'name' : 'names'} for you: ${wanted(b)}`, `${top.first} ${top.last} is the pick so far. ${verdict(w, b, b.finds[0]!)} The full list is under Scouts in the transfer market.`, { player: top.id });
-  else if (top && was !== top.id) news(w, 'coach', `A new first choice: ${top.first} ${top.last}`, `${verdict(w, b, b.finds[0]!)}`, { player: top.id });
+  const top = b.finds[0] && w.players[b.finds[0].player], from = scoutNo(w, b.scout).id;
+  if (top && !b.told) news(w, 'coach', `${b.finds.length} ${b.finds.length === 1 ? 'name' : 'names'} for you: ${wanted(b)}`, `${top.first} ${top.last} is the pick so far. ${verdict(w, b, b.finds[0]!)} The full list is under Scouts in the transfer market.`, { player: top.id, from });
+  else if (top && was !== top.id) news(w, 'coach', `A new first choice: ${top.first} ${top.last}`, verdict(w, b, b.finds[0]!), { player: top.id, from });
   b.told ||= !!top;
   return b;
 }

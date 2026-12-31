@@ -115,6 +115,11 @@ tr.line td { border-bottom: 1px solid var(--lamp); } tr.dangerline td { border-b
 .list { list-style: none; padding: 0; } .list > li { padding: 10px 0; border-bottom: 1px solid color-mix(in oklab, var(--seat) 55%, transparent); } .list > li:last-child { border-bottom: 0; }
 .big { font-size: 2.3rem; font-weight: 760; font-stretch: 104%; line-height: 1; }
 
+/* somebody on the staff, talking to you */
+.says { margin-top: 12px; padding: 12px 15px; border-radius: 3px 10px 10px 10px; background: var(--steel); display: grid; gap: 6px; max-width: 68ch; }
+.dots::after { content: "..."; animation: dots 1.4s infinite; } @keyframes dots { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+.more { margin-top: 12px; } .more > summary { cursor: pointer; color: var(--mist); font-size: 0.9rem; padding: 4px 0; } .more > summary:hover { color: var(--ink); }
+
 /* ── Sheets and notices ─────────────────────────────────── */
 .veil { position: fixed; inset: 0; margin: 0 !important; z-index: 40; background: rgba(4, 7, 20, 0.66); animation: fade 0.16s; }
 .sheet { position: fixed; z-index: 41; top: 0; right: 0; bottom: 0; width: min(680px, 100vw); background: var(--night); border-left: 1px solid var(--seat); overflow-y: auto; animation: slide 0.2s cubic-bezier(0.2, 0.8, 0.3, 1); padding: 0 24px 40px; }

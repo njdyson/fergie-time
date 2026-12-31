@@ -6,7 +6,7 @@
  * A quality is only here if matches really show it. `settles` is how many
  * matches it takes before half of what you see is the man and not the day,
  * measured by comparing odd and even matches (`npm run lab:scouts`). Things that
- * never settle are left out: finishing, crossing accuracy, vision, leadership.
+ * never settle are left out: finishing, shot stopping, crossing accuracy, vision, leadership.
  */
 import type { Line } from './report.ts';
 import type { Player } from './player.ts';
@@ -46,7 +46,7 @@ export const fade = (p: Player): void => { if (p.seen) p.seen = p.seen.map((v) =
 
 // ── Qualities ───────────────────────────────────────────────────────────────
 
-export const TRAITS = ['quick', 'upDown', 'lasts', 'works', 'wins', 'reads', 'air', 'safe', 'forward', 'creates', 'crosses', 'beats', 'carries', 'longBall', 'chances', 'farShot', 'clean', 'stops', 'claims'] as const;
+export const TRAITS = ['quick', 'upDown', 'lasts', 'works', 'wins', 'reads', 'air', 'safe', 'forward', 'creates', 'crosses', 'beats', 'carries', 'longBall', 'chances', 'farShot', 'clean', 'claims'] as const;
 export type Trait = (typeof TRAITS)[number];
 
 interface Part { of: (t: Tally) => number | null; settles: number; by?: Partial<Record<Group, number>> }
@@ -63,20 +63,19 @@ export const LOOKS: Record<Trait, Look> = {
   upDown: { name: 'Gets up and down', groups: ['FB', 'DM', 'CM', 'AM', 'W', 'ST'], parts: [{ of: per90('trips'), settles: 2, by: { FB: 1, W: 8, ST: 6 } }], say: (t) => `makes the run from his own half to the final third, or back, ${Math.round(per90('trips')(t))} times a match` },
   lasts: { name: 'Does not tire', groups: OUT, parts: [{ of: minus(per90('drop')), settles: 0.7 }, { of: ratio('s1', 'm1', 20), settles: 2 }], say: (t) => `sprints ${t.m1 < 10 ? 'an unknown distance' : `${Math.round((t.s1 / t.m1) * 10)} metres every ten minutes`} after the 65th minute, against ${Math.round((t.s0 / Math.max(1, t.m0)) * 10)} before it` },
   works: { name: 'Works hard', groups: OUT, parts: [{ of: per90('dist'), settles: 2 }], say: (t) => `covers ${(per90('dist')(t) / 1000).toFixed(1)} km a match` },
-  wins: { name: 'Wins the ball', groups: OUT, parts: [{ of: ratio('won', 'tackles', 8), settles: 12, by: { CB: 27, DM: 7 } }, { of: per90('won'), settles: 12, by: { DM: 2, CB: 7, FB: 19 } }], say: (t) => `wins ${n1(per90('won')(t))} tackles a match, ${pc(t.won, t.tackles)} of those he goes for` },
-  reads: { name: 'Reads the game', groups: ['CB', 'FB', 'DM', 'CM'], parts: [{ of: per90('cut'), settles: 12 }], say: (t) => `cuts out ${n1(per90('cut')(t))} passes a match` },
-  air: { name: 'Good in the air', groups: OUT, parts: [{ of: ratio('airOk', 'air', 6), settles: 16, by: { FB: 34, W: 4, ST: 6 } }, { of: per90('airOk'), settles: 6, by: { CB: 3, FB: 45 } }], say: (t) => `wins ${n1(per90('airOk')(t))} headers a match, ${pc(t.airOk, t.air)} of them` },
+  wins: { name: 'Wins the ball', groups: ['CB', 'FB', 'DM', 'CM', 'AM', 'W'], parts: [{ of: ratio('won', 'tackles', 8), settles: 12, by: { CB: 27, DM: 7 } }, { of: per90('won'), settles: 12, by: { DM: 2, CB: 7, FB: 19 } }], say: (t) => `wins ${n1(per90('won')(t))} tackles a match, ${pc(t.won, t.tackles)} of those he goes for` },
+  reads: { name: 'Reads the game', groups: ['CB', 'FB', 'DM', 'CM'], parts: [{ of: per90('cut'), settles: 12, by: { FB: 25, CM: 19 } }], say: (t) => `cuts out ${n1(per90('cut')(t))} passes a match` },
+  air: { name: 'Good in the air', groups: OUT, parts: [{ of: ratio('airOk', 'air', 6), settles: 16, by: { FB: 34, W: 12, ST: 4 } }, { of: per90('airOk'), settles: 6, by: { CB: 3, FB: 45 } }], say: (t) => `wins ${n1(per90('airOk')(t))} headers a match, ${pc(t.airOk, t.air)} of them` },
   safe: { name: 'Keeps the ball', groups: ['GK', ...OUT], parts: [{ of: minus(ratio('lost', 'touches', 40)), settles: 2, by: { CB: 20, GK: 4 } }, { of: ratio('ok', 'passes', 40), settles: 3, by: { CB: 20, GK: 5, ST: 8 } }], say: (t) => `finds a team-mate with ${pc(t.ok, t.passes)} of his passes` },
-  forward: { name: 'Moves it forward', groups: ['CB', 'FB', 'DM', 'CM', 'AM', 'W'], parts: [{ of: per90('prog'), settles: 6, by: { DM: 1, CM: 2 } }], say: (t) => `plays ${n1(per90('prog')(t))} passes a match that gain real ground` },
+  forward: { name: 'Moves it forward', groups: ['CB', 'FB', 'DM', 'CM', 'AM', 'W'], parts: [{ of: per90('prog'), settles: 6, by: { DM: 4, CM: 3 } }], say: (t) => `plays ${n1(per90('prog')(t))} passes a match that gain real ground` },
   creates: { name: 'Makes chances', groups: ['FB', 'DM', 'CM', 'AM', 'W', 'ST'], parts: [{ of: per90('kp'), settles: 8 }], say: (t) => `sets up ${n1(per90('kp')(t))} shots a match` },
   crosses: { name: 'Gets crosses in', groups: ['FB', 'CM', 'W'], parts: [{ of: per90('cross'), settles: 2 }], say: (t) => `puts in ${n1(per90('cross')(t))} crosses a match` },
-  beats: { name: 'Beats his man', groups: OUT, parts: [{ of: per90('beat'), settles: 2, by: { ST: 4 } }], say: (t) => `goes past ${n1(per90('beat')(t))} men a match` },
+  beats: { name: 'Beats his man', groups: OUT, parts: [{ of: per90('beat'), settles: 2, by: { ST: 9 } }], say: (t) => `goes past ${n1(per90('beat')(t))} men a match` },
   carries: { name: 'Carries the ball', groups: OUT, parts: [{ of: per90('carry'), settles: 2, by: { CB: 6, FB: 4 } }], say: (t) => `runs ${Math.round(per90('carry')(t))} metres a match with the ball` },
   longBall: { name: 'Hits it long', groups: ['GK', 'CB', 'FB', 'DM', 'CM'], parts: [{ of: per90('long'), settles: 1.5 }], say: (t) => `plays ${n1(per90('long')(t))} long balls a match` },
   chances: { name: 'Gets chances', groups: ['CM', 'AM', 'W', 'ST'], parts: [{ of: per90('xg'), settles: 5 }], say: (t) => `gets chances worth ${per90('xg')(t).toFixed(2)} goals a match` },
-  farShot: { name: 'Shoots from range', groups: ['DM', 'CM', 'AM', 'W', 'ST'], parts: [{ of: per90('far'), settles: 5, by: { CM: 15, DM: 10 } }], say: (t) => `has ${n1(per90('far')(t))} shots a match from distance` },
-  clean: { name: 'Stays out of trouble', groups: ['CB', 'DM', 'CM', 'AM', 'W', 'ST'], parts: [{ of: minus(per90('fouls')), settles: 7 }], say: (t) => `gives away ${n1(per90('fouls')(t))} fouls a match` },
-  stops: { name: 'Stops shots', groups: ['GK'], parts: [{ of: (t) => (t.saves + t.let < 8 ? null : t.saves / (t.saves + t.let)), settles: 21 }], say: (t) => `saves ${pc(t.saves, t.saves + t.let)} of the shots that reach him` },
+  farShot: { name: 'Shoots from range', groups: ['CM', 'AM', 'W', 'ST'], parts: [{ of: per90('far'), settles: 5, by: { CM: 10 } }], say: (t) => `has ${n1(per90('far')(t))} shots a match from distance` },
+  clean: { name: 'Stays out of trouble', groups: ['CB', 'DM', 'CM', 'AM', 'W'], parts: [{ of: minus(per90('fouls')), settles: 7 }], say: (t) => `gives away ${n1(per90('fouls')(t))} fouls a match` },
   claims: { name: 'Comes for crosses', groups: ['GK'], parts: [{ of: per90('claims'), settles: 2 }], say: (t) => `claims ${n1(per90('claims')(t))} balls a match` },
 };
 export const sayOf = (k: Trait, r: Row): string => LOOKS[k].say(tally(r));

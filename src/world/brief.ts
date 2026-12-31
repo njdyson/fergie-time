@@ -61,10 +61,10 @@ const ASKS: Array<[RegExp, Trait]> = [
   [/\b((?:gets? )?(?:into )?(?:chances|good positions|in the box)|(?:scor(?:e|es|ing|er)|gets?)(?: us| lots of)? goals?|scor(?:es?|ing)|goals|goal(?: |-)?threat|movement)\b/, 'chances'],
   [/\b((?:shoot(?:s|ing)?|shots?|scor(?:e|es)|strikes?|goals) from (?:range|distance|outside|long range|anywhere)(?: the box)?|long(?: |-)(?:range )?shots?|long(?: |-)range (?:shoot(?:ing|er)|goals))\b/, 'farShot'],
   [/\b(disciplined|(?:doesn'?t|never|won'?t) (?:foul|get booked|get sent off)|clean(?: tackler)?|few fouls|no (?:cards|bookings))\b/, 'clean'],
-  [/\b(shot(?: |-)?stopp(?:er|ing)|sav(?:e|es|ing)(?: shots)?|stops? shots|reflexes)\b/, 'stops'],
   [/\b(claims?(?: crosses)?|comes? (?:out )?for (?:crosses|the ball)|commands?(?:ing)?(?: (?:his|the) (?:box|area))?|dominat(?:es|ing) (?:his|the) (?:box|area)|catch(?:es)? crosses)\b/, 'claims'],
 ];
 const CANNOT: Array<[RegExp, string]> = [
+  [/\b(shot(?: |-)?stopp(?:er|ing)|sav(?:e|es|ing)(?: shots)?|stops? shots|reflexes)\b/, 'shot stopping, because one season of saves says more about the shots than the keeper'],
   [/\b(finish(?:es|er|ing)?|clinical|deadly|prolific|composed in front of goal|takes? (?:his|their) chances)\b/, 'finishing, because it takes several seasons of shots to tell it from luck'],
   [/\b(accurate cross(?:es|ing)|cross(?:es)? accurate(?:ly)?|good crosses|quality delivery)\b/, 'how accurate a cross is, because it depends more on who is in the box'],
   [/\b(vision)\b/, 'vision, though he can count the chances a man makes'],
@@ -74,7 +74,7 @@ const CANNOT: Array<[RegExp, string]> = [
   [/\b(strong(?:er)?|strength|physical(?:ly)?|powerful|holds? (?:it|the ball) up|hold(?: |-)up)\b/, 'strength on its own. Ask for headers or tackles won instead'],
 ];
 /** What the job usually needs, if he only named the position. */
-export const NEEDS: Record<Group, Trait[]> = { GK: ['stops', 'claims'], CB: ['wins', 'air'], FB: ['upDown', 'wins'], DM: ['wins', 'safe'], CM: ['safe', 'forward'], AM: ['creates', 'chances'], W: ['beats', 'creates'], ST: ['chances', 'quick'] };
+export const NEEDS: Record<Group, Trait[]> = { GK: ['claims', 'safe'], CB: ['wins', 'air'], FB: ['upDown', 'wins'], DM: ['wins', 'safe'], CM: ['safe', 'forward'], AM: ['creates', 'chances'], W: ['beats', 'creates'], ST: ['chances', 'quick'] };
 
 const FILLER = new Set(('a an the and or but we i you us our he him his they them their it its who that this which some someone somebody man men lad boy guy player players footballer need needs needed want wants wanted would like looking look for find get gets got me my can could should must will be is are was has have had with to of in on at from by up down as so very really quite pretty more most much many lot lots plenty also too then if not no do does just please good great decent better best new another real proper kind sort type side team squad club line touchline flank wing byline pitch game match play plays playing able well around about over under than per week year years old age aged fee cost costs price worth million budget any one two here there when while during late early long time ideally preferably maybe perhaps hopefully especially both ball all every always still even only out off back forward around into through without scout signing sign buy bring first eleven starter start put give gives make makes sure enough bit little that\'s who\'s he\'s i\'d we\'re').split(' '));
 

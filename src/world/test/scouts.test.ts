@@ -4,8 +4,9 @@ import { clubOf, squadOf } from '../brains.ts';
 import { rate } from '../player.ts';
 import type { Report } from '../report.ts';
 import { runMatch } from '../run.ts';
-import { busyScouts, endBrief, field, follow, freeScout, giveBrief, landTrials, learned, SCOUTS, trialsFor, TRIED, EACH } from '../scouting.ts';
+import { busyScouts, endBrief, field, follow, freeScout, giveBrief, landTrials, learned, looks, SCOUTS, trialsFor, TRIED } from '../scouting.ts';
 import { fade, mark, matchesIn, noteDown, usual, type Row } from '../seen.ts';
+import { scoutNo } from '../staff.ts';
 import type { World } from '../types.ts';
 import { createWorld, friendlies, landFriendlies, takeCharge } from '../world.ts';
 
@@ -72,7 +73,7 @@ describe('scouts', () => {
 
   it('tries each man in our side under the same conditions, leaves the world alone, and reports', () => {
     const w = fresh(), b = brief(w), rng = JSON.stringify(w.rng), t = trialsFor(w, b);
-    expect(b.finds.length).toBe(TRIED); expect(t).toHaveLength((TRIED + 1) * EACH);
+    expect(b.finds.length).toBe(TRIED); expect(t).toHaveLength((TRIED + 1) * looks(scoutNo(w, 0).eye));
     expect(JSON.stringify(trialsFor(w, b).map((x) => x.setup))).toBe(JSON.stringify(t.map((x) => x.setup)));
     const ours = new Set(squadOf(w, clubOf(w, w.me)).map((p) => p.id));
     for (const x of t) { expect(x.setup.home.xi.filter((p) => !ours.has(p.id)).length).toBeLessThanOrEqual(1); expect(new Set([...x.setup.home.xi, ...x.setup.away.xi].map((p) => p.id)).size).toBe(22); }

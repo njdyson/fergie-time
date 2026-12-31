@@ -15,11 +15,10 @@ import { LiveLink, pool } from './pool.ts';
 import { Tape } from './tape.ts';
 import { pickClips, type Clip, type Watch } from './highlights.ts';
 import { commentate, type Words } from './words.ts';
+import { headOps, type Imagine } from './advice.ts';
 import type { Op, Outcome, Sample } from './live.ts';
 
 export type Stage = 'waiting' | 'play' | 'half' | 'full';
-export interface Plan { key: string; name: string; tactic: Tactic | null }
-export interface Forecast { key: string; name: string; n: number; w: number; d: number; l: number; gf: number; ga: number }
 
 const FPS = 10;
 /** How fast the clock runs between the parts worth seeing. */
@@ -165,25 +164,11 @@ export class Session {
   /** The ball has been dead a while and will be for a while yet. */
   private dull(t: number): boolean { return t > 30 && !this.tape.playing(t) && !this.tape.playing(t - 25) && !this.tape.playing(Math.min(this.tape.n, t + 18)); }
 
-  /** Ask the assistant to play the rest out in his head, several times for each plan. */
-  async forecast(plans: Plan[], each: number, tell: (f: Forecast[]) => void): Promise<Forecast[]> {
-    const from = await this.link.state(Math.floor(Math.max(this.seen, this.t))), s = this.side;
-    return imagine(plans, each, s, (seed, p) => pool().glimpse(from, seed, p.tactic ? [{ kind: 'tactic', side: s, tactic: p.tactic }] : []), tell);
+  /** The match as it stands, ready to be played out in somebody's head. */
+  async ahead(): Promise<Imagine> {
+    const from = await this.link.state(Math.floor(Math.max(this.seen, this.t))), side = this.side;
+    return (seed, tactic) => pool().glimpse(from, seed, headOps(side, tactic));
   }
   report(): Report | null { return this.outcome?.report ?? null; }
   close(): void { this.link.close(); }
-}
-
-export async function imagine(plans: Plan[], each: number, s: Side, play: (seed: string, p: Plan) => Promise<{ score: [number, number] }>, tell: (f: Forecast[]) => void): Promise<Forecast[]> {
-  const out = plans.map((p): Forecast => ({ key: p.key, name: p.name, n: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 }));
-  const jobs: Promise<void>[] = [];
-  // the same imagined evenings for every plan, so the plans are what differs
-  const salt = Math.random().toString(36).slice(2);
-  for (let k = 0; k < each; k++) plans.forEach((p, i) => jobs.push(play(`${salt}${k}`, p).then((g) => {
-    const f = out[i]!, a = g.score[s], b = g.score[1 - s]!;
-    f.n++; f.gf += a; f.ga += b; if (a > b) f.w++; else if (a < b) f.l++; else f.d++;
-    tell(out.map((x) => ({ ...x })));
-  })));
-  await Promise.all(jobs);
-  return out;
 }

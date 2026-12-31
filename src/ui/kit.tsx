@@ -9,6 +9,7 @@ import { clubOfPlayer, money } from '../world/market.ts';
 import { ROLES } from '../engine/roles.ts';
 import { inkOn } from '../match/pitchview.ts';
 import { portrait } from '../world/faces.ts';
+import { character, type Staff } from '../world/staff.ts';
 import { openClub, openPlayer, W } from './store.ts';
 
 export { guess, money };
@@ -35,6 +36,13 @@ export function Face({ p, size = 34, big }: { p: Player; size?: number; big?: bo
   const src = portrait(p), shirt = clubOfPlayer(W(), p.id)?.colours[0] ?? '#5a6796', cls = big ? 'face big' : 'face', h = Math.round(size * 1.2);
   if (!src) return <svg class={cls} width={size} height={h} viewBox="0 0 50 60" aria-hidden="true"><path d="M4 60c1-12 9-16 21-16s20 4 21 16z" fill={shirt} /><path d="M25 10c8 0 12 6 12 14s-5 17-12 17-12-9-12-17 4-14 12-14z" fill="#8796c9" /></svg>;
   return <img class={cls} key={src} src={src} style={{ backgroundColor: shirt }} width={size} height={h} alt="" loading="lazy" decoding="async" />;
+}
+
+/** Somebody on the staff. He wears a dark training top with a hint of the club in it, so nobody takes him for a player. */
+export function StaffFace({ s, size = 44 }: { s: Staff; size?: number }): JSX.Element {
+  const src = portrait({ face: s.face, age: 60 }), top = `color-mix(in oklab, ${W().clubs.find((c) => c.id === W().me)?.colours[0] ?? '#5a6796'} 30%, #0d1430)`, h = Math.round(size * 1.2);
+  if (!src) return <svg class="face" width={size} height={h} viewBox="0 0 50 60" aria-hidden="true"><path d="M4 60c1-12 9-16 21-16s20 4 21 16z" fill={top} /><path d="M25 10c8 0 12 6 12 14s-5 17-12 17-12-9-12-17 4-14 12-14z" fill="#8796c9" /></svg>;
+  return <img class="face" key={src} src={src} style={{ backgroundColor: top }} width={size} height={h} alt="" title={character(s)} decoding="async" />;
 }
 
 export const PosTag = ({ pos, off }: { pos: Pos; off?: boolean }): JSX.Element => <span class={`pos ${off ? 'off' : ''}`}>{pos}</span>;

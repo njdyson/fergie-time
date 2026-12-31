@@ -43,8 +43,8 @@ class Pool {
   /** The same, but it gives way to everything else and survives `clear`. */
   background(setup: MatchSetup): Promise<Report> { return new Promise((ok, bad) => { this.spare.push({ ask: { do: 'run', setup }, ok: (t) => ok((t as { report: Report }).report), bad }); this.pump(); }); }
   async glimpse(from: MatchState | MatchSetup, seed: string, ops: Op[]): Promise<Glimpse> { return (await this.send({ do: 'glimpse', from, seed, ops }) as { glimpse: Glimpse }).glimpse; }
-  /** Drop anything not started yet, apart from background work. */
-  clear(): void { for (const j of this.queue) j.bad(new Error('cancelled')); this.queue = []; }
+  /** Forget the imagined matches nobody has started on. Real ones stay in the queue. */
+  clear(): void { const idle = this.queue.filter((j) => j.ask.do === 'glimpse'); this.queue = this.queue.filter((j) => j.ask.do !== 'glimpse'); for (const j of idle) j.bad(new Error('cancelled')); }
 }
 let shared: Pool | null = null;
 export const pool = (): Pool => (shared ??= new Pool());
