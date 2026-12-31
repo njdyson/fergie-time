@@ -4,6 +4,7 @@ import { agree, bid, clubOfPlayer, sign, windowOpen } from '../market.ts';
 import { blankTrace, type Player } from '../player.ts';
 import { runMatch } from '../run.ts';
 import { ROUNDS, table } from '../season.ts';
+import { landGround } from '../growing.ts';
 import type { World } from '../types.ts';
 import { closeMatchday, openMatchday } from '../week.ts';
 import { createWorld, landFriendlies, nextSeason, takeCharge } from '../world.ts';
@@ -31,7 +32,7 @@ const people = (w: World): Player[] => w.clubs.flatMap((c) => squadOf(w, c));
 const week = (w: World): void => {
   selectSide(w, clubOf(w, w.me));
   if (w.md === 20) for (const p of squadOf(w, clubOf(w, w.me))) if (p.contract <= 1) agree(w, p.id);
-  const d = openMatchday(w); closeMatchday(w, d.setups.map((x) => ({ id: x.id, report: dice(x.setup) })));
+  const d = openMatchday(w); closeMatchday(w, d.setups.map((x) => ({ id: x.id, report: dice(x.setup) }))); landGround(w, []); // and nobody trains: ground.test.ts does that
   if (w.state === 'sacked') { w.state = w.md >= w.calendar.length ? 'seasonEnd' : 'playing'; w.board.confidence = 50; }
 };
 const fresh = (seed: string): World => { const w = createWorld(seed, 'Tester'); landFriendlies(w, []); takeCharge(w, w.clubs.find((c) => c.div === 1)!.id); return w; };
@@ -77,6 +78,7 @@ describe('a career', () => {
     const w = fresh('sack'); while (w.md < w.calendar.length - 1) { week(w); w.board.confidence = 60; }
     w.board.confidence = -50;
     const d = openMatchday(w); closeMatchday(w, d.setups.map((x) => ({ id: x.id, report: dice(x.setup) })));
+    landGround(w, []);
     expect(w.state).toBe('sacked'); expect(w.jobs.length).toBeGreaterThan(0);
     takeCharge(w, w.jobs[0]!);
     expect(w.state).toBe('seasonEnd');

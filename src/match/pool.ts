@@ -1,4 +1,6 @@
 /** Workers, and a queue of matches for them. */
+import type { Held, Turn } from '../world/ground.ts';
+import type { Reel } from './reel.ts';
 import type { DrillAsk, Try } from '../world/drills.ts';
 import type { MatchSetup, MatchState } from '../engine/types.ts';
 import type { Footage } from './scoutfilm.ts';
@@ -43,6 +45,10 @@ class Pool {
     }
   }
   async run(setup: MatchSetup): Promise<Report> { return (await this.send({ do: 'run', setup }) as { report: Report }).report; }
+  /** One squad's training. Players learn from this, so unlike a drill it is never dropped. */
+  async train(turns: Turn[]): Promise<Held[]> { return (await this.send({ do: 'train', turns }) as { held: Held[] }).held; }
+  /** The same drill again, to watch. */
+  async reel(turn: Turn): Promise<Reel> { return (await this.send({ do: 'reel', turn }, true) as { reel: Reel }).reel; }
   /** A match with a scout in the stand. */
   async film(setup: MatchSetup, men: string[], kits: [Kit, Kit], seed: number): Promise<{ report: Report; footage: Footage[] }> { return await this.send({ do: 'film', setup, men, kits, seed }) as { report: Report; footage: Footage[] }; }
   /** The same, but it gives way to everything else and survives `clear`. */

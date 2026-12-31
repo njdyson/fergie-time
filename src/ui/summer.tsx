@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { jobOffers, me, newSeason, quit, seasonSummary, takeJob, W, act } from './store.ts';
+import { jobOffers, me, newSeason, quit, seasonSummary, takeJob, trained, W, act } from './store.ts';
 import { Crest, Face, money, PlayerLink, Rate } from './kit.tsx';
 import { clubOf, schoolOf, squadOf } from '../world/brains.ts';
 import { ordinal, seasonTotal } from '../world/week.ts';
@@ -13,7 +13,7 @@ export function Summer(): JSX.Element {
   const mine = squadOf(w, c).map((p) => ({ p, t: seasonTotal(p, w.season) })).filter((x) => x.t.apps > 9).sort((a, b) => b.t.rating - a.t.rating).slice(0, 5), ends = squadOf(w, c).filter((p) => p.contract <= 1);
   const up = s.up.includes(c.id), down = s.down.includes(c.id), made = s.mine.pos <= w.board.target;
   const line = s.champion === c.id || s.second === c.id ? 'Champions.' : up ? 'Promoted.' : down ? 'Relegated.' : made ? 'Job done.' : 'Short of what they wanted.';
-  const go = (job?: string): void => { setBusy(true); setTimeout(() => newSeason(job), 30); };
+  const go = (job?: string): void => { setBusy(true); void trained().then(() => setTimeout(() => newSeason(job), 30)); };
   return (
     <div class="shell" style={{ '--club': c.colours[0] }}><main class="page" style="max-width:1100px">
       <div class="row" style="gap:20px"><Crest club={c} size={84} /><div><p class="mist">{seasonName(w.season)}, the season is over</p><h1 style="font-size:clamp(2.2rem,5vw,3.6rem)">{line}</h1><p class="mist">{ordinal(s.mine.pos)} in the {LEAGUE_NAMES[s.mine.div]} with {s.mine.pts} points. The board asked you to {w.board.text.toLowerCase()}.</p></div></div>

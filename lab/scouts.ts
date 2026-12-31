@@ -14,6 +14,7 @@ import type { MatchSetup } from '../src/engine/types.ts';
 import type { Report } from '../src/world/report.ts';
 import { runMatch } from '../src/world/run.ts';
 import { createWorld, friendlies, landFriendlies, takeCharge } from '../src/world/world.ts';
+import { landGround } from '../src/world/growing.ts';
 import { closeMatchday, openMatchday } from '../src/world/week.ts';
 import { readBrief } from '../src/world/brief.ts';
 import { field, giveBrief, landTests, landTrials, testsFor, rankFinds, trialsFor, wanted, TRIED, type Trial } from '../src/world/scouting.ts';
@@ -39,7 +40,7 @@ if (isMainThread) {
     for (let i = 0; i < DAYS; i++) {
       const d = openMatchday(w), reps = await play(d.setups.map((x) => x.setup));
       for (const r of reps) for (const l of r.lines) { const p = w.players[l.id], row = rowOf(l); if (p && row && groupOf(l.pos) === groupOf(p.pos[0]!)) (i % 2 ? odd : even).set(l.id, addRows((i % 2 ? odd : even).get(l.id), row)); }
-      closeMatchday(w, d.setups.map((x, k) => ({ id: x.id, report: reps[k]! }))); w.state = 'playing'; w.board.confidence = 60;
+      closeMatchday(w, d.setups.map((x, k) => ({ id: x.id, report: reps[k]! }))); landGround(w, []); w.state = 'playing'; w.board.confidence = 60;
     }
     if (keep) writeFileSync(keep, JSON.stringify(w));
   }

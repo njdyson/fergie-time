@@ -1,6 +1,7 @@
 /** Twenty seasons in a minute, with dice for matches: does the world stay healthy? node lab/decades.ts [seasons] */
 import { createWorld, landFriendlies, nextSeason, takeCharge } from '../src/world/world.ts';
 import { closeMatchday, openMatchday } from '../src/world/week.ts';
+import { landGround } from '../src/world/growing.ts';
 import { clubOf, levelOf, selectSide, squadOf } from '../src/world/brains.ts';
 import { agree, wageBill } from '../src/world/market.ts';
 import { rate, blankTrace } from '../src/world/player.ts';
@@ -32,7 +33,7 @@ for (let s = 0; s < N; s++) {
     const me = clubOf(w, w.me); selectSide(w, me);
     if (w.md === 20) for (const p of squadOf(w, me)) if (p.contract <= 1) agree(w, p.id);
     const d = openMatchday(w);
-    closeMatchday(w, d.setups.map((x) => ({ id: x.id, report: fake(x.setup) })));
+    closeMatchday(w, d.setups.map((x) => ({ id: x.id, report: fake(x.setup) }))); landGround(w, []);
     if ((w.state as string) === 'sacked') { w.state = w.md >= w.calendar.length ? 'seasonEnd' : 'playing'; w.board.confidence = 50; }
   }
   for (const c of w.clubs) for (const id of c.squad) if (!before.get(c.id)!.has(id)) trades++;
