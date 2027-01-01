@@ -226,6 +226,10 @@ table.figs { font-size: 0.86rem; margin-top: 6px; } .figs td { vertical-align: t
 .ghost { position: fixed; z-index: 60; pointer-events: none; transform: translate(-50%, -120%); padding: 5px 12px; border-radius: 4px; background: var(--lamp); color: var(--night); font-weight: 700; white-space: nowrap; }
 .swapping { position: sticky; top: 66px; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border: 1px solid var(--lamp); border-radius: 4px; background: var(--stand); }
 
+/* ── The academy ────────────────────────────────────────── */
+.askfor { display: flex; flex-wrap: wrap; gap: 14px 30px; margin-top: 16px; } .askfor > div { display: grid; gap: 6px; } .askfor .row { gap: 6px; } .askfor .btn { gap: 7px; }
+.lad { display: flex; flex-direction: column; gap: 14px; } .lad .says { margin-top: 0; } .lad .foot { margin-top: auto; }
+
 /* ── Tactics board ──────────────────────────────────────── */
 .board { position: relative; width: 100%; aspect-ratio: 68 / 80; border-radius: var(--r); overflow: hidden; container-type: inline-size; user-select: none; background: repeating-linear-gradient(180deg, #267a3c 0 10%, #2b8542 10% 20%); }
 .board::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(75% 60% at 50% 42%, rgba(170, 235, 90, 0.2), rgba(5, 16, 40, 0.4)); }

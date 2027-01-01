@@ -26,7 +26,7 @@ export function CoachView({ p }: { p: Player }): JSX.Element {
 
 const pct = (x: number): string => `${Math.round(100 * x)}%`;
 /** One result: the number that matters, and what it came from. */
-function show(k: Figure['k'], s: Score): [string, string] {
+export function show(k: Figure['k'], s: Score): [string, string] {
   if (k === 'quick') return [`${(3 / s.v).toFixed(2)}s`, ''];
   if (k === 'lasts') return [`${s.ok} of ${s.n}`, `${pct(s.v)} of top pace`];
   return [pct(s.ok / s.n), `${s.ok} of ${s.n}`];
@@ -34,7 +34,7 @@ function show(k: Figure['k'], s: Score): [string, string] {
 const average = (f: Figure): string => (f.k === 'quick' ? `${(3 / f.avg.v).toFixed(2)}s` : f.k === 'lasts' ? `${Math.round(f.avg.share * f.him.n)} of ${f.him.n}` : pct(f.avg.share));
 /** Drills where how it was struck says more than whether it came off. */
 const STRUCK: Array<Figure['k']> = ['pass', 'cross', 'shoot', 'save'], q = (v: number): string => (100 * v).toFixed(1);
-const WHAT: Record<Figure['k'], string> = { quick: 'Thirty metres', lasts: 'Sprints before he fades', pass: 'Passes on target', cross: 'Crosses on the spot', shoot: 'Shots scored', beat: 'Times he got past', tackle: 'Times he stopped him', save: 'Shots kept out' };
+export const WHAT: Record<Figure['k'], string> = { quick: 'Thirty metres', lasts: 'Sprints before he fades', pass: 'Passes on target', cross: 'Crosses on the spot', shoot: 'Shots scored', beat: 'Times he got past', tackle: 'Times he stopped him', save: 'Shots kept out' };
 
 function Figures({ p, rounds }: { p: Player; rounds: number }): JSX.Element {
   const w = W(), fs = figuresFor(w, p), ms = matchFigures(w, p), who = p.pos[0] === 'GK' ? 'keepers' : 'outfield players';
