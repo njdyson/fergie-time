@@ -27,13 +27,19 @@ export function occasion(S: MatchState): number {
  */
 export function steadiness(S: MatchState, p: MP, press: number, moment = 0): number {
   const heat = 1 - (1 - occasion(S)) * (1 - moment);
-  let e = 1 + press * (1.05 - 0.95 * p.md.composure);
+  // with a man on top of you it takes a cool head and a good touch to do what you meant
+  let e = 1 + press * (1.28 - 0.6 * p.md.composure - 0.6 * ef(p, 'technique'));
   e *= 1 + heat * (0.5 - p.md.nerve) * 1.5;
   e *= 1 - 0.16 * p.conf + 0.3 * p.frus;
   e *= 1 + (1 - p.energy) * 0.25;
   if (p.side === 1) e *= 1 + S.crowd * 0.2 * (1.2 - p.md.nerve);
   else e *= 1 - S.crowd * 0.05;
   return Math.max(0.55, e);
+}
+
+/** A poor touch leaves it under his feet. Until he has dug it out he can do nothing with it but lose it. */
+export function digging(S: MatchState, p: MP): boolean {
+  return S.ball.hands === 0 && S.tick - p.gotAt <= 9 * (1 - ef(p, 'technique'));
 }
 
 export function lift(p: MP, by: number): void {

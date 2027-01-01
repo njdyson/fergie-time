@@ -181,11 +181,11 @@ export function steer(S: MatchState, p: MP): void {
       p.tx = cx + ux * stand; p.ty = cy + uy * stand;
       // the last few yards are taken under control, by men who know how
       const inFront = (p.x - q.x) * ux + (p.y - q.y) * uy > 0;
-      p.urg = clamp(0.8 + 0.1 * t.press + 0.24 * (p.md.workRate - 0.5) + 0.22 * deepness(S, p), 0.45, 1) * (0.7 + 0.3 * p.wind) * (inFront ? 1 - 0.55 * read * c01((5 - away) / 3) : 1);
+      p.urg = clamp(0.64 + 0.42 * t.press + 0.24 * (p.md.workRate - 0.5) + 0.22 * deepness(S, p), 0.45, 1) * (0.7 + 0.3 * p.wind) * (inFront ? 1 - 0.55 * read * c01((5 - away) / 3) : 1);
     } else {
       const back = 6.2 - 2.4 * Math.max(t.press, deepness(S, p));
       p.tx = cx + ux * back + (p.x - cx) * 0.12; p.ty = cy + uy * back + (p.y - cy) * 0.12;
-      p.urg = clamp(0.62 + 0.25 * t.press + 0.15 * deepness(S, p), 0, 1);
+      p.urg = clamp(0.5 + 0.5 * t.press + 0.15 * deepness(S, p), 0, 1);
     }
     return;
   }
@@ -199,7 +199,7 @@ export function steer(S: MatchState, p: MP): void {
     const ty = fy(S, side, my), back = t.slots[p.slot]!.ox < BACK;
     if (back && t.offsideTrap && q.act === Act.RUN && bx > 26 * LX && p.sk.concentration > 0.35) tx = Math.max(tx, p.line * LX + 1.6);
     else if (back && bx > 30 * LX) tx = Math.min(tx, p.line * LX + 7);
-    put(S, p, clamp(tx, 1, W - 15 * LX), clamp(ty, 1, H - 1), chaseUrg(S, p, tx, ty, q.act === Act.RUN ? 1 : 0.62 + 0.3 * near), Act.MARK);
+    put(S, p, clamp(tx, 1, W - 15 * LX), clamp(ty, 1, H - 1), chaseUrg(S, p, tx, ty, q.act === Act.RUN ? 1 : 0.44 + 0.36 * t.marking + 0.3 * near), Act.MARK);
     return;
   }
   // the undisciplined wander; the naive stand in the wrong place; tired minds do both
@@ -215,7 +215,7 @@ function deepness(S: MatchState, p: MP): number { return c01((62 - fx(S, p.side,
 function chaseUrg(S: MatchState, p: MP, x: number, y: number, floor: number): number {
   const gap = hyp(x - fx(S, p.side, p.x), y - fy(S, p.side, p.y));
   const recover = fx(S, p.side, p.x) > x + 6 ? 0.1 : 0;
-  return clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.5 + gap * (0.03 + 0.03 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy), 0.16, 0.68 + 0.2 * deepness(S, p) * c01((gap - 4) / 12));
+  return clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.5 + gap * (0.03 + 0.03 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy) * (0.87 + 0.26 * S.teams[p.side].tactic.press), 0.16, 0.68 + 0.2 * deepness(S, p) * c01((gap - 4) / 12));
 }
 
 /** When the ball is loose, the men who can get there first go. */
