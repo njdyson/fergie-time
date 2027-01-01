@@ -10,7 +10,7 @@ import { J, makeBody, pose } from '../three/body.ts';
 import { Bones, BONES, HEADS, read } from '../three/figure.ts';
 import { build, features, study } from '../three/men.ts';
 import { plan } from '../three/ground.ts';
-import { Motion, type Move, type Where } from '../three/motion.ts';
+import { Motion, REF, type Move, type Where } from '../three/motion.ts';
 import { Pace, STEPS } from '../three/pace.ts';
 
 const where = (): Where => ({ here: false, x: 0, y: 0, face: 0, phase: 0, v: 0, vx: 0, vy: 0, af: 0, ar: 0 });
@@ -341,6 +341,22 @@ describe('the match in 3D', () => {
     const mean = (xs: number[]): number => xs.reduce((x, y) => x + y, 0) / xs.length;
     expect(to.length).toBeGreaterThan(50); expect(mean(to)).toBeGreaterThan(0.02);
     expect(back.length).toBeGreaterThan(3); expect(mean(back)).toBeGreaterThan(0.05);
+  });
+
+  it('has a referee who keeps up with play, out of the way, and is in the same place however the film is cut', () => {
+    const mo = new Motion(wholeMatch(p)), again = new Motion(wholeMatch(p)), o = where(), q = where(), b: [number, number, number] = [0, 0, 0]; let n = 0, close = 0, under = 0, fast = 0; const far: number[] = [];
+    again.man(REF, 5000, q);
+    for (let t = 2; t < 9000; t += 3) {
+      mo.man(REF, t, o); mo.ball(t, b); n++; expect(o.here).toBe(true); far.push(Math.hypot(o.x - b[0], o.y - b[1]));
+      if (far[far.length - 1]! < 2.5) under++; if (o.v > 9) fast++;
+      for (let i = 0; i < 22; i++) { mo.man(i, t, q); if (q.here && Math.hypot(q.x - o.x, q.y - o.y) < 0.6) close++; }
+    }
+    far.sort((x, y) => x - y);
+    expect(far[n >> 1]!).toBeLessThan(24); expect(under / n).toBeLessThan(0.01); expect(close / n).toBeLessThan(0.01); expect(fast / n).toBeLessThan(0.005);
+    // either side of where two stretches of film meet
+    for (const t of [600, 1200, 4800]) { mo.man(REF, t + 0.9, o); const x = o.x, y = o.y; mo.man(REF, t + 1.1, o); expect(Math.hypot(o.x - x, o.y - y)).toBeLessThan(0.4); }
+    const falls: number[] = []; for (let t = 1; t < p.ticks; t += 600) for (let i = 0; i < 22; i++) for (const m of mo.moves(i, t)) if (m.kind === 'fall' && m.t >= t && m.t < t + 600) falls.push(m.t);
+    expect(falls.length).toBeGreaterThan(2); expect(falls.filter((t) => mo.call(t + 4)?.blows).length / falls.length).toBeGreaterThan(0.8);
   });
 
   it('stands still with his feet apart', () => {
