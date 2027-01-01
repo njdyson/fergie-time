@@ -329,6 +329,8 @@ export interface RestartState {
   since: number;
   /** direct shot is on */
   direct: boolean;
+  /** set once he has made up his mind where it is going and starts his run-up */
+  aim?: { x: number; y: number };
 }
 
 export type Phase = 'play' | 'dead' | 'break' | 'end';

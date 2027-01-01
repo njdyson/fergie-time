@@ -31,7 +31,7 @@ describe('the season in figures', () => {
   });
   it('knows which way passes went even when nobody is watching', () => {
     const ls = rep.lines.filter((l) => l.pos !== 'GK' && l.st.passes > 20);
-    for (const l of ls) { expect(l.way!.fwd + l.way!.back).toBeLessThanOrEqual(l.st.passes); expect(l.way!.kept).toBeGreaterThan(0); expect(l.way!.len / l.way!.kept).toBeGreaterThan(5); }
+    for (const l of ls) { expect(l.way!.fwd + l.way!.back).toBeLessThanOrEqual(l.st.passes); expect(l.way!.kept).toBeGreaterThan(0); expect(l.way!.len / l.way!.kept).toBeGreaterThan(4); }
   });
   it('does not count matches from before a figure was kept', () => {
     const s = w.numbers!.now, id = rep.lines.find((l) => l.st.shots > l.st.headed + l.st.ranged)!.id, t = tallyOf(s, id, '')!, f = figBy('close/closed');

@@ -182,11 +182,11 @@ function fancy(S: MatchState, p: MP, h: Habit): number {
     case 'long': e += 0.7 * (m.directness - 0.5) + 0.3 * (m.risk - 0.5) + 1.5 * (t.direct - 0.5) * obey + r.long * obey; break;
     case 'through': e += -0.3 + 1.1 * (m.creativity - 0.5) + 0.6 * (m.risk - 0.5) + 0.5 * (t.direct - 0.5) * obey + r.through * obey; break;
     case 'switch': e += 0.6 * (m.creativity - 0.5) + 0.7 * (t.width - 0.5) * obey; break;
-    case 'cross': e += -0.68 - 0.8 * wrongWay(p) + r.cross * obey + 0.7 * (t.width - 0.5) * obey + 0.3 * (m.directness - 0.5); break;
+    case 'cross': e += -0.6 - 0.8 * wrongWay(p) + r.cross * obey + 0.7 * (t.width - 0.5) * obey + 0.3 * (m.directness - 0.5); break;
     case 'carry': e += 0.9 * (m.dribble - 0.5) + 0.3 * (m.directness - 0.5) - 0.5 * (t.tempo - 0.5) * obey + r.carry * obey; break;
-    case 'takeOn': e += -1.5 + 1.7 * (m.dribble - 0.5) + 0.7 * (m.risk - 0.5) + r.carry * obey + 0.25 * p.conf; break;
+    case 'takeOn': e += -1.6 + 1.7 * (m.dribble - 0.5) + 0.7 * (m.risk - 0.5) + r.carry * obey + 0.25 * p.conf; break;
     case 'shootBox': e += 0.7 * (m.ego - 0.5) + 0.5 * r.shoot * obey + 0.2 * p.conf; break;
-    case 'shootFar': e += -0.36 + 1.7 * (m.ego - 0.5) + 0.5 * (m.risk - 0.5) + r.shoot * obey + 0.3 * p.conf; break;
+    case 'shootFar': e += -0.4 + 1.7 * (m.ego - 0.5) + 0.5 * (m.risk - 0.5) + r.shoot * obey + 0.3 * p.conf; break;
     case 'hold': e += r.hold * obey - 0.8 * (m.tempo - 0.5) - 0.8 * (t.tempo - 0.5) * obey; break;
     default: break;
   }
@@ -355,7 +355,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     const believed = c01(xg * mine * turn * (first ? 0.85 : 1) * Math.exp(gauss(R) * 0.25 * (1.3 - sk.anticipation)));
     const f = fancy(S, p, box ? 'shootBox' : 'shootFar');
     const urge = 1 + 0.45 * heat * (lead <= 0 ? 1 : 0) * (1 - m.composure);
-    add('shot', -1, gx, CY, true, believed, believed * f * urge * 0.7 - (1 - believed) * 0.021 * lossW);
+    add('shot', -1, gx, CY, true, believed, believed * f * urge * 0.7 - (1 - believed) * 0.024 * lossW);
   }
 
   // or simply bring it under control
@@ -500,6 +500,9 @@ function record(S: MatchState, p: MP, press: number, chosen: Option): void {
   const c = { kind: chosen.kind, x: Math.round(chosen.x), y: Math.round(chosen.y), who: chosen.who, ok: Math.round(chosen.p * 100) / 100, u: Math.round(chosen.u * 1e4) / 1e4 };
   const at = seen.findIndex((o) => o.kind === c.kind && o.x === c.x && o.y === c.y);
   if (at >= 0) seen.splice(at, 1);
+  // startled out of his first idea, all in a moment: only the last one counts
+  const was = S.thoughts[S.thoughts.length - 1];
+  if (was && was.t === S.tick && was.p === p.idx) S.thoughts.pop();
   S.thoughts.push({ t: S.tick, p: p.idx, id: p.id, pressure: Math.round(press * 100) / 100, options: [c, ...seen.slice(0, 4)] });
 }
 

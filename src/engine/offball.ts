@@ -116,6 +116,8 @@ function laneClear(S: MatchState, side: Side, x: number, y: number): number {
   return c;
 }
 
+/** What a metre a second the wrong way costs him, and how much better another idea must look before he drops this one. */
+const TURN = 0.0015, STICK = 2;
 export function thinkAttack(S: MatchState, p: MP): void {
   const R = S.rng, side = p.side, b = S.ball, m = p.md;
   const T = S.teams[side], t = T.tactic, role = ROLES[t.slots[p.slot]!.role];
@@ -154,11 +156,16 @@ export function thinkAttack(S: MatchState, p: MP): void {
     const u = get * worth * crowd(S, p, wx, wy) * Math.exp(blur * gauss(R)) - cost;
     if (u > best) { best = u; tx = x; ty = y; act = kind; }
   };
+  // stopping and setting off the other way takes more out of him than carrying on
+  const avx = fx(S, side, p.x + p.vx) - ax, avy = fy(S, side, p.y + p.vy) - ay, v = hyp(avx, avy);
+  const back = (x: number, y: number): number => { const d = hyp(x - ax, y - ay); return d < 1 ? 0 : TURN * (v - (avx * (x - ax) + avy * (y - ay)) / d); };
   const leaving = (x: number, y: number): number => (hyp(x - hx, y - hy) / (roam + 4)) * (0.0025 + 0.0035 * m.discipline);
 
-  // a pocket: his place, where he is, short for the ball, or somewhere about
-  for (let k = 0; k < 8; k++) {
+  // a pocket: where he was already going, his place, where he is, short for the ball, or somewhere about
+  const going = p.act === Act.SUPPORT;
+  for (let k = going ? -1 : 0; k < 8; k++) {
     let x: number, y: number;
+    if (k < 0) { x = fx(S, side, p.tx); y = fy(S, side, p.ty); } else
     if (k === 0) { x = hx; y = hy; }
     else if (k === 1) { x = ax; y = ay; }
     else if (k === 2 && (drop > 0.1 || near < 24) && near < 34) {
@@ -174,9 +181,11 @@ export function thinkAttack(S: MatchState, p: MP): void {
     const db = hyp(x - bx, y - by), open = openness(S, side, wx, wy);
     const lane = db < 40 ? laneClear(S, side, wx, wy) : 0.6;
     // the men around the ball owe him an angle
-    const get = open * (0.4 + 0.6 * lane) * (near < 26 && db > 6 && db < 24 ? 1.35 : 1);
+    const get = open * (0.4 + 0.6 * lane) * (near < 26 && db > 6 && db < 24 ? 1.35 : 1)
+      // seeing it through beats changing his mind
+      * (k < 0 ? STICK : 1);
     weigh(Act.SUPPORT, x, y, get, 0.013 + threatF(x, y) * (t.slots[p.slot]!.x < 0.35 ? 0.35 : 1) * forward,
-      leaving(x, y) * (k === 2 ? 0.7 - 0.5 * clamp(drop, 0, 1) : 1) + legs * hyp(x - ax, y - ay) + (db < 7 ? (7 - db) * 0.0014 : 0));
+      leaving(x, y) * (k === 2 ? 0.7 - 0.5 * clamp(drop, 0, 1) : 1) + legs * hyp(x - ax, y - ay) + back(x, y) + (db < 7 ? (7 - db) * 0.0014 : 0));
   }
 
   const ready = c && c !== p && b.hands === 0 ? (c.kick === null && S.tick - c.gotAt > 1 ? 1 : 0.55) * c01(0.45 + 0.55 * Math.cos(c.face) * S.dir[side]) : 0;
