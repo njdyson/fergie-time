@@ -34,13 +34,13 @@ export class Hair {
     this.mesh = new T.SkinnedMesh(new T.BufferGeometry(), m); this.mesh.bind(bones, new T.Matrix4()); this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.visible = false;
   }
   /** `head` is his own head, whose `grow` says where hair grows on it. */
-  wear(head: T.BufferGeometry, tint: string, big: boolean): void {
+  wear(head: T.BufferGeometry, tint: string, big: boolean, curl: number): void {
     this.mesh.geometry.dispose();
     const g = new T.InstancedBufferGeometry(), grow = head.attributes.grow!, from = head.index!, keep: number[] = [];
     for (let i = 0; i < from.count; i += 3) { const a = from.getX(i), b = from.getX(i + 1), c = from.getX(i + 2); if (grow.getX(a) + grow.getX(b) + grow.getX(c) > 0) keep.push(a, b, c); }
     for (const k of ['position', 'normal', 'skinIndex', 'skinWeight', 'grow']) g.setAttribute(k, head.attributes[k]!);
     g.setIndex(keep); g.instanceCount = LAYERS; this.mesh.geometry = g;
-    this.u.tint.value.set(tint); this.u.len.value = big ? 0.017 : 0.0095; this.u.curl.value = big ? 1 : 0;
+    this.u.tint.value.set(tint); this.u.len.value = big ? 0.017 : 0.0095; this.u.curl.value = curl;
     this.any = keep.length > 0;
   }
   any = false;

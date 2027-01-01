@@ -21,12 +21,16 @@ const sheet = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext
 function paintShirt(g: CanvasRenderingContext2D, k: Kit, num: number, name: string): void {
   const W = 1024, H = 512;
   g.fillStyle = k.body; g.fillRect(0, 0, W, H);
+  // a pattern woven into the cloth, in the same colour: bands, hoops or a sash of pinstripes
+  const kind = [...k.body + k.trim].reduce((a, c) => a + c.charCodeAt(0), 0) % 3; g.fillStyle = 'rgba(0,0,0,0.075)';
+  if (kind === 0) for (let i = 0; i < W; i += 64) g.fillRect(i, 0, 32, H); else if (kind === 1) for (let i = 0; i < H; i += 58) g.fillRect(0, i, W, 29); else for (let i = 0; i < W; i += 16) g.fillRect(i, 0, 3, H);
   g.fillStyle = k.ink; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = '800 232px "Archivo Variable", sans-serif'; g.fillText(String(num), W * 0.25, 232);
   g.font = '750 50px "Archivo Variable", sans-serif'; const last = name.replace(/^\S+\.\s*/, '').toUpperCase(), w = g.measureText(last).width, fit = Math.min(1, 236 / w); g.save(); g.translate(W * 0.25, 112); g.scale(fit, 1); g.fillText(last, 0, 0); g.restore();
   g.font = '800 62px "Archivo Variable", sans-serif'; g.fillText(String(num), W * 0.75 - 58, 148);
-  const x = W * 0.75 + 58, y = 148;
-  g.beginPath(); g.moveTo(x - 22, y - 30); g.lineTo(x + 22, y - 30); g.lineTo(x + 22, y + 2); g.quadraticCurveTo(x + 18, y + 22, x, y + 32); g.quadraticCurveTo(x - 18, y + 22, x - 22, y + 2); g.closePath(); g.fill(); g.fillStyle = k.trim; g.fillRect(x - 11, y - 22, 22, 26);
+  // his badge: an edge, a field, and a band across it
+  const x = W * 0.75 + 58, y = 148, shield = (k_: number, c: string): void => { g.fillStyle = c; g.save(); g.translate(x, y); g.scale(k_, k_); g.beginPath(); g.moveTo(-22, -28); g.quadraticCurveTo(0, -36, 22, -28); g.lineTo(22, 2); g.quadraticCurveTo(18, 22, 0, 32); g.quadraticCurveTo(-18, 22, -22, 2); g.closePath(); g.fill(); g.restore(); };
+  shield(1, k.ink); shield(0.84, k.body); g.save(); g.beginPath(); g.moveTo(x - 18, y - 4); g.lineTo(x, y - 16); g.lineTo(x + 18, y - 4); g.lineTo(x + 18, y + 7); g.lineTo(x, y - 5); g.lineTo(x - 18, y + 7); g.closePath(); g.fillStyle = k.ink; g.fill(); g.beginPath(); g.arc(x, y + 11, 5.5, 0, 7); g.fill(); g.restore();
 }
 
 /**
@@ -44,9 +48,9 @@ function outfit(map: T.Texture): { m: T.MeshStandardMaterial; u: Record<string, 
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute vec4 meta; uniform vec3 sway; uniform vec2 flap; uniform float keeper, build; varying vec3 vRest, vFlat; varying vec4 vMeta;`)
       .replace('#include <begin_vertex>', `vec3 transformed = position; vRest = position; vFlat = normal; vMeta = vec4(meta.x / 20., meta.y / 255., meta.z / 255., meta.w / 255. * .12 - .02);
-      float hand = step(4.5, vMeta.x), sleeve = step(3.5, vMeta.x) * step(.85, position.y);
-      // his arm keeps well inside his sleeve
-      transformed += normal * (-.02 * sleeve * (1. - hand) * smoothstep(.33, .26, abs(position.z)) + build * (1. - hand) * smoothstep(.1, .5, position.y) + keeper * (hand * .007 + (sleeve - hand * sleeve) * .008));`)
+      float hand = step(4.5, vMeta.x), thigh = step(3.5, vMeta.x) * (1. - hand) * smoothstep(.60, .66, position.y) * step(position.y, .85), sleeve = step(3.5, vMeta.x) * step(.85, position.y);
+      // his arm keeps well inside his sleeve, and his leg inside his shorts
+      transformed += normal * (-.014 * thigh - .02 * sleeve * (1. - hand) * smoothstep(.33, .26, abs(position.z)) + build * (1. - hand) * smoothstep(.1, .5, position.y) + keeper * (hand * .007 + (sleeve - hand * sleeve) * .008));`)
       .replace('#include <project_vertex>', `#include <project_vertex>
       // a shirt hangs outside the shorts, however high he lifts his knee
       if (vMeta.x < .5) { vec4 q = projectionMatrix * (mvPosition + vec4(0., 0., .05 * smoothstep(1.08, .98, position.y), 0.)); gl_Position.z = q.z / q.w * gl_Position.w; }`)
@@ -59,7 +63,7 @@ function outfit(map: T.Texture): { m: T.MeshStandardMaterial; u: Record<string, 
       vec3 creases(vec2 p){ mat2 a = mat2(.88, .47, -.47, .88), b = mat2(.88, -.47, .47, .88); vec3 l = texture2D(crease, a * p * 1.7 + pull.y).rgb, r = texture2D(crease, b * p * 1.7 + .37 - pull.y).rgb; float k = .5 + pull.x; return vec3(mix((l.rg - .498) * a, (r.rg - .498) * b, k) * 72.5, mix(l.b, r.b, k)); }
       #define UNDER(a, b) (1. - smoothstep(b - fwidth(a), b + fwidth(a), a))`)
       .replace('#include <map_fragment>', `
-      int part = int(vMeta.x + .5); float inside = vMeta.w, blur = fwidth(vMeta.w), ring = (min(length(vec2((vRest.x - .024) / .082, vRest.z / .086)), 1. + (1.535 - .32 * vRest.x - vRest.y) / .083 + smoothstep(.055, .085, abs(vRest.z))) - 1.) * .083 - .002, ringBlur = fwidth(ring);
+      int part = int(vMeta.x + .5); float inside = vMeta.w, blur = fwidth(vMeta.w), ring = (min(length(vec2((vRest.x - .024) / (vRest.x > .024 ? .074 : .080), vRest.z / .083)), 1. + (1.552 - .27 * vRest.x - vRest.y) / .083 + smoothstep(.055, .085, abs(vRest.z))) - 1.) * .083 - .002, ringBlur = fwidth(ring);
       // the neck of a shirt is a clean curve, whatever the corners round it do
       if (part == ${PART.shirt} && vRest.y > 1.36 && abs(vRest.z) < .17) { inside = ring; blur = ringBlur; }
       float cut = clamp(inside / max(blur, 1e-5) + .5, 0., 1.); if (cut < .02) discard;
@@ -106,8 +110,8 @@ function rim(s: { fragmentShader: string }): void {
 
 type RGB = [number, number, number];
 const css = (c: RGB, k = 1): string => `rgb(${c.map((v) => Math.round(Math.min(255, v * k))).join()})`;
-export interface Look { skin: RGB; hair: RGB; cut: 'none' | 'short' | 'big' }
-const PLAIN: Look[] = [{ skin: [214, 164, 130], hair: [70, 48, 32], cut: 'short' }, { skin: [120, 78, 54], hair: [22, 18, 17], cut: 'short' }, { skin: [190, 138, 104], hair: [30, 24, 22], cut: 'short' }, { skin: [226, 180, 150], hair: [150, 104, 60], cut: 'short' }];
+export interface Look { skin: RGB; hair: RGB; cut: 'none' | 'short' | 'big'; /** 0 is straight, 1 is tight curls */ curl: number }
+const PLAIN: Look[] = [{ skin: [214, 164, 130], hair: [70, 48, 32], cut: 'short', curl: 0.2 }, { skin: [120, 78, 54], hair: [22, 18, 17], cut: 'short', curl: 0.2 }, { skin: [190, 138, 104], hair: [30, 24, 22], cut: 'short', curl: 0.2 }, { skin: [226, 180, 150], hair: [150, 104, 60], cut: 'short', curl: 0.2 }];
 /** Read his colouring off his portrait. They are all drawn square on, the same size and in the same place, which is what makes this work. */
 export function study(px: Uint8ClampedArray, w: number): Look {
   const at = (x: number, y: number, r = 5): RGB => { const s = [0, 0, 0]; let n = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const o = ((y + j) * w + x + i) * 4; for (let c = 0; c < 3; c++) s[c] = s[c]! + px[o + c]!; n++; } return s.map((v) => v / n) as RGB; };
@@ -116,7 +120,21 @@ export function study(px: Uint8ClampedArray, w: number): Look {
   let y0 = 0; while (y0 < 40 && blue(at(100, y0, 0))) y0++;
   const skin = mean([at(72, 128), at(128, 128), at(100, 66), at(86, 70)]), top = mean([at(100, y0 + 9, 4), at(86, y0 + 12, 4), at(114, y0 + 12, 4)]), lum = (c: RGB): number => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
   const bald = blue(top) || (y0 > 4 && lum(top) > lum(skin) * 0.72), wide = [at(38, 62, 3), at(162, 62, 3)].filter((c) => !blue(c) && lum(c) < 90).length === 2 && !blue(at(100, 9, 3));
-  return { skin, hair: bald ? [skin[0] * 0.8, skin[1] * 0.78, skin[2] * 0.78] : top, cut: bald ? 'none' : wide ? 'big' : 'short' };
+  return { skin, hair: bald ? [skin[0] * 0.8, skin[1] * 0.78, skin[2] * 0.78] : mean([top, top, ...[at(70, y0 + 20, 4), at(130, y0 + 20, 4)].filter((c) => !blue(c))]), cut: bald ? 'none' : wide ? 'big' : 'short', curl: curls(px, w, y0) };
+}
+/** Straight hair runs one way, a patch at a time; curls run every way at once. */
+function curls(px: Uint8ClampedArray, w: number, y0: number): number {
+  const lum = (x: number, y: number): number => { const o = (y * w + x) * 4; return px[o]! * 0.3 + px[o + 1]! * 0.59 + px[o + 2]! * 0.11; }; let one = 0, all = 0;
+  for (let cx = 64; cx < 140; cx += 12) for (let cy = y0 + 10; cy < y0 + 34; cy += 12) {
+    let xx = 0, yy = 0, xy = 0; for (let y = cy - 6; y < cy + 6; y++) for (let x = cx - 6; x < cx + 6; x++) { const gx = lum(x + 1, y) - lum(x - 1, y), gy = lum(x, y + 1) - lum(x, y - 1); xx += gx * gx; yy += gy * gy; xy += gx * gy; }
+    one += Math.hypot(xx - yy, 2 * xy); all += xx + yy;
+  }
+  return clamp((0.52 - one / (all || 1)) / 0.2, 0, 1);
+}
+/** Is that hair, or an ear? */
+function hairy(px: Uint8ClampedArray, l: Look, x: number, y: number): boolean {
+  const s = [0, 0, 0]; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const o = (Math.round(y + j) * 200 + Math.round(x + i)) * 4; for (let c = 0; c < 3; c++) s[c] = s[c]! + px[o + c]! / 49; }
+  const off = (c: RGB): number => Math.hypot(s[0]! - c[0], s[1]! - c[1], s[2]! - c[2]); return off(l.hair) < off(l.skin);
 }
 /** How far down his portrait his eyes and his mouth are, out of 240. Everybody's are a little different. */
 export function features(px: Uint8ClampedArray, w: number): { eyes: number; lips: number } {
@@ -138,6 +156,16 @@ const MID = { x: 0.045, y: 1.685 }, WAYS = 48;
 /** How far his hair and head reach from between his eyes, in each direction, in portrait dots. */
 type Outline = Float32Array;
 
+/** The stadium lights him, so light that fell on one side of his face in the portrait is taken off: both halves end up as bright as each other, a patch at a time. */
+function evenly(p: Uint8ClampedArray, w: number, h: number): void {
+  const C = 20, nx = w / C, ny = h / C, l = new Float32Array(nx * ny);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4; l[Math.floor(y / C) * nx + Math.floor(x / C)]! += p[o]! * 0.3 + p[o + 1]! * 0.59 + p[o + 2]! * 0.11; }
+  const gain = l.map((v, i) => { const x = i % nx, m = l[i - x + nx - 1 - x]!; return clamp(((v + m) / 2 + 800) / (v + 800), 0.75, 1.4); });
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const u = clamp((x + 0.5) / C - 0.5, 0, nx - 1.001), v = clamp((y + 0.5) / C - 0.5, 0, ny - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, q = j * nx + i, k = (gain[q]! * (1 - a) + gain[q + 1]! * a) * (1 - b) + (gain[q + nx]! * (1 - a) + gain[q + nx + 1]! * a) * b, o = (y * w + x) * 4;
+    for (let c = 0; c < 3; c++) p[o + c] = p[o + c]! * k;
+  }
+}
 /** Cut him out of his backdrop: what is left of it is painted over with whatever is next to it. */
 function lift(img: HTMLImageElement): { face: HTMLCanvasElement; px: Uint8ClampedArray; edge: Outline } {
   const w = 200, h = 240, face = document.createElement('canvas'); face.width = w; face.height = h;
@@ -153,7 +181,7 @@ function lift(img: HTMLImageElement): { face: HTMLCanvasElement; px: Uint8Clampe
   }
   // the top of a tall head of hair runs off the picture
   for (let y = 8; y >= 0; y--) for (let x = 0; x < w; x++) if (gone(x, y)) { const o = (y * w + x) * 4, q = o + w * 4; for (let c = 0; c < 3; c++) p[o + c] = p[q + c]!; }
-  g.putImageData(d, 0, 0);
+  evenly(p, w, h); g.putImageData(d, 0, 0);
   return { face, px, edge };
 }
 /** Left half: his face, straight on. Right half: the rest of his head unrolled, with the back of it in the middle. */
@@ -200,11 +228,11 @@ function visage(map: T.Texture): { m: T.MeshStandardMaterial; u: Feel } {
       // eyelids
       vec2 e = vec2(abs(p.x - 100.) - 28., p.y - 97.); float eye = smoothstep(1.15, .85, length(e / vec2(13., 7.))), lid = mix(-7.5, 5.5, feel.z); front = mix(front, skin * .8 * mix(1., .35, smoothstep(1.8, 0., abs(e.y - lid))), eye * step(.02, feel.z) * smoothstep(.8, -.8, e.y - lid));
       // the top of his chest is under his shirt
-      if (vRest.y < 1.545 && length(vec2((vRest.x - .024) / .082, vRest.z / .086)) > 1.02) discard;
-      float k = smoothstep(.040, .095, vWhere.z) * smoothstep(1.532, 1.562, vSee.y);
+      if (vRest.y < 1.545 && length(vec2((vRest.x - .024) / .079, vRest.z / .085)) > 1.02) discard;
+      float k = smoothstep(.040, .095, vWhere.z) * smoothstep(1.535, 1.585, vSee.y) * mix(1., smoothstep(66., 48., abs(p.x - 100.)), smoothstep(62., 84., p.y));
       // forehead, nose and wet eyes catch the light
       shine = k * (.22 * exp(-sq((p.x - 100.) / 13.)) * smoothstep(150., 120., p.y) + .12 * smoothstep(34., 22., abs(p.x - 100.)) * smoothstep(80., 68., p.y) + .16 * eye * (1. - feel.z));
-      diffuseColor.rgb = mix(back, front, k) * 1.28 * mix(.45, 1., pow(max(vSee.x, 0.), .7));`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = .68 - shine;')
+      diffuseColor.rgb = mix(back, front, k) * 1.28 * mix(.62, 1., pow(max(vSee.x, 0.), .7));`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = .68 - shine;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// light goes a little way into skin and comes back red\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(.085, .028, .018);');
     rim(s);
   };
@@ -224,15 +252,15 @@ function crop(from: T.BufferGeometry, look: Look, edge: Outline | null, long: bo
   top /= WAYS / 3;
   for (let i = 0; i < n; i++) {
     let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const ear = Math.abs(p.getZ(i)) > 0.0765 && p.getY(i) < 1.722 && p.getY(i) > 1.6 && p.getX(i) > -0.02 && p.getX(i) < 0.075;
     // where hair grows: over the forehead at the front, round the ears, down to the nape
-    const line = x > 0.115 ? 1.768 : x > 0.075 ? 1.768 - ((0.115 - x) / 0.04) * 0.045 : x > 0.005 ? 1.716 : long ? 1.592 : 1.612, m = soft(line - 0.006, line + 0.022, y) * (Math.abs(z) > 0.0775 && y < 1.722 && x > 0 && !long ? 0 : 1);
+    const line = x > 0.115 ? 1.768 : x > 0.075 ? 1.768 - ((0.115 - x) / 0.04) * 0.045 : x > 0.005 ? 1.716 : long ? 1.592 : 1.612, low = long ? 1 : soft(1.655, 1.775, y), m = soft(line - 0.006, line + 0.022, y) * (Math.abs(z) > 0.0775 && y < 1.722 && x > 0 && !long ? 0 : 1) * (ear ? 0 : 1);
     if (m > 0 && look.cut !== 'none') {
-      const px = along(z), py = down(y), r = Math.hypot(px - 100, py - 97), b = Math.max(40, pick(bare, ang(px, py))), s = 1 + (top - 1) * 0.8 + (pick(out, ang(px, py)) - 1 - (top - 1) * 0.8) * soft(0.25, 0.85, r / b), lump = look.cut === 'big' ? (Math.sin(x * 210 + z * 90) * Math.sin(y * 190 + x * 60) + Math.sin(z * 230 + y * 110)) * 0.0028 * Math.min(1, (s - 1) * 6) : 0, k = (s - 1) * m + lump * 8 * m;
+      const px = along(z), py = down(y), r = Math.hypot(px - 100, py - 97), b = Math.max(40, pick(bare, ang(px, py))), s = 1 + (top - 1) * 0.8 + (pick(out, ang(px, py)) - 1 - (top - 1) * 0.8) * soft(0.25, 0.85, r / b), lump = look.cut === 'big' ? (Math.sin(x * 210 + z * 90) * Math.sin(y * 190 + x * 60) + Math.sin(z * 230 + y * 110)) * 0.0028 * Math.min(1, (s - 1) * 6) * look.curl : 0, k = ((s - 1) * m + lump * 8 * m) * low;
       x = MID.x + (x - MID.x) * (1 + k * (x > MID.x ? 0.75 : 0.9)); y = MID.y + (y - MID.y) * (1 + k); z *= 1 + k;
     }
-    grow[i] = look.cut === 'none' ? 0 : m;
+    grow[i] = look.cut === 'none' ? 0 : m * (0.3 + 0.7 * low);
     pos.set([x, y, z], i * 3); // an ear is skin, whatever grows round it
-    const ear = Math.abs(p.getZ(i)) > 0.0765 && p.getY(i) < 1.722 && p.getY(i) > 1.6 && p.getX(i) > -0.02 && p.getX(i) < 0.075;
     where.set([along(z) / 200, down(y) / 240, ear ? 0.044 : p.getX(i) - 0.05, ear ? Math.sign(z) * 0.023 : p.getZ(i)], i * 4);
   }
   g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('where', new T.BufferAttribute(where, 4)); g.setAttribute('grow', new T.BufferAttribute(grow, 1)); g.computeVertexNormals();
@@ -274,18 +302,18 @@ export class Men {
     paintShirt(man.shirt[0], k, l.num, l.name); man.shirt[1].needsUpdate = true;
     pal[PART.shirt]!.set(k.body); pal[PART.shorts]!.set(k.trim); pal[PART.sock]!.set(k.body); pal[PART.boot]!.set(BOOTS[hash % BOOTS.length]!); (u.trim!.value as T.Color).set(k.trim); (u.ink!.value as T.Color).set(k.ink); u.keeper!.value = keeper ? 1 : 0;
     u.build!.value = ((hash >>> 5) % 100) / 100 * 0.007 - 0.002;
-    const wear = (look: Look, face: HTMLCanvasElement | null, edge: Outline | null): void => {
+    const wear = (look: Look, face: HTMLCanvasElement | null, edge: Outline | null, px?: Uint8ClampedArray): void => {
       if (man.who !== key) return;
       // wider than his ears, level with his mouth: it is down past his collar
-      const long = !!edge && look.cut !== 'none' && (edge[Math.round(WAYS * 0.93)]! > 82 && edge[Math.round(WAYS * 0.57)]! > 82), skin = css(look.skin, 1.02);
+      const long = !!edge && !!px && look.cut !== 'none' && [0.93, 0.57].every((q) => { const k = Math.round(WAYS * q), a = (k / WAYS) * Math.PI * 2; return edge[k]! > 82 && hairy(px, look, 100 + Math.cos(a) * (edge[k]! - 9), 97 - Math.sin(a) * (edge[k]! - 9)); }), skin = css(look.skin, 1.02);
       pal[PART.bare]!.set(keeper ? k.body : skin); pal[PART.hand]!.set(keeper ? GLOVES[i % 3]! : skin);
       paintHead(man.face[0], look, face, long, hash % 997); man.face[1].needsUpdate = true;
       for (const g of man.heads) g.dispose(); this.fresh++;
       man.heads = [crop(this.fig.mesh.head, look, edge, long), crop(this.fig.mesh.headfar, look, edge, long)]; man.head.geometry = man.heads[0]!;
-      man.hair.wear(man.heads[0]!, css(look.hair, 1.1), look.cut === 'big'); man.feel.skin.value.set(skin);
+      man.hair.wear(man.heads[0]!, css(look.hair, 1.3), look.cut === 'big', look.curl); man.feel.skin.value.set(skin);
     };
     man.feel.rows.value.set(97, 151); wear(PLAIN[hash % PLAIN.length]!, null, null);
-    if (l.face) { const img = new Image(); img.decoding = 'async'; img.onload = () => { if (man.who !== key) return; const { face, px, edge } = lift(img), at = features(px, 200); man.feel.rows.value.set(at.eyes, at.lips); wear(study(px, 200), face, edge); }; img.src = l.face; }
+    if (l.face) { const img = new Image(); img.decoding = 'async'; img.onload = () => { if (man.who !== key) return; const { face, px, edge } = lift(img), at = features(px, 200); man.feel.rows.value.set(at.eyes, at.lips); wear(study(px, 200), face, edge, px); }; img.src = l.face; }
   }
 
   /** Stand him where the body says. `blind` leaves his head off, for looking out of it; `big` is how tall he is on screen, in dots. */

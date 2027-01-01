@@ -8,7 +8,7 @@ import { commentate } from '../words.ts';
 import { openReel, packReel, passages, wholeMatch, type Passage, type Played } from '../film.ts';
 import { J, makeBody, pose } from '../three/body.ts';
 import { Bones, BONES, read } from '../three/figure.ts';
-import { features } from '../three/men.ts';
+import { features, study } from '../three/men.ts';
 import { plan } from '../three/ground.ts';
 import { Motion, type Move, type Where } from '../three/motion.ts';
 import { Pace, STEPS } from '../three/pace.ts';
@@ -179,6 +179,12 @@ describe('the match in 3D', () => {
       const s = readFileSync(`src/match/three/${f}.ts`, 'utf8');
       expect([...s.matchAll(/(?<![\w.])pow\((?!\)|max\().{0,40}/g)].map((x) => x[0]), f).toEqual([]);
     }
+  });
+
+  it('tells straight hair from curls in a portrait', () => {
+    const paint = (shade: (x: number, y: number) => number): number => { const px = new Uint8ClampedArray(200 * 240 * 4); for (let y = 0; y < 240; y++) for (let x = 0; x < 200; x++) { const v = y > 50 ? 180 : shade(x, y); px.set([v, v * 0.8, v * 0.6, 255], (y * 200 + x) * 4); } return study(px, 200).curl; };
+    expect(paint((x) => 60 + 30 * Math.sin(x))).toBeLessThan(0.1);
+    expect(paint((x, y) => 60 + 30 * Math.sin(x) * Math.sin(y))).toBeGreaterThan(0.9);
   });
 
   it('builds a ground to fit the number of seats', () => {
