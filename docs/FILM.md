@@ -26,7 +26,7 @@ Film sits beside the career, not inside it (`src/ui/cupboard.ts`). The career is
 
 - `src/match/film.ts` cuts passages out of a tape, packs them and opens them again. It needs no screen, so it works in a worker.
 - `src/match/hisday.ts` reads one man's match off the film: where he was, how he ran and what he passed. Every pass is kept beside the positions of the latest match, because the film alone does not say who meant what. The team maps after a match (`src/ui/matchteam.tsx`) add those readings together for a side.
-- `src/ui/film.tsx` is the viewer. It plays any list of passages, from one match or several.
+- `src/ui/film.tsx` is the viewer. It plays any list of passages, from one match or several. `WatchIcon` goes beside my results wherever they are listed (`Result` in `src/ui/league.tsx`), when something was kept.
 - `server/routes/film.ts` keeps the server's copy.
 - A reel marked `scouted` is about one player and is never tidied away by the rules above.
 

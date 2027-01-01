@@ -18,7 +18,7 @@ import { Market } from './market.tsx';
 import { Office } from './office.tsx';
 import { PlayerSheet } from './player.tsx';
 import { ClubSheet } from './clubsheet.tsx';
-import { Match, Review } from './match.tsx';
+import { Match } from './match.tsx';
 import { Film, showing } from './film.tsx';
 import { Sacked, Summer } from './summer.tsx';
 import { Newer } from './version.tsx';
@@ -32,7 +32,7 @@ export function App(): JSX.Element {
   return (
     <>
       {(m === 'title' || m === 'game' || m === 'summer' || m === 'sacked') && <Newer />}
-      {m === 'title' || !hasWorld() ? <Title /> : m === 'start' ? <Start /> : m === 'lobby' ? <Lobby /> : m === 'match' ? <Match /> : m === 'review' ? <Review /> : m === 'summer' ? <Summer /> : m === 'sacked' ? <Sacked /> : <Shell />}
+      {m === 'title' || !hasWorld() ? <Title /> : m === 'start' ? <Start /> : m === 'lobby' ? <Lobby /> : m === 'match' ? <Match /> : m === 'summer' ? <Summer /> : m === 'sacked' ? <Sacked /> : <Shell />}
       {m !== 'title' && hasWorld() && <Drawer />}
       {m !== 'title' && hasWorld() && <Sheets />}
       {showing.value && hasWorld() && <Film s={showing.value} />}
