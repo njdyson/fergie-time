@@ -1,7 +1,9 @@
 /** The training ground: what the squad did this week, who learned from whom, and the drills themselves for anyone who wants to watch. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { act, groundAt, me, W } from './store.ts';
+import { act, groundAt, me, say, W } from './store.ts';
+import type { Pos } from '../engine/types.ts';
+import { aJob, jobName, toLearn } from '../world/places.ts';
 import { DAY, Dialog, PlayerLink, plural, Seg } from './kit.tsx';
 import { Info } from './hint.tsx';
 import { squadOf } from '../world/brains.ts';
@@ -81,6 +83,12 @@ export function HisWeek({ p }: { p: Player }): JSX.Element | null {
 export function Partner({ p, slim }: { p: Player; slim?: boolean }): JSX.Element {
   const w = W(), sq = squadOf(w, me()).filter((q) => q.id !== p.id).sort((a, b) => a.last.localeCompare(b.last));
   return <select class={slim ? 'slim' : ''} style={slim ? 'min-width:140px' : ''} aria-label={`Training partner for ${p.last}`} value={sq.some((q) => q.id === p.partner) ? p.partner! : ''} onChange={(e) => { const v = e.currentTarget.value; act(() => { p.partner = v || null; }); }}><option value="">Anyone</option>{sq.map((q) => <option key={q.id} value={q.id}>{q.num}. {q.last}, {q.pos[0]}</option>)}</select>;
+}
+
+/** The position he is asked to learn. */
+export function Learns({ p }: { p: Player }): JSX.Element {
+  W();
+  return <select class="slim" style="min-width:150px" aria-label={`Position for ${p.last} to learn`} disabled={p.pos[0] === 'GK'} value={p.learning ?? ''} onChange={(e) => { const v = e.currentTarget.value as Pos | ''; act(() => { p.learning = v || null; }); if (v) say(`${p.last} will train as ${aJob(v)}.`); }}><option value="">His own position</option>{toLearn(p).map((x) => <option key={x} value={x}>{jobName(x)}</option>)}</select>;
 }
 
 /** How much closer to stand than for a match. */

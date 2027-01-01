@@ -27,7 +27,7 @@ export type Work = (typeof WORKS)[number];
 export interface Turn { club: string; work: Work; men: Squaddie[]; times: number; seed: string; /** which day of the week, from 0 */ day?: number }
 /** Attempts at something, and how many came off. */
 export type Reps = Partial<Record<SkillKey, [n: number, ok: number]>>;
-export interface Lesson { id: string; /** his place in the drill */ at: number; reps: Reps; /** how his habits moved */ hab: number[]; bonds: Record<string, number>; /** goes he had, and how many came off */ n: number; ok: number; /** energy his legs used, as the engine counts it in a match */ spent?: number; /** what the stopwatch or the bar said: see marks.ts */ marks?: number[] }
+export interface Lesson { id: string; /** his place in the drill */ at: number; reps: Reps; /** how his habits moved */ hab: number[]; bonds: Record<string, number>; /** goes he had, and how many came off */ n: number; ok: number; /** energy his legs used, as the engine counts it in a match */ spent?: number; /** what the stopwatch or the bar said: see marks.ts */ marks?: number[]; /** where he played in a practice match, and how long */ where?: { pos: Pos; mins: number } }
 export interface Held { club: string; work: Work; day?: number; lessons: Lesson[] }
 /** Called after every tick of a drill, for anyone who is watching. `said` is set at the end of a go. */
 export type Film = (S: MatchState, said?: string) => void;
@@ -72,7 +72,7 @@ export function repsOf(l: Line): Reps {
 // ── The drills ──────────────────────────────────────────────────────────────
 
 /** Give two men a fresh pitch, themselves as they are now, and whatever they have picked up so far today. */
-interface Pal { q: Squaddie; hab: number[]; bonds: Record<string, number>; reps: Reps; n: number; ok: number; spent: number; marks?: number[] }
+interface Pal { q: Squaddie; hab: number[]; bonds: Record<string, number>; reps: Reps; n: number; ok: number; spent: number; marks?: number[]; where?: { pos: Pos; mins: number } }
 const stand = (S: MatchState, a: Pal, i: number): MP => (S.P[i] = Object.assign(toPlayer({ ...a.q, energy: 1, morale: 0, foes: {} }, i, i < 11 ? 0 : 1, i % 11, a.q.pos[0]!), { hab: a.hab, bonds: a.bonds }));
 const count = (a: Pal, ok: boolean, keys: SkillKey[], worth = 1): void => { a.n++; if (ok) a.ok++; addReps(a.reps, one(keys, ok, worth)); };
 /** What a penalty teaches, next to a real chance: the same kick every time, and the ball is not moving. They are for finding out who can take one. */
@@ -284,7 +284,7 @@ export function hold(t: Turn, film: Film = quiet): Held {
   if (t.work === 'game' || t.work === 'small' || t.work === 'setPiece') {
     const got = t.work === 'game' ? game(men, 11, makeTactic('4-4-2').slots, t.times, t.seed, film) : t.work === 'setPiece' ? setPieces(men, t.times, t.seed, film) : onPitch(SMALL.w, SMALL.h, SMALL.goal, () => game(men, SMALL.side, SMALL_SLOTS, t.times, t.seed, film));
     const lines = new Map(got.map((l) => [l.id, l]));
-    for (const a of men) { const l = lines.get(a.q.id)!; a.hab = l.hab; a.bonds = l.bonds; addReps(a.reps, repsOf(l)); a.n = l.st.passes; a.ok = l.st.passesOk; a.spent = 1 - l.energy; }
+    for (const a of men) { const l = lines.get(a.q.id)!; a.hab = l.hab; a.bonds = l.bonds; addReps(a.reps, repsOf(l)); a.n = l.st.passes; a.ok = l.st.passesOk; a.spent = 1 - l.energy; if (t.work !== 'setPiece') a.where = { pos: l.pos, mins: l.mins }; }
   } else if (t.work === 'race') race(men, t.times, t.seed, film);
   else if (t.work === 'run') longRun(men, t.times, t.seed, film);
   else if (t.work === 'gym') gym(men, t.times, t.seed);
@@ -295,7 +295,7 @@ export function hold(t: Turn, film: Film = quiet): Held {
     for (const a of men) a.spent += 1 - (S.P.find((p) => p.id === a.q.id)?.energy ?? 1);
   }
   return { club: t.club, work: t.work, ...(t.day === undefined ? {} : { day: t.day }), lessons: men.map((a, at) => ({ a, at })).filter(({ a }) => !a.q.id.startsWith(STAND_IN)).map(({ a, at }) => ({
-    id: a.q.id, at, ...(a.marks ? { marks: a.marks } : {}), reps: a.reps, n: a.n, ok: a.ok, spent: Math.round(a.spent * 1e5) / 1e5, hab: a.hab.map((h, i) => Math.round((h - a.q.habits[i]!) * 1e4) / 1e4),
+    id: a.q.id, at, ...(a.marks ? { marks: a.marks } : {}), ...(a.where ? { where: a.where } : {}), reps: a.reps, n: a.n, ok: a.ok, spent: Math.round(a.spent * 1e5) / 1e5, hab: a.hab.map((h, i) => Math.round((h - a.q.habits[i]!) * 1e4) / 1e4),
     bonds: Object.fromEntries(Object.entries(a.bonds).filter(([id, b]) => !id.startsWith(STAND_IN) && b - (a.q.bonds[id] ?? 0.2) > 0.0005).map(([id, b]) => [id, Math.round(1e4 * (b - (a.q.bonds[id] ?? 0.2))) / 1e4])),
   })) };
 }

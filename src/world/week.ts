@@ -17,7 +17,7 @@ import { coachOf } from './staff.ts';
 import { addReps, repsOf } from './ground.ts';
 import { trainNow } from './growing.ts';
 import { refit } from './plan.ts';
-import { aJob, playThere, type Changed } from './places.ts';
+import { nowKnown, playThere } from './places.ts';
 import { commonLesson, mindOf, takeHome, taughtBy, type Common } from './learning.ts';
 import { CUP_NAME, type Club, type Drill, type Fixture, type World } from './types.ts';
 
@@ -76,15 +76,6 @@ export function seasonTotal(p: Player, season: number): SeasonLine {
 }
 
 const HURTS: Array<[string, number, number]> = [['a dead leg', 1, 1], ['a twisted ankle', 1, 3], ['a tight hamstring', 1, 3], ['a knock to the knee', 2, 4], ['a pulled calf', 2, 5], ['a torn hamstring', 4, 8], ['a broken metatarsal', 6, 10], ['knee ligament damage', 10, 24]];
-
-/** He has played somewhere long enough for people to notice. */
-function nowKnown(w: World, p: Player, k: Changed): void {
-  const now = k.main ?? k.gained[0];
-  if (!now) return;
-  const title = k.main ? `${p.last} is ${aJob(now)} now` : `${p.last} can play as ${aJob(now)}`;
-  news(w, 'coach', title, k.main ? 'He has played there so long that it has become his best position.' : 'He has played there enough to feel at home in it. It is his second position now.', { player: p.id, from: coachOf(w).id });
-  story(w, p, k.main ? `Became ${aJob(now)}` : `Learned to play as ${aJob(now)}`);
-}
 
 function applyReport(w: World, f: Fixture, rep: Report, common: Common): void {
   keepNumbers(w, f, rep);

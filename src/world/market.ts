@@ -61,7 +61,7 @@ export function transfer(w: World, p: Player, to: Club, fee: number, wage: numbe
     for (const q of squadOf(w, from)) delete q.bonds[p.id];
   }
   to.squad.push(p.id); to.cash -= fee; to.books.bought += fee;
-  p.wage = wage; p.contract = p.age > 31 ? 2 : 3 + (p.age < 25 ? 1 : 0); p.joined = w.season; p.listed = false; p.unhappy = false; p.content = 0.7; p.bonds = {}; p.coach = null;
+  p.wage = wage; p.contract = p.age > 31 ? 2 : 3 + (p.age < 25 ? 1 : 0); p.joined = w.season; p.listed = false; p.unhappy = false; p.content = 0.7; p.bonds = {}; p.coach = null; p.learning = null;
   p.num = shirt(w.rng, p.pos[0]!, new Set(squadOf(w, to).filter((q) => q !== p).map((q) => q.num)));
   p.morale = clamp(p.morale + 0.15, -1, 1);
   price(p);
