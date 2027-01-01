@@ -4,7 +4,7 @@ import { clubOf, squadOf } from '../brains.ts';
 import { rate } from '../player.ts';
 import type { Report } from '../report.ts';
 import { runMatch } from '../run.ts';
-import { busyScouts, endBrief, field, figures, follow, freeScout, giveBrief, landTests, landTrials, learned, looks, SCOUTS, testsFor, trialsFor, TRIED, verdict } from '../scouting.ts';
+import { busyScouts, endBrief, field, figures, follow, freeScout, giveBrief, landTests, landTrials, learned, looks, SCOUTS, testsFor, trialsFor, TRIED, verdict, worths } from '../scouting.ts';
 import { fade, mark, matchesIn, newJob, noteDown, usual, type Row } from '../seen.ts';
 import { cameOff, runDrill } from '../drills.ts';
 import { scoutNo } from '../staff.ts';
@@ -23,6 +23,25 @@ describe('reading a brief', () => {
   });
   it('does not take a no for a yes', () => {
     expect(readBrief('winger who gets crosses in, he does not need to be quick').want).toEqual(['crosses']);
+  });
+  it('hears the side, however it is put', () => {
+    const on = (t: string): string => { const r = readBrief(t); expect(r.lost, t).toEqual([]); return `${r.group} ${r.pos?.join('/') ?? 'either'} ${r.limits.foot ?? ''}`.trim(); };
+    for (const t of ['a right sided full back', 'a right-sided full-back', 'full back for the right side', 'full back (right)', 'a full back who plays on the right', 'right sided defender', 'cover at right back', 'someone to fill in on the right of defence']) expect(on(t), t).toBe('FB RB');
+    for (const t of ['winger for the left flank', 'a left sided midfielder', 'someone to play down the left wing', 'number 11']) expect(on(t), t).toBe('W LW/LM');
+    for (const t of ['a left or right back', 'full back who can play on either side', 'right back or left back']) expect(on(t), t).toBe('FB either');
+    expect(on('left sided centre half')).toBe('CB either -1');
+    expect(readBrief('right winger who can also play on the left')).toMatchObject({ pos: ['RW', 'RM'], lost: ['on the left'] });
+    expect(readBrief('We need a left back, our right back is injured').pos).toEqual(['LB']);
+  });
+  it('hears money, age and the rest the way people say them', () => {
+    const cases: Array<[string, object]> = [
+      ['a right sided full back who is good value', { value: true }], ['a striker who won\'t break the bank', { value: true }], ['not too expensive left back', { value: true }], ['a bargain winger', { value: true }],
+      ['a cheap keeper', { cheap: true }], ['a striker on modest wages', { modest: true }], ['an affordable centre back', {}], ['winger, £1.5m max', { fee: 1500 }], ['striker for half a million', { fee: 500 }], ['winger between £1m and £2m', { fee: 2000 }], ['winger for no more than 750,000', { fee: 750 }], ['winger on less than 10 grand a week', { wage: 10 }],
+      ['striker no older than 27', { maxAge: 27 }], ['I don\'t want anyone over 30, a striker', { maxAge: 30 }], ['striker in his late twenties', { minAge: 27, maxAge: 29 }], ['a 24 year old striker', { minAge: 24, maxAge: 24 }], ['an under-21 winger', { maxAge: 21 }], ['a striker at least 24', { minAge: 24 }],
+      ['a centre half 1.88m or taller', { tall: 1.88 }], ['a striker at least 6ft 2', { tall: 1.88 }], ['a two footed winger', { both: true }], ['a right back whose contract is running out', { ends: true }], ['an upgrade on our right back', { better: true }], ['a winger from the lower league', { league: 'lower' }], ['a striker, he doesn\'t have to be cheap', {}],
+    ];
+    for (const [t, l] of cases) { const r = readBrief(t); expect(r.limits, t).toEqual(l); expect(r.lost, t).toEqual([]); expect(r.group, t).not.toBeNull(); }
+    expect(readBrief('a loan signing at left back').cannot[0]).toMatch(/loans/);
   });
   it('says what it cannot judge and what it did not follow', () => {
     const r = readBrief('a clinical striker with a cool haircut');
@@ -94,6 +113,14 @@ describe('scouts', () => {
     expect(landTrials(w, 99999, reps)).toBeNull();
   }, 60_000);
 
+  it('looks only on the side he was asked for, and leans towards men who cost less than others as good', () => {
+    const w = fresh(), both = readBrief('a right sided full back who is good value'), plain = readBrief('a right sided full back'), worth = worths(w, 'FB');
+    expect(new Set(field(w, both).map((p) => p.pos[0]))).toEqual(new Set(['RB'])); expect(field(w, both).length).toBe(field(w, plain).length);
+    const mean = (r: typeof both): number => { const b = giveBrief(w, r)!; const z = b.finds.slice(0, 3).reduce((a, f) => a + worth(w.players[f.player]!).z, 0) / 3; endBrief(w, b.id); return z; };
+    expect(mean(both)).toBeGreaterThanOrEqual(mean(plain));
+    const b = giveBrief(w, both)!; expect(figures(w, b, b.finds[0]!.player).worth!.cost).toBeGreaterThan(0); expect(verdict(w, b, b.finds[0]!)).toMatch(/cost|cheap/);
+    expect(field(w, readBrief('a cheap right back')).length).toBeLessThan(field(w, plain).length);
+  });
   it('drills everyone the same way when matches cannot settle it', () => {
     const w = fresh(), b = giveBrief(w, readBrief('a clinical striker'))!, t = testsFor(w, b), field_ = field(w, b);
     expect(t.length).toBeGreaterThanOrEqual(field_.length);

@@ -121,15 +121,37 @@ export function ourMen(w: World, b: Wish): Player[] {
   return squadOf(w, c).filter((p) => fits(p.pos[0]!)).sort((x, y) => level(y) - level(x)).slice(0, 1);
 }
 
+/** What counts as cheap depends on what we have: a quarter of it. */
+export const cheapFor = (w: World): number => Math.round(clubOf(w, w.me).cash / 4);
+/** The wage half our men are on or under. */
+export const modestFor = (w: World): number => { const xs = squadOf(w, clubOf(w, w.me)).map((p) => p.wage).sort((a, b) => a - b); return xs[xs.length >> 1] ?? 1; };
+
+/** What he would cost a year, in fee and wages, and what men as good as him in his position usually cost. `z` is how far below that he is, in spreads. */
+export interface Worth { z: number; cost: number; usual: number }
+/** The fee is shared over the years he has left, up to four, so an old man is not a bargain because his fee is small. */
+export function worths(w: World, g: NonNullable<Wish['group']>): (p: Player) => Worth {
+  const me = clubOf(w, w.me), home = new Map<string, Club>(); for (const c of w.clubs) for (const id of c.squad) home.set(id, c);
+  const cost = (p: Player): number => { const c = home.get(p.id); return (c ? asking(w, c, p) : 0) / Math.max(1, Math.min(4, 34 - p.age)) + 52 * demand(w, p, me); };
+  const men = Object.values(w.players).filter((p) => groupOf(p.pos[0]!) === g && home.get(p.id) !== me), xs = men.map(level), ys = men.map((p) => Math.log(cost(p))), n = Math.max(1, men.length);
+  const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n, xx = xs.reduce((a, x) => a + (x - mx) ** 2, 0) || 1, k = xs.reduce((a, x, i) => a + (x - mx) * (ys[i]! - my), 0) / xx;
+  const at = (p: Player): number => my + k * (level(p) - mx), s = Math.sqrt(men.reduce((a, p, i) => a + (ys[i]! - at(p)) ** 2, 0) / n) || 1;
+  return (p) => { const c = cost(p); return { z: (at(p) - Math.log(c)) / s, cost: Math.round(c), usual: Math.round(Math.exp(at(p))) }; };
+}
+
 export function inLimits(w: World, p: Player, L: Limits, c: Club | null = clubOfPlayer(w, p.id)): boolean {
   if (L.maxAge !== undefined && p.age > L.maxAge) return false;
   if (L.minAge !== undefined && p.age < L.minAge) return false;
   if (L.tall !== undefined && p.height < L.tall) return false;
   if (L.foot !== undefined && p.foot !== L.foot) return false;
   if (L.free && c) return false;
+  if (L.both && p.weakFoot <= 0.6) return false;
+  if (L.ends && c && p.contract > 1) return false;
+  if (L.league && (!c || c.div !== (L.league === 'top' ? 0 : L.league === 'lower' ? 1 : clubOf(w, w.me).div))) return false;
   if (L.sale && c && !(p.listed || p.unhappy || p.contract <= 1)) return false;
   // no point falling for a man we cannot pay for
   if (c && asking(w, c, p) > (L.fee ?? Math.max(1, clubOf(w, w.me).cash))) return false;
+  if (L.cheap && c && asking(w, c, p) > cheapFor(w)) return false;
+  if (L.modest && demand(w, p, clubOf(w, w.me)) > modestFor(w)) return false;
   if (L.wage !== undefined && demand(w, p, clubOf(w, w.me)) > L.wage) return false;
   return true;
 }
@@ -137,9 +159,10 @@ export function inLimits(w: World, p: Player, L: Limits, c: Club | null = clubOf
 export function field(w: World, b: Wish): Player[] {
   const me = clubOf(w, w.me), ours = ourMen(w, b), bar = Math.min(mid14(squadOf(w, me).map(level)), ...ours.map(level)) - 0.05;
   const home = new Map<string, Club>(); for (const c of w.clubs) for (const id of c.squad) home.set(id, c);
+  const best = b.limits.better ? Math.max(...ours.map(level)) : -1;
   return Object.values(w.players).filter((p) => {
     const c = home.get(p.id) ?? null;
-    return c !== me && (b.pos ? b.pos.includes(p.pos[0]!) : groupOf(p.pos[0]!) === b.group) && p.injury < 8 && level(p) >= bar && inLimits(w, p, b.limits, c) && !refuses(w, p, me);
+    return c !== me && (b.pos ? b.pos.includes(p.pos[0]!) : groupOf(p.pos[0]!) === b.group) && p.injury < 8 && level(p) >= bar && level(p) > best && inLimits(w, p, b.limits, c) && !refuses(w, p, me);
   });
 }
 
@@ -180,13 +203,13 @@ function markOf(w: World, b: Brief, u: Usual, shifts: Record<string, Shift>, k: 
 export function rankFinds(w: World, b: Brief, keep = TRIED): void {
   const g = b.group!, u = usual(Object.values(w.players), g);
   const shifts = shiftsFor(w, b, u);
-  const bar = Math.max(0.01, ...ourMen(w, b).map(level)), bold = scoutNo(w, b.scout).bold;
+  const bar = Math.max(0.01, ...ourMen(w, b).map(level)), bold = scoutNo(w, b.scout).bold, worth = b.limits.value ? worths(w, g) : null;
   b.finds = field(w, b).filter((p) => matchesIn(p.seen) >= 1 || b.trials[p.id]).map((p): Find & { by: number } => {
     const ms = b.want.map((k) => ({ k, ...markOf(w, b, u, shifts, k, p) }));
     const fit = fitOf(ms), sure = ms.reduce((a, m) => a + m.sure, 0) / ms.length, gap = Math.min(0.14, Math.max(0, (26 - p.age) * 0.018));
     // some scouts like a gamble on talent, some want to be sure
     const taste = 1.5 * bold * gap - 0.6 * (1 - bold) * (1 - sure);
-    return { player: p.id, fit: Math.round(fit * 100) / 100, marks: ms.map((m) => ({ k: m.k, z: Math.round(m.z * 100) / 100, sure: Math.round(m.sure * 100) / 100 })), by: fit + taste + Math.max(-0.5, Math.min(0.5, (level(p) - bar) * 6)) };
+    return { player: p.id, fit: Math.round(fit * 100) / 100, marks: ms.map((m) => ({ k: m.k, z: Math.round(m.z * 100) / 100, sure: Math.round(m.sure * 100) / 100 })), by: fit + taste + (worth ? 0.4 * Math.max(-1.5, Math.min(1, worth(p).z)) : 0) + Math.max(-0.5, Math.min(0.5, (level(p) - bar) * 6)) };
   }).sort((x, y) => y.by - x.by || (x.player < y.player ? -1 : 1)).slice(0, keep).map(({ by: _, ...f }) => f);
 }
 function keepTried(w: World, b: Brief): void {
@@ -276,13 +299,14 @@ export function verdict(w: World, b: Brief, f: Find): string {
   const his = him && marksOf(w, b, him.id)!.marks.find((m) => m.k === best.k), gap = his ? best.z - his.z : 0;
   const out = [`For ${LOOKS[best.k].noun}, he is ${rank(best.z, best.k)}${his ? (gap > 0.35 ? `, and better than ${him.last}` : gap < -0.35 ? `, but ${him.last} is better` : `, much like ${him.last}`) : ''}.`];
   if (s.length > 1 && last.z < 0.3) out.push(`The doubt is ${LOOKS[last.k].noun}, where he is ${rank(last.z, last.k)}.`);
+  if (b.limits.value) { const x = worths(w, b.group!)(p), v = x.cost / x.usual; out.push(v < 0.7 ? 'He is good value: men as good as him usually cost a lot more.' : v < 0.92 ? 'He would cost a little less than most men as good as him.' : v < 1.15 ? 'He would cost about what men as good as him usually do.' : 'He would not come cheap for what he is.'); }
   if (best.sure < 0.5) out.push('I have not seen enough of him yet to be certain.');
   return out.join(' ');
 }
 
 /** One line of the exact numbers. Null where there is nothing to show. */
 export interface Line { k: Trait; label: string; club: string | null; side: string | null; ours: string | null; usual: string | null }
-export interface Figures { /** from matches: his own, pictured in our side, our man there, and the usual man */ lines: Line[]; /** from drills, everyone alike */ drills: Line[]; attempts: number; matches: { club: number; side: number; ours: number } }
+export interface Figures { /** from matches: his own, pictured in our side, our man there, and the usual man */ lines: Line[]; /** from drills, everyone alike */ drills: Line[]; attempts: number; /** when he was asked for value */ worth: Worth | null; matches: { club: number; side: number; ours: number } }
 /** Everything the scout wrote down, what was asked for first. */
 export function figures(w: World, b: Brief, id: string): Figures {
   const p = w.players[id]!, him = ourMan(w, b, p), g = b.group!, usually = usualFigures(Object.values(w.players), g), lines: Line[] = [], drills: Line[] = [];
@@ -296,5 +320,5 @@ export function figures(w: World, b: Brief, id: string): Figures {
     const [c, s, o] = [figuresOf(k, p.seen), figuresOf(k, side), figuresOf(k, ours)];
     L.figs.forEach((f, i) => { const v = (x: number | null | undefined): string | null => (x === null || x === undefined ? null : f.show(x)); lines.push({ k, label: f.label, club: v(c[i]), side: v(s[i]), ours: v(o[i]), usual: v(usually[k]?.[i]) }); });
   }
-  return { lines, drills, attempts: attempts(scoutNo(w, b.scout).eye), matches: { club: matchesIn(p.seen), side: matchesIn(side), ours: matchesIn(ours) } };
+  return { lines, drills, worth: b.limits.value ? worths(w, g)(p) : null, attempts: attempts(scoutNo(w, b.scout).eye), matches: { club: matchesIn(p.seen), side: matchesIn(side), ours: matchesIn(ours) } };
 }
