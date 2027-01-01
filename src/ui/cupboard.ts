@@ -41,6 +41,8 @@ const stale = (c: Card, season: number, all: Card[]): boolean => (c.part === 'ch
 /** Turn to this career's film. */
 export async function openCupboard(career: string): Promise<void> {
   if (career !== open) { open = career; fresh = new Set(); gone = new Set(); synced = false; cards.value = []; }
+  // another device may have added to it since
+  synced = false;
   try { const rows = await rowsOf(career); if (open === career) cards.value = sorted([...cards.value.filter((c) => !rows.some((r) => cardKey(r.card) === cardKey(c))), ...rows.map((r) => r.card)]); } catch { /* no storage here: the save itself has already said so */ }
 }
 
