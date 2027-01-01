@@ -30,7 +30,7 @@ The icon is `public/icon.svg`. `tools/icon/app.svg` is the same picture running 
 |---|---|---|
 | `src/engine` | One match. Knows nothing about seasons, money or screens. | nothing else |
 | `src/world` | The career: clubs, players, staff, market, training, seasons, the cup, the board. | `engine` |
-| `src/match` | Match day: runs the engine in workers, records it, works out the assistant's advice and his comments afterwards, picks highlights, writes commentary, draws the pitch. | `engine`, `world` |
+| `src/match` | Match day: runs the engine in workers, records it, works out the assistant's advice and his comments afterwards, picks highlights, writes commentary, draws the pitch, and shows clips in 3D. | `engine`, `world` |
 | `src/ui` | Screens (Preact and signals). | all of the above |
 | `server` | Accounts and saved careers. It stores the files and never looks inside a career. | none of the above |
 | `lab` | Plays large numbers of matches and reports what came out. | `engine`, `world`, `match` |
