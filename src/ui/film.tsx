@@ -46,7 +46,7 @@ export function Film({ s }: { s: Showing }): JSX.Element {
   const [pick, setPick] = useState<Pick>(() => (s.first === s.whole || isBest(s.first) ? 'best' : 'all'));
   const cv = useRef<HTMLCanvasElement>(null), bar = useRef<HTMLInputElement>(null), box = useRef<HTMLDivElement>(null), t = useRef(cur.a), solid = useRef<HTMLCanvasElement>(null);
   // '' is the view from above; anything else is a camera in the stadium
-  const [cam, setCam] = useState<Camera | ''>(liked), [ready, setReady] = useState(false), again = useRef<{ from: number; to: number } | null>(null), stage = useRef<Stage | null>(null);
+  const [cam, setCam] = useState<Camera | ''>(liked), [ready, setReady] = useState(false), again = useRef<{ from: number; to: number; view: Camera; n: number } | null>(null), stage = useRef<Stage | null>(null);
   const live = useRef({ cur, playing, pace, minds, man, of, cam });
   live.current = { cur, playing, pace, minds, man, of, cam };
   const film = (to: Camera | ''): void => { again.current = null; setCam(to); localStorage.setItem(LIKED, to); };
@@ -56,9 +56,11 @@ export function Film({ s }: { s: Showing }): JSX.Element {
   const start = (p: Passage): void => { again.current = null; t.current = p.a; setCur(p); setPlaying(true); };
   const next = useRef<() => void>(() => undefined);
   next.current = () => {
-    // a goal is shown again, slowly and from beside the net
+    // a goal is shown again, slowly: from beside the net, then the finish from another side
     const g = cur.goals[cur.goals.length - 1];
-    if (again.current) { again.current = null; t.current = cur.b; } else if (cam === 'auto' && ready && g && cur !== s.whole) { again.current = { from: Math.max(cur.a, g.t - 22), to: Math.min(cur.b, g.t + 12) }; t.current = again.current.from; return; }
+    const n0 = again.current?.n ?? 0;
+    if (n0 < 2 && cam === 'auto' && ready && g && cur !== s.whole) { again.current = n0 ? { from: Math.max(cur.a, g.t - 13), to: Math.min(cur.b, g.t + 7), view: 'reverse', n: 2 } : { from: Math.max(cur.a, g.t - 16), to: Math.min(cur.b, g.t + 9), view: 'replay', n: 1 }; t.current = again.current.from; return; }
+    if (again.current) { again.current = null; t.current = cur.b; }
     const n = on ? step(1) : undefined; if (n) start(n); else setPlaying(false);
   };
   const toggle = (): void => { if (!playing && t.current >= cur.b) t.current = cur.a; setPlaying(!playing); };
@@ -72,7 +74,7 @@ export function Film({ s }: { s: Showing }): JSX.Element {
       if (go) { t.current = Math.min(end, t.current + dt * 10 * x * (r ? 0.4 : 1)); if (t.current >= end) next.current(); }
       v.colours = o.home.colours;
       const him = f < 0 && p.focus ? p.men[p.men.length - 1]!.who.findIndex((x) => x[2] === p.focus) : f;
-      if (c && stage.current) { try { stage.current.draw(p, t.current, dt, again.current ? 'replay' : c, him); } catch (e) { console.error(e); flat.current(); } }
+      if (c && stage.current) { try { stage.current.draw(p, t.current, dt, again.current?.view ?? c, him); } catch (e) { console.error(e); flat.current(); } }
       else v.draw(p.tape, t.current, dt, { kits: o.kits, names: (i) => { const [num, name] = manAt(p, t.current, i); return { num, name }; }, minds: m, legs: null, watch: 1, focus: him });
       if (bar.current) bar.current.value = String(t.current);
       if (now - told > 120) { told = now; beat((n) => n + 1); }
@@ -97,9 +99,10 @@ export function Film({ s }: { s: Showing }): JSX.Element {
   useEffect(() => {
     if (!wanted) return undefined;
     let on = true, made: Stage | null = null;
-    Promise.all([import('../match/three/stage.ts'), document.fonts.load('800 20px "Archivo Variable"')]).then(([m]) => {
-      if (!on) return;
-      made = new m.Stage(solid.current!, { kits: of.kits, home: of.home, away: of.away, seed: of.seed, who: likeness });
+    Promise.all([import('../match/three/stage.ts'), document.fonts.load('800 20px "Archivo Variable"')]).then(async ([m]) => {
+      const st = await m.Stage.open(solid.current!, { kits: of.kits, home: { ...of.home, seats: W().clubs.find((c) => c.id === of.home.id)?.seats }, away: of.away, seed: of.seed, who: likeness });
+      if (!on) { st.close(); return; }
+      made = st;
       solid.current!.addEventListener('webglcontextlost', () => { if (on) flat.current(); });
       stage.current = made; setReady(true);
     }).catch((e) => { console.error(e); if (on) flat.current(); });
@@ -120,7 +123,7 @@ export function Film({ s }: { s: Showing }): JSX.Element {
             <canvas ref={cv} aria-label="The match from above" style={{ visibility: wanted && ready ? 'hidden' : 'visible' }} />
             {wanted && <canvas key={match} ref={solid} class="solid" aria-label="The match in 3D" style={{ visibility: ready ? 'visible' : 'hidden' }} />}
             {wanted && !ready && <div class="shoutout"><span class="dots">Opening the stadium</span></div>}
-            {again.current && <div class="again">Replay</div>}
+            {again.current && <><div key={again.current.n} class="sweep" aria-hidden="true" style={{ background: of.kits[cur.goals[cur.goals.length - 1]!.side].body }} /><div class="again">Replay</div></>}
             {g && !again.current && <div key={g.t} class={`goalflash ${wanted ? 'low' : ''}`} style={{ '--glow': of.kits[g.side].body }}><b>{g.own ? 'Own goal' : 'Goal'}</b><span>{g.name}, {g.side === 0 ? of.home.name : of.away.name}</span></div>}
             {!g && (cur.caption || (cur.text && now > cur.b - 40)) && <div class="shoutout"><span class="min">{cur.label}'</span>{cur.caption ?? cur.text}</div>}
           </div>

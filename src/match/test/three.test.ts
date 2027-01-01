@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { Matrix4, Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { labMatch, labTeam } from '../../../lab/setup.ts';
 import { LiveMatch } from '../live.ts';
@@ -5,6 +7,9 @@ import { Tape } from '../tape.ts';
 import { commentate } from '../words.ts';
 import { openReel, packReel, passages, wholeMatch, type Passage, type Played } from '../film.ts';
 import { J, makeBody, pose } from '../three/body.ts';
+import { Bones, BONES, read } from '../three/figure.ts';
+import { features } from '../three/men.ts';
+import { plan } from '../three/ground.ts';
 import { Motion, type Move, type Where } from '../three/motion.ts';
 
 const where = (): Where => ({ here: false, x: 0, y: 0, face: 0, phase: 0, v: 0, vx: 0, vy: 0, af: 0, ar: 0 });
@@ -66,6 +71,24 @@ describe('the match in 3D', () => {
     expect(slid[slid.length >> 1]!).toBeLessThan(0.15);
   });
 
+  it('moves every limb smoothly from one moment to the next', () => {
+    const quick: number[] = [];
+    for (const x of film.slice(0, 8)) {
+      const mo = new Motion(x), end = (x.goals[0]?.t ?? x.b) - 1;
+      for (let i = 0; i < 22; i++) {
+        let a = makeBody(), b = makeBody();
+        for (let t = x.a; t < end; t += 0.25, [a, b] = [b, a]) {
+          pose(mo, i, t, TALL, i, b);
+          if (t > x.a && a.here && b.here) for (const j of [J.head, J.knee, J.knee + 1, J.ankle, J.ankle + 1, J.hand, J.hand + 1]) quick.push(Math.hypot(...[0, 1, 2].map((c) => b.at[j * 3 + c]! - b.at[c]! - a.at[j * 3 + c]! + a.at[c]!)) / 0.025);
+        }
+      }
+    }
+    quick.sort((x, y) => x - y);
+    // metres a second, next to his hips: a hard kick is about fifteen
+    expect(quick[Math.floor(quick.length * 0.999)]!).toBeLessThan(13);
+    expect(quick[quick.length - 1]!).toBeLessThan(32);
+  });
+
   it('leaves everybody close to where he really was until a goal is scored', () => {
     const w = where(); let far = 0, n = 0;
     for (const x of film) { const mo = new Motion(x), end = x.goals[0]?.t ?? x.b; for (let t = x.a; t < end; t += 5) for (let i = 0; i < 22; i++) { if (!mo.man(i, t, w).here) continue; n++; if (Math.hypot(w.x - x.tape.pos[t * 47 + 3 + i * 2]! / 100, w.y - x.tape.pos[t * 47 + 4 + i * 2]! / 100) > 1.6) far++; } }
@@ -78,6 +101,21 @@ describe('the match in 3D', () => {
     expect(n).toBeGreaterThan(2);
   });
 
+  it('gets the team round the scorer before the picture ends, without anybody jerking about', () => {
+    const w = where(), h = where(), quick: number[] = []; let n = 0, there = 0;
+    for (const x of film) for (const g of x.goals) {
+      const mo = new Motion(x), party = mo.party(g.t)!, end = Math.min(x.b, g.t + 58); if (end < g.t + 50) continue;
+      n++; mo.man(party.hero, end, h);
+      there += party.mates.filter((i) => mo.man(i, end, w).here && Math.hypot(w.x - h.x, w.y - h.y) < 1.7).length;
+      for (const i of [party.hero, ...party.mates.slice(0, 4), (1 - party.side) * 11]) {
+        let a = makeBody(), b = makeBody();
+        for (let t = g.t + 3; t < end; t += 0.25, [a, b] = [b, a]) { pose(mo, i, t, TALL, i, b); if (t > g.t + 3 && a.here && b.here) for (const j of [J.head, J.knee, J.knee + 1, J.hand, J.hand + 1]) quick.push(Math.hypot(...[0, 1, 2].map((c) => b.at[j * 3 + c]! - b.at[c]! - a.at[j * 3 + c]! + a.at[c]!)) / 0.025); }
+      }
+    }
+    expect(n).toBeGreaterThan(2); expect(there / n).toBeGreaterThan(2);
+    quick.sort((x, y) => x - y); expect(quick[Math.floor(quick.length * 0.998)]!).toBeLessThan(13);
+  });
+
   it('runs through a whole match without a stumble', () => {
     const x = wholeMatch(p), mo = new Motion(x), b = makeBody(), c = makeBody();
     for (let t = 595; t < 7000; t += 600) for (const i of [3, 9, 15, 20]) {
@@ -86,5 +124,42 @@ describe('the match in 3D', () => {
       pose(mo, i, t + 5.98, TALL, 1, b); pose(mo, i, t + 6.02, TALL, 1, c);
       if (b.here && c.here) expect(Math.hypot(...[J.ankle * 3, J.ankle * 3 + 1, J.ankle * 3 + 2].map((q) => b.at[q]! - c.at[q]!))).toBeLessThan(0.35);
     }
+  });
+
+  it('keeps every limb on the bone it belongs to, whatever he is doing', () => {
+    const raw = readFileSync(new URL('../three/player.bin', import.meta.url)), g = read(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer).mesh.near, pos = g.attributes.position!, ix = g.attributes.skinIndex!, wt = g.attributes.skinWeight!;
+    const bones = new Bones(), b = makeBody(), m = new Matrix4(), v = new Vector3(), sum = new Vector3(); let worst = 0, seen = 0;
+    for (let i = 0; i < pos.count; i++) { expect(ix.getX(i)).toBeLessThan(BONES); expect(wt.getX(i) + wt.getY(i) + wt.getZ(i) + wt.getW(i)).toBeCloseTo(1, 2); }
+    every((mo, i, mv) => {
+      if (seen > 60) return;
+      pose(mo, i, mv.t, TALL, 1, b); if (!b.here) return; seen++; bones.bendTo(b, 1);
+      for (let k = 0; k < pos.count; k += 7) {
+        const bone = ix.getX(k); if (wt.getX(k) < 0.9 || bone < 8 || bone > 15 || (bone > 9 && bone < 14)) continue;
+        sum.set(0, 0, 0); for (let q = 0; q < 4; q++) { const w = wt.getComponent(k, q); if (w) sum.addScaledVector(v.fromBufferAttribute(pos, k).applyMatrix4(m.fromArray(bones.boneMatrices!, ix.getComponent(k, q) * 16)), w); }
+        const j = (bone < 10 ? J.hand + bone - 8 : J.ankle + bone - 14) * 3; worst = Math.max(worst, Math.hypot(sum.x - b.at[j]!, sum.y - b.at[j + 1]!, sum.z - b.at[j + 2]!));
+      }
+    });
+    expect(seen).toBeGreaterThan(30);
+    expect(worst).toBeLessThan(0.27);
+  });
+
+  it('finds eyes and a mouth wherever a portrait has them', () => {
+    const w = 200, h = 240, draw = (eyes: number, lips: number): Uint8ClampedArray => {
+      const p = new Uint8ClampedArray(w * h * 4).fill(170), dot = (x: number, y: number, v: number): void => { p.fill(v, (y * w + x) * 4, (y * w + x) * 4 + 3); };
+      for (let y = -3; y <= 3; y++) for (const c of [72, 128]) for (let x = -9; x <= 9; x++) dot(c + x, eyes + y, Math.abs(x) < 4 ? 30 : 235);
+      for (const c of [72, 128]) for (let x = -14; x <= 14; x++) for (let y = -17; y < -13; y++) dot(c + x, eyes + y, 60); // eyebrows are not eyes
+      for (let x = 84; x < 117; x++) for (let y = -1; y <= 1; y++) dot(x, lips + y, 70);
+      return p;
+    };
+    for (const [e, l] of [[97, 151], [84, 136], [103, 160]] as const) { const f = features(draw(e, l), w); expect(Math.abs(f.eyes - e)).toBeLessThan(4); expect(Math.abs(f.lips - l)).toBeLessThan(4); }
+    // no mouth to be found: where one usually is
+    expect(features(draw(97, 100), w).lips - 97).toBeCloseTo(54, -1);
+  });
+
+  it('builds a ground to fit the number of seats', () => {
+    const at = [7000, 20000, 30000, 55000].map(plan);
+    for (let i = 1; i < at.length; i++) { expect(at[i]!.back).toBeGreaterThan(at[i - 1]!.back); expect(at[i]!.roof).toBeGreaterThan(at[i - 1]!.roof); }
+    expect(at.map((p) => p.tiers.length)).toEqual([1, 1, 1, 2]);
+    expect(at.map((p) => p.corners)).toEqual([false, false, true, true]);
   });
 });
