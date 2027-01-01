@@ -33,7 +33,7 @@ export class Pace {
   step: number;
   /** the usual time between pictures, and how long the graphics chip spent on one where that can be known, in milliseconds */
   ms = 0; chip = 0;
-  private gaps: number[] = []; private chips: number[] = []; private settle = 40; private calm = 0; private since = 0; private wait = 4; private room = 0; private rose = false; private long = 0;
+  private gaps: number[] = []; private chips: number[] = []; private settle = 40; private calm = 0; private since = 0; private wait = 4; private room = 0; private rose = false; private long = 0; private stuck = 0; private patience = 6; private kicked = false;
   constructor(step: number) { this.step = Math.max(0, Math.min(STEPS.length - 1, step)); }
   /** Where this device got to last time. */
   static remembered(or: number): number { try { const v = Number(localStorage.getItem(KEY) ?? NaN); return Number.isInteger(v) && v >= 0 && v < STEPS.length ? v : or; } catch { return or; } }
@@ -50,7 +50,7 @@ export class Pace {
     if (this.gaps.length < LOOK) return false;
     this.ms = middle(this.gaps);
     // a window of another size is a fresh start
-    if (Math.abs(full - this.room) > this.room * 0.15) { this.room = full; this.wait = 4; }
+    if (Math.abs(full - this.room) > this.room * 0.15) { this.room = full; this.wait = 4; this.patience = 6; }
     const now = STEPS[this.step]!, next = (d: 1 | -1): number => { let k = this.step + d; while (STEPS[k] && Math.min(full, STEPS[k]!.dots) === Math.min(full, now.dots) && STEPS[k]!.frills === now.frills && STEPS[k]!.fine === now.fine) k += d; return k; };
     if (this.ms > now.limit) {
       const k = next(1); if (!STEPS[k]) return false;
@@ -59,7 +59,15 @@ export class Pace {
       this.rose = false; return this.go(k);
     }
     this.calm = this.ms < 17.6 ? this.calm + dt : 0;
-    if (this.calm > this.wait) {
+    // A chip set to save power slows down until thirty a second is just what it can manage, and then stays there, however little it is given. Next to nothing to do for a moment gets it back to sixty, and it is built up again from there.
+    this.stuck = this.ms > 19 ? this.stuck + dt : 0; const last = STEPS.length - 1;
+    if (this.stuck > this.patience) {
+      this.patience = Math.min(240, this.patience * 4); this.kicked = this.step !== last; this.rose = false;
+      return this.go(this.kicked ? last : last - 1);
+    }
+    // sixty a second is not given up again for a step that loses it
+    if (this.kicked && this.rose && this.ms > 19 && this.since > 0.5) { this.wait = Math.min(120, this.wait * 4); this.rose = this.kicked = false; return this.go(next(1)); }
+    if (this.calm > (this.kicked ? 1 : this.wait)) {
       const k = next(-1); if (!STEPS[k]) return false;
       // Only trying it will tell. A chip with little to do slows itself down to save power, so it looks busy when it is not; but one with no time left at all is believed.
       if (this.chips.length >= LOOK && this.chip > 15.5) { this.calm = 0; return false; }
@@ -67,7 +75,7 @@ export class Pace {
     }
     return false;
   }
-  private go(k: number): boolean { this.step = k; this.gaps = []; this.chips = []; this.calm = 0; this.since = 0; this.settle = 6; try { localStorage.setItem(KEY, String(k)); } catch { /* it will find out again */ } return true; }
+  private go(k: number): boolean { this.step = k; this.gaps = []; this.chips = []; this.calm = 0; this.stuck = 0; this.since = 0; this.settle = 6; try { localStorage.setItem(KEY, String(k)); } catch { /* it will find out again */ } return true; }
 }
 
 /** Times the graphics chip, in browsers that allow it. The answer comes a few pictures late. */
