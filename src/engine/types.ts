@@ -143,6 +143,8 @@ export interface TeamSheet {
   autoManage: boolean;
   /** 0..1, how readily the auto manager gambles. */
   managerBoldness: number;
+  /** who takes the penalties, first choice first. Left out, they settle it among themselves. */
+  takers?: string[];
 }
 
 export interface RefereeProfile {
@@ -331,6 +333,7 @@ export interface TeamState {
   pendingSubs: Array<{ out: number; on: string }>;
   auto: boolean;
   bold: number;
+  takers: string[];
   /** where the back line is, metres from own goal: the average of what its members think */
   lineX: number;
   nextManage: number;

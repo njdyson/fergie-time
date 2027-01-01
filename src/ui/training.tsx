@@ -9,6 +9,7 @@ import { clubOf, squadOf } from '../world/brains.ts';
 import { drillFor, handBack, keepWeek, myWeek, setDay, SESSION, STEER, THEMES, toll, UNITS, unitOf, walk, type Day, type Load, type Steer, type Thinking, type Unit, type Walk } from '../world/plan.ts';
 import { keySkills, type Player } from '../world/player.ts';
 import { dateOf } from '../world/season.ts';
+import { FAIR, likely, onPens, spotKicks, type Spot } from '../world/pens.ts';
 import { coachOf } from '../world/staff.ts';
 import { DRILL_NAMES } from '../world/week.ts';
 import type { Drill, World } from '../world/types.ts';
@@ -25,14 +26,14 @@ export function Training(): JSX.Element {
   return (
     <>
       <h1>Training</h1>
-      <Tabs of={[['week', 'This week'], ['men', 'Players'], ['ground', 'Watch training']]} value={t} onPick={(k) => { tab.value = { ...tab.value, training: k }; }} />
-      {t === 'week' ? plan ? <Week w={w} plan={plan} /> : <Done w={w} /> : t === 'men' ? <Men plan={plan} /> : <Ground />}
+      <Tabs of={[['week', 'This week'], ['men', 'Players'], ['pens', 'Penalties'], ['ground', 'Watch training']]} value={t} onPick={(k) => { tab.value = { ...tab.value, training: k }; }} />
+      {t === 'week' ? plan ? <Week w={w} plan={plan} /> : <Done w={w} /> : t === 'men' ? <Men plan={plan} /> : t === 'pens' ? <Pens w={w} plan={plan} /> : <Ground />}
     </>
   );
 }
 
 /** What he calls them. */
-const SAID: Record<Drill, string> = { balanced: 'a bit of everything', possession: 'passing', finishing: 'finishing', defending: 'one against one', fitness: 'sprints', smallSided: 'small-sided games', crossing: 'crosses and headers', setPieces: 'set pieces', matchPrep: 'a practice match', rest: 'rest' };
+const SAID: Record<Drill, string> = { balanced: 'a bit of everything', possession: 'passing', finishing: 'finishing', defending: 'one against one', fitness: 'sprints', smallSided: 'small-sided games', crossing: 'crosses and headers', setPieces: 'set pieces', penalties: 'penalties', matchPrep: 'a practice match', rest: 'rest' };
 /** What the coach has to say about his plan. */
 export function coachSays(w: World, t: Thinking): string[] {
   const g = w.ground!, sq = squadOf(w, me()).filter((p) => p.injury <= 0), eleven = me().xi.map((id) => w.players[id]!).filter((p) => p && p.injury <= 0), weary = eleven.filter((p) => (p.now ?? p.energy) < 0.55), free = g.days - 1, own = (g.mine ?? w.standing?.[free] ?? []).filter(Boolean).length, out: string[] = [];
@@ -89,7 +90,7 @@ function Edit({ i, d, title, mine, coach, men }: { i: number; d: Day; title: str
   return (
     <div class="edit">
       <div class="row between wrap"><h3>{title}</h3>{mine && <button class="btn quiet small" onClick={() => act((v) => setDay(v, i, null))}>Let {coach} choose</button>}</div>
-      <div class="picks" role="group" aria-label="Session">{DRILLS.map((k) => <button key={k} class="btn" aria-pressed={d.drill === k} onClick={() => put({ drill: k, ...(d.drill === 'rest' ? { load: 'normal' as Load } : {}) })}><b>{DRILL_NAMES[k][0]}</b><span class="small mist">{DRILL_NAMES[k][1]}</span>{k !== 'rest' && <span class="tiny haze">Takes about {pct(cost(k))} of their energy</span>}</button>)}</div>
+      <div class="picks" role="group" aria-label="Session">{DRILLS.map((k) => <button key={k} class="btn" aria-pressed={d.drill === k} onClick={() => put({ drill: k, ...(d.drill === 'rest' ? { load: 'normal' as Load } : {}) })}><b>{DRILL_NAMES[k][0]}</b><span class="small mist">{DRILL_NAMES[k][1]}</span>{k !== 'rest' && <span class="tiny haze">{cost(k) < 0.005 ? 'Takes almost nothing out of them' : `Takes about ${pct(cost(k))} of their energy`}</span>}</button>)}</div>
       {(d.drill !== 'rest' || d.split) && <div class="row wrap" style="gap:14px"><Seg label="How hard" of={LOADS} value={d.load} onPick={(k) => put({ load: k })} /><span class="small mist">Harder means more goes at everything. They learn more, and it takes more out of them.</span></div>}
       <div><button class="btn quiet small" aria-expanded={parts} onClick={() => setParts(!parts)}>{parts ? 'Hide groups' : 'Give a group something different'}</button></div>
       {parts && <div class="units">{UNITS.map((u) => <label key={u} class="field"><span>{UNIT[u]}, {men.filter((m) => unitOf(m.p) === u && m.p.injury <= 0).length}</span><select value={d.split?.[u] ?? ''} onChange={(e) => unit(u, e.currentTarget.value)}><option value="">With the rest</option>{DRILLS.map((k) => <option key={k} value={k}>{DRILL_NAMES[k][0]}</option>)}</select></label>)}</div>}
@@ -121,6 +122,27 @@ function Done({ w }: { w: World }): JSX.Element {
         {w.md > 0 && <div class="row wrap"><button class="btn" onClick={() => go('team', 'side')}>Pick the team</button><button class="btn" onClick={() => go('training', 'ground')}>Watch training</button></div>}
       </section>
       {week && from !== undefined && <section class="panel"><header><h2>What they did</h2></header><ol class="days">{week.map((d, i) => <li key={i}><div class="day" data-off={d.drill === 'rest' ? '' : undefined}><span class="small mist">{DAY.format(dateOf(s!.season, from + 1 + i))}</span><b>{DRILL_NAMES[d.drill][0]}</b><span class="small">{d.drill === 'rest' ? '' : LOADS.find((l) => l[0] === d.load)![1]}</span></div></li>)}</ol></section>}
+    </>
+  );
+}
+
+const CHOICE = ['First choice', 'Second choice', 'Third choice'];
+/** Who has scored what from the spot in training, and who takes them in matches. */
+function Pens({ w, plan }: { w: World; plan: Thinking | null }): JSX.Element {
+  const s = coachOf(w), rows = spotKicks(w), took = rows.filter((r) => r.n > 0), set = (w.takers ?? []).map((id) => (rows.some((r) => r.p.id === id) ? id : '')), day = plan ? plan.week.findIndex((d) => d.drill === 'penalties') : -1, from = w.ground ? w.calendar[w.ground.md]?.day : undefined;
+  const pick = (i: number, id: string): void => act((v) => { const t = CHOICE.map((_, k) => (k === i ? id : set[k] && set[k] !== id ? set[k]! : '')); v.takers = t.filter(Boolean); });
+  const said = (r: Spot): string => `${r.p.last}${r.n ? `, ${r.ok} of ${r.n}` : ''}`;
+  return (
+    <>
+      <section class="panel lit">
+        <div class="row top" style="gap:14px"><StaffFace s={s} size={64} /><div class="grow"><h2>Who takes our penalties</h2><p class="small mist">In a match, the first of your choices who is on the pitch takes it. They go first in a shoot-out too.</p></div></div>
+        <div class="says">{onPens(w).map((x, i) => <p key={i}>{i ? x : <b>{x}</b>}</p>)}</div>
+        <div class="units" style="margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))">{CHOICE.map((label, i) => <label key={label} class="field"><span>{label}</span><select value={set[i] ?? ''} disabled={i > 0 && !set[i - 1]} onChange={(e) => pick(i, e.currentTarget.value)}><option value="">{i ? 'Nobody' : 'Let them sort it out'}</option>{rows.map((r) => <option key={r.p.id} value={r.p.id}>{said(r)}</option>)}</select></label>)}</div>
+      </section>
+      <section class="panel"><header><div><h2>Penalties in training</h2><p class="small mist">{took.length ? 'Everything they have taken for you so far. With few kicks a lot of it is luck, so look at the likely range: the true figure is inside it about eight times in ten.' : 'Nobody has taken any yet. Choose a penalty session for one of the days this week, and the scores are kept here.'}</p></div></header>
+        {took.length > 0 && <table><thead><tr><th>Player</th><th class="r">Scored</th><th class="r">Rate</th><th class="r">Likely range</th></tr></thead><tbody>{took.map((r) => { const [lo, hi] = likely(r); return <tr key={r.p.id}><td><PlayerLink p={r.p} /> <span class="tiny haze">{r.p.pos[0]}</span>{set.includes(r.p.id) && <span class="tag" style="margin-left:6px">{CHOICE[set.indexOf(r.p.id)]}</span>}</td><td class="r num nowrap">{r.ok} of {r.n}</td><td class="r num"><b class={r.n < FAIR ? 'haze' : undefined}>{pct(r.ok / r.n)}</b></td><td class="r num nowrap">{pct(lo)} to {pct(hi)}</td></tr>; })}</tbody></table>}
+        <div class="row wrap" style={{ marginTop: took.length ? '12px' : '0' }}>{day >= 0 && from !== undefined ? <span class="small mist">There is a penalty session on {DAY.format(dateOf(w.season, from + 1 + day))}.</span> : plan ? <button class="btn small" onClick={() => go('training', 'week')}>Plan a penalty session</button> : <span class="small mist">You can plan a session after the next match.</span>}</div>
+      </section>
     </>
   );
 }
