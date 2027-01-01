@@ -1,3 +1,4 @@
+import { predict } from '../ball.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createMatch, setTactic, step } from '../match.ts';
 import { queueSub } from '../manager.ts';
@@ -62,10 +63,13 @@ describe('the engine keeps its promises', () => {
   });
   it('values every shot on target the same way for the shooter and the keeper', () => {
     for (const seed of ['v1', 'v2', 'v3']) {
-      const S = run(fresh(seed)), all = [...S.P, ...S.benched], sum = (k: 'tested' | 'faced' | 'kept' | 'saves' | 'conceded' | 'ownGoals'): number => all.reduce((a, p) => a + p.st[k], 0);
+      // a cross now and then goes straight in, and nobody shot it
+      const S = fresh(seed); let fluke = 0;
+      while (S.phase !== 'end') { const shot = S.shotFrom, was = S.score[0] + S.score[1]; step(S); if (S.score[0] + S.score[1] > was && !shot && S.events.some((e) => e.kind === 'goal')) fluke++; S.events.length = 0; S.thoughts.length = 0; }
+      const all = [...S.P, ...S.benched], sum = (k: 'tested' | 'faced' | 'kept' | 'saves' | 'conceded' | 'ownGoals'): number => all.reduce((a, p) => a + p.st[k], 0);
       const beaten = sum('conceded') - sum('ownGoals');
-      expect(sum('tested')).toBe(sum('saves') + beaten);
-      expect(sum('kept')).toBeCloseTo(sum('faced') - beaten, 6);
+      expect(sum('tested')).toBe(sum('saves') + beaten - fluke);
+      expect(sum('kept')).toBeCloseTo(sum('faced') - beaten + fluke, 6);
       expect(sum('faced')).toBeLessThanOrEqual(sum('tested'));
     }
   });
@@ -116,6 +120,22 @@ describe('the engine keeps its promises', () => {
       expect(shot(0)).toBe(1);
     }
   });
+  it('has the keeper get back for a ball that is rolling in', () => {
+    let goals = 0;
+    for (let i = 0; i < 12; i++) {
+      const S = run(fresh(`r${i}`), 2000);
+      while (S.phase !== 'play') step(S);
+      const b = S.ball, goal = S.dir[0] > 0 ? 0 : 105, out = S.dir[0], k = S.P.find((p) => p.side === 0 && p.pos === 'GK')!, was = S.score[1];
+      // the keeper is stranded, and everybody else is a long way off
+      for (const p of S.P) if (p !== k) { p.x = 105 - goal - out * 20; p.vx = p.vy = 0; }
+      k.x = goal + out * 15; k.y = 43; k.vx = k.vy = 0; k.busy = 0;
+      Object.assign(b, { own: -1, x: goal + out * 15, y: 34, z: 0, vx: -out * 7, vy: 0, vz: 0, curl: 0, kind: 'through', kicker: 15, last: 15, lastSide: 1, kickedAt: S.tick, target: -1, sp: -1, hands: 0, offs: 0 });
+      S.shotFrom = null; predict(S);
+      for (let t = 0; t < 60 && S.phase === 'play'; t++) step(S);
+      goals += S.score[1] - was;
+    }
+    expect(goals).toBeLessThanOrEqual(2);
+  });
   it('copes with a man at the very top of his game', () => {
     const m = labMatch('t7', labTeam('t7h', 0.63), labTeam('t7a', 0.63));
     for (const p of m.home.xi) { for (const k of Object.keys(p.skills) as SkillKey[]) p.skills[k] = 1; p.morale = 1; }
@@ -160,7 +180,7 @@ const home = (S: MatchState, f: (p: MatchState['P'][number]['st']) => number): n
 
 describe('who they are shows in how they play', () => {
   it('gamblers give it away more and try more', () => {
-    const [b, m] = compare({ mind: ['risk'], by: 0.4 }, 4, (S) => home(S, (s) => s.takeOns + s.through));
+    const [b, m] = compare({ mind: ['risk'], by: 0.4 }, 9, (S) => home(S, (s) => s.takeOns + s.through));
     expect(m).toBeGreaterThan(b);
   }, 60000);
   it('egos shoot more', () => {
