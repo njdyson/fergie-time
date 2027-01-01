@@ -4,6 +4,7 @@ import type { JSX } from 'preact';
 import { W } from './store.ts';
 import { Info } from './hint.tsx';
 import { GN } from './market.tsx';
+import { explain, ROUGH } from './explain.ts';
 import { columnsFor, peers, placeIn, range } from './figures.tsx';
 import { BROAD, FAMILY, FIGS, scoresOf, tallyOf, valueOf, type Broad, type Family, type Scores as Scored } from '../world/numbers.ts';
 import { groupOf, type Group } from '../world/style.ts';
@@ -19,13 +20,13 @@ export function Evidence({ p }: { p: Player }): JSX.Element {
   const cols = useMemo(() => (s ? columnsFor(FIGS, peers(w, s.season, { g, div: '', mins: s.pre ? 150 : 450, age: 0, q: '' })) : []), [s, g]);
   if (!s || !t) return <section class="panel"><header><h2>His figures</h2></header><p class="empty">He has not played enough to judge by. Give him a game, or ask the staff.</p></section>;
   return (
-    <section class="panel"><header><h2>His figures<Info about="his figures" text={`The number | what he did for every 90 minutes he played, unless it is a percentage or an average\nThe bar | how that compares with other ${GN[g].toLowerCase()} who have played enough. A full bar is the best of them\nA grey bar | mostly luck so far. It could easily look different if he played those matches again\nRest on a figure, or tap it, for the range his usual level is probably in.`} /></h2><span class="tiny haze">{from(s)}</span></header>
+    <section class="panel"><header><h2>His figures<Info about="his figures" text={`The number | what he did for every 90 minutes he played, unless it is a percentage or an average\nThe bar | how that compares with other ${GN[g].toLowerCase()} who have played enough. A full bar is the best of them\nA grey bar | mostly luck so far. It could easily look different by the end of the season\nRest on a figure, or tap it, for the range his usual level is probably in.`} /></h2><span class="tiny haze">{from(s)}</span></header>
       <div class="cols even" style="gap:20px 30px">{ORDER[g].map((fam) => <div key={fam}><h3 class="mist" style="margin-bottom:7px">{FAMILY[fam]}</h3>
         {cols.filter((c) => c.f.fam === fam).map((c) => {
           const v = valueOf(c.f, t.n);
           if (v === null || c.sorted.length < 5) return null;
-          const r = range(c, t), rough = s.pre || (c.real !== null && c.real < 0.35);
-          const tip = [`Ahead of ${Math.round(placeIn(c, v) * 100)}% of ${GN[g].toLowerCase()}.`, r && r[0] !== r[1] && `His usual level is probably between ${r[0]} and ${r[1]}.`, rough && (s.pre ? 'Three friendlies say very little.' : 'Mostly luck so far, so do not lean on it.')].filter(Boolean).join('\n');
+          const r = range(c, t), rough = s.pre || (c.real !== null && c.real < ROUGH);
+          const tip = [explain(c.f), `Ahead of ${Math.round(placeIn(c, v) * 100)}% of ${GN[g].toLowerCase()}.`, r && r[0] !== r[1] && `His usual level is probably between ${r[0]} and ${r[1]}.`, rough && (s.pre ? 'Three friendlies say very little.' : 'Mostly luck so far, so do not lean on it.')].filter(Boolean).join('\n');
           return <div key={c.f.key} style="padding:5px 0" data-tip={tip}>
             <div class="row between small"><span>{c.f.name}</span><b class="num nowrap">{c.f.show(v)}</b></div><Bar at={placeIn(c, v)} dull={rough} />
           </div>;
