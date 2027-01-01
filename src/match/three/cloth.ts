@@ -28,5 +28,17 @@ export function cloth(): { crease: T.DataTexture; weave: T.DataTexture } {
   };
   return (made = { crease: draw(0, 3), weave: draw(1, 1) });
 }
+let dust: T.DataTexture | null = null;
+/** Soft random blotches, 32 across, which a shader reads with GRAIN. Working them out for every dot instead is many times the work, and from far off they have to fade by themselves, which a picture does. */
+export function grain(): T.DataTexture {
+  if (dust) return dust;
+  const S = 128, N = 32, d = new Uint8Array(S * S * 4), rnd = (x: number, y: number): number => { const v = Math.sin((x % N) * 127.1 + (y % N) * 311.7) * 43758.5453; return v - Math.floor(v); };
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const X = (x / S) * N, Y = (y / S) * N, i = Math.floor(X), j = Math.floor(Y), u = X - i, v = Y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
+    d.fill(255 * ((rnd(i, j) * (1 - a) + rnd(i + 1, j) * a) * (1 - b) + (rnd(i, j + 1) * (1 - a) + rnd(i + 1, j + 1) * a) * b), (y * S + x) * 4, (y * S + x) * 4 + 4);
+  }
+  dust = new T.DataTexture(d, S, S, T.RGBAFormat); dust.wrapS = dust.wrapT = T.RepeatWrapping; dust.generateMipmaps = true; dust.minFilter = T.LinearMipmapLinearFilter; dust.magFilter = T.LinearFilter; dust.needsUpdate = true; return dust;
+}
+export const GRAIN = 'uniform sampler2D grain; float cloud(vec2 p){ return texture2D(grain, p / 32.).r; }';
 /** Tips a normal by how a height changes from one dot to the next. */
 export const BUMP = `vec3 tipped(vec3 at, vec3 n, vec2 dh){ vec3 sx = dFdx(at), sy = dFdy(at), r1 = cross(sy, n), r2 = cross(n, sx); float d = dot(sx, r1); return normalize(abs(d) * n - sign(d) * (dh.x * r1 + dh.y * r2)); }`;

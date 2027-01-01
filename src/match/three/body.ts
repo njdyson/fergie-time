@@ -238,7 +238,8 @@ export function pose(mo: Motion, i: number, t: number, tall: number, id: number,
     // an arm goes round him, not through him: his elbow, the middle of his forearm, his wrist and the ends of his fingers all stay outside his shirt
     for (let n = 0; n < 5; n++) {
       const out_ = clear(elbow, 0.06, sd), half = clear(blend(elbow, hand, 0.5), 0.06, sd), wrist = clear(hand, 0.055, sd), tips = clear(plus(hand, unit(plus(hand, elbow, -1)), 0.15), 0.045, sd);
-      want = plus(plus(plus(hand, wrist), half, 0.5), tips, 0.6); pole = unit(plus(plus(pole, out_, 10), half, 5)); [elbow, hand] = bend(shoulder, want, UPPER, FORE, pole);
+      want = plus(plus(plus(hand, wrist), half, 0.5), tips, 0.6); if (!(out_[0] || out_[2] || half[0] || half[2] || wrist[0] || wrist[2] || tips[0] || tips[2])) break;
+      pole = unit(plus(plus(pole, out_, 10), half, 5)); [elbow, hand] = bend(shoulder, want, UPPER, FORE, pole);
     }
     put(J.shoulder + q, shoulder); put(J.elbow + q, elbow); put(J.hand + q, hand);
   }
