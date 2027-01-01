@@ -1,4 +1,4 @@
-import type { Pos, RoleId, Slot, Tactic } from './types.ts';
+import type { Feel, Pos, RoleId, Slot, Tactic } from './types.ts';
 
 /** How a role bends off-ball behaviour. Numbers are leanings, not scripts. */
 export interface RoleShape {
@@ -137,7 +137,10 @@ const NEAR: Record<Pos, Partial<Record<Pos, number>>> = {
   RW: { RM: 0.9, LW: 0.85, ST: 0.68, AM: 0.72, LM: 0.7 },
   ST: { AM: 0.66, LW: 0.66, RW: 0.66 },
 };
-/** 0..1 comfort of a player with these positions in a slot. */
+export const ALL_POS = Object.keys(OX) as Pos[];
+/** What knowing one position is worth in another. */
+export const carriesOver = (from: Pos, to: Pos): number => (from === to ? 1 : NEAR[from][to] ?? (from === 'GK' || to === 'GK' ? 0.05 : 0.28));
+/** 0..1 how at home a player with these positions is in a slot, if nobody has kept count. */
 export function fitFor(have: readonly Pos[], want: Pos): number {
   let best = want === 'GK' || have[0] === 'GK' ? 0.05 : 0.28;
   have.forEach((h, i) => {
@@ -146,3 +149,14 @@ export function fitFor(have: readonly Pos[], want: Pos): number {
   });
   return best;
 }
+
+/** 0..1 how at home he is in a position: by what he has played, or failing that by what he is known as. */
+export const atHome = (q: { pos: readonly Pos[]; feel?: Feel }, want: Pos): number => q.feel?.[want] ?? fitFor(q.pos, want);
+
+/** Where each position usually stands, with the ball and without it. What a man's feet remember when he is asked to play somewhere else. */
+export const USUAL_SPOT = Object.fromEntries(ALL_POS.map((pos) => {
+  const all = Object.values(FORMATIONS).flat().filter((s) => s.pos === pos), mean = (k: 'x' | 'y' | 'ox' | 'oy'): number => all.reduce((a, s) => a + s[k], 0) / all.length;
+  return [pos, { x: mean('x'), y: mean('y'), ox: mean('ox'), oy: mean('oy') }];
+})) as Record<Pos, { x: number; y: number; ox: number; oy: number }>;
+/** Which touchline he is used to having beside him: -1 the left, 1 the right, 0 neither. */
+export const flankOf = (pos: Pos): number => (pos[0] === 'L' ? -1 : pos[0] === 'R' ? 1 : 0);

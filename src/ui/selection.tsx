@@ -10,13 +10,13 @@ import { Bars, Face, Meter, PosTag, Seg, status } from './kit.tsx';
 import { Board, Jobs, Levers, moveSlot } from './tactics.tsx';
 import { available, bestRole, pickBench, pickEleven, squadOf, trade, useIn } from '../world/brains.ts';
 import { assistantOf } from '../world/staff.ts';
-import { fitFor, FORMATIONS, makeTactic } from '../engine/roles.ts';
+import { atHome, FORMATIONS, makeTactic } from '../engine/roles.ts';
 import { SCHOOLS } from '../world/clubs.ts';
 import type { Player } from '../world/player.ts';
 import { asJudged } from '../world/repute.ts';
 import type { Pos, Tactic } from '../engine/types.ts';
 
-const trouble = (p: Player, pos: Pos): string | null => (!available(p) ? status(p)!.text : p.energy < 0.6 ? 'Very tired' : fitFor(p.pos, pos) < 0.5 ? 'Out of position' : null);
+const trouble = (p: Player, pos: Pos): string | null => (!available(p) ? status(p)!.text : p.energy < 0.6 ? 'Very tired' : atHome(p, pos) < 0.5 ? 'Out of position' : null);
 const change = (f: (t: Tactic) => void): void => { act((w) => { f(w.clubs.find((k) => k.id === w.me)!.tactic); }); };
 /** The player drawn at this point of the screen. */
 const manAt = (x: number, y: number): string | null => { for (const el of document.elementsFromPoint(x, y)) { const id = el.closest<HTMLElement>('[data-man]')?.dataset.man; if (id) return id; } return null; };
@@ -76,7 +76,7 @@ export function Selection(): JSX.Element {
   const row = (p: Player): JSX.Element => {
     const s = status(p);
     return <li key={p.id} data-man={p.id} class={`squaddie ${moving === p.id ? 'sel' : ''} ${carry?.over === p.id ? 'hot' : ''}`} onPointerDown={(e) => lift(e, p.id)} onDragStart={(e) => e.preventDefault()} onClickCapture={(e) => { if (dragged.current) { dragged.current = false; e.stopPropagation(); e.preventDefault(); } }}>
-      <button class="row" onClick={() => press(p.id)}><span class="no mist">{p.num}</span><Face p={p} size={36} /><PosTag pos={p.pos[0]!} off={from >= 0 && fitFor(p.pos, t.slots[from]!.pos) < 0.6} /><span class="grow clip"><b style="font-weight:620">{p.last}</b></span>{s && <span class={`tag ${s.tone}`}>{s.text}</span>}<span style="width:38px"><Meter v={p.energy} label="Energy" /></span><Bars p={p} /></button>
+      <button class="row" onClick={() => press(p.id)}><span class="no mist">{p.num}</span><Face p={p} size={36} /><PosTag pos={p.pos[0]!} off={from >= 0 && atHome(p, t.slots[from]!.pos) < 0.6} /><span class="grow clip"><b style="font-weight:620">{p.last}</b></span>{s && <span class={`tag ${s.tone}`}>{s.text}</span>}<span style="width:38px"><Meter v={p.energy} label="Energy" /></span><Bars p={p} /></button>
       <button class="swap" aria-label={`Swap ${p.last}`} title="Swap: press, then choose who he changes places with, or drag" aria-pressed={moving === p.id} onClick={() => start(p.id)}><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V4M3 7l3-3 3 3M14 4v12M11 13l3 3 3-3" /></svg></button></li>;
   };
   return (

@@ -2,7 +2,7 @@
 import { useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import type { CornerPlan, Focus, Pos, RoleId, Slot, Tactic } from '../engine/types.ts';
-import { fitFor, FORMATIONS, ROLES, ROLES_FOR } from '../engine/roles.ts';
+import { atHome, FORMATIONS, ROLES, ROLES_FOR } from '../engine/roles.ts';
 import { roleFit } from '../world/style.ts';
 import { bestRole } from '../world/brains.ts';
 import type { Player } from '../world/player.ts';
@@ -154,7 +154,7 @@ export function Jobs({ t, men, open, onOpen, set }: { t: Tactic; men: Array<Play
 }
 
 export function RolePick({ p, slot, set }: { p: Player; slot: Slot; set: (r: RoleId) => void }): JSX.Element {
-  const seen = asJudged(W(), p), fits = ROLES_FOR[slot.pos].map((r) => ({ r, v: roleFit(seen, r) })), best = Math.max(...fits.map((f) => f.v)), comfy = fitFor(p.pos, slot.pos);
+  const seen = asJudged(W(), p), fits = ROLES_FOR[slot.pos].map((r) => ({ r, v: roleFit(seen, r) })), best = Math.max(...fits.map((f) => f.v)), comfy = atHome(p, slot.pos);
   return (
     <div class="col" style="gap:7px">
       {comfy < 0.8 && <p class="small amber">{comfy < 0.5 ? 'He is lost in this position.' : 'He can do a job here, but it is not his position.'}</p>}

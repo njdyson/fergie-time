@@ -69,6 +69,8 @@ export interface Squaddie {
   num: number;
   /** Positions he is comfortable in, best first. */
   pos: Pos[];
+  /** How at home he is in each position, 0..1. Left out, it is worked out from `pos`: see atHome in roles.ts. */
+  feel?: Feel;
   skills: Skills;
   mind: Mind;
   habits: number[];
@@ -88,6 +90,7 @@ export interface Squaddie {
   foes?: Record<string, number>;
 }
 
+export type Feel = Partial<Record<Pos, number>>;
 export type Pos = 'GK' | 'CB' | 'LB' | 'RB' | 'DM' | 'CM' | 'AM' | 'LM' | 'RM' | 'LW' | 'RW' | 'ST';
 
 // ── What a manager asks for ─────────────────────────────────────────────────
@@ -212,9 +215,16 @@ export interface MP {
   side: Side;
   slot: number;
   pos: Pos;
-  /** 0..1 how natural this slot is for him. */
+  /** 0..1 how at home he is in the position he is playing. */
   fit: number;
+  /** the map that comes from, and the position he knows best */
+  feel: Feel;
+  base: Pos;
+  /** ticks played in each position, as far as his last change */
+  spells: Feel;
+  /** his skills today. In a strange position he reads the game less well, so the reading ones are lower than in `own`. */
   sk: Skills;
+  own: Skills;
   md: Mind;
   hab: number[];
   habStart: number[];
@@ -409,5 +419,5 @@ export interface MatchState {
   passChain: number;
   /** the shot in flight or just taken, for crediting what happens next */
   shotFrom: { shooter: number; id: string; passer: number; xg: number; header: boolean; on: boolean; /** how often an ordinary keeper would let it in, now that it is struck */ hot: number } | null;
-  benched: Array<{ id: string; side: Side; energy: number; conf: number; hurt: number; yellow: number; off: boolean; hab: number[]; st: PlayerStats; name: string; num: number; pos: Pos; bonds: Record<string, number>; foes: Record<string, number>; from: number }>;
+  benched: Array<{ id: string; side: Side; energy: number; conf: number; hurt: number; yellow: number; off: boolean; hab: number[]; st: PlayerStats; spells: Feel; name: string; num: number; pos: Pos; bonds: Record<string, number>; foes: Record<string, number>; from: number }>;
 }

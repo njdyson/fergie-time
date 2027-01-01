@@ -1,17 +1,37 @@
-import { HABIT_INDEX, type Habit, type MatchState, type MP, type Side, type SkillKey } from './types.ts';
+import { HABIT_INDEX, type Habit, type MatchState, type MP, type Pos, type Side, type SkillKey } from './types.ts';
 import { active, c01, clamp, from } from './pitch.ts';
+import { atHome, flankOf } from './roles.ts';
 
 const LEGS = new Set<SkillKey>(['pace', 'accel', 'stamina', 'strength', 'jumping', 'agility', 'dribbling', 'tackling']);
 
 /**
- * A skill as it is right now: tired legs, confidence, playing out of position
- * and the size of the moment all show.
+ * A skill as it is right now: tired legs and confidence show. Playing out of
+ * position does not: he kicks a ball as well as ever. See takeUp.
  */
 export function ef(p: MP, k: SkillKey): number {
   // tired legs go first; a good touch goes too, but later
   const tired = LEGS.has(k) ? 0.4 : 0.26;
-  return Math.min(1, p.sk[k] * (1 - tired * (1 - p.energy)) * (0.72 + 0.28 * p.fit) * (1 + 0.07 * p.conf));
+  return Math.min(1, p.sk[k] * (1 - tired * (1 - p.energy)) * (1 + 0.07 * p.conf));
 }
+
+/** Knowing what is about to happen is knowledge of a place on the pitch. What his legs and feet can do comes with him. */
+const READING: SkillKey[] = ['anticipation', 'positioning', 'marking', 'concentration', 'vision'];
+
+/**
+ * He takes up a position. In one he hardly knows he reads the game late, drifts
+ * to where he is used to being (offball.ts) and, on the wrong flank, goes the
+ * way he has always gone (wrongWay).
+ */
+export function takeUp(p: MP, pos: Pos): void {
+  let was = 0;
+  for (const k in p.spells) was += p.spells[k as Pos]!;
+  p.spells[p.pos] = (p.spells[p.pos] ?? 0) + p.st.ticks - was;
+  p.pos = pos;
+  p.fit = atHome({ pos: [p.base], feel: p.feel }, pos);
+  for (const k of READING) p.sk[k] = p.own[k] * (1 - 0.4 * (1 - p.fit));
+}
+/** 0..1 how much his feet still belong to the other flank. */
+export const wrongWay = (p: MP): number => (flankOf(p.pos) * flankOf(p.base) < 0 ? Math.min(1, 3 * (1 - p.fit)) : 0);
 
 /** How much the occasion weighs, 0 an ordinary moment .. 1 last minute, one goal in it. */
 export function occasion(S: MatchState): number {
@@ -32,6 +52,8 @@ export function steadiness(S: MatchState, p: MP, press: number, moment = 0): num
   e *= 1 + heat * (0.5 - p.md.nerve) * 1.5;
   e *= 1 - 0.16 * p.conf + 0.3 * p.frus;
   e *= 1 + (1 - p.energy) * 0.25;
+  // everything comes at him from the side it never used to
+  e *= 1 + 0.25 * wrongWay(p);
   if (p.side === 1) e *= 1 + S.crowd * 0.2 * (1.2 - p.md.nerve);
   else e *= 1 - S.crowd * 0.05;
   return Math.max(0.55, e);
