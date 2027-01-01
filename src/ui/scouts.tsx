@@ -5,19 +5,16 @@ import { act, go, say, scoutsAt, theNorms, W, workScouts } from './store.ts';
 import { Bars, Face, list, Meter, money, PlayerLink, plural, PosTag, StaffFace } from './kit.tsx';
 import { Info } from './hint.tsx';
 import { character, scoutNo } from '../world/staff.ts';
-import { asking, GROUPS } from '../world/market.ts';
+import { asking } from '../world/market.ts';
 import { readBrief, type Limits, type Reading } from '../world/brief.ts';
 import { busyScouts, cheapFor, endBrief, field, figures, freeScout, giveBrief, GOES, marksOf, modestFor, ourMan, SCOUTS, verdict, wanted, type Brief, type Find, type Line } from '../world/scouting.ts';
-import { LOOKS, rank, traitsFor, type Trait } from '../world/seen.ts';
+import { LOOKS, rank } from '../world/seen.ts';
 import { FilmButton } from './scoutfilm.tsx';
 import { key } from './key.ts';
 import { Tell, Tries, TRY } from './tell.tsx';
 import { nationName } from '../world/names.ts';
-import { title, type Group } from '../world/style.ts';
+import { title } from '../world/style.ts';
 import { LEAGUE_NAMES } from '../world/types.ts';
-import type { Pos } from '../engine/types.ts';
-
-const JOB: Record<Group, string> = { GK: 'Keeper', CB: 'Centre back', FB: 'Full back', DM: 'Holding midfielder', CM: 'Central midfielder', AM: 'Attacking midfielder', W: 'Wide player', ST: 'Striker' };
 
 /** Which scout this is. */
 function ScoutTag({ n }: { n: number }): JSX.Element { const s = scoutNo(W(), n); return <span class="row small" style="gap:8px" data-tip={character(s)}><StaffFace s={s} size={34} /><span class="mist">{s.first} {s.last}</span></span>; }
@@ -28,10 +25,6 @@ const limitWords = (l: Limits): Array<[keyof Limits, string]> => ([
   ['ends', l.ends && 'contract nearly up'], ['cheap', l.cheap && `cheap for us, up to ${money(cheapFor(W()))}`], ['modest', l.modest && `wants up to ${money(modestFor(W()))} a week, like most of our men`], ['both', l.both && 'good with both feet'],
   ['better', l.better && 'better than our man'], ['league', l.league && (l.league === 'ours' ? 'plays in our division' : `plays in the ${LEAGUE_NAMES[l.league === 'top' ? 0 : 1]}`)], ['value', l.value && 'good value'],
 ] as Array<[keyof Limits, string | false | undefined]>).filter((x): x is [keyof Limits, string] => !!x[1]);
-
-/** Each job on its own, and by side where there is one. */
-const SIDES: Partial<Record<Group, Pos[][]>> = { FB: [['LB'], ['RB']], W: [['LW', 'LM'], ['RW', 'RM']] };
-const up = (t: string): string => t[0]!.toUpperCase() + t.slice(1);
 
 export function Scouts(): JSX.Element {
   const w = W(), bs = w.briefs ?? [];
@@ -50,35 +43,38 @@ export function Scouts(): JSX.Element {
 function Ask(): JSX.Element {
   const w = W(), [text, setText] = useState(''), [r, setR] = useState<Reading | null>(null), [talk, setTalk] = useState(0), [busy, setBusy] = useState(false), free = freeScout(w), full = busyScouts(w) >= SCOUTS || free < 0;
   const hear = (t: string): void => { setText(t); setR(t.trim().length > 2 ? readBrief(t) : null); };
+  const [told, setTold] = useState(false);
+  const send = (x: Reading): boolean => {
+    const b = act((y) => giveBrief(y, x));
+    if (!b) return false;
+    workScouts(); setText(''); setR(null); setTold(false); setTalk(talk + 1); say(`${scoutNo(w, b.scout).first} ${scoutNo(w, b.scout).last} is on it.`);
+    return true;
+  };
   return (
     <section class="panel lit col"><header style="margin-bottom:0;align-items:center"><h2>What do we need?</h2>{!full && <ScoutTag n={free} />}</header>
-      {key.value && !full ? <Tell key={`${free}.${talk}`} n={free} r={r} setR={setR} setBusy={setBusy} /> : <>
+      {key.value && !full ? <Tell key={`${free}.${talk}`} n={free} r={r} setR={(x, by) => { setR(x); setTold(by); }} setBusy={setBusy} send={send} /> : <>
         <label class="field"><span>Say it in your own words</span><textarea rows={2} value={text} placeholder={TRY[0]} onInput={(e) => hear(e.currentTarget.value)} /></label>
         {!r && <Tries pick={hear} />}
         {!key.value && <p class="small mist">He only picks out the words he knows. With a key of your own you can talk it through with him. <button class="link" onClick={() => go('club')}>Add a key</button></p>}
       </>}
-      {r && <Noted r={r} setR={setR} full={full} busy={busy} sent={() => { setText(''); setR(null); setTalk(talk + 1); }} />}
+      {r && <Ready r={r} told={told && !!key.value} full={full} busy={busy} send={() => void send(r)} />}
     </section>
   );
 }
 
-/** What he will look for, to check and change before he goes. */
-function Noted({ r, setR, full, busy, sent }: { r: Reading; setR: (r: Reading) => void; full: boolean; busy: boolean; sent: () => void }): JSX.Element {
-  const w = W();
-  const flip = (k: Trait): void => { setR({ ...r, assumed: false, want: r.want.includes(k) ? r.want.filter((x) => x !== k) : [...r.want, k] }); };
-  const place = (v: string): void => { const [g, at] = v.split(':') as [Group, string?], can = traitsFor(g); setR({ ...r, group: g, pos: at ? SIDES[g]![Number(at)]! : null, want: r.want.filter((k) => can.includes(k)) }); };
-  const drop = (k: keyof Limits): void => { const limits = { ...r.limits }; delete limits[k]; setR({ ...r, limits }); };
-  const n = r.group ? field(w, r).length : 0, ls = limitWords(r.limits);
+/** What he is going to look for, as he would say it. */
+function plainWords(r: Reading): string {
+  const job = wanted(r), must = limitWords(r.limits).filter((x) => x[0] !== 'value').map((x) => x[1]);
+  return `So ${/^[aeiou]/.test(job) ? 'an' : 'a'} ${job}${must.length ? `: ${list(must)}` : ''}. ${r.assumed ? 'You did not say what he should be good at, so I would judge him on' : 'I would judge him on'} ${list(r.want.map((k) => LOOKS[k].noun))}.${r.limits.value ? ' Good value counts in his favour.' : ''}`;
+}
+/** What he made of it, if that has not come up in the talk, and the way to send him. */
+function Ready({ r, told, full, busy, send }: { r: Reading; told: boolean; full: boolean; busy: boolean; send: () => void }): JSX.Element {
+  const n = r.group ? field(W(), r).length : 0;
   return (
     <>
-      <div class="row wrap" style="align-items:flex-end;gap:14px"><label class="field" style="flex:0 1 220px"><span>Position</span><select value={`${r.group ?? ''}${r.pos ? `:${r.pos[0]![0] === 'L' ? 0 : 1}` : ''}`} onChange={(e) => place(e.currentTarget.value)}>{!r.group && <option value="">Which position?</option>}{GROUPS.flatMap((g) => [<option key={g} value={g}>{JOB[g]}{SIDES[g] ? ', either side' : ''}</option>, ...(SIDES[g] ?? []).map((pos, i) => <option key={`${g}${i}`} value={`${g}:${i}`}>{up(wanted({ ...r, group: g, pos }))}</option>)])}</select></label>
-        {ls.map(([k, t]) => <button key={k} class="btn small" aria-label={`Remove limit: ${t}`} onClick={() => drop(k)}>{t} <span class="haze">×</span></button>)}</div>
-      {r.group && <div class="col" style="gap:6px"><span class="small mist">{r.assumed ? 'You did not say what he should be good at, so I would look for these. Tap to change.' : 'He should be a man who does this. Tap to change.'}</span><div class="row wrap" style="gap:7px">{traitsFor(r.group).map((k) => <button key={k} class="btn small" aria-pressed={r.want.includes(k)} onClick={() => flip(k)}>{LOOKS[k].name}</button>)}</div></div>}
-      {r.cannot.length > 0 && <p class="small amber">I can't judge {r.cannot.join('; or ')}.</p>}
-      {r.lost.length > 0 && <p class="small amber">I did not follow: {r.lost.map((x) => `"${x}"`).join(', ')}.</p>}
-      {!r.group && <p class="small amber">Tell me which position you mean.</p>}
-      <div class="row wrap between"><span class="small mist" role="status">{r.group ? (n ? `${plural(n, 'player')} would come, can be afforded and could do a job at our level.` : 'Nobody we could get fits that. Loosen a limit.') : ''}</span>
-        <button class="btn main" disabled={full || busy || !r.group || !r.want.length || !n} onClick={() => { const b = act((x) => giveBrief(x, r)); if (b) { workScouts(); sent(); say(`${scoutNo(w, b.scout).first} ${scoutNo(w, b.scout).last} is on it.`); } }}>{full ? 'All three scouts are busy' : 'Send him looking'}</button></div>
+      {!told && <div class="says" style="margin-top:0" role="status"><p>{r.group ? plainWords(r) : 'Which position do you mean?'}</p>{r.cannot.length > 0 && <p class="amber">I can't judge {r.cannot.join('; or ')}.</p>}{r.lost.length > 0 && <p class="amber">I did not follow {r.lost.map((x) => `"${x}"`).join(', ')}.</p>}</div>}
+      {r.group && <div class="row wrap between"><span class="small mist" role="status">{n ? `${plural(n, 'player')} would come, can be afforded and could do a job at our level.` : 'Nobody we could get fits that. Ask for a little less.'}{told && <Info about="what he is looking for" text={plainWords(r)} />}</span>
+        <button class="btn main" disabled={full || busy || !n} onClick={send}>{full ? 'All three scouts are busy' : 'Send him looking'}</button></div>}
     </>
   );
 }

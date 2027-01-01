@@ -1,6 +1,6 @@
 /**
  * Telling a scout what we need. He listens, asks the record about our own men if he has to, and writes down who he
- * will look for. What he writes down is the same brief the manager can make by hand, so everything after it, the
+ * will look for. What he writes down stays in the background, and everything after it, the
  * watching, the drills and the judging, is done as it always was and not by him.
  */
 import type { Pos } from '../engine/types.ts';
@@ -37,11 +37,13 @@ How to take a brief
 - Good value, a bargain, or not wanting to overpay means good_value. Cheap means cheap. They are different: good value may cost a lot if he is worth more.
 - Pick at most four qualities, the most important first. If the manager named none, leave qualities empty and you will look for what the job usually needs.
 - If they want someone like one of our players, or better than him, or to take over from him, look him up with our_player first.
+- The manager sees only what you say, not the note. So say back the position, what you will judge players on, and every limit, in your own words. If you left something out or had to guess, say that too.
+- When the manager tells you to go, or is plainly happy and done, call set_off. Never before that, and never because you think the brief is good enough. Then say a few words and no more.
 - If you cannot tell which position is wanted, do not guess. Ask one short question.
 - If they ask for something you cannot judge from watching matches, such as character, injuries, how good he will become, or a loan, write down the rest and say plainly which part you cannot promise. Clubs here only buy and sell. Never pretend that you noted something you did not.
 
 How you talk
-- One to three short sentences of plain spoken English, as a real scout would on the phone. Say what you will look for in your own words, so the manager can tell you if you have it wrong.
+- One to three short sentences of plain spoken English, as a real scout would on the phone. Say what you will look for in your own words, so the manager can put you right.
 - If hardly anybody fits, or nobody does, say so, and say which one thing you would loosen.
 - You have not gone to look yet, so never name a player at another club or say what you have found.
 - No lists, no markdown, no dashes as punctuation. Never talk about notes, tools, fields, artificial intelligence, a game or a program.
@@ -69,6 +71,7 @@ export const SCOUT_TOOLS: Tool[] = [
       },
     },
   },
+  { name: 'set_off', about: 'Go and look for the player you have written down. Only when the manager has told you to go.', takes: { type: 'object', properties: {} } },
   { name: 'our_player', about: 'What is on record about one of our own players: where he plays, his scores and his figures against others in his position.', takes: { type: 'object', properties: { name: txt('His surname, or his full name.') }, required: ['name'] } },
 ];
 
@@ -107,7 +110,7 @@ export function noteDown(text: string, input: unknown): Reading {
   for (const [k, to] of [['good_value', 'value'], ['no_club', 'free'], ['could_be_available', 'sale'], ['contract_nearly_up', 'ends'], ['better_than_ours', 'better']] as const) if (x[k] === true) L[to] = true;
   return { text, group, pos, want: asked.length ? (asked as Trait[]) : [...NEEDS[group]], limits: L, assumed: !asked.length, cannot: [], lost: [] };
 }
-/** The other way round, for when the manager has changed it by hand since he last heard. */
+/** The other way round, to remind him of it. */
 export function asNoted(r: Reading): string {
   const L = r.limits, out: Record<string, unknown> = {
     position: spotOf(r), qualities: r.assumed ? undefined : r.want, oldest: L.maxAge, youngest: L.minAge, fee_up_to: L.fee === undefined ? undefined : L.fee * 1000, wage_up_to: L.wage === undefined ? undefined : L.wage * 1000,
@@ -123,21 +126,27 @@ function fits(w: World, r: Reading): string {
   const n = field(w, r).length, them = ourMen(w, r).map((p) => `${p.last}, ${p.age}`).join(' and ');
   const tight = n > 3 ? [] : (Object.keys(r.limits) as Array<keyof Limits>).filter((k) => k !== 'value').map((k) => { const limits = { ...r.limits }; delete limits[k]; return { k, n: field(w, { ...r, limits }).length }; }).filter((x) => x.n > n).sort((a, b) => b.n - a.n);
   const named: Partial<Record<keyof Limits, string>> = { maxAge: 'the oldest age', minAge: 'the youngest age', fee: 'the fee', wage: 'the wage', tall: 'the height', small: 'the height', nations: 'the country', ends: 'the contract', sale: 'being available', free: 'having no club', better: 'being better than ours', modest: 'modest wages', both: 'using both feet' };
-  return `Written down. ${n === 1 ? '1 player' : `${n || 'No'} players`} at other clubs would come, can be afforded and could do a job at our level.${tight.length ? ` Without ${named[tight[0]!.k] ?? `the ${tight[0]!.k}`} there would be ${tight[0]!.n}.` : ''}${them ? ` We have ${them} there now.` : ''}`;
+  return `Written down. You will judge him on ${r.want.map((k) => LOOKS[k].noun).join(', ')}${r.assumed ? ', because nothing was asked for and that is what the job needs' : ''}. ${n === 1 ? '1 player' : `${n || 'No'} players`} at other clubs would come, can be afforded and could do a job at our level.${tight.length ? ` Without ${named[tight[0]!.k] ?? `the ${tight[0]!.k}`} there would be ${tight[0]!.n}.` : ''}${them ? ` We have ${them} there now.` : ''}`;
 }
 
 /** What he should know before he hears a word, which changes from week to week. */
 export function scoutKnows(w: World, r: Reading | null): string {
   const c = clubOf(w, w.me);
-  return `[We are in the ${LEAGUE_NAMES[c.div]} and have ${pounds(c.cash)} to spend. Cheap for us is up to ${pounds(cheapFor(w))}, and half our players are on ${pounds(modestFor(w))} a week or less. Our players: ${squadOf(w, c).map((p) => `${p.last} ${p.pos.join('/')} ${p.age}`).join(', ')}.${r ? ` Written down at the moment, with anything the manager changed by hand: ${asNoted(r)}` : ''}]`;
+  return `[We are in the ${LEAGUE_NAMES[c.div]} and have ${pounds(c.cash)} to spend. Cheap for us is up to ${pounds(cheapFor(w))}, and half our players are on ${pounds(modestFor(w))} a week or less. Our players: ${squadOf(w, c).map((p) => `${p.last} ${p.pos.join('/')} ${p.age}`).join(', ')}.${r ? ` Written down at the moment: ${asNoted(r)}` : ''}]`;
 }
 
-/** `heard` is called every time he writes something down, and the last one counts. */
-export function scoutDesk(w: World, s: Staff, text: string, heard: (r: Reading) => void): Desk {
+/** `r` is what is written down already. `heard` is called every time he writes, and the last one counts. `off` is called when he goes. */
+export function scoutDesk(w: World, s: Staff, text: string, on: { r: Reading | null; heard: (r: Reading) => void; off: () => void }): Desk {
+  let r = on.r;
   return {
     system: scoutBrief(w, s), tools: SCOUT_TOOLS,
     use(name, input) {
-      if (name === 'note_down') { const r = noteDown(text, input), say = fits(w, r); heard(r); return say; }
+      if (name === 'note_down') { const x = noteDown(text, input), say = fits(w, x); r = x; on.heard(x); return say; }
+      if (name === 'set_off') {
+        if (!r?.group) throw new Error('You do not know who you are looking for yet.');
+        if (!field(w, r).length) throw new Error('There is nobody to go and see. Say so, and say what you would loosen.');
+        on.off(); return 'You are on your way.';
+      }
       if (name === 'our_player') return man({ w, f: null, live: null }, obj(input).name);
       throw new Error('There is nothing like that to look at.');
     },

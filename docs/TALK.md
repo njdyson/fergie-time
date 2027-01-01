@@ -27,7 +27,7 @@ To change model, write another file like `claude.ts` and name it in `MODEL`.
 
 ## Telling a scout
 
-The model only listens. It fills in the same brief the manager can make by hand (`noteDown`), is told how many players fit, and says back what it understood. Watching, drills, trials and judging are done by the game as before, so a scout is no better for having a key, only easier to talk to. The manager can change the note by hand, and the scout is told of it the next time. Without a key, or when nobody answers, `readBrief` in `src/world/brief.ts` picks out the words it knows.
+The model only listens. It writes a brief in the background (`noteDown`), is told how many players fit, and says back what it understood. There are no boxes to tick: Nick wants it to be purely a conversation. He goes when the manager says so (`set_off`) or presses the button. Watching, drills, trials and judging are done by the game as before, so a scout is no better for having a key, only easier to talk to. Without a key, or when nobody answers, `readBrief` in `src/world/brief.ts` picks out the words it knows.
 
 ## The key
 

@@ -11,7 +11,7 @@ import { asNoted, noteDown, SCOUT_TOOLS, scoutBrief, scoutDesk, scoutKnows } fro
 
 let w: World;
 beforeAll(() => { w = createWorld('tell', 'Tester'); takeCharge(w, w.clubs[4]!.id); });
-const desk = (heard: (r: Reading) => void = () => undefined) => scoutDesk(w, scoutNo(w, 0), 'text', heard);
+const desk = (heard: (r: Reading) => void = () => undefined, r: Reading | null = null, off = (): void => undefined) => scoutDesk(w, scoutNo(w, 0), 'text', { r, heard, off });
 
 describe('telling a scout', () => {
   it('turns what he wrote down into a brief', () => {
@@ -27,7 +27,7 @@ describe('telling a scout', () => {
     for (const bad of [null, 'x', {}, { position: 'toString' }, { position: 'wizard' }, { position: 'goalkeeper', qualities: ['beats'] }, { position: 'striker', qualities: ['nonsense'] }, { position: 'striker', oldest: 'old' }, { position: 'striker', oldest: 20, youngest: 30 }, { position: 'striker', fee_up_to: 2 }, { position: 'striker', wage_up_to: 20 }, { position: 'striker', countries: ['Narnia'] }, { position: 'striker', at_least_metres: 185 }]) expect(() => noteDown('', bad), JSON.stringify(bad)).toThrow();
   });
 
-  it('can read back every note, so that what is changed by hand reaches him', () => {
+  it('can read back every note, so that he remembers what was settled', () => {
     for (const x of [{ position: 'left winger', qualities: ['beats'], oldest: 22, good_value: true }, { position: 'full back, either side', qualities: ['upDown'], fee_up_to: 1_500_000, wage_up_to: 12_000, foot: 'left', at_most_metres: 1.8, countries: ['France'], league: 'our own' }, { position: 'centre back', qualities: ['air'], foot: 'both', could_be_available: true, contract_nearly_up: true, better_than_ours: true, modest_wages: true, cheap: true }]) {
       const r = noteDown('', x); expect(JSON.parse(asNoted(r))).toEqual(x); expect(noteDown('', JSON.parse(asNoted(r)))).toEqual(r);
     }
@@ -35,10 +35,18 @@ describe('telling a scout', () => {
 
   it('is told how many there are, and what stands in the way', () => {
     let got: Reading | null = null;
-    const say = desk((r) => { got = r; }).use('note_down', { position: 'striker' }); expect(say).toMatch(/^Written down\. \d+ players? /); expect(got).toMatchObject({ group: 'ST', text: 'text' });
+    const say = desk((r) => { got = r; }).use('note_down', { position: 'striker' }); expect(say).toMatch(/^Written down\. You will judge him on .* \d+ players? /); expect(got).toMatchObject({ group: 'ST', text: 'text' });
     expect(Number(/\d+/.exec(say)![0])).toBe(field(w, got!).length);
     expect(desk().use('note_down', { position: 'striker', at_least_metres: 2.08 })).toMatch(/No players .*Without the height there would be \d+/);
     const p = Object.values(w.players).find((x) => x.nation === 'FRA')!; expect(inLimits(w, { ...p, height: 1.7 }, { nations: ['BRA'] }, null)).toBe(false); expect(inLimits(w, { ...p, height: 1.9 }, { small: 1.8 }, null)).toBe(false);
+  });
+
+  it('goes only when there is somebody to look for', () => {
+    let went = 0;
+    const off = (): void => { went++; }, hard = noteDown('', { position: 'striker', at_least_metres: 2.08 });
+    expect(() => desk(undefined, null, off).use('set_off', {})).toThrow(); expect(() => desk(undefined, hard, off).use('set_off', {})).toThrow(/nobody/); expect(went).toBe(0);
+    desk(undefined, noteDown('', { position: 'striker' }), off).use('set_off', {}); expect(went).toBe(1);
+    const d = desk(undefined, null, off); d.use('note_down', { position: 'striker' }); d.use('set_off', {}); expect(went).toBe(2);
   });
 
   it('knows our own men and nobody else, and hears nothing that is not on show', () => {
