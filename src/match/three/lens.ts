@@ -1,7 +1,9 @@
 /**
  * What a camera does to the picture: bright lights glow, and with a long lens
  * whatever is far behind the man in focus goes soft. The stadium is drawn to
- * one side first, and then through here to the page.
+ * one side first, and then through here to the page. It can be drawn smaller
+ * than the page and is then enlarged and sharpened, which is most of what
+ * keeps a big screen moving on a small graphics chip.
  */
 import * as T from 'three';
 
@@ -17,9 +19,10 @@ export class Lens {
   private scene = new T.Scene(); private cam = new T.OrthographicCamera(); private size = new T.Vector2();
   private bright: T.ShaderMaterial; private shrink: T.ShaderMaterial; private grow: T.ShaderMaterial; private pick: T.ShaderMaterial; private soften: T.ShaderMaterial; private out: T.ShaderMaterial;
 
-  constructor() {
+  /** `slim` packs a dot into half the room, on devices that can. */
+  constructor(slim: boolean) {
     const make = (o: T.RenderTargetOptions = {}): T.WebGLRenderTarget => new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false, ...o });
-    this.main = make({ depthBuffer: true, samples: 4, depthTexture: new T.DepthTexture(4, 4, T.UnsignedIntType) });
+    this.main = make({ depthBuffer: true, samples: 4, ...(slim ? { type: T.UnsignedInt101111Type, format: T.RGBFormat } : {}), depthTexture: new T.DepthTexture(4, 4, T.UnsignedIntType) });
     for (let i = 0; i < STEPS; i++) this.down.push(make());
     this.far = [make(), make()];
     const src = (): Record<string, T.IUniform> => ({ src: { value: null }, px: { value: new T.Vector2() } });
@@ -35,9 +38,15 @@ export class Lens {
     // what is in focus is left out, so it does not smear into what is behind it
     this.pick = pass({ ...src(), ...eye() }, `uniform sampler2D src; uniform vec2 px; ${SAFE} ${coc} void main(){ vec4 s = vec4(0.); for (int i = 0; i < 4; i++) { vec2 at = uv_ + px * vec2(i % 2 == 0 ? -1. : 1., i < 2 ? -1. : 1.); float k = coc(at) + 1e-4; s += vec4(safe(texture2D(src, at).rgb, 1.3), 1.) * k; } gl_FragColor = s * .25; }`);
     this.soften = pass({ ...src(), turn: { value: 0 } }, `uniform sampler2D src; uniform vec2 px; uniform float turn; void main(){ vec4 s = texture2D(src, uv_); float n = 1., mid = s.a; for (int i = 0; i < 12; i++) { float a = float(i) * 2.39996 + turn, r = sqrt((float(i) + .5) / 12.) * mix(.4, 2.6, clamp(mid, 0., 1.)); s += texture2D(src, uv_ + px * r * vec2(cos(a), sin(a))); n += 1.; } gl_FragColor = s / n; }`);
-    this.out = pass({ src: { value: this.main.texture }, glow: { value: this.down[0]!.texture }, blur: { value: this.far[1].texture }, ...eye(), time: { value: 0 } }, `uniform sampler2D src, glow, blur; uniform float time; ${SAFE} ${coc}
+    this.out = pass({ src: { value: this.main.texture }, glow: { value: this.down[0]!.texture }, blur: { value: this.far[1].texture }, ...eye(), time: { value: 0 }, sharp: { value: 0 } }, `uniform sampler2D src, glow, blur; uniform float time, sharp; ${SAFE} ${coc}
+      vec3 tame(vec3 c){ return c / (1. + max(c.r, max(c.g, c.b))); }
       void main(){
         vec3 raw = texture2D(src, uv_).rgb, c = safe(raw, 60.); if (!(raw.r + raw.g + raw.b >= 0.)) { vec2 o = 1.5 / vec2(textureSize(src, 0)); c = max(safe(texture2D(src, uv_ + o).rgb, 60.), safe(texture2D(src, uv_ - o).rgb, 60.)); }
+        if (sharp > 0.) {
+          // what enlarging it took off the edges, put back, without going past what is either side
+          vec2 o = 1. / vec2(textureSize(src, 0)); vec3 m = tame(c), l = tame(safe(texture2D(src, uv_ - vec2(o.x, 0.)).rgb, 60.)), r = tame(safe(texture2D(src, uv_ + vec2(o.x, 0.)).rgb, 60.)), u = tame(safe(texture2D(src, uv_ + vec2(0., o.y)).rgb, 60.)), d = tame(safe(texture2D(src, uv_ - vec2(0., o.y)).rgb, 60.));
+          m = clamp(m + (m - (l + r + u + d) * .25) * sharp, min(m, min(min(l, r), min(u, d))), max(m, max(max(l, r), max(u, d)))); c = m / max(1e-3, 1. - max(m.r, max(m.g, m.b)));
+        }
         if (lens.w > 0.) { vec4 b = texture2D(blur, uv_); float k = smoothstep(0., .3, coc(uv_)); if (b.a > 1e-3) c = mix(c, b.rgb / b.a, k); }
         c += texture2D(glow, uv_).rgb * .2;
         vec2 v = uv_ - .5; c *= 1. - dot(v, v) * .4;
@@ -60,9 +69,9 @@ export class Lens {
     this.tri.material = m; gl.setRenderTarget(to); gl.render(this.scene, this.cam);
   }
 
-  /** `focus` is how far off the man in focus is, in metres, and `soft` how much the rest gives way, 0 to 1. */
-  draw(gl: T.WebGLRenderer, scene: T.Scene, cam: T.PerspectiveCamera, focus: number, soft: number, time: number): void {
-    const s = gl.getDrawingBufferSize(SIZE); this.fit(s.x, s.y);
+  /** `focus` is how far off the man in focus is, in metres, and `soft` how much the rest gives way, 0 to 1. `scale` is how big to draw it, next to the page. */
+  draw(gl: T.WebGLRenderer, scene: T.Scene, cam: T.PerspectiveCamera, focus: number, soft: number, time: number, scale: number): void {
+    const s = gl.getDrawingBufferSize(SIZE); this.fit(Math.round(s.x * scale), Math.round(s.y * scale)); this.out.uniforms.sharp!.value = scale < 0.98 ? 0.55 + (1 - scale) * 0.9 : 0.25;
     gl.setRenderTarget(this.main); gl.render(scene, cam);
     const clear = gl.autoClear; gl.autoClear = false;
     this.run(gl, this.bright, this.main, this.down[0]!);

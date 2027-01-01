@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { apart, type Kit } from '../pitchview.ts';
 import type { Body } from './body.ts';
-import { BUMP, folds } from './cloth.ts';
+import { BUMP, folds, leans } from './cloth.ts';
 import { Bones, PART, type Figure } from './figure.ts';
 import { Hair } from './hair.ts';
 import type { Mood } from './motion.ts';
@@ -31,8 +31,8 @@ function paintShirt(g: CanvasRenderingContext2D, k: Kit, num: number, name: stri
 
 /** Cloth, leather and skin in one go: the shader knows which part it is on. */
 function outfit(map: T.Texture): { m: T.MeshStandardMaterial; u: Record<string, T.IUniform> } {
-  const m = new T.MeshStandardMaterial({ roughness: 0.8, side: T.DoubleSide });
-  const u = { shirt: { value: map }, pal: { value: Array.from({ length: 6 }, () => new T.Color('#888')) }, trim: { value: new T.Color('#fff') }, ink: { value: new T.Color('#fff') }, keeper: { value: 0 }, sway: { value: new T.Vector3() }, flap: { value: new T.Vector2() }, build: { value: 0 }, folds: { value: folds() }, pull: { value: new T.Vector3() } };
+  const m = new T.MeshStandardMaterial({ roughness: 0.8, side: T.DoubleSide, alphaToCoverage: true });
+  const u = { shirt: { value: map }, pal: { value: Array.from({ length: 6 }, () => new T.Color('#888')) }, trim: { value: new T.Color('#fff') }, ink: { value: new T.Color('#fff') }, keeper: { value: 0 }, sway: { value: new T.Vector3() }, flap: { value: new T.Vector2() }, build: { value: 0 }, folds: { value: folds() }, leans: { value: leans() }, pull: { value: new T.Vector3() } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -47,25 +47,27 @@ function outfit(map: T.Texture): { m: T.MeshStandardMaterial; u: Record<string, 
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
       transformed += vMeta.z * (sway + vec3(0., .25, 0.) * length(sway) + objectNormal * flap.y * sin(flap.x + position.y * 34. + position.z * 21. + position.x * 17.));`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D shirt; uniform vec3 pal[6]; uniform vec3 trim, ink; uniform float keeper; uniform sampler2D folds; uniform vec3 pull; varying vec3 vRest, vFlat; varying vec4 vMeta; float rough; ${BUMP}
+      uniform sampler2D shirt; uniform vec3 pal[6]; uniform vec3 trim, ink; uniform float keeper; uniform sampler2D folds, leans; uniform vec3 pull; varying vec3 vRest, vFlat; varying vec4 vMeta; float rough; ${BUMP}
       float creases(vec2 p){ float l = texture2D(folds, mat2(.88, .47, -.47, .88) * p * 1.7 + pull.y).r, r = texture2D(folds, mat2(.88, -.47, .47, .88) * p * 1.7 + .37 - pull.y).r; return mix(l, r, .5 + pull.x); }
+      // the same, but which way it leans, per metre
+      vec2 lean_(vec2 p){ mat2 a = mat2(.88, .47, -.47, .88), b = mat2(.88, -.47, .47, .88); vec2 l = texture2D(leans, a * p * 1.7 + pull.y).rg - .498, r = texture2D(leans, b * p * 1.7 + .37 - pull.y).rg - .498; return mix(l * a, r * b, .5 + pull.x) * 72.5; }
       #define UNDER(a, b) (1. - smoothstep(b - fwidth(a), b + fwidth(a), a))`)
       .replace('#include <map_fragment>', `
       int part = int(vMeta.x + .5); float inside = vMeta.w, blur = fwidth(vMeta.w), ring = (min(length(vec2((vRest.x - .024) / .082, vRest.z / .086)), 1. + (1.535 - .32 * vRest.x - vRest.y) / .083 + smoothstep(.055, .085, abs(vRest.z))) - 1.) * .083 - .002, ringBlur = fwidth(ring);
       // the neck of a shirt is a clean curve, whatever the corners round it do
       if (part == ${PART.shirt} && vRest.y > 1.36 && abs(vRest.z) < .17) { inside = ring; blur = ringBlur; }
-      if (inside < 0.) discard;
+      float cut = clamp(inside / max(blur, 1e-5) + .5, 0., 1.); if (cut < .02) discard;
       vec2 lie = vec2(vRest.z + .6 * vRest.x, vRest.y - .5 * vRest.x); float crease = creases(lie), fine = smoothstep(.0011, .0004, length(fwidth(lie))), thread = mix(.5, texture2D(folds, lie * 13.).g, fine); vec3 c = pal[part], fl = normalize(vFlat); rough = .82;
       if (part == ${PART.shirt}) {
         float front = step(0., fl.x), u = mix(.25 + vRest.z / 1.4, .75 - vRest.z / 1.4, front);
         vec2 dx = vec2(dFdx(vRest.z) / 1.4 * mix(1., -1., front), dFdx(vRest.y) / .7), dy = vec2(dFdy(vRest.z) / 1.4 * mix(1., -1., front), dFdy(vRest.y) / .7);
         c = textureGrad(shirt, vec2(u, (vRest.y - .84) / .7), dx, dy).rgb;
-        float hem = (1. - smoothstep(.013 - blur, .013 + blur, inside)) * step(1.1, vRest.y), side = step(abs(vRest.z), .26) * UNDER(abs(fl.x), .22) * step(vRest.y, 1.34);
+        float hem = (1. - smoothstep(.013 - blur, .013 + blur, inside)) * step(1.1, vRest.y), side = step(.1, abs(vRest.z)) * step(abs(vRest.z), .24) * UNDER(abs(vRest.x - .027), .03) * (1. - smoothstep(1.2, 1.34, vRest.y + abs(vRest.x - .027) * 3.));
         c = mix(c, trim, max(hem, side));
       } else if (part == ${PART.shorts}) {
-        c = mix(c, pal[0], UNDER(abs(fl.x), .2) * step(.3, fl.z * sign(vRest.z)));
+        c = mix(c, pal[0], UNDER(abs(vRest.x - .036), .024) * step(.13, abs(vRest.z)));
       } else if (part == ${PART.sock}) {
-        float band = step(.012, vMeta.w) * step(vMeta.w, .026) + step(.036, vMeta.w) * step(vMeta.w, .05); c = mix(c, trim, band); rough = .9;
+        float w_ = max(blur, 1e-5), band = clamp((.007 - abs(vMeta.w - .019)) / w_ + .5, 0., 1.) + clamp((.007 - abs(vMeta.w - .043)) / w_ + .5, 0., 1.); c = mix(c, trim, band); rough = .9;
       } else if (part == ${PART.boot}) {
         float sole = step(vRest.y, .014); c = mix(c, c * .22 + .02, sole); float lace = step(.045, vRest.x) * step(vRest.x, .115) * step(.55, fl.y); c = mix(c, mix(vec3(.9), c * .5, step(.5, fract(vRest.x * 90.))), lace); rough = .34;
       } else {
@@ -74,15 +76,21 @@ function outfit(map: T.Texture): { m: T.MeshStandardMaterial; u: Record<string, 
         else if (part == ${PART.hand}) c = mix(c, ink, step(.5, fract(vRest.y * 24.)) * .25);
       }
       float cloth = float(part <= ${PART.sock}); c *= mix(1., .84 + .24 * crease, cloth * step(float(part), 1.5)) * mix(1., .9 + .2 * thread, cloth);
-      diffuseColor.rgb = c * mix(.34, 1., pow(vMeta.y, .8));`)
+      diffuseColor = vec4(c * mix(.34, 1., pow(vMeta.y, .8)), cut);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      if (part <= ${PART.sock}) { float deep = part == ${PART.sock} ? .0006 : .026 * (.5 + pull.z); normal = tipped(-vViewPosition, normal, vec2(dFdx(crease), dFdy(crease)) * deep + vec2(dFdx(thread), dFdy(thread)) * .0015 * fine); }`)
+      if (part <= ${PART.sock}) { float deep = part == ${PART.sock} ? .0006 : .026 * (.5 + pull.z); vec2 g = lean_(lie) * deep + (texture2D(leans, lie * 13.).ba - .498) * 1664.0 * .0015 * fine; if (part == ${PART.sock}) g *= 0.; normal = tipped(-vViewPosition, normal, vec2(dot(g, dFdx(lie)), dot(g, dFdy(lie)))); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;');
     rim(s);
   };
   m.customProgramCacheKey = () => 'outfit';
   return { m, u };
 }
+/** Cloth is cut long and trimmed as it is drawn. What is trimmed off must not throw a shadow on his neck. */
+const hem = new T.MeshDepthMaterial({ side: T.DoubleSide });
+hem.onBeforeCompile = (s) => {
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 meta; varying vec3 vIn;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvIn = vec3(meta.w / 255. * .12 - .02, position.y > 1.36 && abs(position.z) < .17 && meta.x < 10. ? 1. : 0., 0.);`);
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vIn;').replace('#include <map_fragment>', 'if (vIn.x < .004 + .02 * vIn.y) discard;');
+};
 /** A little light round the edge of everybody, so that they stand out against the night. */
 function rim(s: { fragmentShader: string }): void {
   s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat edge = 1. - abs(dot(normalize(vViewPosition), normal)); totalEmissiveRadiance += (vec3(.42,.72,1.) * .28 + diffuseColor.rgb * .5) * edge * edge * edge * .6 + diffuseColor.rgb * .05;');
@@ -168,8 +176,8 @@ function visage(map: T.Texture): { m: T.MeshStandardMaterial; u: Feel } {
   const m = new T.MeshStandardMaterial({ map, roughness: 0.74 }), u: Feel = { feel: { value: new T.Vector3() }, skin: { value: new T.Color('#a87') }, rows: { value: new T.Vector2(97, 151) } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 meta, where; varying vec4 vWhere; varying vec2 vSee;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWhere = where; vSee = vec2(meta.y / 255., position.y);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 feel, skin; uniform vec2 rows; varying vec4 vWhere; varying vec2 vSee; float shine;').replace('#include <map_fragment>', `
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 meta, where; varying vec4 vWhere; varying vec2 vSee; varying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWhere = where; vRest = position; vSee = vec2(meta.y / 255., position.y);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 feel, skin; uniform vec2 rows; varying vec4 vWhere; varying vec2 vSee; varying vec3 vRest; float shine;').replace('#include <map_fragment>', `
       float round = atan(vWhere.w, -vWhere.z) / 6.2831853 + .5; vec2 a = vec2(.5 + clamp(round, .004, .996) * .5, 1. - (1.83 - vSee.y) / .36);
       // the seam at the front is never seen, but its blur would be
       vec2 ax = vec2(0., dFdx(a.y)), ay = vec2(0., dFdy(a.y));
@@ -186,7 +194,7 @@ function visage(map: T.Texture): { m: T.MeshStandardMaterial; u: Feel } {
       // eyelids
       vec2 e = vec2(abs(p.x - 100.) - 28., p.y - 97.); float eye = smoothstep(1.15, .85, length(e / vec2(13., 7.))), lid = mix(-7.5, 5.5, feel.z); front = mix(front, skin * .8 * mix(1., .35, smoothstep(1.8, 0., abs(e.y - lid))), eye * step(.02, feel.z) * smoothstep(.8, -.8, e.y - lid));
       // the top of his chest is under his shirt
-      if (vSee.y < 1.5 && abs(vWhere.w) > .1) discard;
+      if (vRest.y < 1.545 && length(vec2((vRest.x - .024) / .082, vRest.z / .086)) > 1.02) discard;
       float k = smoothstep(.040, .095, vWhere.z) * smoothstep(1.532, 1.562, vSee.y);
       // forehead, nose and wet eyes catch the light
       shine = k * (.22 * exp(-pow((p.x - 100.) / 13., 2.)) * smoothstep(150., 120., p.y) + .12 * smoothstep(34., 22., abs(p.x - 100.)) * smoothstep(80., 68., p.y) + .16 * eye * (1. - feel.z));
@@ -234,6 +242,8 @@ export class Men {
   readonly root = new T.Group();
   /** draw hair strand by strand, on whoever is close */
   strands = true;
+  /** goes up whenever somebody's looks change */
+  fresh = 0;
   private men: Man[];
   private kits: Kit[];
   private fig: Figure;
@@ -243,7 +253,7 @@ export class Men {
     const [a, b] = kits, free = KEEPERS.filter((k) => apart(k.body, a.body) > 170 && apart(k.body, b.body) > 170 && apart(k.body, '#2f8a40') > 170), gk = [free[0] ?? KEEPERS[0]!, free[1] ?? KEEPERS[1]!];
     this.kits = Array.from({ length: N }, (_, i) => (i % 11 === 0 ? gk[i ? 1 : 0]! : kits[i < 11 ? 0 : 1]!));
     this.men = this.kits.map((): Man => {
-      const bones = new Bones(), [, sg, st] = sheet(1024, 512), [, fg, ft] = sheet(1024, 512), worn = outfit(st), seen = visage(ft), hair = new Hair(bones), make = (g: T.BufferGeometry, m: T.Material): T.SkinnedMesh => { const x = new T.SkinnedMesh(g, m); x.bind(bones, new T.Matrix4()); x.castShadow = x.receiveShadow = true; x.frustumCulled = false; x.matrixAutoUpdate = false; x.visible = false; this.root.add(x); return x; };
+      const bones = new Bones(), [, sg, st] = sheet(1024, 512), [, fg, ft] = sheet(1024, 512), worn = outfit(st), seen = visage(ft), hair = new Hair(bones), make = (g: T.BufferGeometry, m: T.Material): T.SkinnedMesh => { const x = new T.SkinnedMesh(g, m); x.bind(bones, new T.Matrix4()); x.castShadow = x.receiveShadow = true; x.frustumCulled = false; x.matrixAutoUpdate = false; x.visible = false; if (g === fig.mesh.near) x.customDepthMaterial = hem; this.root.add(x); return x; };
       this.root.add(hair.mesh);
       return { bones, worn, hair, feel: seen.u, kit: make(fig.mesh.near, worn.m), head: make(fig.mesh.head, seen.m), shirt: [sg, st], face: [fg, ft], who: '', heads: [], was: new T.Vector3(), go: new T.Vector3() };
     });
@@ -264,7 +274,7 @@ export class Men {
       const long = !!edge && look.cut !== 'none' && (edge[Math.round(WAYS * 0.93)]! > 82 && edge[Math.round(WAYS * 0.57)]! > 82), skin = css(look.skin, 1.02);
       pal[PART.bare]!.set(keeper ? k.body : skin); pal[PART.hand]!.set(keeper ? GLOVES[i % 3]! : skin);
       paintHead(man.face[0], look, face, long, hash % 997); man.face[1].needsUpdate = true;
-      for (const g of man.heads) g.dispose();
+      for (const g of man.heads) g.dispose(); this.fresh++;
       man.heads = [crop(this.fig.mesh.head, look, edge, long), crop(this.fig.mesh.headfar, look, edge, long)]; man.head.geometry = man.heads[0]!;
       man.hair.wear(man.heads[0]!, css(look.hair, 1.1), look.cut === 'big'); man.feel.skin.value.set(skin);
     };
@@ -277,12 +287,12 @@ export class Men {
     const m = this.men[i]!; m.kit.visible = b.here; m.head.visible = b.here && !blind; m.hair.mesh.visible = m.head.visible && this.strands && m.hair.any && big > 260;
     if (!b.here) return;
     m.bones.bendTo(b, size);
-    const near = big > (m.kit.geometry === this.fig.mesh.near ? 120 : 140) ? 0 : 1; m.kit.geometry = near ? this.fig.mesh.far : this.fig.mesh.near; m.head.geometry = m.heads[near]!;
+    const { near, mid, far } = this.fig.mesh, was = m.kit.geometry; m.kit.geometry = big > (was === near ? 300 : 330) ? near : big > (was === far ? 125 : 110) ? mid : far; m.head.geometry = m.heads[big > (m.head.geometry === m.heads[0] ? 170 : 190) ? 0 : 1]!;
     // his shirt is always a moment behind him
     const u = m.worn.u, x = b.at[0]!, y = b.at[1]!, z = b.at[2]!;
     if (dt > 0) { AIM.set(x - m.was.x, y - m.was.y, z - m.was.z).divideScalar(dt); if (AIM.lengthSq() > 200) AIM.set(0, 0, 0); m.go.lerp(AIM, 1 - Math.exp(-dt * 9)); }
     m.was.set(x, y, z); const v = Math.hypot(m.go.x, m.go.z);
-    (u.sway!.value as T.Vector3).copy(m.go).multiplyScalar(-0.0055).clampLength(0, 0.045); (u.flap!.value as T.Vector2).set((time * (5 + v * 1.6) + i * 2.1) % (Math.PI * 200), 0.0015 + Math.min(0.0065, v * 0.0009));
+    (u.sway!.value as T.Vector3).copy(m.go).multiplyScalar(-0.0055).clampLength(0, 0.028); (u.flap!.value as T.Vector2).set((time * (5 + v * 1.6) + i * 2.1) % (Math.PI * 200), 0.0015 + Math.min(0.0065, v * 0.0009));
     // creases pull across him as his chest turns on his hips, and deepen as he bends
     const turn = b.chest[0] * b.pelvis[2] - b.chest[2] * b.pelvis[0], bent = Math.hypot(b.at[3]! - x, b.at[5]! - z) / size; (u.pull!.value as T.Vector3).set(clamp(turn * 1.3, -0.45, 0.45), Math.sin(time * 1.3 + i) * 0.004 + turn * 0.05, clamp(Math.abs(turn) * 0.9 + bent * 1.1, 0, 0.9));
     // what his face is doing
