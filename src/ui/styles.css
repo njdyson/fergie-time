@@ -149,7 +149,16 @@ table.figs { font-size: 0.86rem; margin-top: 6px; } .figs td { vertical-align: t
 @media (max-width: 600px) { .every { columns: 1; } }
 .facts { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-top: 12px; }
 .reports .subnav { position: sticky; top: 0; z-index: 3; background: var(--night); } .reports .pane { padding-top: var(--gap); }
-.cols.two.mapped { grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); } .figs .bar { margin: 6px 0 0; } .sides { table-layout: fixed; } .sides th + th { width: 29%; }
+/* a pitch is never taller than the window, so all of it can be seen at once */
+.reports { --tall: max(440px, 78vh); } .reports .fit { max-width: calc(var(--tall) * 1.514); }
+.cols.two.mapped { grid-template-columns: minmax(0, min(66%, calc(var(--tall) * 1.514))) minmax(0, 1fr); gap: 20px 32px; }
+.after-table .none { color: var(--haze); opacity: 0.55; } .after-table td { padding-top: 6px; padding-bottom: 6px; } @media (min-width: 961px) { .after-table .named { white-space: nowrap; } }
+@media (min-width: 1500px) {
+  .every { columns: 3; }
+  .cols.two.after { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 0.9fr); grid-template-areas: "shots says nums" "run else nums"; grid-template-rows: auto 1fr; align-items: stretch; } .cols.two.after > .stack { display: contents; } .cols.two.after > .stack > * { margin-top: 0; min-width: 0; }
+  .after .first { grid-area: says; } .a-shots { grid-area: shots; } .a-run { grid-area: run; } .a-nums { grid-area: nums; display: flex; flex-direction: column; } .a-nums > .versus { flex: 1 1 auto; max-height: 74px; } .a-else { grid-area: else; }
+}
+ .figs .bar { margin: 6px 0 0; } .sides { table-layout: fixed; } .sides th + th { width: 29%; }
 @media (max-width: 960px) { .cols.two.mapped { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .reports .seg { flex-wrap: wrap; } }
 .whose { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; } .spot-man:focus { outline: none; } .spot-man:focus-visible circle { stroke: #fff; }
@@ -224,8 +233,8 @@ table.figs { font-size: 0.86rem; margin-top: 6px; } .figs td { vertical-align: t
 aside .subnav { gap: 15px; font-size: 0.93rem; }
 .clip .link { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 
-.versus { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 22px; align-items: center; text-align: center; max-width: 720px; margin: 0 auto; width: 100%; }
-.versus h1 { font-size: 1.5rem; }
+.meeting { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 22px; align-items: center; text-align: center; max-width: 720px; margin: 0 auto; width: 100%; }
+.meeting h1 { font-size: 1.5rem; }
 
 /* the analysis room */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -266,7 +275,7 @@ button.day:hover { border-color: var(--seat-2); } .day[aria-expanded="true"] { b
   .hide-s { display: none !important; } .sheet { padding: 0 16px 60px; } .sheet > .bar { margin: 0 -16px; padding: 8px 16px; } .sheet .subnav { top: 46px; gap: 17px; } .toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
   .arena { grid-template-columns: minmax(0, 1fr); } .arena aside { border-left: 0; border-top: 1px solid var(--seat); max-height: none; position: static; } .pitchbox { min-height: 0; aspect-ratio: 1.28; flex: none; } .score { padding: 8px 12px; gap: 10px; } .score .side { font-size: 0.95rem; gap: 7px; } .score .now b { font-size: 1.6rem; } .controls { padding: 8px 12px; gap: 6px; } .controls .btn { padding-left: 10px; padding-right: 10px; } .controls .grow { display: none; }
 }
-@media (max-width: 600px) { .hide-xs { display: none !important; } table .face { width: 32px; height: 38px; } table .row { gap: 7px; } td, th { padding-left: 4px; padding-right: 4px; } .panel.flush td:first-child, .panel.flush th:first-child { padding-left: 10px; } .panel.flush td:last-child, .panel.flush th:last-child { padding-right: 10px; } .versus { gap: 10px; } .versus h1, .versus .wide { font-size: 1.15rem; } }
+@media (max-width: 600px) { .hide-xs { display: none !important; } table .face { width: 32px; height: 38px; } table .row { gap: 7px; } td, th { padding-left: 4px; padding-right: 4px; } .panel.flush td:first-child, .panel.flush th:first-child { padding-left: 10px; } .panel.flush td:last-child, .panel.flush th:last-child { padding-right: 10px; } .meeting { gap: 10px; } .meeting h1, .meeting .wide { font-size: 1.15rem; } }
 /* phones: nothing wider than the screen, and nothing that moves when a word gets longer */
 @media (max-width: 600px) {
   .page .subnav { gap: 18px; }

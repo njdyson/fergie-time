@@ -1,5 +1,5 @@
 /** What each figure in the analysis room is, in a line. Read wherever a figure is named. Keyed as in `FIGS`. */
-import type { Fig } from '../world/numbers.ts';
+import { FIGS, type Fig } from '../world/numbers.ts';
 
 const finishing = (what: string): string => `How well he strikes it. Expected goals is how good the chance was before he hit it. This is how good the shot was once he had, less that, for every ten ${what}. A poor chance put in the corner counts for him even if the keeper saves it. Nought is ordinary, and +0.50 is worth half a goal more.`;
 export const EXPLAIN: Record<string, string> = {
@@ -17,6 +17,14 @@ export const EXPLAIN: Record<string, string> = {
 };
 /** What a figure is, and how it is counted. */
 export const explain = (f: Fig): string => `${EXPLAIN[f.key]}${f.of ? '' : ' For every 90 minutes.'}`;
+
+/** The same figures after one match, by the name they go by there. */
+const ONCE: Record<string, string> = {
+  ...Object.fromEntries(FIGS.map((f) => [f.name, EXPLAIN[f.key]!])),
+  ...Object.fromEntries([['Finishing in the box', 'shots by foot in the box'], ['Finishing from range', 'shots by foot from outside the box'], ['Finishing headers', 'headers at goal']].map(([k, what]) => [k, `How well the ${what} were struck. Expected goals is how good the chances were before he hit them. This is how good the shots were once he had, less that. Nought is ordinary, and +0.50 is worth half a goal more.`])),
+  'Metres a minute': 'How far he went for each minute he was on.', Fastest: 'The quickest he was seen to run.',
+};
+export const explainOnce = (name: string): string | undefined => ONCE[name];
 
 /** Below this, a figure says more about luck than about the men. It is drawn grey. */
 export const ROUGH = 0.35;
