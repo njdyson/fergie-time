@@ -272,6 +272,21 @@ describe('the match in 3D', () => {
     expect(n.hold).toBeGreaterThan(3); expect(n.push + n.punch).toBeGreaterThan(2);
   });
 
+  it('reaches a ball in the air with a long leg, and never folds one up against his chest', () => {
+    const mo = new Motion(wholeMatch(p)), seen = new Set<string>(), b = makeBody(), q = (j: number): Vector3 => new Vector3(b.at[j * 3], b.at[j * 3 + 1], b.at[j * 3 + 2]), gaps: number[] = [];
+    for (let a = 1; a < p.ticks; a += 600) for (let i = 0; i < 22; i++) for (const m of [...mo.moves(i, a)]) {
+      if ((m.kind !== 'kick' && m.kind !== 'lunge') || (m.z < 0.3 && m.kind === 'kick') || seen.has(`${i}:${m.t}`)) continue;
+      seen.add(`${i}:${m.t}`); const leg = m.side > 0 ? 1 : 0;
+      for (let t = m.t - 4; t <= m.t + 5; t += 0.5) {
+        if (mo.move(i, t) !== m) continue;
+        pose(mo, i, t, TALL, 3, b); if (!b.here) continue;
+        const hip = q(J.hip + leg), fold = q(J.neck).sub(hip).angleTo(q(J.knee + leg).sub(hip)) * 57.3; expect(fold, `${m.kind} ${i} at ${t}`).toBeGreaterThan(50);
+        if (t === m.t && m.kind === 'kick') gaps.push(Math.min(...[J.ankle + leg, J.toe + leg].map((j) => q(j).distanceTo(new Vector3(m.x, m.z + 0.125, m.y)))));
+      }
+    }
+    gaps.sort((x, y) => x - y); expect(gaps.length).toBeGreaterThan(10); expect(gaps[Math.floor(gaps.length * 0.8)]!).toBeLessThan(0.3);
+  });
+
   it('has them take a miss to heart, but not a goal', () => {
     const mo = new Motion(wholeMatch(p)), goals = p.tape.events.filter((e) => e.kind === 'goal'); let n = 0;
     for (let t = 1; t < p.ticks; t += 10) for (let i = 0; i < 22; i++) {

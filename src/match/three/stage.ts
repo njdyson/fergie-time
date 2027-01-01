@@ -144,7 +144,7 @@ export class Stage {
     return s === 0 ? [near, 0] : [0, near];
   }
   private holding(t: number): { i: number; k: number } | null {
-    const m = this.motion!, i = m.hands(t); if (i >= 0) return { i, k: 1 };
+    const m = this.motion!, i = m.hands(t); if (i >= 0) { const out = m.moves(i, t).find((v) => v.punt && v.t > t - 2 && v.t < t + 4); return out ? (t < out.t ? { i, k: clamp((out.t - t - 0.6) / 2.6, 0, 1) } : null) : { i, k: 1 }; }
     for (let j = 0; j < N; j++) { const v = m.move(j, t); if (v?.kind === 'throw' && t <= v.t) return { i: j, k: clamp((t - Math.max(v.from + 4, v.t - 149)) / 3, 0, 1) }; }
     return null;
   }

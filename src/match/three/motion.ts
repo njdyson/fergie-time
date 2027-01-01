@@ -33,6 +33,8 @@ export interface Move {
   got: boolean;
   /** what a keeper does with it: keeps hold of it, turns it away with a hand, or punches it clear */
   how: 'hold' | 'push' | 'punch';
+  /** kicked out of a keeper's hands: he lets it drop and strikes it on the way down */
+  punt: boolean;
   /** for a restart, when he was there and waiting to take it; otherwise the same as t */
   from: number;
   /** coming in, or going down, at a run: a tackle is a slide and a fall is headlong */
@@ -197,10 +199,13 @@ export class Motion {
     }
     this.fly(r, raw);
     this.read(r, raw);
+    this.punts(r);
     this.contest(r, raw);
     this.feel(r, raw);
     for (const ms of r.moves) ms.forEach((m) => { m.fast = this.fast(r, r.moves.indexOf(ms), m, raw); });
     for (const s of [r.x, r.y]) for (let pass = 0; pass < 2; pass++) smooth(s, r.here, n);
+    // a ball out of the air is often hooked away across him: he need not get right round behind it first
+    for (let i = 0; i < N; i++) for (const m of r.moves[i]!) if (m.kind === 'kick' && m.z > 0.4) { const o = clamp(m.t - r.a, 0, n - 1) * N + i, dx = m.x - r.x[o]!, dy = m.y - r.y[o]!; if (Math.hypot(dx, dy) > 0.15) m.face += clamp(angle(Math.atan2(dy, dx) - m.face), -1.25, 1.25); }
     for (let i = 0; i < N; i++) { this.wait(r, i); this.nudge(r, i); }
     this.spread(r);
     for (const g of this.p.goals) if (g.t < b && g.t + PARTY > a && g.t > a) this.celebrate(r, g);
@@ -273,9 +278,10 @@ export class Motion {
     const add = (i: number, k: number, kind: MoveKind, more: Partial<Move> = {}): void => {
       const list = r.moves[i]!, t = r.a + k;
       if (list.some((m) => Math.abs(m.t - t) < 2)) return;
+      if (kind === 'kick' && raw(k, 2) > 1.4 && this.hands(t) !== i && this.hands(t - 1) !== i) kind = 'head'; // nobody's boot goes up there
       if (kind === 'head' && i % 11 === 0) { kind = 'gather'; more = { ...more, how: [1, 2, 3].some((n) => this.hands(t + n) === i) ? 'hold' : raw(k, 2) > 1.75 ? 'punch' : 'push' }; } // a keeper uses his hands
       const face = Math.atan2(raw(k, 1) - raw(k, 4 + i * 2), raw(k, 0) - raw(k, 3 + i * 2));
-      list.push({ t, kind, x: raw(k, 0), y: raw(k, 1), z: raw(k, 2), face, power: 0, side: this.feet[i]!, tilt: 0, got: true, how: 'hold', from: t, fast: false, ...more });
+      list.push({ t, kind, x: raw(k, 0), y: raw(k, 1), z: raw(k, 2), face, power: 0, side: this.feet[i]!, tilt: 0, got: true, how: 'hold', from: t, fast: false, punt: false, ...more });
       list.sort((p, q) => p.t - q.t);
     };
     for (let k = 1; k < r.n - 1; k++) {
@@ -341,6 +347,13 @@ export class Motion {
       }
       // two goes at the same ball are one movement
       r.moves[g] = r.moves[g]!.filter((m) => m.got || !r.moves[g]!.some((n) => n.got && Math.abs(n.t - m.t) < 7));
+    }
+  }
+
+  private punts(r: Reach): void {
+    for (const i of [0, 11]) for (const m of r.moves[i]!) {
+      const k = m.t - r.a; if (m.kind !== 'kick' || k < 4 || ![0, 1, 2].some((n) => this.hands(m.t - n) === i)) continue;
+      m.punt = true; m.z = 0.38; [0.38, 0.62, 0.82].forEach((z, n) => { r.ball[(k - n) * 3 + 2] = z; });
     }
   }
 
@@ -450,8 +463,9 @@ const [ex, ey] = this.spot(m), z = k * N + i, cx = ex - x[z]!, cy = ey - y[z]!;
     const c = Math.cos(m.face), s = Math.sin(m.face); let tx = m.x, ty = m.y;
     if (m.kind === 'dive') { const q = Math.sin(m.tilt) * 1.15 + (m.got ? 0 : 0.3); tx += s * m.side * q; ty -= c * m.side * q; }
     else {
-      const f = { kick: 0.34, head: 0.16, trap: 0.42, chest: 0.3, lunge: 0.72, throw: 0.34, gather: 0.42, fall: 0 }[m.kind as Exclude<MoveKind, 'dive'>], a = m.kind === 'kick' || m.kind === 'trap' || m.kind === 'lunge' ? (0.13 + (m.kind === 'kick' ? clamp((m.z - 0.4) * 0.5, 0, 0.3) : 0)) * m.side : 0;
-      tx -= c * f - s * a; ty -= s * f + c * a;
+      // a ball up in the air is met at the end of a long leg
+      const on = m.kind === 'kick' ? (m.punt ? 0.2 : 0.5 * ease((m.z - 0.35) / 0.5)) : m.kind === 'trap' ? 0.3 * ease((m.z - 0.35) / 0.5) : 0, f = { kick: 0.34, head: 0.16, trap: 0.42, chest: 0.3, lunge: 0.72, throw: 0.34, gather: 0.42, fall: 0 }[m.kind as Exclude<MoveKind, 'dive'>], a = m.kind === 'kick' || m.kind === 'trap' || m.kind === 'lunge' ? (0.13 + (m.kind === 'kick' ? clamp((m.z - 0.4) * 0.3, 0, 0.16) : 0)) * m.side : 0;
+      tx -= c * (f + on) - s * a; ty -= s * (f + on) + c * a;
     }
     return [tx, ty];
   }
@@ -464,7 +478,7 @@ const [ex, ey] = this.spot(m), z = k * N + i, cx = ex - x[z]!, cy = ey - y[z]!;
       if (k < 0 || k >= r.n || m.kind === 'fall' || (m.kind === 'head' && !m.got)) return;
       const [tx, ty] = this.spot(m);
       let ox = tx - x[o]!, oy = ty - y[o]!;
-      const d = Math.hypot(ox, oy), most = m.kind === 'dive' ? 2.6 : this.p.tape.playing(Math.max(1, m.t - 1)) ? 1.5 : 4.6;
+      const d = Math.hypot(ox, oy), most = m.kind === 'dive' ? 2.6 : m.kind === 'kick' && m.z > 0.4 ? 2.2 : this.p.tape.playing(Math.max(1, m.t - 1)) ? 1.5 : 4.6;
       if (d > most) { ox *= most / d; oy *= most / d; }
       const wait = m.kind === 'dive' ? 5 : m.kind === 'throw' ? 7 : Math.max(4, Math.min(d, most) / 0.42), lo = Math.max(k - wait, (ms[j - 1]?.t ?? -1e9) - r.a), rest = m.kind === 'dive' ? 27 : Math.max(5, Math.min(d, most) / 0.3), hi = Math.min(k + rest, (ms[j + 1]?.t ?? 1e9) - r.a);
       for (let q = Math.max(0, Math.ceil(lo)); q <= Math.min(r.n - 1, hi); q++) {
@@ -540,7 +554,7 @@ const [ex, ey] = this.spot(m), z = k * N + i, cx = ex - x[z]!, cy = ey - y[z]!;
           const out = y[o]! < H / 2 ? -Math.PI / 2 : Math.PI / 2, hero = i === party.hero, lined = party.rite === 'line' && (hero || party.mates.indexOf(i) < CLOSE.line), ho = k * N + party.hero;
           want = v > 1.4 ? along : (i < 11 ? 0 : 1) !== party.side ? face : hero ? (party.rite === 'slide' ? face : out) : lined ? out : i % 11 ? Math.atan2(y[ho]! - y[o]!, x[ho]! - x[o]!) : face;
         }
-        else if (m && m.kind !== 'fall' && close <= (m.kind === 'lunge' && m.fast ? 4 : m.kind === 'dive' || m.kind === 'gather' ? 5 : 2) && close >= (m.kind === 'dive' ? -20 : m.kind === 'lunge' && m.fast ? -8 : -2)) want = m.face;
+        else if (m && m.kind !== 'fall' && close <= (m.kind === 'lunge' && m.fast ? 4 : m.kind === 'dive' || m.kind === 'gather' || (m.kind === 'kick' && (m.z > 0.4 || m.punt)) ? 6 : 2) && close >= (m.kind === 'dive' ? -20 : m.kind === 'lunge' && m.fast ? -8 : -2)) want = m.face;
         else if (m && m.from < m.t && t >= m.from && t < m.t) want = m.face; // about to take it
         else if (has) want = Math.atan2(raw(k, 1) - raw(k, 4 + i * 2), raw(k, 0) - raw(k, 3 + i * 2));
         else { const w = ease((v - (gk ? 3.5 : 1.6)) / 2.6); want = toBall + angle(along - toBall) * w; }
