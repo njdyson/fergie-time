@@ -130,7 +130,7 @@ function applyReport(w: World, f: Fixture, rep: Report, common: Common): void {
     if (c.id === w.me) boardAfter(w, c, o, d, expect, f);
     else {
       const nf = reflect(w.rng, w, c, d - expect);
-      if (nf && (c.div === clubOf(w, w.me).div || c.rep > 0.75)) news(w, 'world', `${c.name} change shape`, `${c.boss.name} has lost patience and switched to ${nf}.`, { club: c.id });
+      if (nf && (c.div === clubOf(w, w.me)?.div || c.rep > 0.75)) news(w, 'world', `${c.name} change shape`, `${c.boss.name} has lost patience and switched to ${nf}.`, { club: c.id });
     }
   }
   const home = teams[0];
@@ -154,7 +154,7 @@ function paperRound(w: World, played: Fixture[]): void {
     const h = clubOf(w, f.home), a = clubOf(w, f.away), d = f.score[0] - f.score[1];
     const shock = f.comp === 'cup' && ((h.div < a.div && (d < 0 || (d === 0 && f.pens && f.pens[0] < f.pens[1]))) || (a.div < h.div && (d > 0 || (d === 0 && f.pens && f.pens[0] > f.pens[1]))));
     if (shock) { const win = clubOf(w, winnerOf(f)!), lose = win === h ? a : h; news(w, 'cup', `${win.name} knock out ${lose.name}`, `${f.score[0]}-${f.score[1]}${f.pens ? ', on penalties' : ''}. A second division side sends a first division one home.`, { club: win.id }); }
-    else if (Math.abs(d) >= 6 && h.div === me.div) news(w, 'world', `${h.name} ${f.score[0]}-${f.score[1]} ${a.name}`, 'One of those afternoons.', { club: d > 0 ? h.id : a.id });
+    else if (Math.abs(d) >= 6 && h.div === me?.div) news(w, 'world', `${h.name} ${f.score[0]}-${f.score[1]} ${a.name}`, 'One of those afternoons.', { club: d > 0 ? h.id : a.id });
   }
 }
 
@@ -305,8 +305,8 @@ function dugouts(w: World): void {
 const schoolSay = (c: Club): string => SCHOOLS[c.boss.school]!.say;
 
 function boardMood(w: World): void {
+  if (w.md < 6 || !w.me) return;
   const b = w.board, me = clubOf(w, w.me);
-  if (w.md < 6) return;
   const pos = place(w, w.me);
   b.confidence = clamp(b.confidence + clamp((b.target - pos) * 0.22, -1.4, 0.9) + (me.cash < -3000 ? -1.2 : 0), 0, 100);
   if (b.confidence < 22 && !b.warned) { b.warned = true; news(w, 'board', 'The board is losing patience', `You were asked to ${b.text.toLowerCase()} and sit ${ordinal(pos)}. Results have to improve.`); }

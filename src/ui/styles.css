@@ -254,3 +254,4 @@ button.day:hover { border-color: var(--seat-2); } .day[aria-expanded="true"] { b
 @media (max-width: 600px) { .cols.side .board { width: calc(100% + 58px); max-width: none; margin: 0 -29px; border-radius: 0; } }
 @media (min-width: 961px) { .hide-l { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } .goalflash { animation: none; } }
+.pickone { display: flex; gap: 12px; align-items: flex-start; padding: 11px 14px; border: 1px solid var(--seat); border-radius: var(--r); cursor: pointer; } .pickone:has(:checked) { border-color: var(--lamp); background: color-mix(in oklab, var(--lamp) 9%, transparent); } .pickone input { margin-top: 3px; accent-color: var(--lamp); }

@@ -99,6 +99,8 @@ export interface World {
   manager: string;
   clubs: Club[];
   players: Record<string, Player>;
+  /** where everybody was when the year before the career began. Gone once it does: see prologue.ts */
+  began?: Record<string, { club: string; joined: number }>;
   /** every portrait this career has used, retired men included */
   faces?: number[];
   /** who works for me: see staff.ts */

@@ -22,7 +22,7 @@ class Pool {
   private spare: Job[] = [];
   private idle = 0;
   private ids = 1;
-  private readonly max = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
+  private readonly max = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
 
   private send(ask: Loose<Ask>, first = false): Promise<Tell> {
     return new Promise((ok, bad) => { const j = { ask, ok, bad }; if (first) this.queue.unshift(j); else this.queue.push(j); this.pump(); });
