@@ -29,6 +29,8 @@ const FLESH: Record<keyof typeof BODY, [sd: number, lo: number, hi: number, log?
   pressPass: [0.15, 0.2, 2.5, 1], farPass: [0.2, 0.02, 0.35, 1], farShot: [0.2, 0.02, 0.3, 1], pressShot: [0.15, 0.3, 3, 1], cross: [0.15, 0.4, 2.5, 1], pressTouch: [0.2, 0.05, 1.5, 1], dropTouch: [0.2, 0.05, 1, 1], read: [0.04, 0.6, 1.08], readReach: [0.08, 0.1, 1.2], readPace: [0.15, 0.01, 0.1, 1],
   block: [0.07, 0.02, 0.8], blockNear: [0.1, 0, 1], goIn: [0.25, 0.0003, 0.02, 1], foul: [0.03, 0.02, 0.5], beaten: [0.3, 0.5, 5], standing: [0.3, -3, 1.5], nearer: [0.25, 0, 3], nick: [0.12, 0, 1.3], heavy: [0.15, 0.12, 1.4, 1], withBall: [0.03, 0.28, 0.7], inTheWay: [0.1, 0, 1], poke: [0.06, 0, 0.8],
 };
+/** What changes how men play, and not just how it comes out, is set by hand: steered on what a nudge does today, it runs off the wrong way once they have got used to it. */
+const FIXED = new Set<string>(['goIn', 'standing', 'nearer', 'nick', 'heavy', 'withBall', 'inTheWay', 'poke']);
 /** What real matches look like, and how much each counts. Checked figures and loose guides alike are in lab/realism.ts. */
 const REAL: [name: string, lo: number, hi: number, weight: number, of: (t: Nums, e: Nums, s: ReturnType<typeof playOut>) => number][] = [
   ['goals', 2.4, 3.2, 3, (t, e, s) => s.score[0] + s.score[1]], ['shots', 22, 29, 3, (t) => t.shots!], ['onTarget', 7.5, 10.5, 1, (t) => t.onTarget!], ['blocked', 5, 9, 1.5, (t) => t.blocks!], ['xg', 2.4, 3.2, 1, (t) => t.xg!],
@@ -87,7 +89,7 @@ if (isMainThread && process.argv[1]?.endsWith('evolve.ts')) {
     const H = bk.map((_, i) => bk.map((_, j) => (i === j ? 6 : 0))), G = bk.map(() => 0); let miss = 0;
     REAL.forEach(([, lo, hi, w], k) => { const half = (hi - lo) / 2, off = (mean[k]! - (lo + hi) / 2) / half, res = Math.sign(off) * Math.max(0, Math.abs(off) - 0.6); miss += w * Math.min(4, Math.max(0, Math.abs(off) - 1)); const c = w / (1 + Math.abs(res) / 2); bk.forEach((_, i) => { const a = fitB.B[i + 1]![k]! / half; G[i]! -= c * a * res; bk.forEach((_, j) => { H[i]![j]! += (c * a * fitB.B[j + 1]![k]!) / half; }); }); });
     for (let i = 0; i < bk.length; i++) { const d = H[i]![i]!; for (let j = 0; j < bk.length; j++) if (j !== i) { const f = H[j]![i]! / d; for (let k = 0; k < bk.length; k++) H[j]![k]! -= f * H[i]![k]!; G[j]! -= f * G[i]!; } }
-    if (S.round > 0 && !still) bk.forEach((k, i) => { const d = Math.max(-0.35, Math.min(0.35, 0.5 * (G[i]! / H[i]![i]!))), [sd, lo, hi, lg] = FLESH[k]; S.z[k] = Math.min((lg ? Math.log(hi) : hi) / sd, Math.max((lg ? Math.log(lo) : lo) / sd, S.z[k]! + d)); });
+    if (S.round > 1 && !still) bk.forEach((k, i) => { if (FIXED.has(k)) return; const d = Math.max(-0.35, Math.min(0.35, 0.5 * (G[i]! / H[i]![i]!))), [sd, lo, hi, lg] = FLESH[k]; S.z[k] = Math.min((lg ? Math.log(hi) : hi) / sd, Math.max((lg ? Math.log(lo) : lo) / sd, S.z[k]! + d)); });
     S.round++; save();
     console.log(`round ${S.round} ${((performance.now() - t0) / 1000).toFixed(0)}s miss ${miss.toFixed(1)} | ${REAL.map(([n, lo, hi], k) => `${n} ${mean[k]! < 10 ? mean[k]!.toFixed(1) : mean[k]!.toFixed(0)}${mean[k]! < lo ? '-' : mean[k]! > hi ? '+' : ''}`).join(' ')}`);
     console.log('   leaning', moved.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 9).map(([k, d]) => `${k} ${d > 0 ? '+' : ''}${d.toFixed(2)} (${S.ways[k]!.toFixed(2)})`).join(', '));
