@@ -11,7 +11,7 @@ import {
 } from './types.ts';
 import {
   CY, H, LX, TPS, W, c01, clamp, from, fx, fy, hyp, lossAt, nearestOpp, offsideLine, pressureOn, reachTime,
-  rollLaunch, rollSpeedAt, sig, threatF, xgFrom,
+  rollLaunch, rollSpeedAt, sig, worthOf, xgFrom,
 } from './pitch.ts';
 import { ef, occasion, steadiness, wrongWay } from './mind.ts';
 import { ROLES, flankOf } from './roles.ts';
@@ -38,6 +38,13 @@ function add(kind: Option['kind'], who: number, x: number, y: number, air: boole
 
 /** What it is worth to have the ball at a spot: threat, room, and who is left to beat. */
 export function spotValue(S: MatchState, side: Side, x: number, y: number, skip = -1, flight = 0): number {
+  sense(S, side, x, y, skip, flight);
+  return worthOf(fx(S, side, x), fy(S, side, y), feel.open, feel.clear);
+}
+
+/** What decides it, besides the spot: how much room there is, and how clear the way to goal. */
+export const feel = { open: 0, clear: 0 };
+export function sense(S: MatchState, side: Side, x: number, y: number, skip = -1, flight = 0): void {
   const ax = fx(S, side, x), ay = fy(S, side, y);
   const flip = S.dir[side] < 0;
   let nd = 1e9, gs = 0;
@@ -63,9 +70,8 @@ export function spotValue(S: MatchState, side: Side, x: number, y: number, skip 
       gs += Math.exp(-(lat * lat) / 90) * (dx > -1 ? 1 : (dx + 6) / 5);
     }
   }
-  const open = 1 - Math.exp(-Math.sqrt(nd) / 3.4);
-  const clear = Math.exp(-gs * 1.05);
-  return threatF(ax, ay) * (0.3 + 0.8 * open) * (1 + 1.3 * clear) + 0.05 * clear * c01((ax / LX - 48) / 32);
+  feel.open = 1 - Math.exp(-Math.sqrt(nd) / 3.4);
+  feel.clear = Math.exp(-gs * 1.05);
 }
 
 const T5 = new Float64Array(6);
