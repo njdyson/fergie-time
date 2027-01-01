@@ -1,8 +1,8 @@
 import type { JSX } from 'preact';
-import { me, W } from './store.ts';
+import { go, me, W } from './store.ts';
 import { money, StaffFace } from './kit.tsx';
 import { Info } from './hint.tsx';
-import { ageOf, character, JOB_NAME } from '../world/staff.ts';
+import { ageOf, character, staffWages, titleOf } from '../world/staff.ts';
 import { nationName } from '../world/names.ts';
 import { ordinal as ordinalOf } from '../world/week.ts';
 import { mood } from './home.tsx';
@@ -25,12 +25,12 @@ export function Office(): JSX.Element {
           </section>
           <section class="panel"><header><h2>Money this season</h2><b class="num">{money(c.cash)} in the bank</b></header>
             <div class="col" style="gap:8px">{rows.map(([n, v]) => <div key={n} style="display:grid;grid-template-columns:120px 1fr 76px;gap:12px;align-items:center" class="num"><span class="mist">{n}</span><span style="height:10px;position:relative"><i style={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: '0 4px 4px 0', width: `${(100 * Math.abs(v)) / most}%`, background: v >= 0 ? 'var(--us)' : 'var(--them)' }} /></span><b style="text-align:right">{money(v)}</b></div>)}</div>
-            <p class="small mist" style="margin-top:12px">Wages are {money(wageBill(w, c))} a week. {windowNote(w)}.</p>
+            <p class="small mist" style="margin-top:12px">Wages are {money(wageBill(w, c))} a week, {money(staffWages(w))} of it for staff. {windowNote(w)}.</p>
           </section>
         </div>
         <div class="stack">
-          <section class="panel"><header><h2>Your staff</h2></header>
-            <ul class="list">{(w.staff ?? []).map((s) => <li key={s.id} class="row top" style="gap:13px"><StaffFace s={s} size={54} /><div class="grow"><b>{s.first} {s.last}</b><div class="small mist">{JOB_NAME[s.job]}, {ageOf(w, s)}, {nationName(s.nation)}</div><p class="small" style="margin-top:3px">{character(s)}</p></div></li>)}</ul>
+          <section class="panel"><header><h2>Your staff</h2><button class="btn small" onClick={() => go('market', 'staff')}>Hire or let go</button></header>
+            <ul class="list">{(w.staff ?? []).map((s) => <li key={s.id} class="row top" style="gap:13px"><StaffFace s={s} size={54} /><div class="grow"><b>{s.first} {s.last}</b><div class="small mist">{titleOf(w, s)}, {ageOf(w, s)}, {nationName(s.nation)}</div><p class="small" style="margin-top:3px">{character(s)}</p></div></li>)}</ul>
           </section>
         </div>
         <div class="stack">

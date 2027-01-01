@@ -20,7 +20,8 @@ import { ordinal, seasonTotal } from '../world/week.ts';
 import { squadOf } from '../world/brains.ts';
 import { placeOf } from '../world/marks.ts';
 import { moodOf } from '../world/mood.ts';
-import { busyScouts, follow, SCOUTS } from '../world/scouting.ts';
+import { follow, freeScout } from '../world/scouting.ts';
+import { scoutsOf } from '../world/staff.ts';
 import { clubName } from '../world/elsewhere.ts';
 import { seasonName } from '../world/season.ts';
 import { nationName } from '../world/names.ts';
@@ -157,7 +158,7 @@ function Scout({ p }: { p: Player }): JSX.Element {
   return (
     <div class="row wrap">
       <button class="btn" onClick={() => act((x) => { x.shortlist = listed ? x.shortlist.filter((i) => i !== p.id) : [...x.shortlist, p.id]; })}>{listed ? 'Take off shortlist' : 'Add to shortlist'}</button>
-      <button class="btn" disabled={p.known > 0.84} onClick={() => { if (!scouting && busyScouts(w) >= SCOUTS) { say(`All ${SCOUTS} scouts are busy. Call one back first.`, true); return; } act((x) => { if (scouting) x.scouts = x.scouts.filter((s) => s.player !== p.id); else follow(x, p.id); }); }}>{scouting ? 'Call the scout back' : p.known > 0.84 ? 'Fully scouted' : 'Send a scout'}</button>
+      <button class="btn" disabled={p.known > 0.84} onClick={() => { if (!scouting && freeScout(w) < 0) { const n = scoutsOf(w).length; say(!n ? 'You have no scouts. Hire one in the staff market.' : n === 1 ? 'Your scout is busy. Call him back first.' : 'All your scouts are busy. Call one back first.', true); return; } act((x) => { if (scouting) x.scouts = x.scouts.filter((s) => s.player !== p.id); else follow(x, p.id); }); }}>{scouting ? 'Call the scout back' : p.known > 0.84 ? 'Fully scouted' : 'Send a scout'}</button>
     </div>
   );
 }
