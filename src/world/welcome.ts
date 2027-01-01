@@ -36,7 +36,7 @@ export function shake(w: World, c: Club, d: Deal): void {
 
 /** Two each, because one of the five shares his manner with another. */
 const HELLO: Record<Staff['manner'], [string, string]> = { warm: ['Good to have you here.', 'Welcome. My door\'s always open.'], blunt: ['I\'ll keep this short.', 'I say what I think, so you know.'], dry: ['Well. Here we are.', 'I\'m not one for speeches.'], keen: ['I can\'t wait to get going.', 'I love this job.'] };
-/** What he believes in, from cautious to bold. Each is something he really does: see `bold` in advice.ts, plan.ts and scouting.ts. */
+/** What he believes in, from cautious to bold. Each is something he really does: see `bold` in talk/assistant.ts, plan.ts and scouting.ts. */
 const BELIEF: Record<Staff['job'], [string[], string[], string[]]> = {
   assistant: [['I like a side that\'s hard to beat, and I\'d sooner keep it tight than chase a game.'], ['I don\'t have one way of playing. I\'ll back whatever suits the day.'], ['I like attacking football. If it\'s close, I\'ll always tell you to go for it.']],
   coach: [['I don\'t believe in running players into the ground. I like them fresh.'], ['I like a balanced week, with hard work and proper rest.'], ['I work them hard. You get better by doing more.']],
