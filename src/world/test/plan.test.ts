@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { clubOf, squadOf } from '../brains.ts';
 import { hold } from '../ground.ts';
 import { allTurns, landGround, trainNow, turnsFor } from '../growing.ts';
-import { coachThinks, handBack, keepWeek, lacks, myWeek, refit, setDay, STEER, walk, type Day } from '../plan.ts';
+import { coachThinks, handBack, keepRecipe, keepWeek, lacks, LONGEST, minutes, myWeek, recipeIn, refit, SESSION, setDay, STEER, tidy, toll, walk, type Day } from '../plan.ts';
 import type { Player } from '../player.ts';
 import { coachOf } from '../staff.ts';
 import type { World } from '../types.ts';
@@ -40,6 +40,21 @@ describe('the week between matches', () => {
     expect(turns.some((x) => x.work === 'finish' && pos(x.men[0]!.id) === 'ST')).toBe(true); expect(turns.some((x) => x.work === 'finish' && ['LB', 'RB', 'CB'].includes(pos(x.men[0]!.id)!))).toBe(false); expect(turns.some((x) => x.work === 'duel')).toBe(true);
     keepWeek(w); w.ground = { season: w.season, md: w.md + 1, days: 7 }; expect(myWeek(w)!.week).toEqual(t.week);
     w.ground = { season: w.season, md: w.md, days: 7 }; handBack(w); expect(myWeek(w)!.week).toEqual(was.week);
+  });
+  it('lets me change the drills in a session, for a day, for a part of the squad, and for good', () => {
+    const w = after(7), day = (i: number): Set<string> => new Set(turnsFor(w, clubOf(w, w.me), w.ground!).filter((x) => x.day === i).map((x) => x.work));
+    setDay(w, 2, { drill: 'finishing', load: 'normal', drills: { jump: 5, pass: 6 } }); expect(day(2)).toEqual(new Set(['jump', 'pass']));
+    setDay(w, 2, { drill: 'finishing', load: 'normal', drills: { pass: 6 }, split: { gk: 'gym' }, parts: { gk: { throw: 3 } } });
+    const t = turnsFor(w, clubOf(w, w.me), w.ground!).filter((x) => x.day === 2 && x.work === 'throw').flatMap((x) => x.men); expect(t.length).toBeGreaterThan(0); expect(t.every((q) => q.pos[0] === 'GK')).toBe(true);
+    // for good: wherever that session turns up, for everyone or for some, until I go back to his
+    handBack(w); keepRecipe(w, 'finishing', { finish: 7 }); setDay(w, 1, { drill: 'finishing', load: 'normal' }); setDay(w, 3, { drill: 'gym', load: 'normal', split: { att: 'finishing' } });
+    const k = myWeek(w)!.week; expect(recipeIn(k[1]!)).toEqual({ finish: 7 }); expect(recipeIn(k[3]!, 'att')).toEqual({ finish: 7 }); expect(recipeIn(k[3]!, 'def')).toEqual(SESSION.gym);
+    keepRecipe(w, 'finishing', null); handBack(w); setDay(w, 1, { drill: 'finishing', load: 'normal' }); expect(recipeIn(myWeek(w)!.week[1]!)).toEqual(SESSION.finishing);
+  });
+  it('has only so much time in a session, and more work costs more energy', () => {
+    for (const r of Object.values(SESSION)) expect(minutes(r)).toBeLessThanOrEqual(LONGEST);
+    expect(minutes(tidy({ race: 50, game: 50, pass: 50 }))).toBeLessThanOrEqual(LONGEST); expect(tidy({ finish: 3, pass: 0 })).toEqual({ finish: 3 });
+    const p = mine(base).find((x) => x.pos[0] === 'CM')!, cost = (n: number): number => toll(p, { drill: 'fitness', load: 'normal', drills: { race: n } }); expect(cost(6)).toBeGreaterThan(1.8 * cost(3));
   });
   it('listens to what I ask for', () => {
     const w = after(7, 0.8); w.steer = { aim: 'setPieces', push: 'normal', sit: null };
