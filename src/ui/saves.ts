@@ -11,9 +11,13 @@ import { fillStaff } from '../world/staff.ts';
 import { clubOf } from '../world/brains.ts';
 import { place, seasonName } from '../world/season.ts';
 import type { Tin } from './cupboard.ts';
+import { dateOf } from '../world/season.ts';
+import { furthest, lineOf, mayReplace, type Line } from './copies.ts';
 
 export interface Slot { id: string; manager: string; club: string; colours: [string, string]; short: string; season: string; line: string; savedAt: number }
-interface Row extends Slot { data: Uint8Array }
+/** a career on this device, with what it knows of the server's copy */
+export type Kept = Slot & Line;
+type Row = Kept & { data: Uint8Array };
 
 export type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved'; at: number; cloud: boolean } | { kind: 'failed'; why: string };
 export const saveState = signal<SaveState>({ kind: 'idle' });
@@ -57,14 +61,17 @@ async function tx<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequ
   const d = await db();
   return new Promise((ok, bad) => { const t = d.transaction('careers', mode), q = f(t.objectStore('careers')); t.oncomplete = () => ok(q.result); t.onerror = () => bad(t.error ?? new Error('Storage error')); t.onabort = () => bad(t.error ?? new Error('Storage is full')); });
 }
-export async function listSlots(): Promise<Slot[]> {
+export async function listSlots(): Promise<Kept[]> {
   const rows = await tx('readonly', (s) => s.getAll() as IDBRequest<Row[]>);
   return rows.map(({ data: _d, ...s }) => s).sort((a, b) => b.savedAt - a.savedAt);
 }
+const rowOf = (id: string): Promise<Row | undefined> => tx('readonly', (s) => s.get(id) as IDBRequest<Row | undefined>);
 export async function loadSlot(id: string): Promise<World> {
-  const r = await tx('readonly', (s) => s.get(id) as IDBRequest<Row | undefined>);
+  const r = await rowOf(id);
   if (!r) throw new Error('That career is no longer on this device.');
-  return unpack(r.data);
+  const w = await unpack(r.data);
+  lines.set(id, lineOf(r));
+  return w;
 }
 export async function dropSlot(id: string): Promise<void> { await tx('readwrite', (s) => s.delete(id)); }
 
@@ -72,6 +79,9 @@ function describe(id: string, w: World): Slot {
   const c = clubOf(w, w.me);
   return { id, manager: w.manager, club: c.name, short: c.short, colours: c.colours, season: seasonName(w.season), line: `${['First', 'Second'][c.div]} Division, ${place(w, c.id)}${['th', 'st', 'nd', 'rd'][place(w, c.id) % 100 > 10 && place(w, c.id) % 100 < 14 ? 0 : place(w, c.id) % 10] ?? 'th'}`, savedAt: Date.now() };
 }
+
+/** how each career opened since the page loaded stands against the server */
+const lines = new Map<string, Line>();
 
 let busy = false, again: (() => void) | null = null, kept = true, waiting: Array<() => void> = [];
 /** Whether the latest career handed to save() is on this device. */
@@ -85,16 +95,26 @@ export async function save(id: string, w: World): Promise<void> {
   saveState.value = { kind: 'saving' };
   try {
     const data = await pack(w), slot = describe(id, w);
-    await tx('readwrite', (s) => s.put({ ...slot, data }));
+    const old = lines.get(id), line: Line = { ...old, savedAt: slot.savedAt, base: old ? old.base : null, tried: [...(old?.tried ?? []), slot.savedAt].slice(-500) };
+    await tx('readwrite', (s) => s.put({ ...slot, ...line, data }));
+    lines.set(id, line);
     kept = true;
     let cloud = false;
     if (account.value) {
-      const res = await fetch(`/api/careers/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'X-Career': encodeURIComponent(JSON.stringify(slot)) }, body: data }).catch(() => null);
+      // the server takes it only if what it has is what this was carried on from
+      const send = (): Promise<Response | null> => fetch(`/api/careers/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream', 'X-Career': encodeURIComponent(JSON.stringify({ ...slot, base: line.base ?? null })) }, body: data }).catch(() => null);
+      let res = await send();
+      if (res?.status === 412) {
+        const has = (await res.json().catch(() => ({})) as { savedAt?: number }).savedAt;
+        if (has !== undefined && mayReplace(line, has)) { line.base = has; res = await send(); }
+      }
+      if (res?.status === 412) throw new Error('Saved on this device only, because this career has also been carried on somewhere else. Exit to the title screen to choose which one to keep.');
       if (res?.status === 401) { setAccount(null); throw new Error('Saved on this device, but you have been signed out, so the server copy is out of date. Sign in again from the title screen.'); }
       if (res?.status === 409) throw new Error('Saved on this device. The server already keeps as many careers as it can for you. Delete one from the title screen.');
       if (res?.status === 413) throw new Error('Saved on this device, but the server refuses files this large.');
       if (!res?.ok) throw new Error('Saved on this device, but the server copy failed. It will be tried again at the next save.');
       cloud = true;
+      await settle(id, slot.savedAt);
     }
     saveState.value = { kind: 'saved', at: Date.now(), cloud };
   } catch (e) {
@@ -104,6 +124,14 @@ export async function save(id: string, w: World): Promise<void> {
     const n = again; again = null; n?.();
     if (!busy) { const xs = waiting; waiting = []; xs.forEach((f) => f()); }
   }
+}
+
+/** The server has this very save. If this cannot be noted, the worst that follows is being asked to choose between two copies. */
+export async function settle(id: string, savedAt: number): Promise<void> {
+  const same: Line = { savedAt, base: savedAt, tried: [], before: undefined };
+  if (lines.get(id)?.savedAt === savedAt) lines.set(id, same);
+  const r = await rowOf(id).catch(() => undefined);
+  if (r?.savedAt === savedAt) await tx('readwrite', (s) => s.put({ ...r, ...same })).catch(() => undefined);
 }
 
 // ── The server ──────────────────────────────────────────────────────────────
@@ -121,18 +149,39 @@ export async function signIn(name: string, password: string, fresh: boolean): Pr
   setAccount(name);
 }
 export async function signOut(): Promise<void> { setAccount(null); await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null); }
-/** The careers kept on the server. */
-export async function cloudSlots(): Promise<Slot[]> {
-  if (!account.value) return [];
-  const r = await fetch('/api/careers').catch(() => null);
-  if (r?.status === 401) { setAccount(null); return []; }
-  if (!r?.ok) return [];
-  return (await r.json() as { slots: Slot[] }).slots;
+/** The careers kept on the server, or null if it cannot be asked. */
+export async function cloudSlots(): Promise<Slot[] | null> {
+  if (!account.value) return null;
+  const r = await fetch('/api/careers', { cache: 'no-store', signal: AbortSignal.timeout(8000) }).catch(() => null);
+  if (r?.status === 401) { setAccount(null); return null; }
+  if (!r?.ok) return null;
+  return (await r.json().catch(() => null) as { slots: Slot[] } | null)?.slots ?? null;
 }
-export async function loadCloud(id: string): Promise<World> {
-  const r = await fetch(`/api/careers/${id}`).catch(() => null);
-  if (!r?.ok) throw new Error('The server copy could not be read.');
-  return unpack(new Uint8Array(await r.arrayBuffer()));
+export interface Fetched { slot: Slot; world: World; data: Uint8Array }
+/** Read the server's copy, leaving this device's alone. */
+export async function fetchCloud(id: string): Promise<Fetched> {
+  const r = await fetch(`/api/careers/${id}`, { cache: 'no-store' }).catch(() => null), about = r?.headers.get('X-Career');
+  if (!r?.ok || !about) throw new Error('The server copy could not be read.');
+  const data = new Uint8Array(await r.arrayBuffer());
+  return { slot: JSON.parse(decodeURIComponent(about)) as Slot, world: await unpack(data), data };
+}
+/** Make the server's copy the one on this device. What is saved next carries on from it. */
+export function takeCloud({ slot, data }: Fetched): void {
+  const line: Line = { savedAt: slot.savedAt, base: slot.savedAt, tried: [] };
+  lines.set(slot.id, line);
+  void tx('readwrite', (s) => s.put({ ...slot, ...line, data })).catch(() => undefined);
+}
+/** Carry on from this device's copy, even though the server's went another way. */
+export function overrule(id: string, server: number): void { const l = lines.get(id); if (l) lines.set(id, { ...l, base: server }); }
+/** Where an open career has got to, and whether the server lacks the latest of it. */
+export function standing(id: string, cloud: Slot[]): { at: 'here' | 'there' | 'both'; behind: boolean; server?: number } {
+  const server = cloud.find((c) => c.id === id)?.savedAt, l = lines.get(id);
+  return { at: l ? furthest(l, server) : 'here', behind: server !== l?.savedAt, server };
+}
+/** How far on a copy is, to help choose between two. */
+export async function howFar(id: string, where: 'here' | 'there'): Promise<string> {
+  const w = where === 'there' ? (await fetchCloud(id)).world : await unpack((await rowOf(id))!.data), day = w.calendar[w.md], n = w.fixtures.filter((f) => f.score && (f.home === w.me || f.away === w.me)).length;
+  return `${n} ${n === 1 ? 'match' : 'matches'} played, ${day ? `${day.label} next, ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' }).format(dateOf(w.season, day.day))}` : 'season over'}`;
 }
 export async function dropCloud(id: string): Promise<void> { const r = await fetch(`/api/careers/${id}`, { method: 'DELETE' }).catch(() => null); if (!r?.ok) throw new Error('The server copy could not be deleted.'); }
 
