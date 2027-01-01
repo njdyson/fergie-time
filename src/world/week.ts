@@ -5,7 +5,7 @@ import { c01, clamp } from '../engine/pitch.ts';
 import { rate, type Player, type SeasonLine } from './player.ts';
 import { wordOfMonth } from './repute.ts';
 import type { Report } from './report.ts';
-import { available, clubOf, levelOf, patchSide, reflect, selectSide, setupFor, squadOf } from './brains.ts';
+import { available, clubOf, levelOf, patchSide, pickedSide, reflect, selectSide, setupFor, squadOf } from './brains.ts';
 import { marketWeek, story, wageBill } from './market.ts';
 import { makeBoss, SCHOOLS, schoolTactic } from './clubs.ts';
 import { CUP_ROUNDS, drawCup, place, table, winnerOf } from './season.ts';
@@ -30,7 +30,7 @@ const r2 = (v: number): number => Math.round(v * 100) / 100;
 
 // ── Before the matches ──────────────────────────────────────────────────────
 
-export interface Today { fixtures: Fixture[]; mine: Fixture | null; setups: Array<{ id: number; setup: MatchSetup }>; changed: string[] }
+export interface Today { fixtures: Fixture[]; mine: Fixture | null; setups: Array<{ id: number; setup: MatchSetup }> }
 
 /** Everything that will be played today. My own side is only patched, never chosen. */
 export function openMatchday(w: World): Today {
@@ -38,13 +38,12 @@ export function openMatchday(w: World): Today {
   trainNow(w);
   const fixtures = w.fixtures.filter((f) => f.md === w.md && !f.score);
   const me = clubOf(w, w.me);
-  let changed: string[] = [];
   for (const f of fixtures) {
-    for (const id of [f.home, f.away]) { const c = clubOf(w, id); if (id === w.me) changed = patchSide(w, me); else selectSide(w, c); }
+    for (const id of [f.home, f.away]) { const c = clubOf(w, id); if (id === w.me) patchSide(w, me); else selectSide(w, c); }
     f.gate = crowd(w, f);
   }
   const mine = fixtures.find((f) => f.home === w.me || f.away === w.me) ?? null;
-  return { fixtures, mine, setups: fixtures.map((f) => ({ id: f.id, setup: setupFor(w, f) })), changed };
+  return { fixtures, mine, setups: fixtures.map((f) => ({ id: f.id, setup: setupFor(w, f) })) };
 }
 
 function crowd(w: World, f: Fixture): number {
@@ -211,6 +210,7 @@ function brood(w: World, c: Club, p: Player, played: boolean, mins: number): voi
 
 /** Land today's results and let the days pass until the next matchday. */
 export function closeMatchday(w: World, results: Array<{ id: number; report: Report }>, apart?: ReadonlySet<string>): void {
+  if (w.standIns) pickedSide(w, clubOf(w, w.me));
   const played: Fixture[] = [];
   const mins = new Map<string, number>();
   const busy = new Set<string>();

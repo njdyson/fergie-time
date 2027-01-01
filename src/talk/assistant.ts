@@ -19,10 +19,11 @@ import { BROAD, cell, DIALS, FAMILY, FIGS, placeOf, playedAs, scoresOf, tallyOf,
 import { dangerMan, oldScores, wordOnThem } from '../world/opponents.ts';
 import type { Player } from '../world/player.ts';
 import { asJudged } from '../world/repute.ts';
+import { inWords, PARTS, rivalReport } from '../world/rivals.ts';
 import { compName, place } from '../world/season.ts';
 import { assistantOf, character, type Manner } from '../world/staff.ts';
 import { roleFit } from '../world/style.ts';
-import { LEAGUE_NAMES, type Club, type World } from '../world/types.ts';
+import { LEAGUE_NAMES, type Club, type Fixture, type World } from '../world/types.ts';
 import { ordinal } from '../world/week.ts';
 import type { Desk } from './converse.ts';
 import type { Tool } from './model.ts';
@@ -171,6 +172,14 @@ function ours(n: Now): string {
 /** This season once there is some of it, and until then whatever there was before. */
 const pages = (w: World): Array<{ s: Season; when: string }> => { const x = w.numbers; return !x ? [] : [{ s: x.now, when: 'this season' }, ...(x.last ? [{ s: x.last, when: 'last season' }] : []), ...(x.pre ? [{ s: x.pre, when: 'in the friendlies' }] : [])]; };
 
+/** The scout's report, with the figures it rests on. */
+export function scouted(w: World, f: Fixture): string {
+  const r = rivalReport(w, f);
+  if (!r?.seen) return r ? 'Our scout has not seen them play yet.' : 'We have no scout to watch them.';
+  const part = PARTS.flatMap(([k, name]) => { const xs = r.found.filter((x) => x.part === k); return xs.length ? [`${name}: ${xs.map((x) => `${inWords(w, x)} (${x.figs.map((g) => `${g.name.toLowerCase()} ${g.them}, usually ${g.usual}`).join('; ')})${x.meets ? ` Likely to meet our ${w.players[x.meets]!.last}.` : ''}`).join(' ')}`] : []; });
+  return `Report by our scout ${r.scout.first} ${r.scout.last}, from ${r.seen} matches of theirs:\n${part.join('\n') || 'Nothing about them stands out.'}`;
+}
+
 function rivals(n: Now): string {
   const { w, f, live: l } = n, o = them(n), c = clubOf(w, w.me);
   if (!f || !o) return 'We have no match on the next matchday.';
@@ -182,6 +191,7 @@ function rivals(n: Now): string {
     `${o.name}, ${ordinal(place(w, o.id))} in the ${LEAGUE_NAMES[o.div]}. We are ${ordinal(place(w, c.id))} in the ${LEAGUE_NAMES[c.div]}. Their manager is ${o.boss.name}, whose side ${schoolOf(o).say}. Usual shape ${o.tactic.name}.`,
     word.notes.length ? `What we have heard: ${o.boss.name} ${word.notes.join('; ')}.` : 'We have heard nothing about a special plan for us.',
     `${l ? 'They started with' : 'Their likely team'}:\n${xi.map((id, i) => ({ p: w.players[id], pos: slots[i]!.pos })).filter((x) => x.p).map(({ p, pos }) => `${pos} ${p!.last}, ${p!.age}: ${scores(w, p!.id)}; ${ratings(p!)}`).join('\n')}`,
+    scouted(w, f),
     `The one to watch is ${d.last}. Missing: ${squadOf(w, o).filter((p) => !available(p)).map((p) => p.last).join(', ') || 'nobody'}.`,
     ...oldScores(w, c, o).slice(0, 2).map((r) => (r.v > 0 ? `${r.p.last} had a hard time against ${r.q.last} last time.` : `${r.p.last} had the better of ${r.q.last} last time.`)),
     games.length ? `Their last results, newest last: ${games.join('; ')}.` : 'They have not played yet this season.',
