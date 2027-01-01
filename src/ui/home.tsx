@@ -5,7 +5,7 @@ import { myWeek } from '../world/plan.ts';
 import { act, go, me, nextFixture, openPlayer, say, theNorms, W } from './store.ts';
 import { ClubLink, Crest, Dialog, Face, list, money, Pips, PlayerLink, Rate, StaffFace, status } from './kit.tsx';
 import { dangerMan, oldScores } from '../world/opponents.ts';
-import { assistantOf, coachOf, staffById, titleOf } from '../world/staff.ts';
+import { assistantOf, coachOf, scoutsOf, staffById, titleOf } from '../world/staff.ts';
 import { clubOf, available, schoolOf, squadOf } from '../world/brains.ts';
 import { compName, place, table } from '../world/season.ts';
 import { answer } from '../world/market.ts';
@@ -18,6 +18,7 @@ import { watchCard } from './film.tsx';
 import { ours } from './cupboard.ts';
 import { CUP_NAME, type Club, type Fixture, type Msg, type World } from '../world/types.ts';
 import { Words } from './words.tsx';
+import { RivalGist } from './rival.tsx';
 import { onMessage, onOldScores, onWeek } from '../talk/words.ts';
 import { TIRED } from '../world/fresh.ts';
 
@@ -61,7 +62,8 @@ function Next({ f }: { f: Fixture }): JSX.Element {
       <header><h3 class="mist">{compName(f)}</h3><span class="small mist">{f.comp === 'cup' && f.round === 4 ? 'National stadium' : clubOf(w, f.home).ground}</span></header>
       <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center">{team(clubOf(w, f.home))}<span class="haze wide">v</span>{team(clubOf(w, f.away))}</div>
       <ul class="list" style="margin-top:14px">
-        <li><b>{o.boss.name}</b> <span class="mist">sets up a side that {schoolOf(o).say}. Usually {o.tactic.name}.</span>{w.numbers?.now.games.length ? <> <button class="link" onClick={() => go('room', 'study')}>Study them</button></> : null}</li>
+        <li><b>{o.boss.name}</b> <span class="mist">sets up a side that {schoolOf(o).say}. Usually {o.tactic.name}.</span></li>
+        {scoutsOf(w).length > 0 && <li><RivalGist f={f} most={3} not={d.id} link /></li>}
         <li class="row"><button onClick={() => openPlayer(d.id)}><Face p={d} size={56} /></button><div><span class="mist">Watch out for</span> <PlayerLink p={d} full /><div class="small mist">{title(d, nm)}, {d.pos[0]}</div></div></li>
         {rows.length > 0 && <li class="row top"><StaffFace s={aide} size={56} /><div><span class="small mist">{aide.first} {aide.last}, your assistant</span><OldScores rows={rows} /></div></li>}
       </ul>

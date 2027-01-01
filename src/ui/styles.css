@@ -140,6 +140,7 @@ tr.line td { border-bottom: 1px solid var(--lamp); } tr.dangerline td { border-b
 .meter { height: 6px; border-radius: 3px; background: var(--seat); overflow: hidden; min-width: 40px; } .meter > i { display: block; height: 100%; border-radius: 3px; background: var(--good); }
 .tag { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border-radius: 3px; font-size: 0.79rem; font-weight: 650; background: var(--seat); white-space: nowrap; } .tag.bad { background: #5b1c35; color: #ffc2d0; } .tag.warn { background: #56400f; color: #ffe0a6; } .tag.good { background: #14502f; color: #bdf5d2; }
 .list { list-style: none; padding: 0; } .list > li { padding: 10px 0; border-bottom: 1px solid color-mix(in oklab, var(--seat) 55%, transparent); } .list > li:last-child { border-bottom: 0; }
+.list.away { margin-bottom: 12px; padding: 2px 12px; border-left: 3px solid var(--amber); background: color-mix(in oklab, var(--amber) 9%, transparent); } .list.away > li { gap: 4px 10px; }
 .big { font-size: 2.3rem; font-weight: 760; font-stretch: 104%; line-height: 1; }
 
 /* somebody on the staff, talking to you */
@@ -158,6 +159,9 @@ tr.line td { border-bottom: 1px solid var(--lamp); } tr.dangerline td { border-b
 .staffmenu li button { display: flex; align-items: center; gap: 14px; width: 100%; padding: 8px; text-align: left; border-radius: var(--r); } .staffmenu li button:hover { background: var(--seat); } .staffmenu li button > span { display: flex; flex-direction: column; gap: 2px; } .staffmenu .does { color: var(--lamp); }
 .figures table { font-size: 0.86rem; } .figures th, .figures td { padding: 5px 6px; } .figures th:first-child, .figures td:first-child { padding-left: 0; } .figures th { white-space: normal; vertical-align: bottom; }
 .more { margin-top: 12px; } .more > summary { cursor: pointer; color: var(--mist); font-size: 0.9rem; padding: 4px 0; } .more > summary:hover { color: var(--ink); }
+
+/* the scout on the side we play next */
+.tellings:not(:empty) { margin-top: 12px; max-width: 78ch; display: grid; gap: 8px; } .cols.rival { margin-top: 16px; gap: 14px 34px; align-items: start; } .rival h3 { padding-bottom: 6px; border-bottom: 1px solid var(--seat); } .rival .list > li { display: grid; gap: 3px; } .rival b { color: var(--ink); }
 
 table.figs { font-size: 0.86rem; margin-top: 6px; } .figs td { vertical-align: top; } .figs td, .figs th { padding: 5px 4px; } .figs td:first-child, .figs th:first-child { padding-left: 0; } .figs + p { margin-top: 8px; max-width: 68ch; }
 .pair { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; align-items: start; }

@@ -60,3 +60,48 @@ He says whether a man does what was asked. He does not say how many points the m
 A scout brings back clips of the men he is following and the names he has put forward: up to two good and two bad passages a match, with a line on what the man did. `src/world/moments.ts` chooses them from everything that happened in the match, and gives more weight to what led to a shot or a goal. A man who did nothing wrong has no bad clips.
 
 Matches with a scout in the stand are played with a tape running (`src/match/scoutfilm.ts`), the passages are cut out and the tape is thrown away. The result is exactly the one it would have been. Each match comes to a few kilobytes per man, kept with the career's other film, not in the save. His last three matches are kept, until the end of the season unless he is still being watched or is on the shortlist.
+
+## The side we play next
+
+The scout with the best eye writes a report on the next opponent (`src/world/rivals.ts`), shown in full on Analysis > Opponent, and in short on Home and before the match. He and the assistant can also be asked about it. It has three parts: how they play, who to watch and where they can be hurt. Under each line is the figure it rests on and what is usual in their division, or for a man, in his position.
+
+- **He goes by matches only.** He has watched their last 4 to 12, by how good his eye is, going back into last season if there are not enough. He never sees a rating, nor the orders their manager gives. A test changes both and checks that not a word moves.
+- **He leaves out what he is not sure of.** Each thing he can say has a `settles`, as for players: the matches it takes before half of what shows is the side and not the day. Anything nearer than 0.7 of a spread to ordinary, after allowing for that, goes unsaid.
+- **Where he says little.** What a side does settles in a few matches. What it gives away mostly does not: how many goals they let in, or which flank they let them in from, says next to nothing about the next match after sixteen of them (agreement 0.0 for goals let in, 0.1 for the flank, one world). So there is no "attack down their left". He names the man instead.
+- **Men.** At most one line about each, and nothing said twice. Attackers are mentioned for what they are good at, defenders for what they are not. He adds who of ours is likely to meet him, from both shapes.
+- **No advice.** He does not say what team or tactics to pick.
+
+How often is he right? `npm run lab:rivals -- claims <world>...` splits each side's first 16 matches into odd and even ones, lets him speak from one half and looks at the other. In two worlds, each thing he would have said was still true of the side, compared with the usual one, 191 times out of 205. Guessing would manage about half. `settles` comes from the same run:
+
+| What he counts | Odd and even matches agree | Settles in, matches |
+|---|---|---|
+| Through balls, average pass, crosses | 0.85, 0.84, 0.83 | 1.5 |
+| Men beaten | 0.78 | 2 |
+| Attacks through the middle, possession | 0.73, 0.71 | 3 |
+| Giving it away | 0.69 | 3.5 |
+| Winning it back, tackles won | 0.65, 0.65 | 4 |
+| Danger from headers, headers won | 0.63, 0.63 | 4.5 |
+| Opponents getting past their man | 0.56 | 6 |
+| Attacks down one side | 0.46 left, 0.64 right | 7 |
+| Opponents caught offside | 0.42 | 10 |
+
+### Does it pay to change tactics for them?
+
+Hardly, on the engine as of January 2027. 7,000 matches in two worlds (`npm run lab:rivals -- orders` and `read`) gave one side random orders against an opponent playing its own way. The figures are expected goals, for moving an order from 10 to 90:
+
+| Order | Against anybody | How much that differs from one opponent to the next |
+|---|---|---|
+| Mentality | +0.33 | 0.06 |
+| Pressing | +0.24 | 0.11 |
+| Defensive line | +0.21 | 0.15 |
+| Marking | +0.18 | 0.00 |
+| Compactness | +0.09 | 0.16 |
+| Tempo | +0.04 | 0.12 |
+| Directness, width, counter-pressing | about 0 | 0.00 |
+| Attack down the left rather than the right | 0.00 | 0.00 |
+
+Each is give or take 0.04. The last column has the luck taken out, and its true value could be anything up to about 0.1 more. So the best plan is nearly the same whoever you play: knowing an opponent perfectly and setting every order to suit would be worth a few hundredths of a goal a match. Nothing on the report says which order to change either. The best candidate, a high line against a side that gets beaten one against one, showed in the first world and not in the second. Attacking the weaker full back's side gained nothing in the world where that was tried.
+
+That is why the scout gives no advice on tactics. If the engine changes so that a high line suffers against quick forwards, or a weak flank can be picked on, measure this again: the last column is the one to watch.
+
+Telling our men about theirs beforehand was tried too, through what the engine already has for it: a man is wary of one who has beaten him before (`foes`, `respect`). 400 matches, each played with nothing said, with the scout's view of each man, with the opposite of it, wary of everybody and afraid of nobody. None moved the balance of expected goals by more than luck (give or take 0.06), not even the opposite of the truth. So film of the next opponent would be for show, and was not built.

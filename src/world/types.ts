@@ -139,6 +139,8 @@ export interface World {
   session?: Session | null;
   /** what the assistant talked me into, for one match only: see tacticFor in brains.ts */
   forToday?: { season: number; fixture: number; name: string; tactic: Tactic; usual: Tactic } | null;
+  /** who was brought in where the side I picked could not play, for one match only: see patchSide in brains.ts */
+  standIns?: { subs: Array<{ slot: number; out: string; on: string }>; /** the bench as I picked it, and as it was filled */ bench: string[]; filled: string[] } | null;
   /** who takes my penalties, first choice first. Missing until I choose. */
   takers?: string[];
   shortlist: string[];
