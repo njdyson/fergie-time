@@ -11,8 +11,16 @@ export const BONES = 18;
 const AT = { pelvis: 0, chest: 1, neck: 2, head: 3, up: 4, fore: 6, hand: 8, thigh: 10, shin: 12, foot: 14, toe: 16 } as const;
 /** What a corner belongs to, as it is numbered in the file. */
 export const PART = { shirt: 0, shorts: 1, sock: 2, boot: 3, bare: 4, hand: 5, head: 6 } as const;
-type Mesh = 'near' | 'mid' | 'far' | 'head' | 'headfar';
-export interface Figure { mesh: Record<Mesh, T.BufferGeometry> }
+type Mesh = 'near' | 'mid' | 'far' | 'head' | 'headmid' | 'headfar';
+/** The heads, from the closest look to the furthest. */
+export const HEADS = ['head', 'headmid', 'headfar'] as const;
+/** Ways one man's face differs from another's. Each can go either way, 1 being as far as anybody goes. */
+export const SHAPES = ['wide', 'long', 'deep', 'full', 'older', 'square', 'oval', 'jaw', 'chin', 'chinlong', 'cheekbone', 'cheek', 'nosewide', 'nosebridge', 'nosehump', 'nosetip', 'noselong', 'mouthwide', 'lips', 'eyesize', 'eyeslant', 'eyefold', 'brow', 'browhigh', 'forehead', 'earwing', 'earsize', 'neckwide'] as const;
+export type Shape = Partial<Record<(typeof SHAPES)[number], number>>;
+/** Ways a face moves. */
+const MOVES = ['blink', 'smile', 'open', 'frown'] as const;
+interface Morph { i: Uint16Array; d: Float32Array }
+export interface Figure { mesh: Record<Mesh, T.BufferGeometry>; /** the corners of his head, moved to make it this man's: one list for each of HEADS */ shape: (s: Shape) => Float32Array[] }
 
 let got: Promise<Figure> | null = null;
 /** Fetched once, the first time it is wanted. */
@@ -20,7 +28,7 @@ export const figure = (): Promise<Figure> => (got ??= fetch(file).then((r) => { 
 
 export function read(b: ArrayBuffer): Figure {
   const n = new DataView(b).getUint32(0, true), o = 4 + n;
-  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { joints: Record<string, [number, number, number]>; meshes: Record<Mesh, { count: number; tris: number; p: number; n: number; b: number; w: number; m: number; f: number }> };
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { joints: Record<string, [number, number, number]>; meshes: Record<Mesh, { count: number; tris: number; p: number; n: number; b: number; w: number; m: number; f: number; like?: number }>; morphs: Record<string, { count: number; top: number; i: number; d: number }> };
   const mesh = {} as Figure['mesh'];
   for (const [k, m] of Object.entries(head.meshes) as Array<[Mesh, (typeof head.meshes)[Mesh]]>) {
     const g = new T.BufferGeometry(), c = m.count;
@@ -34,7 +42,13 @@ export function read(b: ArrayBuffer): Figure {
     mesh[k] = g;
   }
   rest(head.joints);
-  return { mesh };
+  const morph = (k: string): Morph => { const m = head.morphs[k]!; return { i: new Uint16Array(b, o + m.i, m.count), d: Float32Array.from(new Int8Array(b, o + m.d, m.count * 3), (v) => (v / 127) * m.top) }; };
+  const whole = head.meshes.head.count, like = HEADS.map((k) => new Uint16Array(b, o + head.meshes[k].like!, head.meshes[k].count));
+  const spread = (add: (all: Float32Array) => void): Float32Array[] => { const all = new Float32Array(whole * 3); add(all); return like.map((l) => { const out = new Float32Array(l.length * 3); l.forEach((v, i) => { for (let c = 0; c < 3; c++) out[i * 3 + c] = all[v * 3 + c]!; }); return out; }); };
+  const on = (all: Float32Array, m: Morph, k: number): void => { m.i.forEach((v, i) => { for (let c = 0; c < 3; c++) all[v * 3 + c] = all[v * 3 + c]! + m.d[i * 3 + c]! * k; }); };
+  for (const k of MOVES) spread((all) => on(all, morph(k), 1)).forEach((d, i) => mesh[HEADS[i]!].setAttribute(k, new T.BufferAttribute(d, 3)));
+  const ways = new Map(SHAPES.map((k) => [k, morph(k)]));
+  return { mesh, shape: (s) => spread((all) => { for (const k of SHAPES) if (s[k]) on(all, ways.get(k)!, s[k]); }).map((d, i) => { const p = mesh[HEADS[i]!].attributes.position!.array; return d.map((v, j) => v + p[j]!); }) };
 }
 
 // ── Bones ───────────────────────────────────────────────────────────────────

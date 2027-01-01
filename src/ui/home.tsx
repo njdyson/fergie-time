@@ -5,7 +5,7 @@ import { myWeek } from '../world/plan.ts';
 import { act, go, me, nextFixture, openPlayer, say, theNorms, W } from './store.ts';
 import { ClubLink, Crest, Dialog, Face, list, money, Pips, PlayerLink, Rate, StaffFace, status } from './kit.tsx';
 import { dangerMan, oldScores } from '../world/opponents.ts';
-import { assistantOf, JOB_NAME, coachOf, staffById } from '../world/staff.ts';
+import { assistantOf, coachOf, staffById, titleOf } from '../world/staff.ts';
 import { clubOf, available, schoolOf, squadOf } from '../world/brains.ts';
 import { compName, place, table } from '../world/season.ts';
 import { answer } from '../world/market.ts';
@@ -17,6 +17,8 @@ import type { Report } from '../world/report.ts';
 import { watchCard } from './film.tsx';
 import { ours } from './cupboard.ts';
 import { CUP_NAME, type Club, type Fixture, type Msg, type World } from '../world/types.ts';
+import { Words } from './words.tsx';
+import { onMessage, onOldScores, onWeek } from '../talk/words.ts';
 import { TIRED } from '../world/fresh.ts';
 
 export function Home(): JSX.Element {
@@ -49,7 +51,7 @@ function LastTime(): JSX.Element | null {
 
 /** The assistant brings them up before we meet again, which is the only time they matter. */
 export function OldScores({ rows }: { rows: ReturnType<typeof oldScores> }): JSX.Element {
-  return <>{rows.map((r) => <p key={r.p.id + r.q.id}>{r.v > 0 ? <><PlayerLink p={r.p} /> had a hard time against <PlayerLink p={r.q} /> last time. Keep an eye on that one.</> : <><PlayerLink p={r.p} /> had the better of <PlayerLink p={r.q} /> last time. I would let him have another go.</>}</p>)}</>;
+  return <Words s={assistantOf(W())} x={onOldScores(rows)} men={rows.flatMap((r) => [r.p, r.q])} plain={rows.map((r) => <p key={r.p.id + r.q.id}>{r.v > 0 ? <><PlayerLink p={r.p} /> had a hard time against <PlayerLink p={r.q} /> last time. Keep an eye on that one.</> : <><PlayerLink p={r.p} /> had the better of <PlayerLink p={r.q} /> last time. I would let him have another go.</>}</p>)} />;
 }
 function Next({ f }: { f: Fixture }): JSX.Element {
   const w = W(), c = me(), home = f.home === w.me, o = clubOf(w, home ? f.away : f.home), d = dangerMan(w, o), rows = oldScores(w, c, o).slice(0, 2), nm = theNorms(), aide = assistantOf(w);
@@ -88,8 +90,8 @@ function Inbox(): JSX.Element {
   );
 }
 function Letter({ m }: { m: Msg }): JSX.Element {
-  const s = staffById(W(), m.from);
-  return s ? <div class="row top"><StaffFace s={s} size={40} /><div><p class="note">{m.body}</p><p class="small haze">{s.first} {s.last}, {JOB_NAME[s.job].toLowerCase()}</p></div></div> : <p class="note">{m.body}</p>;
+  const w = W(), s = staffById(w, m.from);
+  return s ? <div class="row top"><StaffFace s={s} size={40} /><div><div class="note"><Words s={s} x={onMessage(w, m)} /></div><p class="small haze">{s.first} {s.last}, {titleOf(w, s).toLowerCase()}</p></div></div> : <p class="note">{m.body}</p>;
 }
 export function OfferButtons({ id }: { id: number }): JSX.Element | null {
   const w = W(), o = w.offers.find((x) => x.id === id), [sure, setSure] = useState(false);
@@ -123,10 +125,10 @@ function sayResult(w: World, f: Fixture, c: Club): string {
 }
 
 function Week(): JSX.Element {
-  const w = W(), plan = myWeek(w), sq = squadOf(w, me()), out = sq.filter((p) => !available(p)), tired = sq.filter((p) => available(p) && p.energy < TIRED), low = sq.filter((p) => p.unhappy), ends = sq.filter((p) => p.contract <= 1), hot = [...sq].filter((p) => p.form.length > 2).sort((a, b) => avg(b) - avg(a))[0];
+  const w = W(), f = nextFixture(w), opp = f && clubOf(w, f.home === w.me ? f.away : f.home), plan = myWeek(w), sq = squadOf(w, me()), out = sq.filter((p) => !available(p)), tired = sq.filter((p) => available(p) && p.energy < TIRED), low = sq.filter((p) => p.unhappy), ends = sq.filter((p) => p.contract <= 1), hot = [...sq].filter((p) => p.form.length > 2).sort((a, b) => avg(b) - avg(a))[0];
   return (
     <section class="panel"><header><h2>This week</h2></header>
-      {plan && <div style="margin-bottom:8px"><p class="small"><b>{coachOf(w).first} on training:</b> {coachSays(w, plan).slice(0, 2).join(' ')}</p><button class="btn small" style="margin-top:8px" onClick={() => go('training', 'week')}>See the week</button></div>}
+      {plan && <div style="margin-bottom:8px"><div class="small"><b>{coachOf(w).first} on training:</b> <Words s={coachOf(w)} x={onWeek(w, plan, opp?.name ?? null)} plain={coachSays(w, plan).slice(0, 2).join(' ')} /></div><button class="btn small" style="margin-top:8px" onClick={() => go('training', 'week')}>See the week</button></div>}
       <ul class="list small">
         {out.map((p) => <li key={p.id} class="row between"><PlayerLink p={p} /><span class="tag bad">{status(p)!.text}</span></li>)}
         {tired.length > 0 && <li><span class="mist">Heavy legs:</span> {list(tired.slice(0, 5).map((p) => p.last))}{tired.length > 5 ? ` and ${tired.length - 5} more` : ''}</li>}

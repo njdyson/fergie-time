@@ -5,6 +5,7 @@ import type { MatchSetup, Pos, RoleId, Slot, Squaddie, Tactic, TeamSheet } from 
 import { c01, clamp } from '../engine/pitch.ts';
 import { rate, type Player } from './player.ts';
 import { asJudged } from './repute.ts';
+import { assistantOf, trustOf } from './staff.ts';
 import { roleFit } from './style.ts';
 import { SCHOOLS, schoolTactic } from './clubs.ts';
 import type { Club, Fixture, World } from './types.ts';
@@ -123,7 +124,7 @@ export function selectSide(w: World, c: Club): void {
 /** Patch holes in a side the user has not looked at. Never moves a fit man. */
 export function patchSide(w: World, c: Club): string[] {
   const changed: string[] = [];
-  const squad = squadOf(w, c).map((p) => asJudged(w, p));
+  const squad = squadOf(w, c).map((p) => asJudged(w, p, trustOf(assistantOf(w))));
   const ok = (id: string | undefined): boolean => !!id && c.squad.includes(id) && available(w.players[id]!);
   const taken = new Set(c.xi.filter((id, i) => ok(id) && c.xi.indexOf(id) === i));
   c.xi = c.tactic.slots.map((s, i) => {
@@ -147,7 +148,7 @@ const strip = (p: Player, num: number): Squaddie => ({
 export function sheet(w: World, c: Club, tactic: Tactic, auto: boolean): TeamSheet {
   return {
     id: c.id, name: c.name, tactic, xi: c.xi.map((id) => strip(w.players[id]!, w.players[id]!.num)), bench: c.bench.map((id) => strip(w.players[id]!, w.players[id]!.num)),
-    autoManage: auto, managerBoldness: c.boss.bold, ...(c.id === w.me && w.takers?.length ? { takers: [...w.takers] } : {}),
+    autoManage: auto, managerBoldness: c.id === w.me ? assistantOf(w).bold : c.boss.bold, ...(c.id === w.me && w.takers?.length ? { takers: [...w.takers] } : {}),
   };
 }
 

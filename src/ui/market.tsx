@@ -5,6 +5,7 @@ import { BROAD_NOTE, BroadCells, broadCols, ClubLink, Face, Glance, Meter, money
 import { Info } from './hint.tsx';
 import { OfferButtons } from './home.tsx';
 import { Scouts } from './scouts.tsx';
+import { Hiring } from './hiring.tsx';
 import { asking, GROUPS, refuses, wageBill, windowNote } from '../world/market.ts';
 import { title, type Group } from '../world/style.ts';
 import { clubOf } from '../world/brains.ts';
@@ -17,9 +18,9 @@ export function Market(): JSX.Element {
   const w = W(), t = tab.value.market ?? 'find', c = me();
   return (
     <>
-      <div class="row between wrap"><h1>Transfer market</h1><span class="mist">{windowNote(w)}. <b class="num" style="color:var(--ink)">{money(c.cash)}</b> to spend, wages {money(wageBill(w, c))} a week.</span></div>
-      <Tabs of={[['find', 'Find a player'], ['scouts', 'Scouts'], ['list', 'Shortlist'], ['offers', 'Offers', w.offers.length]]} value={t} onPick={(k) => { tab.value = { ...tab.value, market: k }; }} />
-      {t === 'find' ? <Find /> : t === 'scouts' ? <Scouts /> : t === 'list' ? <Shortlist /> : <Offers />}
+      <div class="row between wrap"><h1>{t === 'staff' ? 'Staff market' : 'Transfer market'}</h1><span class="mist">{t === 'staff' ? 'Staff can come and go at any time' : windowNote(w)}. <b class="num" style="color:var(--ink)">{money(c.cash)}</b> to spend, wages {money(wageBill(w, c))} a week.</span></div>
+      <Tabs of={[['find', 'Find a player'], ['scouts', 'Scouts'], ['list', 'Shortlist'], ['offers', 'Offers', w.offers.length], ['staff', 'Staff']]} value={t} onPick={(k) => { tab.value = { ...tab.value, market: k }; }} />
+      {t === 'find' ? <Find /> : t === 'scouts' ? <Scouts /> : t === 'list' ? <Shortlist /> : t === 'staff' ? <Hiring /> : <Offers />}
     </>
   );
 }

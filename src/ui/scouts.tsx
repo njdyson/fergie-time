@@ -7,7 +7,9 @@ import { Info } from './hint.tsx';
 import { limitWords } from './brief.tsx';
 import { character, scoutNo } from '../world/staff.ts';
 import { asking } from '../world/market.ts';
-import { endBrief, figures, GOES, marksOf, ourMan, overall, verdict, wanted, type Brief, type Find, type Line } from '../world/scouting.ts';
+import { endBrief, figures, GOES, marksOf, ourMan, overall, wanted, type Brief, type Find, type Line } from '../world/scouting.ts';
+import { Words } from './words.tsx';
+import { onFind } from '../talk/words.ts';
 import { LOOKS, rank } from '../world/seen.ts';
 import { FilmButton } from './scoutfilm.tsx';
 import { Grade, GRADES, PlayerReports, YourScouts } from './scoutreports.tsx';
@@ -58,7 +60,7 @@ function Man({ b, f, first, ours, open, flip }: { b: Brief; f: Find; first: bool
       <tr class="press" onClick={flip}><td><button aria-expanded={open} style="text-align:left"><span class="row"><Face p={p} size={46} /><span><b>{p.first} {p.last}</b> <PosTag pos={p.pos[0]!} /> {first && <span class="tag good">First choice</span>}{!tried && <span class="tag">Watched only</span>}{mine && <span class="tag good">Ours now</span>}<div class="small mist">{title(p, nm)}, {p.age}{c ? `, ${c.name}` : ', no club'}</div></span></span></button></td>
         <td class="r"><Overall f={f} /></td>{f.marks.map((m) => <td key={m.k} class="r hide-s"><Grade m={m} k={m.k} /></td>)}<td class="r num nowrap">{c ? money(asking(w, c, p)) : 'Free'}</td></tr>
       {open && <tr><td colSpan={f.marks.length + 3} style="white-space:normal"><div class="col" style="padding:6px 0 8px">
-        <p class="note">{tried ? verdict(w, b, f) : 'I have only watched him for his own club. I will picture him in our side after the next round.'}</p>
+        <div class="note">{tried ? <Words s={scoutNo(w, b.scout)} x={onFind(w, b, f)} /> : 'I have only watched him for his own club. I will picture him in our side after the next round.'}</div>
         <div class="col" style="gap:9px">{f.marks.map((m) => { const o = him?.marks.find((x) => x.k === m.k); return <div key={m.k}><div class="row between small"><b>{LOOKS[m.k].name}</b><span class="mist" style="text-align:right">{rank(m.z, m.k)}{m.sure < 0.5 ? ', but I have not seen enough of him yet' : ''}</span></div>
           <div style="position:relative;height:7px;border-radius:4px;background:var(--seat);margin:4px 0" role="img" aria-label={`${LOOKS[m.k].name}: ${rank(m.z, m.k)}${o ? `. ${w.players[him!.player]!.last} is ${rank(o.z, o.k)}` : ''}`}><i style={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: '4px', width: `${place01(m.z) * 100}%`, background: 'var(--us)', opacity: 0.45 + 0.55 * m.sure }} />{o && <i style={{ position: 'absolute', top: '-3px', bottom: '-3px', width: '2px', left: `${place01(o.z) * 100}%`, background: 'var(--ink)' }} />}</div></div>; })}</div>
         <Exact b={b} id={p.id} own={own?.last} club={c ? c.name : 'his last club'} />
