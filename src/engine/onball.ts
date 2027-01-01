@@ -481,7 +481,7 @@ export function takeOnOdds(p: MP, d: MP): number {
   const att = 0.5 * ef(p, 'dribbling') + 0.2 * ef(p, 'technique') + 0.15 * ef(p, 'agility') + 0.15 * ef(p, 'accel');
   const def = 0.5 * ef(d, 'tackling') + 0.2 * ef(d, 'positioning') + 0.15 * ef(d, 'agility') + 0.15 * ef(d, 'strength');
   const flying = hyp(d.vx, d.vy) > 4 ? 0.25 : 0;
-  return sig((att - def) * 4.2 - 0.2 + flying - 0.9 * p.respect[d.idx % 11]!);
+  return sig((att - def) * 4.2 - 0.32 + flying - 0.9 * p.respect[d.idx % 11]!);
 }
 
 function record(S: MatchState, p: MP, press: number, chosen: Option): void {

@@ -514,16 +514,18 @@ export function duels(S: MatchState): void {
     }
     if (gap > 1.5) continue;
     const behind = Math.cos(Math.atan2(d.y - c.y, d.x - c.x) - c.face) < -0.2;
-    let rate = 0.0235 * (0.55 + 0.95 * d.md.aggression + 0.9 * d.frus) * (d.act === Act.PRESS ? 1.25 : 0.55);
-    if (behind) rate *= 0.75 - 0.35 * c.sk.strength;
-    rate *= 1 - 0.45 * Math.max(0, d.respect[c.idx % 11]!);
-    // on a booking a sensible man stays on his feet; a man who has lost his head does not
-    if (d.yellow) rate *= Math.min(1, 0.22 + 0.5 * (1 - d.md.discipline) + 0.7 * d.frus);
-    // in his own box a mistimed one is a penalty, and he knows it
-    if (inOwnBox(S, d)) rate *= 0.8;
-    // No need to dive in while he is in front of you. Once he is going past, it is now or never, unless a mate is behind you.
+    // Going in is a bet. He weighs what he wins if he gets there against what it costs when he does not: a man out of the game and the other one running on.
+    const here = threat(S, c.side, c.x, c.y), on = Math.max(here, threat(S, c.side, c.x + S.dir[c.side] * 9, c.y + (CY - c.y) * 0.15)) + 0.006;
+    // once he is going past it is now or never
     const going = c01((fx(S, c.side, c.x + c.vx * 0.4) - fx(S, c.side, d.x) + 1.2) / 1.6);
-    rate *= 0.12 + 3.3 * going * (1 - 0.6 * covered(S, d, c)) + (digging(S, c) ? 0.6 : 0);
+    const p = odds(d, c, false) * (behind ? 0.85 - 0.25 * c.sk.strength : 1) * (digging(S, c) ? 1.25 : 1);
+    const alone = 1 - 0.6 * covered(S, d, c);
+    // in his own box a mistimed one is a penalty, and he knows it
+    const bet = p - (1 - p) * alone * (1 - going) * (1 + 0.6 * d.respect[c.idx % 11]!) - (inOwnBox(S, d) ? 0.1 : 0) + going * alone * (on - here) / on;
+    const nerve = 1.6 * (d.md.aggression - 0.5) + 1.3 * d.frus + (d.act === Act.PRESS ? 0.3 : -0.5)
+      // on a booking a sensible man stays on his feet; a man who has lost his head does not
+      - (d.yellow ? Math.max(0, 1.5 * d.md.discipline - 1.2 * d.frus) : 0);
+    const rate = GO_IN * (1 + 3 * going) * sig(6 * bet + nerve - 0.9);
     if (chance(R, rate) && challenge(S, d, c, false)) return;
   }
 }
@@ -540,20 +542,27 @@ function covered(S: MatchState, d: MP, c: MP): number {
   return 0;
 }
 
-/** Returns true if possession changed or play stopped. */
-function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
-  const b = S.ball, R = S.rng;
+const rushOf = (d: MP): number => c01((hyp(d.vx, d.vy) - 2) / 4.5);
+/** How often a man within reach makes up his mind to go in, ten times a second. */
+const GO_IN = 0.0105;
+/** How likely he is to come away with it. */
+function odds(d: MP, c: MP, takeOn: boolean): number {
   const att = 0.42 * ef(c, 'dribbling') + 0.2 * ef(c, 'technique') + 0.13 * ef(c, 'agility') + 0.12 * ef(c, 'accel') + 0.13 * ef(c, 'strength');
   const def = 0.45 * (ef(d, 'tackling') - 0.55) + 0.5 * ef(d, 'tackling') + 0.17 * ef(d, 'positioning') + 0.13 * ef(d, 'agility') + 0.12 * ef(d, 'strength') + 0.08 * ef(d, 'anticipation');
   // a man arriving at full tilt is easy to sidestep, and out of the game when he is
-  const rush = c01((hyp(d.vx, d.vy) - 2) / 4.5);
-  const flying = 1.8 * rush;
-  const won = chance(R, sig((def - att) * 6.4 + (takeOn ? 1.75 : -0.5) - flying - 0.18 * (c.conf - d.conf)));
+  return sig((def - att) * 6.4 + (takeOn ? 1.85 : -0.5) - 1.8 * rushOf(d) - 0.18 * (c.conf - d.conf));
+}
+
+/** Returns true if possession changed or play stopped. */
+function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
+  const b = S.ball, R = S.rng;
+  const won = chance(R, odds(d, c, takeOn));
+  const rush = rushOf(d);
   const box = inOwnBox(S, d);
   d.st.tackles++;
   if (takeOn) c.st.takeOns++;
   // mistimed?
-  let dirty = (won ? 0.03 : 0.21) + 0.2 * (d.md.aggression - 0.35) + 0.3 * d.frus - 0.13 * ef(d, 'tackling') + 0.06 * (1 - d.energy) + 0.08 * (S.ref.strict - 0.5);
+  let dirty = (won ? 0.04 : 0.26) + 0.2 * (d.md.aggression - 0.35) + 0.3 * d.frus - 0.13 * ef(d, 'tackling') + 0.06 * (1 - d.energy) + 0.08 * (S.ref.strict - 0.5);
   if (box) dirty *= 0.1;
   if (d.yellow) dirty *= 0.5;
   if (chance(R, clamp(dirty, 0.006, 0.6))) {

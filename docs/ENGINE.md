@@ -65,7 +65,7 @@ The same currency runs through everything, so nobody is told what to do.
 - **In possession** each player compares spots: his place, short for the ball, a pocket nearby, the space behind, the box. Each is worth the chance of getting the ball there times the danger of having it there, less what it costs his legs and the shape. Role, tactics and discipline set where his place is; character sets how often he leaves it.
 - **Out of possession** each man prices the same few jobs by how much they would take off the other side's chance of a goal: go to the ball, get behind the man who has, pick somebody up, or keep his place. He discounts what a team-mate is already doing. A unit appears when they read each other well, and a hole appears when they do not. The unit slides across with the ball, but less and less the nearer it is to its own goal.
 - **The back line** is not drawn by anybody. Each defender has his own idea of how far up to stand, from the orders, the ball, whether the man on it has time to look up, and the pace of whoever might run off him. He also watches the men beside him. Good readers of the game keep it straight, and a man playing everyone onside is one who did not.
-- **One against one** a good defender goes to where his man is heading and is there first; a poor one runs at him. He then stays on his feet while his man is in front of him and goes in when he is getting past, less eagerly with a team-mate behind him, in his own box or on a booking.
+- **One against one** a good defender goes to where his man is heading and is there first; a poor one runs at him. Going in is a bet: he weighs how likely he is to win the ball against what it costs to be beaten, which is less with a team-mate behind him and more in his own box. Once his man is getting past, it is now or never. Aggression and a lost temper make him take worse bets, and a booking makes a sensible man take fewer.
 - **The size of the pitch** can be changed for small-sided games in training with `onPitch` (`src/engine/pitch.ts`). A new distance that means a share of the pitch should be multiplied by `LX` or `LY`; one that belongs to the ball or a body should not. `xgFrom` was fitted on full-size goals, so do not read much into chances in a small game. See [TRAINING.md](TRAINING.md).
 - **How good a chance is** (`xgFrom` in `src/engine/pitch.ts`) was fitted to what went in over 5,111 shots played by the engine. It depends mostly on how much of the goal the player can see. Before that, players rated chances from beside the goal line far too highly and took about five such shots a match. Now it is about 0.4.
 - **First-time finishes and headers** go through the same choice as any other ball.
@@ -125,20 +125,16 @@ node --import tsx lab/tale.ts <seed>   # read one match as commentary
 
 Measured on the engine as committed.
 
-**Is it football?** 32 of 40 measures land in range over 300 matches between random sides and styles. The last full season played with the real engine, 511 matches, gave 2.72 goals a game (the English top flight had 2.93 in 2024/25), 47% home wins and 23% draws, and the top scorer had 34. Two small settings were changed after that season (how much pressure spoils a shot, and how often a man is tackled while digging the ball out), and it has not been played again. Three earlier trial seasons on nearby versions gave 2.28, 2.32 and 2.75, so one season says little on its own. The lab usually scores more than a season does. Tiredness, habits and morale at the end of a season do not explain it: expected goals stayed about the same with each of them reset.
+**Is it football?** 36 of 40 measures land in range over 300 matches between random sides and styles. A full season played with the real engine, 511 matches, gave 2.55 goals a game (the English top flight had 2.93 in 2024/25), 44% home wins and 26% draws, and the top scorer had 28. Three seasons on versions just before gave 2.53, 2.59 and 2.87, with top scorers on 39, 23 and 27, so one season says little on its own. The lab usually scores more than a season does. Tiredness, habits and morale at the end of a season do not explain it: expected goals stayed about the same with each of them reset.
 
 Still out of range, in the lab run:
 
 | Measure | Here | Aim |
 |---|---|---|
-| Shots on target | 10.52 | 7.5 to 10.5 |
-| Headed shots | 22.1% | 11 to 20% |
-| Take-ons | 47.5 | 25 to 45 |
-| Take-ons that work | 58.9% | 40 to 58% |
-| Tackles won | 39.2 | 18 to 34 |
-| Yellow cards | 5.2 | 2.8 to 4.8 |
-| Corners | 7.7 | 8 to 12 |
-| Goals after 75 minutes | 19.3% | 20 to 31% |
+| Goals less expected goals | +0.32 | -0.3 to +0.3 |
+| Headed shots | 21.5% | 11 to 20% |
+| Red cards | 0.26 | 0.05 to 0.25 |
+| Corners | 7.5 | 8 to 12 |
 
 The aims for goals, passes, ball in play, yellow cards, distance and sprinting were checked against published figures. **The rest are general knowledge of the game and have not been checked against data.** Treat them as a loose guide.
 
@@ -157,7 +153,7 @@ The aims for goals, passes, ball in play, yellow cards, distance and sprinting w
 
 Finishing counts for more than it used to (measured on the previous version): from the same places in the box, the best quarter of finishers' shots are worth 2.2 times the worst quarter's, up from 1.7. A shot that is not caught clean loses pace as well as direction, and a good finisher more often sees which side the keeper has left. Nerve and temper are still hard to see in anybody.
 
-**Does a one-on-one defender stand out?** (`node --import tsx lab/drills.ts none beat tackle`) The worst, middling and best of 60 defenders stop the same dribbler 11%, 22% and 34% of the time. After 100 tries the order agrees with their real quality at 0.80.
+**Does a one-on-one defender stand out?** (`node --import tsx lab/drills.ts none beat tackle`) The worst, middling and best of 60 defenders stop the same dribbler 32%, 45% and 63% of the time. After 100 tries the order agrees with their real quality at 0.81. Tackling decides it most, then pace.
 
 **Do vision, nerve and temper show?** Two equal sides, one with 80 and the other with 40, over 200 matches on the previous version (not measured again since):
 
@@ -169,20 +165,20 @@ Finishing counts for more than it used to (measured on the previous version): fr
 
 That is a whole side 40 points apart. In one man, nerve and temper still take hundreds of matches to see.
 
-**Does each setting have a price?** (`npm run lab:audit dials 300`) Expected goals against the middle setting, give or take 0.13:
+**Does each setting have a price?** (`npm run lab:audit dials 300`, before two last small changes, to bookings and to keepers getting back for a rolling ball) Expected goals against the middle setting, give or take 0.13:
 
 | Setting | At 10 | At 30 | At 70 | At 90 |
 |---|---|---|---|---|
-| Mentality | -0.49 | -0.22 | +0.15 | +0.24 |
-| Defensive line | -0.40 | -0.13 | 0.00 | -0.14 |
-| Pressing | -0.38 | -0.14 | +0.04 | -0.03 |
-| Counter-pressing | -0.09 | 0.00 | -0.09 | -0.27 |
-| Marking | -0.19 | -0.08 | +0.05 | +0.06 |
-| Compactness | -0.08 | -0.01 | -0.04 | -0.14 |
+| Mentality | -0.37 | -0.16 | +0.12 | +0.20 |
+| Defensive line | -0.53 | -0.18 | +0.01 | -0.16 |
+| Pressing | -0.47 | -0.17 | +0.05 | -0.03 |
+| Marking | -0.11 | -0.03 | -0.03 | -0.11 |
+| Compactness | -0.17 | -0.03 | -0.07 | -0.25 |
+| Directness | -0.12 | -0.01 | -0.09 | -0.28 |
 
-Tempo, width and directness are within luck of flat. Attacking beats sitting back, and is meant to: the owner's view is that it does in real life. A high line costs little against an ordinary side, because defenders drop off when they see trouble coming. What it costs depends on who you play (below).
+Counter-pressing, tempo and width are close to flat. Attacking beats sitting back, and is meant to: the owner's view is that it does in real life. A very high line costs a little against an ordinary side. What it costs depends on who you play (below).
 
-**What does hard pressing cost?** Hardly pressing is worse than the middle setting. Pressing harder than that gains nothing in one match, and it takes more out of the legs. The same eleven played three matches in ten days against fresh opponents (`lab/tired.ts`, 44 runs each), in expected goals, give or take about 0.3:
+**What does hard pressing cost?** Hardly pressing is worse than the middle setting. Pressing harder than that gains nothing in one match, and it takes more out of the legs. The same eleven played three matches in ten days against fresh opponents (`lab/tired.ts`, 44 runs each, on the version before this one), in expected goals, give or take about 0.3:
 
 | Pressing | First match | Second | Third | Legs at the start of the third |
 |---|---|---|---|---|
