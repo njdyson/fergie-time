@@ -1,7 +1,7 @@
 /** Defending: a unit that shares one ball, one goal and eleven opinions. */
 import { chance, gauss, rand } from './rng.ts';
 import { Act, type MatchState, type MP, type Side } from './types.ts';
-import { CY, DT, H, LX, W, c01, clamp, dist, from, fx, fy, hyp, pressureOn, reachTime, sig, threat, xgFrom } from './pitch.ts';
+import { CY, DT, H, LX, W, c01, clamp, dist, from, fx, fy, hyp, pressureOn, reachTime, sig, threat, xgFrom, GOAL_HALF } from './pitch.ts';
 import { ROLES } from './roles.ts';
 import { BACK, homeSpot, put } from './offball.ts';
 
@@ -276,6 +276,18 @@ export function assignChase(S: MatchState): void {
     const j = second[s];
     if (j >= 0 && ((b.kind === '' && st[s] < bt[s] + 0.5 && st[s] < other + 0.6) || (b.kind === 'cross' && st[s] < other + 0.8))) go(S, S.P[j]!, sk[s], true);
   }
+  // it is rolling in and nobody has shot: whatever else he had in mind, the keeper gets back for it
+  if (!isShot) for (const s of [0, 1] as const) {
+    const k = S.P.find((p) => p.side === s && p.pos === 'GK' && !p.off), at = k ? rollsIn(S, s, now) : -1;
+    if (k && at >= 0 && k.down <= S.tick && !(k.act === Act.CHASE && reachTime(k, k.tx, k.ty) < Math.max(0, hyp(b.x - k.tx, b.y - k.ty) / Math.max(1, hyp(b.vx, b.vy))))) go(S, k, at, true);
+  }
+}
+
+/** Where on its path the ball gets to this side's goal line between the posts, or -1. */
+function rollsIn(S: MatchState, side: Side, now: number): number {
+  const P = S.path;
+  for (let k = Math.max(1, now); k < P.n; k++) if (fx(S, side, P.x[k]!) <= 0.5) return Math.abs(P.y[k]! - CY) < GOAL_HALF && P.z[k]! < 2.5 ? k : -1;
+  return -1;
 }
 
 const isPassish = (k: string): boolean => k !== '' && k !== 'clear' && k !== 'shot' && k !== 'header';
