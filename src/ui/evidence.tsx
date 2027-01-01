@@ -12,21 +12,22 @@ import type { Player } from '../world/player.ts';
 
 const ORDER: Record<Group, Family[]> = { GK: ['keep', 'pass'], CB: ['win', 'pass', 'run'], FB: ['win', 'run', 'pass', 'ball'], DM: ['win', 'pass', 'run'], CM: ['pass', 'win', 'run', 'ball'], AM: ['pass', 'ball', 'goal'], W: ['ball', 'goal', 'pass', 'run'], ST: ['goal', 'ball', 'run'] };
 const from = (s: Scored): string => `${s.pre ? 'Pre-season friendlies' : seasonName(s.season.season)}, ${s.mins.toLocaleString('en-GB')} minutes`;
-const Bar = ({ at, h = 6, mid }: { at: number; h?: number; mid?: boolean }): JSX.Element => <div style={`position:relative;height:${h}px;border-radius:4px;background:var(--seat);margin-top:5px`}><i style={{ position: 'absolute', inset: '0 auto 0 0', width: `${Math.max(2, at * 100)}%`, borderRadius: '4px', background: 'var(--us)' }} />{mid && <i style={{ position: 'absolute', left: '50%', top: '-2px', bottom: '-2px', width: '2px', background: 'var(--haze)' }} />}</div>;
+const Bar = ({ at, h = 6, mid, dull }: { at: number; h?: number; mid?: boolean; /** too early to lean on */ dull?: boolean }): JSX.Element => <div style={`position:relative;height:${h}px;border-radius:4px;background:var(--seat);margin-top:5px`}><i style={{ position: 'absolute', inset: '0 auto 0 0', width: `${Math.max(2, at * 100)}%`, borderRadius: '4px', background: dull ? 'color-mix(in oklab, var(--haze) 60%, var(--seat))' : 'var(--us)' }} />{mid && <i style={{ position: 'absolute', left: '50%', top: '-2px', bottom: '-2px', width: '2px', background: 'var(--haze)' }} />}</div>;
 
 export function Evidence({ p }: { p: Player }): JSX.Element {
   const w = W(), s = scoresOf(w, p.id), g = s?.g ?? groupOf(p.pos[0]!), t = s && tallyOf(s.season, p.id, g);
   const cols = useMemo(() => (s ? columnsFor(FIGS, peers(w, s.season, { g, div: '', mins: s.pre ? 150 : 450, age: 0, q: '' })) : []), [s, g]);
   if (!s || !t) return <section class="panel"><header><h2>His figures</h2></header><p class="empty">He has not played enough to judge by. Give him a game, or ask the staff.</p></section>;
   return (
-    <section class="panel"><header><h2>His figures<Info about="his figures" text={`For every 90 minutes, unless it is a percentage.\nA full bar is the best of the ${GN[g].toLowerCase()} who have played enough.\nThe smaller numbers are where the truth probably lies.${s.pre ? '' : ' Faded figures could easily look different if he played the season again.'}`} /></h2><span class="tiny haze">{from(s)}</span></header>
+    <section class="panel"><header><h2>His figures<Info about="his figures" text={`The number | what he did for every 90 minutes he played, unless it is a percentage or an average\nThe bar | how that compares with other ${GN[g].toLowerCase()} who have played enough. A full bar is the best of them\nA grey bar | mostly luck so far. It could easily look different if he played those matches again\nRest on a figure, or tap it, for the range his usual level is probably in.`} /></h2><span class="tiny haze">{from(s)}</span></header>
       <div class="cols even" style="gap:20px 30px">{ORDER[g].map((fam) => <div key={fam}><h3 class="mist" style="margin-bottom:7px">{FAMILY[fam]}</h3>
         {cols.filter((c) => c.f.fam === fam).map((c) => {
           const v = valueOf(c.f, t.n);
           if (v === null || c.sorted.length < 5) return null;
           const r = range(c, t), rough = s.pre || (c.real !== null && c.real < 0.35);
-          return <div key={c.f.key} style={`padding:5px 0;${rough ? 'opacity:.6' : ''}`}>
-            <div class="row between small"><span>{c.f.name}{rough && !s.pre && <span class="tiny haze"> mostly luck so far</span>}</span><span class="num nowrap">{r && <span class="tiny haze">{r[0]} to {r[1]} </span>}<b>{c.f.show(v)}</b></span></div><Bar at={placeIn(c, v)} />
+          const tip = [`Ahead of ${Math.round(placeIn(c, v) * 100)}% of ${GN[g].toLowerCase()}.`, r && r[0] !== r[1] && `His usual level is probably between ${r[0]} and ${r[1]}.`, rough && (s.pre ? 'Three friendlies say very little.' : 'Mostly luck so far, so do not lean on it.')].filter(Boolean).join('\n');
+          return <div key={c.f.key} style="padding:5px 0" data-tip={tip}>
+            <div class="row between small"><span>{c.f.name}</span><b class="num nowrap">{c.f.show(v)}</b></div><Bar at={placeIn(c, v)} dull={rough} />
           </div>;
         })}</div>)}</div>
       {s.pre && <p class="tiny haze" style="margin-top:12px">Three friendlies say very little, so treat this as a first look.</p>}
