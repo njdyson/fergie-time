@@ -46,6 +46,8 @@ export function StaffFace({ s, size = 44, club }: { s: Staff; size?: number; clu
 }
 
 export const PosTag = ({ pos, off }: { pos: Pos; off?: boolean }): JSX.Element => <span class={`pos ${off ? 'off' : ''}`}>{pos}</span>;
+/** The number on his back. */
+export const Num = ({ p }: { p: { num: number } }): JSX.Element => <span class="shirtno" title="Squad number">{p.num}</span>;
 export function Pips({ form }: { form: string }): JSX.Element {
   if (!form) return <span class="haze small">No games yet</span>;
   return <span class="pips" aria-label={`Form ${form.slice(-5)}`}>{[...form.slice(-5)].map((x, i) => <i key={i} class={`pip ${x}`} style="font-style:normal">{x}</i>)}</span>;
@@ -77,7 +79,7 @@ export function Dialog({ title, children, onClose, wide }: { title: string; chil
 }
 
 export type Sorter<T> = { key: string; label: string; r?: boolean; hide?: boolean; get: (x: T) => number | string };
-const LONG: Record<string, string> = { pos: 'Position', att: 'Attacking', pas: 'Passing', def: 'Defending', phy: 'Physical' };
+const LONG: Record<string, string> = { num: 'Number', pos: 'Position', att: 'Attacking', pas: 'Passing', def: 'Defending', phy: 'Physical' };
 /** Column sorting shared by the big tables. */
 export function useSort<T>(rows: T[], cols: Sorter<T>[], first: string, down = true): { rows: T[]; head: (c: Sorter<T>) => JSX.Element; by: JSX.Element } {
   const [s, set] = useState({ k: first, down });
