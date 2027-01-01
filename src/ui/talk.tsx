@@ -76,7 +76,7 @@ function take(line: Line, put: Put): void {
   change(c.at, (y) => ({ news: [...y.news, `The manager went with your suggestion, "${o.name}".`], lines: y.lines.map((x) => (x === line ? { ...x, puts: x.puts.map((q) => (q === put ? { ...q, taken: true } : q)) } : x)) }));
 }
 
-const SORRY: Record<Why, string> = {
+export const SORRY: Record<Why, string> = {
   key: 'Your key was turned down. Check it, or put in a new one.', money: `There is no credit left on your ${MODEL.company} account.`, busy: 'He is being pulled in every direction. Try him again in a moment.',
   line: 'No connection. Try him again when you are back online.', stopped: 'You cut him off.', other: 'He did not catch that. Try him again.',
 };
@@ -142,7 +142,7 @@ export function KeyPanel(): JSX.Element {
   const test = async (): Promise<void> => { set('trying'); try { await (await MODEL.open(k)).check(); set('good'); } catch (e) { set(e instanceof Trouble ? e.why : 'other'); } };
   return (
     <section class="panel col"><header><h2>Talking to your staff</h2></header>
-      {!k ? <><p class="small mist">With a key of your own you can talk to {s.first} {s.last} before and during a match.</p><KeyForm /></> : open ? <><KeyForm done={() => { setOpen(false); set('good'); }} /><div><button class="btn quiet small" onClick={() => setOpen(false)}>Keep the old one</button></div></> : <>
+      {!k ? <><p class="small mist">With a key of your own you can talk to {s.first} {s.last} before and during a match, and tell your scouts in your own words who we need.</p><KeyForm /></> : open ? <><KeyForm done={() => { setOpen(false); set('good'); }} /><div><button class="btn quiet small" onClick={() => setOpen(false)}>Keep the old one</button></div></> : <>
         <p class="small" role="status">{state === 'good' ? <span class="good">Your key works.</span> : state && state !== 'trying' ? <span class="amber">{state === 'busy' || state === 'other' ? 'The key could not be tried just now. Give it a moment.' : state === 'line' ? 'No connection, so the key could not be tried.' : SORRY[state]}</span> : <>Your key ends in <b>{k.slice(-4)}</b>, and is kept on this device.</>}</p>
         <div class="row wrap"><button class="btn small" disabled={state === 'trying'} onClick={() => void test()}>{state === 'trying' ? 'Trying it' : 'Test it'}</button><button class="btn small" onClick={() => { set(''); setOpen(true); }}>Change it</button><button class="btn small quiet" onClick={() => { forgetKey(); set(''); }}>Forget it</button></div>
       </>}

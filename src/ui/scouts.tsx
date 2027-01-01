@@ -1,26 +1,29 @@
 /** Telling the scouts what we need, and reading what they found. */
 import { useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { act, say, scoutsAt, theNorms, W, workScouts } from './store.ts';
+import { act, go, say, scoutsAt, theNorms, W, workScouts } from './store.ts';
 import { Bars, Face, list, Meter, money, PlayerLink, plural, PosTag, StaffFace } from './kit.tsx';
 import { Info } from './hint.tsx';
 import { character, scoutNo } from '../world/staff.ts';
-import { asking, GROUPS } from '../world/market.ts';
+import { asking } from '../world/market.ts';
 import { readBrief, type Limits, type Reading } from '../world/brief.ts';
-import { busyScouts, endBrief, field, figures, freeScout, giveBrief, GOES, marksOf, ourMan, SCOUTS, verdict, wanted, type Brief, type Find, type Line } from '../world/scouting.ts';
-import { LOOKS, rank, traitsFor, type Trait } from '../world/seen.ts';
+import { busyScouts, cheapFor, endBrief, field, figures, freeScout, giveBrief, GOES, marksOf, modestFor, ourMan, SCOUTS, verdict, wanted, type Brief, type Find, type Line } from '../world/scouting.ts';
+import { LOOKS, rank } from '../world/seen.ts';
 import { FilmButton } from './scoutfilm.tsx';
-import { title, type Group } from '../world/style.ts';
-
-const JOB: Record<Group, string> = { GK: 'Keeper', CB: 'Centre back', FB: 'Full back', DM: 'Holding midfielder', CM: 'Central midfielder', AM: 'Attacking midfielder', W: 'Wide player', ST: 'Striker' };
-const TRY = ['A full back who can get up and down the line quickly all game and not tire', 'A tall centre half who is good in the air, under £2m', 'A young winger who beats his man and makes chances'];
+import { key } from './key.ts';
+import { Tell, Tries, TRY } from './tell.tsx';
+import { nationName } from '../world/names.ts';
+import { title } from '../world/style.ts';
+import { LEAGUE_NAMES } from '../world/types.ts';
 
 /** Which scout this is. */
 function ScoutTag({ n }: { n: number }): JSX.Element { const s = scoutNo(W(), n); return <span class="row small" style="gap:8px" data-tip={character(s)}><StaffFace s={s} size={34} /><span class="mist">{s.first} {s.last}</span></span>; }
 
 const limitWords = (l: Limits): Array<[keyof Limits, string]> => ([
   ['maxAge', l.maxAge && `${l.maxAge} or younger`], ['minAge', l.minAge && `${l.minAge} or older`], ['fee', l.fee !== undefined && `up to ${money(l.fee)}`], ['wage', l.wage !== undefined && `wants up to ${money(l.wage)} a week`],
-  ['tall', l.tall && `${l.tall.toFixed(2)}m or taller`], ['foot', l.foot && (l.foot > 0 ? 'right footed' : 'left footed')], ['free', l.free && 'without a club'], ['sale', l.sale && 'could be available'],
+  ['tall', l.tall && `${l.tall.toFixed(2)}m or taller`], ['small', l.small && `${l.small.toFixed(2)}m or shorter`], ['nations', l.nations?.length && `from ${l.nations.map(nationName).join(' or ')}`], ['foot', l.foot && (l.foot > 0 ? 'right footed' : 'left footed')], ['free', l.free && 'without a club'], ['sale', l.sale && 'could be available'],
+  ['ends', l.ends && 'contract nearly up'], ['cheap', l.cheap && `cheap for us, up to ${money(cheapFor(W()))}`], ['modest', l.modest && `wants up to ${money(modestFor(W()))} a week, like most of our men`], ['both', l.both && 'good with both feet'],
+  ['better', l.better && 'better than our man'], ['league', l.league && (l.league === 'ours' ? 'plays in our division' : `plays in the ${LEAGUE_NAMES[l.league === 'top' ? 0 : 1]}`)], ['value', l.value && 'good value'],
 ] as Array<[keyof Limits, string | false | undefined]>).filter((x): x is [keyof Limits, string] => !!x[1]);
 
 export function Scouts(): JSX.Element {
@@ -36,28 +39,43 @@ export function Scouts(): JSX.Element {
   );
 }
 
+/** He listens if there is a key for him to talk with. If not, or if nobody answers, he picks out the words he knows. */
 function Ask(): JSX.Element {
-  const w = W(), [text, setText] = useState(''), [r, setR] = useState<Reading | null>(null), free = freeScout(w), full = busyScouts(w) >= SCOUTS || free < 0;
+  const w = W(), [text, setText] = useState(''), [r, setR] = useState<Reading | null>(null), [talk, setTalk] = useState(0), [busy, setBusy] = useState(false), free = freeScout(w), full = busyScouts(w) >= SCOUTS || free < 0;
   const hear = (t: string): void => { setText(t); setR(t.trim().length > 2 ? readBrief(t) : null); };
-  const flip = (k: Trait): void => { if (r) setR({ ...r, assumed: false, want: r.want.includes(k) ? r.want.filter((x) => x !== k) : [...r.want, k] }); };
-  const place = (g: Group): void => { if (r) { const can = traitsFor(g); setR({ ...r, group: g, pos: null, want: r.want.filter((k) => can.includes(k)) }); } };
-  const drop = (k: keyof Limits): void => { if (r) { const limits = { ...r.limits }; delete limits[k]; setR({ ...r, limits }); } };
-  const n = r?.group ? field(w, r).length : 0, ls = r ? limitWords(r.limits) : [];
+  const [told, setTold] = useState(false);
+  const send = (x: Reading): boolean => {
+    const b = act((y) => giveBrief(y, x));
+    if (!b) return false;
+    workScouts(); setText(''); setR(null); setTold(false); setTalk(talk + 1); say(`${scoutNo(w, b.scout).first} ${scoutNo(w, b.scout).last} is on it.`);
+    return true;
+  };
   return (
     <section class="panel lit col"><header style="margin-bottom:0;align-items:center"><h2>What do we need?</h2>{!full && <ScoutTag n={free} />}</header>
-      <label class="field"><span>Say it in your own words</span><textarea rows={2} value={text} placeholder={TRY[0]} onInput={(e) => hear(e.currentTarget.value)} /></label>
-      {!r && <div class="row wrap">{TRY.map((t) => <button key={t} class="btn small" style="white-space:normal;text-align:left" onClick={() => hear(t)}>{t}</button>)}</div>}
-      {r && <>
-        <div class="row wrap" style="align-items:flex-end;gap:14px"><label class="field" style="flex:0 1 220px"><span>Position</span><select value={r.group ?? ''} onChange={(e) => place(e.currentTarget.value as Group)}>{!r.group && <option value="">Which position?</option>}{GROUPS.map((g) => <option key={g} value={g}>{g === r.group && r.pos ? wanted(r)[0]!.toUpperCase() + wanted(r).slice(1) : JOB[g]}</option>)}</select></label>
-          {ls.map(([k, t]) => <button key={k} class="btn small" aria-label={`Remove limit: ${t}`} onClick={() => drop(k)}>{t} <span class="haze">×</span></button>)}</div>
-        {r.group && <div class="col" style="gap:6px"><span class="small mist">{r.assumed ? 'You did not say what he should be good at, so I would look for these. Tap to change.' : 'He should be a man who does this. Tap to change.'}</span><div class="row wrap" style="gap:7px">{traitsFor(r.group).map((k) => <button key={k} class="btn small" aria-pressed={r.want.includes(k)} onClick={() => flip(k)}>{LOOKS[k].name}</button>)}</div></div>}
-        {r.cannot.length > 0 && <p class="small amber">I can't judge {r.cannot.join('; or ')}.</p>}
-        {r.lost.length > 0 && <p class="small amber">I did not follow: {r.lost.map((x) => `"${x}"`).join(', ')}.</p>}
-        {!r.group && <p class="small amber">Tell me which position you mean.</p>}
-        <div class="row wrap between"><span class="small mist" role="status">{r.group ? (n ? `${plural(n, 'player')} would come, can be afforded and could do a job at our level.` : 'Nobody we could get fits that. Loosen a limit.') : ''}</span>
-          <button class="btn main" disabled={full || !r.group || !r.want.length || !n} onClick={() => { const b = act((x) => giveBrief(x, r)); if (b) { workScouts(); setText(''); setR(null); say(`${scoutNo(w, b.scout).first} ${scoutNo(w, b.scout).last} is on it.`); } }}>{full ? 'All three scouts are busy' : 'Send him looking'}</button></div>
+      {key.value && !full ? <Tell key={`${free}.${talk}`} n={free} r={r} setR={(x, by) => { setR(x); setTold(by); }} setBusy={setBusy} send={send} /> : <>
+        <label class="field"><span>Say it in your own words</span><textarea rows={2} value={text} placeholder={TRY[0]} onInput={(e) => hear(e.currentTarget.value)} /></label>
+        {!r && <Tries pick={hear} />}
+        {!key.value && <p class="small mist">He only picks out the words he knows. With a key of your own you can talk it through with him. <button class="link" onClick={() => go('settings')}>Add a key</button></p>}
       </>}
+      {r && <Ready r={r} told={told && !!key.value} full={full} busy={busy} send={() => void send(r)} />}
     </section>
+  );
+}
+
+/** What he is going to look for, as he would say it. */
+function plainWords(r: Reading): string {
+  const job = wanted(r), must = limitWords(r.limits).filter((x) => x[0] !== 'value').map((x) => x[1]);
+  return `So ${/^[aeiou]/.test(job) ? 'an' : 'a'} ${job}${must.length ? `: ${list(must)}` : ''}. ${r.assumed ? 'You did not say what he should be good at, so I would judge him on' : 'I would judge him on'} ${list(r.want.map((k) => LOOKS[k].noun))}.${r.limits.value ? ' Good value counts in his favour.' : ''}`;
+}
+/** What he made of it, if that has not come up in the talk, and the way to send him. */
+function Ready({ r, told, full, busy, send }: { r: Reading; told: boolean; full: boolean; busy: boolean; send: () => void }): JSX.Element {
+  const n = r.group ? field(W(), r).length : 0;
+  return (
+    <>
+      {!told && <div class="says" style="margin-top:0" role="status"><p>{r.group ? plainWords(r) : 'Which position do you mean?'}</p>{r.cannot.length > 0 && <p class="amber">I can't judge {r.cannot.join('; or ')}.</p>}{r.lost.length > 0 && <p class="amber">I did not follow {r.lost.map((x) => `"${x}"`).join(', ')}.</p>}</div>}
+      {r.group && <div class="row wrap between"><span class="small mist" role="status">{n ? `${plural(n, 'player')} would come, can be afforded and could do a job at our level.` : 'Nobody we could get fits that. Ask for a little less.'}{told && <Info about="what he is looking for" text={plainWords(r)} />}</span>
+        <button class="btn main" disabled={full || busy || !n} onClick={send}>{full ? 'All three scouts are busy' : 'Send him looking'}</button></div>}
+    </>
   );
 }
 
@@ -66,11 +84,11 @@ const place01 = (z: number): number => Math.max(0.03, Math.min(0.97, 0.5 + z / 5
 const DOING = (b: Brief, at: { done: number; of: number; drill: boolean } | undefined): string => (at ? at.drill ? 'Testing everyone who fits' : 'Picturing his men in our side' : b.goes >= GOES ? 'He has seen enough, and keeps the list up to date' : b.goes ? 'Will look again after the next round' : 'Going through what he has seen');
 
 function Report({ b }: { b: Brief }): JSX.Element {
-  const w = W(), at = scoutsAt.value[b.id], [open, setOpen] = useState<string | null>(null), ls = limitWords(b.limits), ours = b.ours.map((id) => marksOf(w, b, id)).filter((x): x is Find => !!x);
+  const w = W(), at = scoutsAt.value[b.id], [open, setOpen] = useState<string | null>(null), ls = limitWords(b.limits), must = ls.filter((x) => x[0] !== 'value'), ours = b.ours.map((id) => marksOf(w, b, id)).filter((x): x is Find => !!x);
   return (
     <section class="panel"><header style="align-items:center"><h2>{wanted(b)[0]!.toUpperCase() + wanted(b).slice(1)}</h2><ScoutTag n={b.scout} /></header>
       <p class="note">{b.text ? `"${b.text}"` : ''}</p>
-      <p class="small mist" style="margin-top:6px">Looking for: {list(b.want.map((k) => LOOKS[k].name.toLowerCase()))}{ls.length ? `. Must be: ${list(ls.map((x) => x[1]))}` : ''}.</p>
+      <p class="small mist" style="margin-top:6px">Looking for: {list(b.want.map((k) => LOOKS[k].name.toLowerCase()))}{must.length ? `. Must be: ${list(must.map((x) => x[1]))}` : ''}{b.limits.value ? '. Good value counts in his favour' : ''}.</p>
       <div class="row wrap between" style="margin-top:8px"><span class="small haze" role="status">{DOING(b, at)}{at ? '' : '.'}</span>{at && <div style="width:120px"><Meter v={at.done / at.of} colour="var(--lamp)" label="Progress" /></div>}<button class="btn quiet small" onClick={() => act((x) => endBrief(x, b.id))}>Call him off</button></div>
       {!b.finds.length ? <p class="empty">{at || b.due ? 'No names yet.' : 'Nobody he has seen fits. He will look again after the next round, or you can call him off and loosen the brief.'}</p>
         : <ul class="list" style="margin-top:6px">{b.finds.map((f, i) => <Man key={f.player} b={b} f={f} first={i === 0 && !!b.trials[f.player]} ours={ours} open={(open ?? b.finds[0]!.player) === f.player} flip={() => setOpen((open ?? b.finds[0]!.player) === f.player ? '' : f.player)} />)}</ul>}
@@ -111,6 +129,8 @@ function Sheet({ b, id, own, club }: { b: Brief; id: string; own: string | undef
         <tbody>{f.drills.map((l) => <tr key={l.label}>{asked(l)}{cell(l.side)}{own && cell(l.ours)}{cell(l.usual)}</tr>)}</tbody></table>}
       <table><thead><tr><th>In matches<Info about="these columns" text={`His club | how he has done for ${club}${side ? `\nOur side | how he did when pictured in our team${ours ? `. ${own} is from the same fixtures` : ''}` : ''}${usual ? '\nUsual | the average man in his position across both divisions' : ''}\nWhat you asked for is in bold.`} /></th><th class="r">His club</th>{side && <th class="r">Our side</th>}{ours && <th class="r">{own}</th>}{usual && <th class="r">Usual</th>}</tr></thead>
         <tbody>{f.lines.map((l) => <tr key={l.label}>{asked(l)}{cell(l.club)}{side && cell(l.side)}{ours && cell(l.ours)}{usual && cell(l.usual)}</tr>)}</tbody></table>
+      {f.worth && <table><thead><tr><th>What he would cost a year<Info about="the cost" text={'The fee, shared over the years he has left up to four, plus a year of wages.\nAs good as him | what men rated the same in his position usually cost us.'} /></th><th class="r">Him</th><th class="r">As good as him</th></tr></thead>
+        <tbody><tr><td><b>Fee and wages</b></td><td class="r">{money(f.worth.cost)}</td><td class="r">{money(f.worth.usual)}</td></tr></tbody></table>}
       <p class="tiny haze">{games(f.matches.club)} for {club}{side ? `, ${games(f.matches.side)} pictured in our team` : ''}{ours ? `, ${games(f.matches.ours)} for ${own}` : ''}.</p>
     </div>
   );

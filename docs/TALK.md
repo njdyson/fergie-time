@@ -1,6 +1,6 @@
 # Talking to the staff
 
-You can talk to the assistant: in a drawer from the top bar and before a match, and beside the pitch while one is on. An AI model answers, using the player's own key. Without a key there is no chat and no tactical advice, but everything else works. The coach and the scouts are not in it yet.
+You can talk to the assistant: in a drawer from the top bar and before a match, and beside the pitch while one is on. An AI model answers, using the player's own key. Without a key there is no chat and no tactical advice, but everything else works. You also tell a scout who you need, in Market, Scouts. The coach is not in it yet.
 
 ## Rules
 
@@ -19,9 +19,15 @@ You can talk to the assistant: in a drawer from the top bar and before a match, 
 | `src/talk/converse.ts` | One question: look things up, then answer. Seven looks at most |
 | `src/talk/assistant.ts` | Who he is, what he can look up, and reading what he suggests |
 | `src/talk/offer.ts` | Whether a change can be made, in words, and the tactics afterwards |
+| `src/talk/scout.ts` | Taking a brief: who the scout is, and turning what he writes down into a `Reading` |
+| `src/ui/tell.tsx` | The talk with a scout |
 | `src/ui/talk.tsx` | The chat, the drawer, and the key panel on the Settings page |
 
 To change model, write another file like `claude.ts` and name it in `MODEL`.
+
+## Telling a scout
+
+The model only listens. It writes a brief in the background (`noteDown`), is told how many players fit, and says back what it understood. There are no boxes to tick: Nick wants it to be purely a conversation. He goes when the manager says so (`set_off`) or presses the button. Watching, drills, trials and judging are done by the game as before, so a scout is no better for having a key, only easier to talk to. Without a key, or when nobody answers, `readBrief` in `src/world/brief.ts` picks out the words it knows.
 
 ## The key
 
@@ -31,4 +37,5 @@ A talk is kept in memory until the next match or a refresh, and is never saved.
 
 ## Not known yet
 
+- How well scouts take a brief. Nobody has tried it with a real key yet, only with stand-in answers.
 - How good his advice is. The tests use stand-in answers. The season test in [SKILL.md](SKILL.md) should measure him before this is relied on: an adviser who reads every figure could be worth too much.
