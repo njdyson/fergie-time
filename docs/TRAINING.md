@@ -179,4 +179,4 @@ Over two whole seasons the average first division side went from 68.9 to 70.4 an
 
 ## Who he trains against
 
-On the engine after PR 36, 15 attackers from five clubs got past their club's best tackler 59% of the time and its weakest 83%, and learned about 15% more dribbling from six goes against the best one. After the fourth round it was 68%, 81% and about 9%.
+On the engine after PR 90, where players are solid, 15 attackers from five clubs got past their club's best tackler 31% of the time and its weakest 57%, and learned about as much dribbling from six goes against either (3% less from the best one). Men learn most from what comes off about half the time, and the two are now on either side of that. So the partner to choose is one he beats about as often as not. After PR 36 it was 59%, 83% and about 15% more from the best one.
