@@ -14,12 +14,17 @@ import { HisGoals } from './film.tsx';
 import { Evidence, Scores } from './evidence.tsx';
 import { standsOut } from '../world/repute.ts';
 import { ScoutFilm } from './scoutfilm.tsx';
-import { agree, asking, bid, clubOfPlayer, demand, refuses, release, renew, sign, wageBill, willNotTalk, windowNote, windowOpen } from '../world/market.ts';
+import { agree, asking, bid, clubOfPlayer, demand, refuses, release, renew, sign, tidy, wageBill, willNotTalk, windowNote, windowOpen } from '../world/market.ts';
 import { fingerprint, lessons, nature, natureSeen, readings, title } from '../world/style.ts';
 import { ordinal, seasonTotal } from '../world/week.ts';
 import { squadOf } from '../world/brains.ts';
 import { placeOf } from '../world/marks.ts';
 import { moodOf } from '../world/mood.ts';
+import { learned, onHisMind, traitsOf } from '../world/character.ts';
+import { putUpForSale } from '../world/minds.ts';
+import { fact, feelsAbout } from '../world/voice.ts';
+import { onLife } from '../talk/words.ts';
+import { Words } from './words.tsx';
 import { follow, freeScout } from '../world/scouting.ts';
 import { scoutsOf } from '../world/staff.ts';
 import { clubName } from '../world/elsewhere.ts';
@@ -30,7 +35,7 @@ import type { Player } from '../world/player.ts';
 export function PlayerSheet({ id }: { id: string }): JSX.Element {
   const w = W(), p = w.players[id];
   if (!p) return <p class="empty">He has left the game.</p>;
-  const c = clubOfPlayer(w, id), mine = c?.id === w.me, nm = theNorms(), seen = natureSeen(p), nat = nature(p), rd = p.known > 0.3 || mine ? readings(p, nm) : [], le = lessons(p).filter(() => p.known > 0.5), st = status(p);
+  const c = clubOfPlayer(w, id), mine = c?.id === w.me, nm = theNorms(), seen = natureSeen(p), nat = nature(p).filter((n) => !mine || (n.key !== 'temper' && n.key !== 'ego')), rd = p.known > 0.3 || mine ? readings(p, nm) : [], le = lessons(p).filter(() => p.known > 0.5), st = status(p);
   const bonds = Object.entries(p.bonds).filter(([q, v]) => v > 0.25 && w.players[q] && c?.squad.includes(q)).sort((a, b) => b[1] - a[1]).slice(0, 4), offer = w.offers.find((o) => o.player === id), word = standsOut(p);
   const mood = mine ? moodOf(w, p) : null, t = mine || tab.value.player !== 'work' ? tab.value.player ?? 'look' : 'look';
   return (
@@ -48,6 +53,7 @@ export function PlayerSheet({ id }: { id: string }): JSX.Element {
           <p class="note">{mine ? <b>{promise(p)}.</b> : word.good.length ? <><b>He stands out for {word.good.map((k) => SKILL_NAME[k].toLowerCase()).join(' and ')}.</b>{word.poor.length ? ` ${SKILL_NAME[word.poor[0]!]} lets him down.` : ''} That is from our scouts.</> : p.known >= 0.5 ? 'Our scouts say nothing stands out about him for his position.' : 'We hardly know him. Look at his figures, or send a scout.'}{mood && (mood.tone === 'warn' || mood.tone === 'bad') ? ` ${mood.head}.` : ''}</p>
           {!mine && <Scout p={p} />}
           <Scores p={p} />
+          {mine && <Himself p={p} />}
           {mine && <CoachView p={p} />}
           {mine && p.pos[0] !== 'GK' && <Places p={p} />}
           <section class="panel"><header><h2>What he is like</h2></header>
@@ -117,6 +123,21 @@ function Terms({ p, more }: { p: Player; more?: Array<[string, string, string?]>
   return <div class="tiles">{of.map(([l, v, sub]) => <div key={l} class="tile"><div class="tiny haze">{l}</div><b class="num">{v}</b>{sub && <div class="tiny mist">{sub}</div>}</div>)}</div>;
 }
 
+/** His state of mind: what he would say, what is behind it, and what we have learnt about him. */
+function Himself({ p }: { p: Player }): JSX.Element {
+  const w = W(), m = moodOf(w, p), like = learned(p), all = traitsOf(p).length, on = onHisMind(p, w).slice(0, 5), now = feelsAbout(p, w);
+  return (
+    <section class="panel"><header><h2>His state of mind<Info about="his state of mind" text={'What has happened to him here, and how he has taken it. The same thing can hurt one man and please another.\nWhat he is like | comes out in how he takes things, so you get to know him over time.\nOn the pitch | a man who feels trusted starts a match surer of himself, and an angry one goes in harder.'} /></h2></header>
+      <blockquote class="quote"><Words s={p} x={onLife(w, p)} /></blockquote>
+      <p class={`mood ${m.tone}`}>{m.head}</p>
+      {now.length > 0 && <ul class="list small">{now.map((x) => <li key={x.text}><span class={x.tone === 'warn' ? 'amber' : x.tone}>{x.text}</span></li>)}</ul>}
+      {on.length > 0 && <><h3 class="small haze" style="margin:14px 0 4px">On his mind</h3><ul class="list small">{on.map((x) => <li key={`${x.k}${x.s}.${x.md}`} class="row between"><span>{fact(x)}</span><span class={`nowrap ${x.v <= -0.45 ? 'bad' : x.v <= -0.15 ? 'amber' : x.v < 0.15 ? 'haze' : 'good'}`}>{x.v <= -0.45 ? 'Took it badly' : x.v <= -0.15 ? 'Did not like it' : x.v < 0.15 ? 'Let it go' : x.v < 0.45 ? 'Pleased' : 'Delighted'}</span></li>)}</ul></>}
+      <h3 class="small haze" style="margin:14px 0 6px">What he is like</h3>
+      {like.length ? <div class="row wrap">{like.map((x) => <span key={x.t} class="tag">{x.word[0]!.toUpperCase() + x.word.slice(1)}</span>)}{like.length < all && <span class="small mist">You are still getting to know him.</span>}</div> : <p class="small mist">You do not know him well enough to say yet.</p>}
+    </section>
+  );
+}
+
 function Mine({ p }: { p: Player }): JSX.Element {
   const w = W(), [ask, setAsk] = useState<'deal' | 'go' | null>(null), d = renew(w, p.id), m = moodOf(w, p), sq = squadOf(w, me()), pay = placeOf(p, sq, (q) => q.wage), no = willNotTalk(p);
   const Step = ({ t, say: about, children }: { t: string; say: string; children: ComponentChildren }): JSX.Element => <li class="row between wrap"><div style="flex:1 1 230px"><b>{t}</b><div class="small mist">{about}</div></div>{children}</li>;
@@ -130,7 +151,7 @@ function Mine({ p }: { p: Player }): JSX.Element {
         <Terms p={p} more={[['Share of the wages', `${Math.round((100 * p.wage) / Math.max(1, wageBill(w, me())))}%`, pay ? `${pay.at === 1 ? 'Our highest paid' : `${ordinal(pay.at)} highest of ${pay.of}`}` : undefined]]} />
         <ul class="list" style="margin-top:12px">
           <Step t="New contract" say={no ? 'He will not talk about one while he feels like this.' : `He would want ${money(d.wage)} a week for ${plural(d.years, 'season')}.`}><button class="btn" disabled={no} onClick={() => setAsk('deal')}>Offer a new contract</button></Step>
-          <Step t={p.listed ? 'For sale' : 'Not for sale'} say={p.listed ? 'Other clubs know you will listen to offers.' : 'Other clubs can still bid for him.'}><button class="btn" onClick={() => act(() => { p.listed = !p.listed; })}>{p.listed ? 'Take him off the market' : 'Put him up for sale'}</button></Step>
+          <Step t={p.listed ? 'For sale' : 'Not for sale'} say={p.listed ? 'Other clubs know you will listen to offers.' : 'Other clubs can still bid for him.'}><button class="btn" onClick={() => act((x) => putUpForSale(x, p, !p.listed))}>{p.listed ? 'Take him off the market' : 'Put him up for sale'}</button></Step>
           <Step t="Release him" say={`He leaves for nothing, and it costs you ${money(p.wage * 8)}.`}><button class="btn quiet" onClick={() => setAsk('go')}>Release</button></Step>
         </ul>
       </section>
@@ -164,11 +185,11 @@ function Scout({ p }: { p: Player }): JSX.Element {
   );
 }
 function Deal({ p, close }: { p: Player; close: () => void }): JSX.Element {
-  const w = W(), my = me(), c = clubOfPlayer(w, p.id), [fee, setFee] = useState(c ? Math.min(my.cash, Math.round((asking(w, c, p) * 0.9) / 50) * 50) : 0), [note, setNote] = useState(''), [yes, setYes] = useState(!c), want = demand(w, p, my);
+  const w = W(), my = me(), c = clubOfPlayer(w, p.id), [fee, setFee] = useState(c ? Math.min(my.cash, tidy(asking(w, c, p) * 0.9)) : 0), [note, setNote] = useState(''), [yes, setYes] = useState(!c), want = demand(w, p, my);
   return (
     <Dialog title={yes ? `Terms for ${p.last}` : `Bid for ${p.last}`} onClose={close}>
-      {!yes ? <form class="col" onSubmit={(e) => { e.preventDefault(); const r = bid(w, p.id, fee); setNote(r.say); if (r.ok) setYes(true); else if (r.counter) setFee(Math.min(my.cash, r.counter)); }}>
-        <label class="field"><span>Fee, in thousands of pounds ({money(fee)})</span><input type="number" min={0} step={50} max={my.cash} value={fee} onInput={(e) => setFee(Math.max(0, Number(e.currentTarget.value) || 0))} /></label>
+      {!yes ? <form class="col" noValidate onSubmit={(e) => { e.preventDefault(); const r = bid(w, p.id, fee); setNote(r.say); if (r.ok) setYes(true); else if (r.counter) setFee(Math.min(my.cash, r.counter)); }}>
+        <label class="field"><span>Fee, in thousands of pounds ({money(fee)})</span><input type="number" min={0} step={10} max={my.cash} value={fee} onInput={(e) => setFee(Math.max(0, Number(e.currentTarget.value) || 0))} /></label>
         <p class="small mist">We value him at about {money(p.value)}. You have {money(my.cash)}.</p>{note && <p class="amber" role="status">{note}</p>}
         <div class="row end"><button type="button" class="btn quiet" onClick={close}>Leave it</button><button class="btn main">Bid {money(fee)}</button></div></form>
         : <><p class="note">{c ? `${c.name} accept ${money(fee)}. ` : ''}{p.last} wants {money(want)} a week.</p><div class="row end"><button class="btn quiet" onClick={close}>Walk away</button><button class="btn main" onClick={() => { const r = act((x) => sign(x, p.id, fee)); say(r.say, !r.ok); close(); }}>Sign him</button></div></>}

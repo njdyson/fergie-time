@@ -132,7 +132,7 @@ export function thinkDefend(S: MatchState, p: MP): void {
     if (danger[i]! < 0.0015 || q === carrier) continue;
     if (hyp(q.x - p.x, q.y - p.y) > 26) continue;
     const near = Math.exp(-Math.max(0, reachTime(p, q.x, q.y) - 0.6) / 1.6);
-    const told = Math.exp(1.6 * (t.marking - 0.5) * obey);
+    const told = Math.exp(2.8 * (t.marking - 0.5) * obey);
     weigh(Act.MARK, i, danger[i]! * 0.95 * near * mine(S, p, q, Act.MARK, q.x, q.y) * told * Math.exp(1.2 * (1.1 - sk.marking) * gauss(R)) - price(q.x, q.y));
   }
   p.act = act; p.who = who;
@@ -159,6 +159,8 @@ function carrierOf(S: MatchState, att: Side): MP | null {
 }
 
 /** He knows his job. Where does that put him this instant? */
+/** Seconds ahead that a marker plays his man's movement. */
+const LEAD = 0.35;
 export function steer(S: MatchState, p: MP): void {
   const side = p.side, t = S.teams[side].tactic, b = S.ball;
   if (p.act === Act.CHASE && b.own < 0) return;
@@ -193,8 +195,12 @@ export function steer(S: MatchState, p: MP): void {
     const near = c01((46 - fx(S, side, q.x) / LX) / 26);
     const d = Math.max(1, hyp(goal - q.x, CY - q.y));
     const tight = clamp(0.35 + 0.55 * near + 0.5 * (t.marking - 0.5), 0.1, 1);
-    const gap = clamp(3 - 2.1 * tight - 3.4 * (p.sk.marking - 0.5), 0.45, 3.8);
-    const mx = q.x + q.vx * 0.35 + ((goal - q.x) / d) * gap + (b.x - q.x) * 0.045, my = q.y + q.vy * 0.35 + ((CY - q.y) / d) * gap + (b.y - q.y) * 0.06;
+    const gap = clamp(3 - 2.1 * tight - 3.4 * (p.sk.marking - 0.5), 0.8, 3.8);
+    // He goes with his man, but stays between him and the goal: when the man drops off he is followed, not overtaken.
+    const gx = (goal - q.x) / d, gy = (CY - q.y) / d, off = Math.max(0, -(q.vx * gx + q.vy * gy)) * LEAD;
+    // half an eye on the ball, but never so far round that the man is between him and his goal
+    const shade = Math.min(0.05, (0.8 * gap) / (hyp(b.x - q.x, b.y - q.y) || 1));
+    const mx = q.x + q.vx * LEAD + gx * (gap + off) + (b.x - q.x) * shade, my = q.y + q.vy * LEAD + gy * (gap + off) + (b.y - q.y) * shade;
     let tx = fx(S, side, mx);
     const ty = fy(S, side, my), back = t.slots[p.slot]!.ox < BACK;
     if (back && t.offsideTrap && q.act === Act.RUN && bx > 26 * LX && p.sk.concentration > 0.35) tx = Math.max(tx, p.line * LX + 1.6);

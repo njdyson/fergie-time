@@ -45,6 +45,9 @@ export interface Boss {
   since: number;
 }
 
+/** In thousands. What is spent is kept as a positive number, apart from `other`, which is fees and pay-offs for staff and pay-offs for players, below nothing. */
+export interface Books { gate: number; cupGate: number; tv: number; sponsors: number; /** from the cup */ prize: number; /** for where we finished */ league: number; wages: number; staff: number; upkeep: number; bought: number; sold: number; other: number }
+
 export interface Club {
   id: string; name: string; short: string; nick: string; ground: string; seats: number;
   colours: [string, string];
@@ -60,8 +63,9 @@ export interface Club {
   form: string;
   history: Array<{ season: number; div: 0 | 1; pos: number; pts: number }>;
   honours: string[];
-  /** money in and out this season */
-  books: { gate: number; tv: number; prize: number; wages: number; bought: number; sold: number; other: number };
+  /** money in and out this season, and in the one before */
+  books: Books;
+  lastBooks?: Books;
 }
 
 export type Drill = 'balanced' | 'possession' | 'smallSided' | 'finishing' | 'defending' | 'fitness' | 'running' | 'gym' | 'crossing' | 'setPieces' | 'penalties' | 'rest' | 'matchPrep';
@@ -119,6 +123,10 @@ export interface World {
   recipes?: Partial<Record<Drill, Recipe>>;
   board: Goalpost;
   offers: Offer[];
+  /** which scale of prices this career is on: see `oldPrices` in market.ts */
+  prices?: number;
+  /** what my club had in the bank on each matchday of this season */
+  balance?: Array<{ md: number; cash: number }>;
   scouts: ScoutJob[];
   /** finished reports on single players, the newest last, and who wrote each */
   dossiers?: Array<{ player: string; by: string }>;
@@ -131,6 +139,8 @@ export interface World {
   session?: Session | null;
   /** what the assistant talked me into, for one match only: see tacticFor in brains.ts */
   forToday?: { season: number; fixture: number; name: string; tactic: Tactic; usual: Tactic } | null;
+  /** who was brought in where the side I picked could not play, for one match only: see patchSide in brains.ts */
+  standIns?: { subs: Array<{ slot: number; out: string; on: string }>; /** the bench as I picked it, and as it was filled */ bench: string[]; filled: string[] } | null;
   /** who takes my penalties, first choice first. Missing until I choose. */
   takers?: string[];
   shortlist: string[];

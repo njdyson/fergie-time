@@ -123,7 +123,7 @@ export function lessons(p: Player): Array<{ habit: Habit; v: number; text: strin
 export function title(p: Player, norms: Norms | null): string {
   const m = p.mind, s = p.skills, g = groupOf(p.pos[0]!);
   const adj = ([
-    [m.ego - 0.5, 'Single-minded'], [0.5 - m.ego, 'Unselfish'], [m.workRate - 0.5, 'Tireless'], [0.5 - m.workRate, 'Languid'], [m.temper - 0.52, 'Hot-headed'], [m.nerve - 0.52, 'Ice-cold'],
+    [m.workRate - 0.5, 'Tireless'], [0.5 - m.workRate, 'Languid'], [m.nerve - 0.52, 'Ice-cold'],
     [m.risk - 0.5, 'Daring'], [0.5 - m.risk, 'Careful'], [m.aggression - 0.5, 'Combative'], [m.creativity - 0.5, 'Inventive'], [m.composure - 0.52, 'Composed'], [m.directness - 0.5, 'Direct'],
     [s.pace - 0.75, 'Lightning'], [m.discipline - 0.52, 'Disciplined'], [0.46 - m.discipline, 'Roaming'],
   ] as Array<[number, string]>).sort((a, b) => b[0] - a[0])[0]!;

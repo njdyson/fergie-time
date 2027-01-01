@@ -169,6 +169,12 @@ export function pressureOn(S: MatchState, p: MP): number {
 }
 
 /** The offside line for an attacking side, in its attacking frame. */
+/** Which way a man on the ball looks when nothing else is pulling at him: up the pitch, and round towards the goal as the line gets near. */
+export function upfield(S: MatchState, p: MP): number {
+  const room = c01((S.dir[p.side] > 0 ? W - p.x : p.x) / (18 * LX));
+  return Math.atan2((CY - p.y) * (1 - 0.85 * room), S.dir[p.side] * (0.5 + 30 * LX * room));
+}
+
 export function offsideLine(S: MatchState, attack: Side): number {
   let a = -1, b = -1;
   const s = from((1 - attack) as Side);

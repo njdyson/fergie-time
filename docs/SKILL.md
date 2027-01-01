@@ -185,6 +185,21 @@ Selling (putting men up for sale and taking good offers) less turning every offe
 
 The `veteran` is the expert who also reads the table of past seasons on a man's page. His five signings left a side 0.3 rating points stronger than the expert's (68.6 against 68.3; knowing every true rating gives 69.1).
 
+### With cheaper players
+
+In January 2027 prices came down and the curve was made steeper ([MONEY.md](MONEY.md)). What a price says about a player did not change, but a club can now buy more, so the one summer test was run again at 62 clubs in two fresh worlds, no matches played. `expert` here is the weights learned in other worlds.
+
+| Manager | Rating points added to the best eleven | Expert ahead by | Give or take |
+|---|---|---|---|
+| Expert | 1.3 | | |
+| Price, allowing for age, position and contract | 0.7 | +0.5 | 0.1 |
+| Average match rating | 0.5 | +0.8 | 0.1 |
+| The dearest man he can get | 0.5 | +0.8 | 0.1 |
+
+- **The expert is as far ahead of the price reader after one summer as he was before** (+0.5 in the four season test above).
+- **He still wins matches by it.** In the four season test, cut to two seasons and one world (16 clubs, each run by both), he earned 4.1 more points a season than the price reader by the chances made (give or take 1.9), with a best eleven 0.9 rating points stronger (0.2). One world is a small sample, but both agree with the larger test.
+- **Selling is less of a gift.** Putting men up for sale and taking good offers left £3.5m more in the bank, where it had been £10m to £12m.
+
 ### Overall scores
 
 Nick's idea: a few broad scores (attacking, passing, defending, physical; goalkeeping for keepers) for a quick read, with the detail left to dig for. Each is the plain average of a player's places, among men in his position, on a handful of recorded figures. None is worked out from a hidden rating.

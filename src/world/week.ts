@@ -5,16 +5,20 @@ import { c01, clamp } from '../engine/pitch.ts';
 import { rate, type Player, type SeasonLine } from './player.ts';
 import { wordOfMonth } from './repute.ts';
 import type { Report } from './report.ts';
-import { clubOf, levelOf, patchSide, reflect, selectSide, setupFor, squadOf } from './brains.ts';
-import { marketWeek, story, wageBill } from './market.ts';
+import { available, clubOf, levelOf, patchSide, pickedSide, reflect, selectSide, setupFor, squadOf } from './brains.ts';
+import { marketWeek, story } from './market.ts';
 import { makeBoss, SCHOOLS, schoolTactic } from './clubs.ts';
 import { CUP_ROUNDS, drawCup, place, table, winnerOf } from './season.ts';
 import { news } from './news.ts';
+import { CUP_PRIZE, crowdAt, noteBalance, payGate, payWeek } from './money.ts';
 import { keepNumbers } from './numbers.ts';
 import { newJob, noteDown } from './seen.ts';
 import { scoutingWeek } from './scouting.ts';
 import { coachOf } from './staff.ts';
 import { backroomWeek } from './backroom.ts';
+import { afterMatch, settlesAt, weWon } from './minds.ts';
+import { lean, onHisMind } from './character.ts';
+import { meant } from './voice.ts';
 import { addReps, repsOf } from './ground.ts';
 import { trainNow } from './growing.ts';
 import { refit } from './plan.ts';
@@ -27,7 +31,7 @@ const r2 = (v: number): number => Math.round(v * 100) / 100;
 
 // ── Before the matches ──────────────────────────────────────────────────────
 
-export interface Today { fixtures: Fixture[]; mine: Fixture | null; setups: Array<{ id: number; setup: MatchSetup }>; changed: string[] }
+export interface Today { fixtures: Fixture[]; mine: Fixture | null; setups: Array<{ id: number; setup: MatchSetup }> }
 
 /** Everything that will be played today. My own side is only patched, never chosen. */
 export function openMatchday(w: World): Today {
@@ -35,21 +39,12 @@ export function openMatchday(w: World): Today {
   trainNow(w);
   const fixtures = w.fixtures.filter((f) => f.md === w.md && !f.score);
   const me = clubOf(w, w.me);
-  let changed: string[] = [];
   for (const f of fixtures) {
-    for (const id of [f.home, f.away]) { const c = clubOf(w, id); if (id === w.me) changed = patchSide(w, me); else selectSide(w, c); }
-    f.gate = crowd(w, f);
+    for (const id of [f.home, f.away]) { const c = clubOf(w, id); if (id === w.me) patchSide(w, me); else selectSide(w, c); }
+    f.gate = crowdAt(w, f, 0.05 * gauss(w.rng));
   }
   const mine = fixtures.find((f) => f.home === w.me || f.away === w.me) ?? null;
-  return { fixtures, mine, setups: fixtures.map((f) => ({ id: f.id, setup: setupFor(w, f) })), changed };
-}
-
-function crowd(w: World, f: Fixture): number {
-  const h = clubOf(w, f.home), a = clubOf(w, f.away);
-  const form = [...h.form].slice(-5).reduce((s, x) => s + (x === 'W' ? 1 : x === 'D' ? 0.3 : -0.4), 0) / 5;
-  const pull = 0.62 + 0.16 * form + 0.26 * a.rep + (f.comp === 'cup' ? -0.12 + 0.09 * f.round : 0) + 0.05 * gauss(w.rng);
-  if (f.comp === 'cup' && f.round === 4) return 60000;
-  return Math.round(h.seats * clamp(pull, 0.25, 1));
+  return { fixtures, mine, setups: fixtures.map((f) => ({ id: f.id, setup: setupFor(w, f) })) };
 }
 
 // ── After the matches ───────────────────────────────────────────────────────
@@ -138,9 +133,7 @@ function applyReport(w: World, f: Fixture, rep: Report, common: Common): void {
       if (nf && (c.div === clubOf(w, w.me)?.div || c.rep > 0.75)) news(w, 'world', `${c.name} change shape`, `${c.boss.name} has lost patience and switched to ${nf}.`, { club: c.id });
     }
   }
-  const home = teams[0];
-  const take = Math.round(f.gate * (0.017 + 0.012 * home.rep));
-  if (f.comp === 'cup') { const half = Math.round(take / 2); for (const c of teams) { c.cash += half; c.books.gate += half; } } else { home.cash += take; home.books.gate += take; }
+  payGate(w, f);
 }
 
 function boardAfter(w: World, c: Club, o: Club, d: number, expect: number, f: Fixture): void {
@@ -197,16 +190,18 @@ function brood(w: World, c: Club, p: Player, played: boolean, mins: number): voi
   const rank = squadOf(w, c).filter((q) => rate(q) > rate(p) + 0.004).length;
   const wants = clamp((rank < 11 ? 0.8 : rank < 16 ? 0.5 : 0.2) + 0.25 * (p.mind.ego - 0.5) - (p.age < 21 ? 0.25 : 0) - (p.injury > 0 ? 0.8 : 0), 0, 1);
   if (!played) return;
-  const got = mins / 90;
+  const got = mins / 90, mine = c.id === w.me;
   const last = [...c.form].slice(-1)[0];
-  p.content = r3(clamp(p.content + (got >= wants ? 0.02 : -0.036 * (wants - got) * (0.7 + 0.8 * p.mind.ego)) + (last === 'W' ? 0.008 : last === 'L' ? -0.007 : 0) + (0.55 - p.content) * 0.01, 0, 1));
+  p.content = r3(clamp(p.content + (got >= wants ? (mine ? 0.012 : 0.02) : -0.036 * (wants - got) * (0.7 + 0.8 * p.mind.ego) * (mine ? 1 - 0.3 * lean(p, 'patience') : 1)) + (last === 'W' ? 0.008 : last === 'L' ? -0.007 : 0) + (mine ? (settlesAt(w, p) - p.content) * 0.04 : (0.55 - p.content) * 0.01), 0, 1));
   if (c.id !== w.me) { if (p.content < 0.15) p.listed = true; return; }
-  if (!p.unhappy && p.content < 0.2) { p.unhappy = true; news(w, 'player', `${p.last} wants to talk`, `${rank < 13 ? 'He believes he should be playing.' : 'He sees no future here.'} If nothing changes he will ask to leave.`, { player: p.id }); }
+  const sore = onHisMind(p, w).find((m) => m.v < -0.2);
+  if (!p.unhappy && p.content < 0.2) { p.unhappy = true; news(w, 'player', `${p.last} wants to talk`, `${sore ? meant(sore) : rank < 13 ? 'He believes he should be playing.' : 'He sees no future here.'} If nothing changes he will ask to leave.`, { player: p.id }); }
   else if (p.unhappy && p.content > 0.4) { p.unhappy = false; news(w, 'player', `${p.last} is happy again`, 'He has put it behind him.', { player: p.id }); }
 }
 
 /** Land today's results and let the days pass until the next matchday. */
 export function closeMatchday(w: World, results: Array<{ id: number; report: Report }>, apart?: ReadonlySet<string>): void {
+  if (w.standIns) pickedSide(w, clubOf(w, w.me));
   const played: Fixture[] = [];
   const mins = new Map<string, number>();
   const busy = new Set<string>();
@@ -215,12 +210,14 @@ export function closeMatchday(w: World, results: Array<{ id: number; report: Rep
     const f = w.fixtures.find((x) => x.id === id);
     if (!f || f.score) continue;
     // a man who was banned has now served one
+    const mine = f.home === w.me || f.away === w.me, out = new Set(mine ? squadOf(w, clubOf(w, w.me)).filter((p) => !available(p)).map((p) => p.id) : []);
     for (const cid of [f.home, f.away]) { busy.add(cid); for (const p of squadOf(w, clubOf(w, cid))) if (p.ban > 0) p.ban--; }
-    const mine = f.home === w.me || f.away === w.me, was = mine ? squadOf(w, clubOf(w, w.me)).map(mindOf) : [];
+    const was = mine ? squadOf(w, clubOf(w, w.me)).map(mindOf) : [];
     applyReport(w, f, report, common);
     for (const l of report.lines) mins.set(l.id, l.mins);
     played.push(f);
     if (mine) { w.reports.push({ fixture: f.id, season: w.season, report, taught: taughtBy(was, squadOf(w, clubOf(w, w.me)), new Set(report.lines.map((l) => l.id))) }); if (w.reports.length > 3) w.reports.shift(); }
+    if (mine) afterMatch(w, f, report, out);
     meetAgain(w, f, report);
   }
   paperRound(w, played);
@@ -236,8 +233,7 @@ export function closeMatchday(w: World, results: Array<{ id: number; report: Rep
       heal(w, c, p, days);
     }
     rubOff(w, c, days);
-    const wages = Math.round((wageBill(w, c) * days) / 7), tv = Math.round(((c.div === 0 ? 330 : 250) + 230 * c.rep) * days / 7);
-    c.cash += tv - wages; c.books.wages += wages; c.books.tv += tv;
+    payWeek(w, c, days);
   }
   refit(w);
   scoutingWeek(w, days, mins);
@@ -245,6 +241,7 @@ export function closeMatchday(w: World, results: Array<{ id: number; report: Rep
   backroomWeek(w);
   dugouts(w);
   w.md++;
+  noteBalance(w);
   boardMood(w);
   const nd = w.calendar[w.md];
   if (nd && nd.kind === 'cup') { const ties = drawCup(w, nd.round); const t = ties.find((f) => f.home === w.me || f.away === w.me); if (t) { const o = clubOf(w, t.home === w.me ? t.away : t.home); news(w, 'cup', `${CUP_NAME} ${CUP_ROUNDS[nd.round]}: ${o.name} ${nd.round === 4 ? 'at the national stadium' : t.home === w.me ? 'at home' : 'away'}`, `They are in the ${o.div === 0 ? 'First' : 'Second'} Division.`, { club: o.id }); } }
@@ -278,13 +275,13 @@ function cupNext(w: World, played: Fixture[], round: number): void {
   const through = played.filter((f) => f.comp === 'cup').map((f) => winnerOf(f)!).filter(Boolean);
   const wasIn = w.cupIn.includes(w.me);
   w.cupIn = through;
-  const prize = [180, 350, 700, 1500, 4000][round]!;
+  const prize = CUP_PRIZE[round]!;
   for (const id of through) { const c = clubOf(w, id); c.cash += prize; c.books.prize += prize; }
   if (round === 4 && through[0]) {
     const c = clubOf(w, through[0]);
     c.honours.push(`${CUP_NAME} ${2025 + w.season}/${(26 + w.season) % 100}`);
     c.rep = clamp(c.rep + 0.02, 0, 1);
-    if (c.id === w.me) { w.career.honours.push(`${CUP_NAME}, season ${w.season}`); w.board.confidence = clamp(w.board.confidence + 25, 0, 100); }
+    if (c.id === w.me) { w.career.honours.push(`${CUP_NAME}, season ${w.season}`); w.board.confidence = clamp(w.board.confidence + 25, 0, 100); weWon(w, CUP_NAME); }
     news(w, 'cup', `${c.name} win the ${CUP_NAME}`, c.id === w.me ? 'Your name is on the trophy.' : `${c.boss.name} lifts it.`, { club: c.id });
   } else if (wasIn && !through.includes(w.me)) news(w, 'cup', `Out of the ${CUP_NAME}`, `Your run ends in the ${CUP_ROUNDS[round]!.toLowerCase()}.`);
 }

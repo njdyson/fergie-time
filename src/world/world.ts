@@ -4,7 +4,7 @@ import type { MatchSetup, Pos } from '../engine/types.ts';
 import { clamp } from '../engine/pitch.ts';
 import { dealFaces } from './faces.ts';
 import { blankTrace, makePlayer, price, rate, resetSerial, serialNow, wageFor, type Player } from './player.ts';
-import { makeBoss, makeClubs, levelFor, schoolTactic, shirt, blankBooks } from './clubs.ts';
+import { makeBoss, makeClubs, levelFor, schoolTactic, shirt } from './clubs.ts';
 import { chooseFormation, clubOf, pickBench, pickEleven, selectSide, sheet, squadOf, bestRole } from './brains.ts';
 import { makeCalendar, makeLeague, seasonName, table, winnerOf } from './season.ts';
 import { makeTactic } from '../engine/roles.ts';
@@ -18,7 +18,9 @@ import { goal, shake, type Deal } from './welcome.ts';
 import { assistantOf, coachOf, hireStaff, staffId, trustOf } from './staff.ts';
 import { backroomSummer, leaveBehind, openBackroom } from './backroom.ts';
 import { commonLesson, takeHome } from './learning.ts';
-import { story, transfer } from './market.ts';
+import { PRICES, story, transfer } from './market.ts';
+import { blankBooks, leaguePrize, noteBalance } from './money.ts';
+import { saysGoodbye, weMoved, weWon } from './minds.ts';
 import { ordinal, seasonTotal } from './week.ts';
 import type { Report } from './report.ts';
 import { CUP_NAME, LEAGUE_NAMES, type Club, type SeasonSummary, type World } from './types.ts';
@@ -37,7 +39,7 @@ export function createWorld(seed: string, manager: string): World {
     v: 2, seed, rng: r, ids: 1, serial: 0, season: 1, md: 0, calendar: makeCalendar(), me: '', manager, clubs,
     players: Object.fromEntries(players.map((p) => [p.id, p])), fixtures: [], cupIn: clubs.map((c) => c.id), refs,
     board: { text: '', target: 8, confidence: 55, warned: false }, offers: [], scouts: [], shortlist: [], inbox: [], past: [], reports: [], state: 'playing', jobs: [], summary: null,
-    career: { p: 0, w: 0, d: 0, l: 0, honours: [] }, settings: { autoSubs: false },
+    career: { p: 0, w: 0, d: 0, l: 0, honours: [] }, settings: { autoSubs: false }, prices: PRICES,
   };
   firstWord(w, true);
   for (const c of clubs) { const f = chooseFormation(r, w, c); c.tactic = schoolTactic(r, c.boss, f); selectSide(w, c); }
@@ -105,6 +107,7 @@ export function takeCharge(w: World, clubId: string, rename?: { name: string; sh
   c.tactic.slots.forEach((s, i) => { s.role = bestRole(seen.find((p) => p.id === c.xi[i])!, s.pos); });
   w.offers = []; w.scouts = []; w.briefs = []; w.dossiers = []; w.reports = [];
   if (deal) shake(w, c, deal); else w.board = target(w, c);
+  noteBalance(w, true);
   news(w, 'board', `Welcome to ${c.name}`, `The board want you to ${w.board.text.toLowerCase()}. You have ${c.cash >= 1000 ? `£${(c.cash / 1000).toFixed(1)}m` : `£${c.cash}k`} to spend and the window is ${w.md < 7 ? 'open' : 'closed'}.`, { club: c.id });
 }
 
@@ -145,15 +148,16 @@ export function nextSeason(w: World): void {
     table(w, div).forEach((row, i) => {
       const c = clubOf(w, row.id);
       c.history.push({ season: w.season, div, pos: i + 1, pts: row.pts });
-      const prize = Math.round((div === 0 ? 6200 : 1900) * (1.25 - (i / 15) * 0.85));
-      c.cash += prize;
-      if (i === 0) { c.honours.push(`${LEAGUE_NAMES[div]} ${seasonName(w.season)}`); if (c.id === w.me) w.career.honours.push(`${LEAGUE_NAMES[div]}, season ${w.season}`); }
+      const prize = leaguePrize(div, i + 1);
+      c.cash += prize; c.books.league += prize;
+      if (i === 0) { c.honours.push(`${LEAGUE_NAMES[div]} ${seasonName(w.season)}`); if (c.id === w.me) { w.career.honours.push(`${LEAGUE_NAMES[div]}, season ${w.season}`); weWon(w, LEAGUE_NAMES[div]); } }
       const deserved = div === 0 ? 1 - 0.52 * (i / 15) : 0.56 - 0.44 * (i / 15);
       c.rep = Math.round(clamp(c.rep + (deserved - c.rep) * 0.16, 0.05, 1) * 1000) / 1000;
     });
   }
   for (const id of s.up) { const c = clubOf(w, id); c.div = 0; c.rep = clamp(c.rep + 0.04, 0, 1); }
   for (const id of s.down) { const c = clubOf(w, id); c.div = 1; c.rep = clamp(c.rep - 0.04, 0, 1); if (c.id !== w.me && chance(R, 0.55)) c.boss = makeBoss(R, w.season + 1); }
+  if (s.up.includes(w.me)) weMoved(w, true); else if (s.down.includes(w.me)) weMoved(w, false);
   w.season++;
   w.md = 0;
   turnPage(w);
@@ -178,7 +182,7 @@ export function nextSeason(w: World): void {
     }
     if (!c) { if (p.age > 22 && chance(R, 0.4)) { delete w.players[p.id]; } continue; }
     if (p.contract <= 0) {
-      if (c.id === w.me) { drop(c, p.id); p.contract = 0; news(w, 'player', `${p.first} ${p.last} leaves on a free`, 'His contract ran out.', { player: p.id }); }
+      if (c.id === w.me) { saysGoodbye(w, p); drop(c, p.id); p.contract = 0; news(w, 'player', `${p.first} ${p.last} leaves on a free`, 'His contract ran out.', { player: p.id }); }
       else if (chance(R, rate(p) > levelFor(c.rep) - 0.05 ? 0.92 : 0.5)) { p.contract = int(R, 2, 4); p.wage = Math.max(p.wage, wageFor(p)); } else { drop(c, p.id); p.contract = 0; }
     }
     price(p);
@@ -188,8 +192,7 @@ export function nextSeason(w: World): void {
   for (const c of w.clubs) youth(w, c);
   for (const c of w.clubs) if (c.id !== w.me) restock(w, c);
   for (const c of w.clubs) {
-    c.form = ''; c.books = blankBooks(); c.boss.mood *= 0.3;
-    c.cash += Math.round((c.div === 0 ? 2200 : 700) + 5200 * c.rep * c.rep);
+    c.form = ''; c.lastBooks = c.books; c.books = blankBooks(); c.boss.mood *= 0.3;
     if (c.id === w.me) continue;
     // reputations change what a club can keep and attract
     const f = chooseFormation(R, w, c);
@@ -206,6 +209,7 @@ export function nextSeason(w: World): void {
   w.offers = [];
   fixtures(w);
   w.state = 'playing'; w.jobs = []; w.summary = s;
+  noteBalance(w, true);
   if (!w.me) { w.serial = serialNow(); dealFaces(w); return; }
   backroomSummer(w);
   const conf = w.board.confidence;

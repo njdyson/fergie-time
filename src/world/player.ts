@@ -1,6 +1,7 @@
 import { chance, gauss, int, pick, pickWeighted, rand, range, type Rng } from '../engine/rng.ts';
 import { HABITS, type Mind, type MindKey, type Pos, type SkillKey, type Skills, type Squaddie } from '../engine/types.ts';
 import { clamp } from '../engine/pitch.ts';
+import type { Inner } from './character.ts';
 import type { Goes, Marks } from './marks.ts';
 import { makeName, type Nation } from './names.ts';
 
@@ -74,6 +75,8 @@ export interface Player extends Squaddie {
   partner?: string | null;
   /** the position he trains for, if he was asked to learn one: see places.ts */
   learning?: Pos | null;
+  /** what he remembers and what we have learnt of him, for those who have been mine: see character.ts */
+  inner?: Inner;
   /** what people have seen him do in matches; the columns are in seen.ts */
   seen?: number[];
 }
@@ -212,16 +215,18 @@ export function rate(p: Pick<Squaddie, 'skills' | 'pos'>, as: Pos = p.pos[0]!): 
 }
 export const keySkills = (pos: Pos): SkillKey[] => (Object.entries(WEIGHTS[pos]) as Array<[SkillKey, number]>).sort((a, b) => b[1] - a[1]).map((e) => e[0]);
 
+/** In thousands, what an ordinary man of 0.45 costs, and how quickly that climbs: about 22% for every rating point. */
+export const PRICE = { base: 190, climb: 20 };
+/** What his age, his position and his contract do to his price. */
+export const terms = (p: Pick<Player, 'age' | 'pos' | 'contract'>): number => (p.age <= 21 ? 1.1 : p.age <= 27 ? 1.15 : p.age <= 29 ? 0.9 : p.age <= 31 ? 0.55 : p.age <= 33 ? 0.28 : 0.12) * (p.pos[0] === 'GK' ? 0.7 : p.pos[0] === 'ST' ? 1.15 : 1) * (0.6 + 0.15 * Math.min(4, p.contract));
 /** Money in thousands of pounds. */
 export function price(p: Player): void {
   // people pay extra for youth, but nobody can see how far he will go
   const eff = opinion(p) + (p.age < 24 ? 0.03 : 0);
-  const base = Math.exp((eff - 0.45) * 13.5) * 1250;
-  const ageF = p.age <= 21 ? 1.1 : p.age <= 27 ? 1.15 : p.age <= 29 ? 0.9 : p.age <= 31 ? 0.55 : p.age <= 33 ? 0.28 : 0.12;
-  p.value = Math.round(base * ageF * (p.pos[0] === 'GK' ? 0.7 : p.pos[0] === 'ST' ? 1.15 : 1) * (0.6 + 0.15 * Math.min(4, p.contract)));
+  p.value = Math.round(Math.exp((eff - 0.45) * PRICE.climb) * PRICE.base * terms(p));
 }
 /** What he would expect to be paid, thousands a week. */
-export const wageFor = (p: Player): number => Math.max(1, Math.round(Math.exp((opinion(p) - 0.45) * 9) * 4.6));
+export const wageFor = (p: Player): number => Math.max(1, Math.round(Math.exp((opinion(p) - 0.45) * 12) * 2.95));
 
 const hash = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 /** 0 to 1, fixed for the man and the word, and different in every career. */
