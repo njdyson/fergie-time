@@ -91,6 +91,10 @@ How closely a player follows orders depends on his discipline.
 
 The referee adds time for what actually held the game up: goals, injuries, changes, time wasting. Then he interprets it. He lets a dangerous attack finish, within reason, and how much reason depends on the referee. A full house behind a home side one goal down has been known to help. Late in a close game nerve starts to matter: some players shrink and some grow.
 
+## Who takes the penalty
+
+The first of the manager's choices who is on the pitch (`takers` on the team sheet), and they go first in a shoot-out. Without any, the men settle it: finishing, ego and how confident they are on the day (`claims` in `rules.ts`). Nerve decides a good many penalties but has no say in who takes them, because nobody in the game can see it. The engine used to pick with it, which gave every side its best taker for nothing.
+
 ## Same seed, same match
 
 All randomness comes from one small generator stored inside the match state, and the state is plain data. A match can be frozen, copied and resumed and will play out identically. Three features rest on that:

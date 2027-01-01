@@ -74,7 +74,9 @@ export function repsOf(l: Line): Reps {
 /** Give two men a fresh pitch, themselves as they are now, and whatever they have picked up so far today. */
 interface Pal { q: Squaddie; hab: number[]; bonds: Record<string, number>; reps: Reps; n: number; ok: number; spent: number }
 const stand = (S: MatchState, a: Pal, i: number): MP => (S.P[i] = Object.assign(toPlayer({ ...a.q, energy: 1, morale: 0, foes: {} }, i, i < 11 ? 0 : 1, i % 11, a.q.pos[0]!), { hab: a.hab, bonds: a.bonds }));
-const count = (a: Pal, ok: boolean, keys: SkillKey[]): void => { a.n++; if (ok) a.ok++; addReps(a.reps, one(keys, ok)); };
+const count = (a: Pal, ok: boolean, keys: SkillKey[], worth = 1): void => { a.n++; if (ok) a.ok++; addReps(a.reps, one(keys, ok, worth)); };
+/** What a penalty teaches, next to a real chance: the same kick every time, and the ball is not moving. They are for finding out who can take one. */
+const PEN = 0.05;
 /** Seven a side, on a pitch and with goals to suit. */
 export const SMALL = { w: 55, h: 36, goal: 5, side: 7 };
 export const SMALL_SLOTS: Slot[] = [0, 2, 3, 5, 6, 8, 9].map((i) => makeTactic('4-4-2').slots[i]!);
@@ -133,8 +135,8 @@ const GO: Record<Exclude<Work, Team>, Go> = {
     put(s, 93.6, 34 + 0.4 * (rand(r) - 0.5)); give(S, s); S.ball.x = 94; S.ball.y = 34; put(k, 104.7, 34); s.face = 0; film(S);
     strikeShot(S, s, false, false, 'pen');
     const { on, goal, saved } = watchShot(S, film);
-    count(a, goal, ['finishing']);
-    if (on) count(b, !goal, ['reflexes', 'agility']);
+    count(a, goal, ['finishing'], PEN);
+    if (on) count(b, !goal, ['reflexes', 'agility'], PEN);
     return goal ? `${a.q.name} scores` : saved ? `${b.q.name} saves it` : on ? 'Kept out' : `${a.q.name} misses`;
   },
   /** To each other, 12 to 30 metres apart. */

@@ -140,7 +140,7 @@ const strip = (p: Player, num: number): Squaddie => ({
 export function sheet(w: World, c: Club, tactic: Tactic, auto: boolean): TeamSheet {
   return {
     id: c.id, name: c.name, tactic, xi: c.xi.map((id) => strip(w.players[id]!, w.players[id]!.num)), bench: c.bench.map((id) => strip(w.players[id]!, w.players[id]!.num)),
-    autoManage: auto, managerBoldness: c.boss.bold,
+    autoManage: auto, managerBoldness: c.boss.bold, ...(c.id === w.me && w.takers?.length ? { takers: [...w.takers] } : {}),
   };
 }
 
