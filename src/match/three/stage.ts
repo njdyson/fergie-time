@@ -184,7 +184,7 @@ export class Stage {
       }
     }
     const jump = cut || shot !== this.shot, e = jump ? 1 : 1 - Math.exp(-dt * soft);
-    this.shot = shot; const want = shot === 'hero' ? 1 : shot === 'close' ? 0.75 : shot.startsWith('replay') ? 0.45 : 0; this.soft = jump ? want : this.soft + (want - this.soft) * e;
+    this.shot = shot; const want = shot === 'hero' ? 0.4 : shot === 'close' ? 0.3 : shot.startsWith('replay') ? 0.2 : 0; this.soft = jump ? want : this.soft + (want - this.soft) * e;
     if (shot === 'eyes') this.eye.copy(E); else this.eye.lerp(E, e);
     // the aim is a direction when looking through somebody's eyes, so that turning is smooth however near the ball is
     if (shot === 'eyes') { D.copy(A).sub(E).normalize().multiplyScalar(10).add(E); this.aim.lerp(D, e); } else this.aim.lerp(A, e);

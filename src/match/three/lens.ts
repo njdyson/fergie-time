@@ -34,7 +34,7 @@ export class Lens {
     const eye = (): Record<string, T.IUniform> => ({ deep: { value: this.main.depthTexture }, lens: { value: new T.Vector4() } });
     // what is in focus is left out, so it does not smear into what is behind it
     this.pick = pass({ ...src(), ...eye() }, `uniform sampler2D src; uniform vec2 px; ${SAFE} ${coc} void main(){ vec4 s = vec4(0.); for (int i = 0; i < 4; i++) { vec2 at = uv_ + px * vec2(i % 2 == 0 ? -1. : 1., i < 2 ? -1. : 1.); float k = coc(at) + 1e-4; s += vec4(safe(texture2D(src, at).rgb, 1.3), 1.) * k; } gl_FragColor = s * .25; }`);
-    this.soften = pass({ ...src(), turn: { value: 0 } }, `uniform sampler2D src; uniform vec2 px; uniform float turn; void main(){ vec4 s = texture2D(src, uv_); float n = 1., mid = s.a; for (int i = 0; i < 12; i++) { float a = float(i) * 2.39996 + turn, r = sqrt((float(i) + .5) / 12.) * mix(1.2, 4.2, clamp(mid, 0., 1.)); s += texture2D(src, uv_ + px * r * vec2(cos(a), sin(a))); n += 1.; } gl_FragColor = s / n; }`);
+    this.soften = pass({ ...src(), turn: { value: 0 } }, `uniform sampler2D src; uniform vec2 px; uniform float turn; void main(){ vec4 s = texture2D(src, uv_); float n = 1., mid = s.a; for (int i = 0; i < 12; i++) { float a = float(i) * 2.39996 + turn, r = sqrt((float(i) + .5) / 12.) * mix(.4, 2.6, clamp(mid, 0., 1.)); s += texture2D(src, uv_ + px * r * vec2(cos(a), sin(a))); n += 1.; } gl_FragColor = s / n; }`);
     this.out = pass({ src: { value: this.main.texture }, glow: { value: this.down[0]!.texture }, blur: { value: this.far[1].texture }, ...eye(), time: { value: 0 } }, `uniform sampler2D src, glow, blur; uniform float time; ${SAFE} ${coc}
       void main(){
         vec3 c = safe(texture2D(src, uv_).rgb, 60.);
