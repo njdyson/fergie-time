@@ -12,16 +12,27 @@ function settled(p: MP): number {
   return hyp(p.vx, p.vy) < 0.4 ? 0.3 + 1.5 * Math.max(0, 1 - p.urg) : 0.15;
 }
 
-/** Bodies have mass: nobody turns on a sixpence at full tilt. */
-export function move(p: MP, holdBall: boolean): void {
+/**
+ * Bodies have mass: nobody turns on a sixpence at full tilt. A man going to a spot slows down to stop there; a man
+ * going with somebody (`gx`, `gy` is how that man is moving) slows down only to his pace, or he would never get round him.
+ */
+export function move(p: MP, holdBall: boolean, gx = 0, gy = 0): void {
   const dx = p.tx - p.x, dy = p.ty - p.y;
   const d = hyp(dx, dy);
   const acc = (4.5 + 1.55 * p.sk.accel) * (0.75 + 0.25 * p.energy);
   const brake = acc * 1.45;
   let want = p.vmax * p.urg * (holdBall ? 0.62 + 0.2 * p.sk.dribbling : 1);
-  want = Math.min(want, Math.sqrt(2 * brake * 0.8 * d), d / DT);
-  if (d < (holdBall ? 0.15 : settled(p))) want = 0;
-  const wx = d > 1e-6 ? (dx / d) * want : 0, wy = d > 1e-6 ? (dy / d) * want : 0;
+  let wx: number, wy: number;
+  if (gx || gy) {
+    const near = Math.min(Math.sqrt(2 * brake * 0.8 * d), d / DT);
+    wx = gx + (d > 1e-6 ? (dx / d) * near : 0); wy = gy + (d > 1e-6 ? (dy / d) * near : 0);
+    const w = hyp(wx, wy);
+    if (w > want) { wx *= want / w; wy *= want / w; } else want = w;
+  } else {
+    want = Math.min(want, Math.sqrt(2 * brake * 0.8 * d), d / DT);
+    if (d < (holdBall ? 0.15 : settled(p))) want = 0;
+    wx = d > 1e-6 ? (dx / d) * want : 0; wy = d > 1e-6 ? (dy / d) * want : 0;
+  }
   let ax = wx - p.vx, ay = wy - p.vy;
   const need = hyp(ax, ay);
   const slowing = want < hyp(p.vx, p.vy);

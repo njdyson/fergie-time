@@ -112,7 +112,10 @@ export function thinkDefend(S: MatchState, p: MP): void {
   };
   if (carrier && b.hands === 0) {
     const cx = carrier.x + carrier.vx * 0.35, cy = carrier.y + carrier.vy * 0.35;
-    const near = Math.exp(-Math.max(0, reachTime(p, cx, cy) - 0.5) / 1.5);
+    const goal = S.dir[side] > 0 ? 0 : W, d = Math.max(1, hyp(goal - cx, CY - cy));
+    // he is stopped from in front: what counts is who can get there, and a man on his heels cannot
+    const ahead = Math.min(d, 0.45 * hyp(carrier.vx, carrier.vy)), mx = cx + ((goal - cx) / d) * ahead, my = cy + ((CY - cy) / d) * ahead;
+    const near = Math.exp(-Math.max(0, reachTime(p, mx, my) - 0.5) / 1.5);
     const fresh = c01(1 - (S.tick - S.turnover) / 60);
     // however patient the plan, nobody stands off a man in front of their own goal
     const go = t.press + (Math.max(t.press, 0.7) - t.press) * c01((44 - fx(S, side, b.x) / LX) / 18);
@@ -122,8 +125,7 @@ export function thinkDefend(S: MatchState, p: MP): void {
     // and if nobody else is there to meet him, he will not stop where he is
     const prize = danger[carrier.idx]! * 0.9 + threat(S, side, cx, cy) * 0.12 + loose(S, p, carrier) * 0.5;
     const see = Math.exp(blur * gauss(R));
-    weigh(Act.PRESS, carrier.idx, prize * near * mine(S, p, carrier, Act.PRESS, cx, cy) * told * keen * see - price(cx, cy));
-    const goal = S.dir[side] > 0 ? 0 : W, d = Math.max(1, hyp(goal - cx, CY - cy));
+    weigh(Act.PRESS, carrier.idx, prize * near * mine(S, p, carrier, Act.PRESS, mx, my) * told * keen * see - price(cx, cy));
     const sx = cx + ((goal - cx) / d) * 5, sy = cy + ((CY - cy) / d) * 5;
     if (p.act !== Act.PRESS) weigh(Act.COVER, carrier.idx, danger[carrier.idx]! * 0.5 * near * mine(S, p, carrier, Act.COVER, sx, sy) * Math.sqrt(told) * see - price(sx, sy));
   }
@@ -184,14 +186,23 @@ export function steer(S: MatchState, p: MP): void {
       // the last few yards are taken under control, by men who know how
       const inFront = (p.x - q.x) * ux + (p.y - q.y) * uy > 0;
       p.urg = clamp(0.64 + 0.42 * t.press + 0.24 * (p.md.workRate - 0.5) + 0.22 * deepness(S, p), 0.45, 1) * (0.7 + 0.3 * p.wind) * (inFront ? 1 - 0.55 * read * c01((5 - away) / 3) : 1);
+      // in front he gives ground as the man comes on, or stands his ground; the bolder he is the less he gives
+      const give = inFront ? 1 - bite : 1;
+      p.gx = q.vx * give; p.gy = q.vy * give;
+      // on the man's shoulder there is no way through him, only round
+      if (!inFront && away < 2.5) { const s = (p.x - q.x) * -uy + (p.y - q.y) * ux < 0 ? -1 : 1; p.tx += -uy * s * 1.3 + ux; p.ty += ux * s * 1.3 + uy; }
+      // beaten, he turns and runs to get goal side again
+      if (!inFront) p.urg = Math.max(p.urg, (0.8 + 0.2 * p.md.workRate) * (0.75 + 0.25 * deepness(S, p)));
     } else {
       const back = 6.2 - 2.4 * Math.max(t.press, deepness(S, p));
       p.tx = cx + ux * back + (p.x - cx) * 0.12; p.ty = cy + uy * back + (p.y - cy) * 0.12;
+      p.gx = q.vx; p.gy = q.vy;
       p.urg = clamp(0.5 + 0.5 * t.press + 0.15 * deepness(S, p), 0, 1);
     }
     return;
   }
   if (live && p.act === Act.MARK) {
+    p.gx = q.vx; p.gy = q.vy;
     const near = c01((46 - fx(S, side, q.x) / LX) / 26);
     const d = Math.max(1, hyp(goal - q.x, CY - q.y));
     const tight = clamp(0.35 + 0.55 * near + 0.5 * (t.marking - 0.5), 0.1, 1);

@@ -190,7 +190,7 @@ export function step(S: MatchState): void {
     else if (p.busy > t && i !== b.own && !phaseDead) p.urg *= 0.45;
     const mine = i === b.own;
     if (mine && p.kick) p.urg *= 0.6;
-    move(p, mine);
+    if (!phaseDead && p.who >= 0 && (p.act === Act.PRESS || p.act === Act.COVER || p.act === Act.MARK)) move(p, mine, p.gx, p.gy); else move(p, mine);
     p.urg = u;
     const v = hyp(p.vx, p.vy);
     if (mine) {

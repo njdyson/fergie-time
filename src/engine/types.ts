@@ -239,6 +239,8 @@ export interface MP {
   face: number;
   vmax: number;
   tx: number; ty: number;
+  /** how the spot he is going to is moving, when it is a man and not a place */
+  gx: number; gy: number;
   /** 0..1 of top speed wanted */
   urg: number;
 
