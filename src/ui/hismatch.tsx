@@ -4,6 +4,7 @@ import type { JSX } from 'preact';
 import { W } from './store.ts';
 import { Face, PlayerLink, Rate, Seg } from './kit.tsx';
 import { MoveMap, PassMap, Quarters } from './charts.tsx';
+import { Info } from './hint.tsx';
 import { passing, trackOf, type Pass } from '../match/hisday.ts';
 import { FAMILY, FIGURES, write, type Family, type Man } from './matchfigs.ts';
 import type { Clip } from '../match/highlights.ts';
@@ -38,16 +39,16 @@ export function HisMatch({ r, film, men, side, id, pick, names, watch }: { r: Re
       {view === 'all' ? <Everything men={men} id={id} /> : !track ? <p class="empty" role="status">{film === undefined ? 'Fetching the film.' : NOFILM}</p> : <>
         {view !== 'run' && both && <div style="margin-bottom:12px"><Seg label="Which half" of={(['all', 'first', 'second'] as Half[]).map((k) => [k, HALF[k]])} value={half} onPick={setHalf} /></div>}
         {view === 'where' && <><MoveMap where={where} colour={colour} mean={track.mean.flatMap((m, i) => (m && (half === 'all' || (half === 'second') === (i === 1) || !both) ? [{ ...m, label: String(i + 1) }] : []))} />
-          <p class="tiny haze" style="margin-top:8px">Attacking left to right, brighter where he spent more time. {both ? `The numbers are his average position in each half. ${Math.abs(move) < 2 ? 'He held the same ground in both.' : `He played ${Math.abs(move)} metres ${move > 0 ? 'further forward' : 'deeper'} in the second.`}` : `The number is his average position in the ${some[0] ? 'first' : 'second'} half, the only one he played in.`}</p></>}
+          <p class="tiny haze" style="margin-top:8px">Attacking left to right.{both ? Math.abs(move) < 2 ? ' He held the same ground in both halves.' : ` He played ${Math.abs(move)} metres ${move > 0 ? 'further forward' : 'deeper'} in the second half.` : ''}<Info about="this picture" text={`Brighter where he spent more time.\n${both ? 'The numbers are his average position in each half.' : `The number is his average position in the ${some[0] ? 'first' : 'second'} half, the only one he played in.`}`} /></p></>}
         {view === 'passes' && (his ? <>
           <PassMap passes={ps} colour={colour} minute={(t) => minuteLabel(t, film!.half).label} watch={(x) => watch({ t: x.t, side: l.side, kind: 'flow', who: id })} />
           <div class="facts"><Fact l="Average pass" v={sum.kept ? `${sum.length.toFixed(1)}m` : '-'} /><Fact l="Forward" v={sum.forward} /><Fact l="Square" v={sum.tried - sum.forward - sum.back} /><Fact l="Back" v={sum.back} /><Fact l="30m or more" v={sum.long} /></div>
-          <p class="tiny haze" style="margin-top:8px">Press a pass to watch it. Headers are not drawn. A pass that reached its man and bounced off him is drawn as not kept, though it counts as found below. The average is over the ones his side kept.</p>
+          <p class="tiny haze" style="margin-top:8px">Attacking left to right<Info about="these passes" text={'Press a pass to watch it. Headers are not drawn.\nA pass that reached its man and bounced off him is drawn as not kept, though it counts as found below.\nThe average is over the ones his side kept.'} /></p>
           <h3 class="small mist" style="font-weight:600;margin-top:14px">Over the whole match</h3><div class="facts"><Fact l="Found his man" v={`${s.passesOk}/${s.passes}`} /><Fact l="Crosses found" v={`${s.crossesOk}/${s.crosses}`} /><Fact l="Chances made" v={s.keyPasses} /><Fact l="Carried it" v={`${Math.round(s.carryDist)}m`} /><Fact l="Lost it" v={s.lost} /></div></> : <p class="empty">The passes were not kept with this film. They will be from your next match on.</p>)}
         {view === 'run' && <>
           <div class="facts" style="margin:0 0 16px"><Fact l="Covered" v={`${(s.dist / 1000).toFixed(1)}km`} /><Fact l="Sprinted" v={`${Math.round(s.sprint)}m`} />{l.legs && <><Fact l="Fastest" v={`${(l.legs.top * 3.6).toFixed(1)}km/h`} /><Fact l="Fresh at the start" v={`${Math.round(l.legs.e0 * 100)}%`} /><Fact l={l.off ? 'When he went off' : 'At the end'} v={`${Math.round(l.legs.e1 * 100)}%`} /></>}</div>
           <div class="cols even"><Quarters label="Metres a minute" colour={colour} of={track.spells.map((x) => ({ label: x.label, v: x.mins < 1 ? null : x.dist / x.mins, say: `${Math.round(x.dist / Math.max(1, x.mins))} metres a minute` }))} /><Quarters label="Metres sprinted" colour={colour} of={track.spells.map((x) => ({ label: x.label, v: x.mins < 1 ? null : x.sprint, say: `${Math.round(x.sprint)} metres sprinted` }))} /></div>
-          <p class="tiny haze" style="margin-top:10px">By quarter of an hour. Added time counts in the last one of each half, so sprints there have a little longer to add up. Sprinting is anything over 25km/h.</p></>}
+          <p class="tiny haze" style="margin-top:10px">By quarter of an hour<Info about="his running" text={'Sprinting is anything over 25km/h.\nAdded time counts in the last quarter of an hour of each half, so sprints there have a little longer to add up.'} /></p></>}
       </>}
     </section>
   );
@@ -60,6 +61,7 @@ function Everything({ men, id }: { men: Man[]; id: string }): JSX.Element {
     const [n, get, , less] = f, v = get(him), vs = among.flatMap((x) => get(x) ?? []), place = v === null ? 0 : 1 + vs.filter((y) => (less ? y < v - 1e-9 : y > v + 1e-9)).length, level = vs.filter((y) => Math.abs(y - v!) < 1e-9).length > 1;
     return <tr key={n}><td>{n}</td><td class="r"><b>{write(f, v)}</b></td><td class="r haze nowrap">{v === null ? '' : `${level ? '=' : ''}${place} of ${vs.length}`}</td></tr>;
   })}</tbody></table>; };
-  return <><div class="every">{((pos === 'GK' ? ['keep', 'pass', 'goal', 'ball', 'win', 'run'] : ['pass', 'goal', 'ball', 'win', 'run']) as Family[]).map(table)}</div>
-    <p class="tiny haze" style="margin-top:12px">Place is where that puts him among everybody who played, both sides, however long they were on. First is the most, except for losing it, fouls, offsides, goals conceded and freshness used, where first is the least. Percentages only rank those who tried. Threat added is how much nearer to a goal his passes and his runs past people brought his side.{him.p ? '' : ' Pass lengths and directions need the film.'}</p></>;
+  return <><p class="tiny haze" style="margin-bottom:10px">Place is among everybody who played<Info about="these figures" text={'Place | where that puts him among both sides, however long they were on. First is the most, except for losing it, fouls, offsides, goals conceded and freshness used, where first is the least. Percentages only rank those who tried.\nThreat added | how much nearer to a goal his passes and his runs past people brought his side'} /></p>
+    <div class="every">{((pos === 'GK' ? ['keep', 'pass', 'goal', 'ball', 'win', 'run'] : ['pass', 'goal', 'ball', 'win', 'run']) as Family[]).map(table)}</div>
+    {!him.p && <p class="tiny haze" style="margin-top:12px">Pass lengths and directions need the film.</p>}</>;
 }

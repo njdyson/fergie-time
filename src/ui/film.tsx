@@ -5,6 +5,7 @@ import { signal } from '@preact/signals';
 import { say, W } from './store.ts';
 import { cards, fetchReel, ours } from './cupboard.ts';
 import { Crest, plural, Seg } from './kit.tsx';
+import { Info } from './hint.tsx';
 import { clockAt, manAt, scoreAt, type Card, type Occasion, type Passage, type Reel } from '../match/film.ts';
 import type { Side } from '../engine/types.ts';
 import type { Pass } from '../match/hisday.ts';
@@ -93,9 +94,9 @@ export function Film({ s }: { s: Showing }): JSX.Element {
             <button class="btn" disabled={!step(-1)} onClick={() => start(step(-1)!)}>Previous</button>
             <button class="btn" disabled={!step(1)} onClick={() => start(step(1)!)}>Next</button>
             <span class="grow" />
-            <button class="btn small quiet" aria-pressed={on} title="Go straight on to the next one" onClick={() => { setOn(!on); if (!on && over) { const n = step(1); if (n) start(n); } }}>Play on</button>
+            <button class="btn small quiet" aria-pressed={on} data-tip="Go straight on to the next one" onClick={() => { setOn(!on); if (!on && over) { const n = step(1); if (n) start(n); } }}>Play on</button>
             <select class="slim" style="width:auto" aria-label="Speed" value={pace} onChange={(e) => setPace(Number(e.currentTarget.value))}><option value={0.5}>Half speed</option><option value={1}>Real speed</option><option value={1.6}>Brisk</option><option value={2.5}>Fast</option><option value={8}>Very fast</option></select>
-            <button class="btn small quiet" aria-pressed={minds} title="Show what the player on the ball was weighing up" onClick={() => setMinds(!minds)}>Minds</button>
+            <button class="btn small quiet" aria-pressed={minds} data-tip="Show what the player on the ball was weighing up" onClick={() => setMinds(!minds)}>Minds</button>
           </div>
         </div>
         <aside>
@@ -146,7 +147,7 @@ export async function watchCard(match: string, from?: { part: Card['part']; n: n
 
 /** A row of goals to press. */
 function Goals({ c, only }: { c: Card; only?: string }): JSX.Element {
-  return <span class="row wrap" style="gap:6px">{c.scenes.map((x, n) => (x.goals.length && (!only || x.goals.some((g) => g.id === only && !g.own)) ? <button key={n} class="btn small" title={x.text} onClick={() => void watchCard(c.match, { part: 'goals', n })}>{x.goals.map((g) => `${last(g.name)}${g.own ? ' (og)' : ''}`).join(', ')} <span class="amber num">{x.label}'</span></button> : null))}</span>;
+  return <span class="row wrap" style="gap:6px">{c.scenes.map((x, n) => (x.goals.length && (!only || x.goals.some((g) => g.id === only && !g.own)) ? <button key={n} class="btn small" data-tip={x.text} onClick={() => void watchCard(c.match, { part: 'goals', n })}>{x.goals.map((g) => `${last(g.name)}${g.own ? ' (og)' : ''}`).join(', ')} <span class="amber num">{x.label}'</span></button> : null))}</span>;
 }
 
 /** Every match of mine with something kept from it. */
@@ -156,14 +157,13 @@ export function Archive(): JSX.Element {
   if (!all.length) return <section class="panel"><p class="empty">Nothing yet. The goals and best chances from every match you manage are kept here.</p></section>;
   return (
     <section class="panel">
-      <header><h2>Your matches</h2>{seasons.length > 1 && <select class="slim" style="width:auto" aria-label="Season" value={at} onChange={(e) => setPick(Number(e.currentTarget.value))}>{seasons.map((s) => <option key={s} value={s}>{seasonName(s)}</option>)}</select>}</header>
+      <header><h2>Your matches<Info about="what is kept" text={'Goals, for and against, are kept for good.\nChances are kept until the season ends, and your latest match in full until the next one.'} /></h2>{seasons.length > 1 && <select class="slim" style="width:auto" aria-label="Season" value={at} onChange={(e) => setPick(Number(e.currentTarget.value))}>{seasons.map((s) => <option key={s} value={s}>{seasonName(s)}</option>)}</select>}</header>
       <ul class="list">{matches.map((cs) => { const c = cs[0]!, goals = cs.find((x) => x.part === 'goals'), more = cs.find((x) => x.part === 'chances')?.scenes.length ?? 0; return (
         <li key={c.match} class="filmrow">
           <div><b>{c.home.name} <span class="num">{c.score[0]} - {c.score[1]}</span> {c.away.name}</b><div class="tiny haze">{c.comp}{c.pens ? `, ${c.pens[0]}-${c.pens[1]} on penalties` : ''}{cs.some((x) => x.part === 'match') ? ', kept in full until your next match' : more ? `, ${plural(more, 'chance')} kept` : ''}</div></div>
           {goals ? <Goals c={goals} /> : <span class="small haze">No goals</span>}
           <button class="btn small" onClick={() => void watchCard(c.match)}>Watch</button>
         </li>); })}</ul>
-      <p class="tiny haze" style="margin-top:12px">Goals, for and against, are kept for good. Chances are kept until the season ends, and your latest match in full until the next one.</p>
     </section>
   );
 }
