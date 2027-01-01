@@ -6,7 +6,7 @@ import { rate, type Player } from '../player.ts';
 import { endYear, meetStaff, playDay, yearBefore, yearOver } from '../prologue.ts';
 import { runMatch } from '../run.ts';
 import { closeMatchday, openMatchday } from '../week.ts';
-import { canAim, goal, introduces, spare } from '../welcome.ts';
+import { canAim, goal, introduces } from '../welcome.ts';
 import { takeCharge } from '../world.ts';
 import type { MatchSetup } from '../../engine/types.ts';
 import type { Line, Report } from '../report.ts';
@@ -42,15 +42,16 @@ describe('the year before a career', () => {
   });
   it('hands over to a manager who can play on', () => {
     const x = structuredClone(w), c = x.clubs.find((q) => q.div === 1)!; meetStaff(x, c.id);
-    const staff = x.staff!.map((s) => s.id), cash = c.cash, left = spare(c), youth = c.youth;
-    for (const s of x.staff!) expect(introduces(x, c, s)).not.toMatch(/NaN|undefined/);
-    takeCharge(x, c.id, undefined, { aim: 0, pot: 'youth' });
-    expect(x.staff!.map((s) => s.id)).toEqual(staff); expect(c.cash).toBe(cash); expect(c.youth).toBeGreaterThan(youth); expect(left).toBeGreaterThan(0);
+    const staff = x.staff!.map((s) => s.id), cash = c.cash;
+    const hellos = x.staff!.map(introduces);
+    expect(new Set(hellos.flatMap((h) => h.split(/(?<=[.]) /))).size).toBe(hellos.join(' ').split(/(?<=[.]) /).length); expect(hellos.join()).not.toMatch(/undefined/);
+    takeCharge(x, c.id, undefined, { aim: 0 });
+    expect(x.staff!.map((s) => s.id)).toEqual(staff); expect(c.cash).toBe(cash);
     const d = openMatchday(x); closeMatchday(x, d.setups.map((s, i) => ({ id: s.id, report: again(s.setup, i) }))); expect(x.md).toBe(1);
   });
   it('lets a bigger promise buy more money and a harder target', () => {
     const x = structuredClone(w), c = x.clubs.find((q) => canAim(x, q, 1) && canAim(x, q, -1))!, cash = c.cash, easy = goal(x, c).target;
-    takeCharge(x, c.id, undefined, { aim: 1, pot: 'coaching' });
+    takeCharge(x, c.id, undefined, { aim: 1 });
     expect(x.board.target).toBeLessThan(easy); expect(c.cash).toBeGreaterThan(cash);
   });
 });
@@ -69,6 +70,10 @@ describe('a player\'s past', () => {
       expect(Object.values(l).every((v) => typeof v === 'string' || Number.isFinite(v))).toBe(true);
       expect(l.goals).toBeLessThanOrEqual(l.shots); expect(l.passesOk).toBeLessThanOrEqual(l.passes); expect(l.takeOnsOk).toBeLessThanOrEqual(l.takeOns); expect(l.cleanSheets).toBeLessThanOrEqual(l.apps); expect(l.apps).toBeLessThanOrEqual(35);
     }
+  });
+  it('keeps a goalkeeper on for the whole match and takes strikers off', () => {
+    const each = (pos: string): number => { const ls = all(w).filter((p) => p.pos[0] === pos).flatMap(past).filter((l) => l.apps >= 20); return ls.reduce((a, l) => a + l.mins, 0) / ls.reduce((a, l) => a + l.apps, 0); };
+    expect(each('GK')).toBeGreaterThan(85); expect(each('ST')).toBeLessThan(65); expect(each('ST')).toBeGreaterThan(45);
   });
   it('tells a good finisher from a poor one over the years, and is the same every time', () => {
     const st = all(w).filter((p) => p.pos[0] === 'ST' && p.age >= 26).map((p) => { const l = past(p); return { f: p.skills.finishing, g: l.reduce((a, x) => a + x.goals, 0) / Math.max(1, l.reduce((a, x) => a + x.apps, 0)) }; }).sort((a, b) => b.f - a.f), k = Math.floor(st.length / 3), mean = (xs: typeof st): number => xs.reduce((a, x) => a + x.g, 0) / xs.length;
