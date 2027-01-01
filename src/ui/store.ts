@@ -14,6 +14,7 @@ import { allTurns, landGround, type Who } from '../world/growing.ts';
 import { refit } from '../world/plan.ts';
 import type { Turn } from '../world/ground.ts';
 import { askCoach, landSession, sessionFor, training } from '../world/coaching.ts';
+import { askAcademy, landTrial, trialFor } from '../world/academy.ts';
 import { pool } from '../match/pool.ts';
 import { account, cloudSlots, exportFile, fetchCloud, isKept, loadSlot, overrule, save, saveState, settle, settled, standing, takeCloud, unpackFile } from './saves.ts';
 import { cards, discard, dropFilm, keep, openCupboard, putAll, syncFilm, takeAll } from './cupboard.ts';
@@ -21,6 +22,7 @@ import { listed, openReel, type Card, type Reel } from '../match/film.ts';
 import { kitsFor } from '../match/pitchview.ts';
 import { compName } from '../world/season.ts';
 import type { Club, Fixture } from '../world/types.ts';
+import type { Pos } from '../engine/types.ts';
 
 export type Page = 'home' | 'team' | 'training' | 'league' | 'room' | 'market' | 'club' | 'settings';
 export type Mode = 'title' | 'start' | 'lobby' | 'game' | 'match' | 'summer' | 'sacked';
@@ -38,6 +40,11 @@ let slot = '';
 export const W = (): World => { void rev.value; return world!; };
 export const hasWorld = (): boolean => world !== null;
 export const me = (): Club => clubOf(W(), W().me);
+
+/** Goes up when messages have been seen. */
+export const looked = signal(0);
+/** Write down that something was seen. Only looking is not a change to the career, so it goes in with the next save. `f` says whether anything was new. */
+export function noteSeen(f: (w: World) => boolean): void { if (world && f(world)) looked.value++; }
 
 let normsAt = '', norms: Norms | null = null;
 export function theNorms(): Norms {
@@ -132,7 +139,7 @@ export const taking = signal<{ club: string; deal: Deal; /** what the club was c
 /** Build the world a year early and play that year in the background, while you choose a club and meet its people. */
 export function begin(seed: string, manager: string): void {
   const w = yearBefore(seed, manager);
-  world = w; norms = null; scoutsAt.value = {}; coachAt.value = null; groundAt.value = null; training_ = null;
+  world = w; norms = null; scoutsAt.value = {}; coachAt.value = null; groundAt.value = null; training_ = null; trialsAt.value = {};
   slot = `c${Date.now().toString(36)}`; working.value = null; taking.value = null;
   rev.value++;
   void playYear();
@@ -202,12 +209,12 @@ export async function resume(id: string, pick?: 'here' | 'there'): Promise<void>
 /** Open a career that is only on the server. */
 export async function bring(id: string): Promise<void> { const got = await fetchCloud(id); takeCloud(got); adopt(got.world, id); }
 export function adopt(w: World, id: string): void {
-  world = w; slot = id; norms = null; rev.value++; clean = rev.value; scoutsAt.value = {}; coachAt.value = null; groundAt.value = null; training_ = null;
+  world = w; slot = id; norms = null; rev.value++; clean = rev.value; scoutsAt.value = {}; coachAt.value = null; groundAt.value = null; training_ = null; trialsAt.value = {};
   mode.value = w.state === 'sacked' ? 'sacked' : w.state === 'seasonEnd' ? 'summer' : 'game';
   go('home');
   saveState.value = { kind: 'idle' };
   void openCupboard(id).then(() => syncFilm(id, w.season));
-  void workGround(); workScouts(); workCoach();
+  void workGround(); workScouts(); workCoach(); workAcademy();
 }
 export function quit(): void { if (changed() || saveState.value.kind === 'failed') saveNow(); mode.value = 'title'; sheets.value = []; }
 
@@ -373,4 +380,26 @@ export function workCoach(): void {
     .catch((e: unknown) => { if (here()) { act(() => { t!.due = []; }); say(e instanceof Error ? `The coach could not finish: ${e.message}` : 'The coach could not finish.', true); } })
     // someone else may have been asked about while he was busy
     .finally(() => { if (world === w) { coachAt.value = null; if (here()) workCoach(); } });
+}
+
+// ── Trials at the academy ───────────────────────────────────────────────────
+
+/** positions whose lads are being put through their paces now, and how far along they are */
+export const trialsAt = signal<Partial<Record<Pos, { done: number; of: number }>>>({});
+export function askFor(pos: Pos): void { if (act((w) => askAcademy(w, pos))) workAcademy(); }
+/** Hold every trial still to come. What is due is kept in the save, like the coach's session. */
+export function workAcademy(): void {
+  const w = world, a = w?.academy;
+  if (!w || !a || a.club !== w.me) return;
+  for (const pos of Object.keys(a.pots) as Pos[]) {
+    const pot = a.pots[pos]!, xs = trialFor(w, pos), here = (): boolean => world === w && w.academy?.pots[pos] === pot;
+    if (!xs.length || trialsAt.value[pos]) continue;
+    let done = 0;
+    const tell = (): void => { trialsAt.value = { ...trialsAt.value, [pos]: { done, of: xs.length } }; };
+    tell();
+    void Promise.all(xs.map(async (x) => { const tries = await pool().drill(x.ask); done++; if (here()) tell(); return { ...x, tries }; }))
+      .then((res) => { if (here()) act((y) => landTrial(y, pos, res)); })
+      .catch((e: unknown) => { if (here()) { act(() => { pot.due = false; }); say(e instanceof Error ? `The trial was cut short: ${e.message}` : 'The trial was cut short.', true); } })
+      .finally(() => { if (world === w) { const { [pos]: _, ...rest } = trialsAt.value; trialsAt.value = rest; } });
+  }
 }

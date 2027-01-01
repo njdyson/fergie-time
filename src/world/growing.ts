@@ -19,7 +19,7 @@ import { weekWas } from './aides.ts';
 import { news } from './news.ts';
 import { coachThinks, EXTRA, goesIn, recipeIn, unitOf, walk, weighs, type Day, type Pending, type Recipe } from './plan.ts';
 import { DRILLED, nowKnown, placeFor, PRACTICE, trainsAs, trainThere } from './places.ts';
-import { rate, SKILL_KEYS, type Player } from './player.ts';
+import { keySkills, rate, SKILL_KEYS, type Player } from './player.ts';
 import { newJob } from './seen.ts';
 import { guidance, teaching } from './staff.ts';
 import { groupOf } from './style.ts';
@@ -145,7 +145,10 @@ const LEGS: SkillKey[] = ['pace', 'accel', 'agility', 'stamina', 'jumping'];
 const WISE: SkillKey[] = ['anticipation', 'positioning', 'concentration', 'vision', 'command'];
 export const drive = (c: Club, p: Player): number => springs(p.age) * Math.sqrt(c01((p.ceiling - rate(p)) / 0.09)) * (0.7 + 0.6 * c.coaching) * (0.8 + 0.4 * p.mind.workRate) * (p.injury > 0 ? 0.15 : 1);
 
-function grow(R: Rng, w: World, c: Club, p: Player, days: number, reps: Reps): void {
+/** What a week of training gives a man to learn from, on average: most of the goes he gets at the skills of his position, and six in ten coming off. For those whose training nobody saw. */
+export const ordinaryWeek = (pos: Pos, share = 0.45): Reps => Object.fromEntries(keySkills(pos).map((k) => [k, [share * USUAL[k][0], 0.6 * share * USUAL[k][0]]]));
+
+export function grow(R: Rng, w: World, c: Club, p: Player, days: number, reps: Reps): void {
   const wk = days / 7, all = drive(c, p), ours = c.id === w.me, played = c01((reps.concentration?.[0] ?? 0) / 6);
   for (const k of SKILL_KEYS) {
     // our own coaches each know one side of the game better than the rest

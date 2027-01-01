@@ -6,7 +6,7 @@
  * only says it better, and differently from last time.
  */
 import type { Report } from '../world/report.ts';
-import { reportOn, type CoachReport } from '../world/coaching.ts';
+import type { CoachReport } from '../world/coaching.ts';
 import { clubOf } from '../world/brains.ts';
 import type { oldScores } from '../world/opponents.ts';
 import { aJob } from '../world/places.ts';
@@ -108,9 +108,6 @@ export const onOldScores = (rows: ReturnType<typeof oldScores>): Piece => ({
 });
 /** A message one of them sent. Everybody he named has to be in it still. */
 export function onMessage(w: World, m: Msg): Piece {
-  // his word on a man is the same one that is on the man's page
-  const p = m.player ? w.players[m.player] : undefined, r = m.kind === 'coach' && p && m.title === `${coachOf(w).first} on ${p.last}` ? reportOn(w, p) : null;
-  if (p && r && r.season === m.season && r.md === m.md) return onPlayer(w, p, r);
   const has = (p: Player): boolean => new RegExp(`(^|[^\\p{L}])${p.last.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'u').test(m.body), near = [m.player, ...(w.me ? clubOf(w, w.me).squad : [])].map((id) => (id ? w.players[id] : undefined)).filter((p): p is Player => !!p);
   return { kind: 'message', task: `A short message to the manager. Its heading is "${m.title}", which they have read, so do not repeat it. Say everything in the facts, and if they say where to find something, say that too. One to four short sentences.`, plain: [m.body], must: [...new Set(near.filter(has).map((p) => p.last))] };
 }

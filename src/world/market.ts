@@ -122,9 +122,13 @@ export function weakest(w: World, c: Club): { pos: Pos; need: number } {
   return out;
 }
 
+/** Matches still to be played before an offer runs out, beyond the next one. */
+export const timeLeft = (w: World, o: Offer): number => Math.max(0, o.until + 1 - w.md);
+
 /** One week of rival clubs doing business. Clubs in `apart` neither buy nor sell: the lab runs those itself. */
 export function marketWeek(w: World, apart?: ReadonlySet<string>): void {
-  if (!windowOpen(w)) return;
+  // one made on the last day still runs out
+  if (!windowOpen(w)) { w.offers = w.offers.filter((o) => o.until >= w.md); return; }
   const R = w.rng;
   for (const c of w.clubs) {
     if (c.id === w.me || apart?.has(c.id)) continue;
@@ -160,12 +164,12 @@ export function marketWeek(w: World, apart?: ReadonlySet<string>): void {
       if (w.offers.some((o) => o.player === best!.id) || w.offers.length >= 4) continue;
       const o: Offer = { id: w.ids++, player: best.id, from: c.id, to: w.me, fee, md: w.md, until: w.md + 2 };
       w.offers.push(o);
-      news(w, 'offer', `${c.name} bid ${money(fee)} for ${best.first} ${best.last}`, `They need cover at ${pos}. The offer stands until matchday ${o.until + 1}.`, { player: best.id, club: c.id, offer: o.id });
+      news(w, 'offer', `${c.name} bid ${money(fee)} for ${best.first} ${best.last}`, `They need cover at ${pos}.`, { player: best.id, club: c.id, offer: o.id });
       continue;
     }
     if (fee > c.cash) continue;
     transfer(w, best, c, fee, demand(w, best, c));
-    if (fee > 6000 || w.shortlist.includes(best.id) || c.div === clubOf(w, w.me)?.div && fee > 2000) news(w, 'market', `${best.first} ${best.last} joins ${c.name}`, `${money(fee)} from ${seller.name}.`, { player: best.id, club: c.id });
+    if (fee > 6000 || w.shortlist.includes(best.id) || c.div === clubOf(w, w.me)?.div && fee > 2000) news(w, 'market', `${best.first} ${best.last} joins ${c.name}`, `${money(fee)} from ${seller.name}.${w.shortlist.includes(best.id) ? ' He was on your shortlist.' : ''}`, { player: best.id, club: c.id, desk: w.shortlist.includes(best.id) ? 'club' : 'league' });
   }
   w.offers = w.offers.filter((o) => o.until >= w.md);
 }
