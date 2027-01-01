@@ -103,7 +103,7 @@ export class Stage {
     this.clock += dt; this.dress(t);
 
     const star = this.star(t, focus), eyes = view === 'eyes', party = m.party(t), cut = Math.abs(t - this.lastT) > 12 || this.lastT < 0;
-    for (let i = 0; i < N; i++) { const l = this.likes[i]!; pose(m, i, t, l.tall, hash(l.id), this.bodies[i]!); const a = this.bodies[i]!.at, far = Math.hypot(a[0]! - this.cam.position.x, a[1]! - this.cam.position.y, a[2]! - this.cam.position.z); this.men.stand(i, this.bodies[i]!, l.tall / 1.8, this.near(i, far) ? 'out' : eyes && i === star ? 'eyes' : 'all', (ch * dpr * scale * 1.8) / (far * 2 * Math.tan((this.cam.fov * Math.PI) / 360)), cut ? 0 : dt, this.clock, m.mood(i, t)); this.shade.lay(i, this.bodies[i]!, l.tall / 1.8); }
+    for (let i = 0; i < N; i++) { const l = this.likes[i]!; pose(m, i, t, l.tall, hash(l.id), this.bodies[i]!); const a = this.bodies[i]!.at, far = Math.hypot(a[0]! - this.cam.position.x, a[1]! - this.cam.position.y, a[2]! - this.cam.position.z); this.men.stand(i, this.bodies[i]!, l.tall / 1.8, this.near(i, far) ? 'out' : eyes && i === star ? 'eyes' : 'all', (ch * dpr * scale * 1.8) / (far * 2 * Math.tan((this.cam.fov * Math.PI) / 360)), cut ? 0 : dt, this.clock); this.shade.lay(i, this.bodies[i]!, l.tall / 1.8); }
 
     // the ball: in somebody's hands, or where the tape has it
     const b = m.ball(t, BALL), h = this.holding(t);

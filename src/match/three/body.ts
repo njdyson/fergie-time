@@ -29,8 +29,12 @@ export interface Body {
   curl: Float32Array;
   /** the middle of a ball between his hands */
   held: V;
+  /** his face: smile (or the other thing), mouth open, eyes shut, frown */
+  mien: [number, number, number, number];
+  /** how far his eyes are turned past where his head points: to his right, and up */
+  eyes: [number, number];
 }
-export const makeBody = (): Body => ({ here: false, at: new Float32Array(17 * 3), chest: [1, 0, 0], pelvis: [1, 0, 0], look: [1, 0, 0], crown: [0, 1, 0], palm: new Float32Array(14), curl: new Float32Array(2), held: [0, 0, 0] });
+export const makeBody = (): Body => ({ here: false, at: new Float32Array(17 * 3), chest: [1, 0, 0], pelvis: [1, 0, 0], look: [1, 0, 0], crown: [0, 1, 0], palm: new Float32Array(14), curl: new Float32Array(2), held: [0, 0, 0], mien: [0, 0, 0, 0], eyes: [0, 0] });
 
 const THIGH = 0.45, SHIN = 0.43, UPPER = 0.275, FORE = 0.268;
 const ease = (k: number): number => { const x = clamp(k, 0, 1); return x * x * (3 - 2 * x); };
@@ -121,25 +125,43 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
   const held = mo.hands(t) === i;
   if (held && !(m && (m.kind === 'dive' || m.kind === 'gather') && tau < 1.6)) hold(AT_CHEST, 1);
 
-  let roll = 0, flat = 0, legsOut = 0;
+  let roll = 0, flat = 0, legsOut = 0, fist = 0, stretch = 0;
+  const splay = [0, 0]; // how far a boot is turned out
+  /** One hand flat behind a ball at `p`, or a fist. `to` is the way it is being sent, `along` the way his arm points. */
+  const palm = (q: number, p: V, k: number, along: V, to: V, far = ROUND): void => { const a = unit(along), n = unit(plus(to, a, -(to[0] * a[0] + to[1] * a[1] + to[2] * a[2]))); reach[q] = plus(plus(p, n, -far), a, -PALM); fingers[q] = a; palms[q] = n; grip[q] = k; flatHand[q] = k; };
+
+  // ── A keeper waiting for it: knees bent, hands out in front of him
+  const set = keeper && !held && !mood && !taking ? alert * ease((30 - away) / 10) * (mo.live(t) ? 1 : 0.4) * (m ? ease(-tau / 0.4) : 1) : 0;
+  if (set > 0) { up -= 0.09 * set; lean += 0.2 * set; for (const q of [0, 1]) { const o = q ? 1 : -1; feet[q]![2] += o * 0.07 * set; arms[q] = blend(arms[q]!, [0.3, -0.27, o * 0.13], set); } }
 
   // ── What he is doing to the ball
   if (m) switch (m.kind) {
     case 'kick': {
       // the recorded kick, with the boot taken to where this ball is and the other foot planted beside it
-      const q = m.side > 0 ? 1 : 0, o = 1 - q, big = clamp((m.power - 7) / 17, 0, 1), hit: V = [met[0] - 0.1, Math.max(0.1, met[1] + 0.02), met[2]];
+      const q = m.side > 0 ? 1 : 0, o = 1 - q, big = clamp((m.power - 7) / 17, 0, 1), sd = m.side;
+      // the inside of the boot for a pass, laces for a shot, and for a ball off the ground he leans away and swings round at it
+      const soft = ease((15.5 - m.power) / 4) * ease((0.45 - met[1]) / 0.2), lofted = ease((met[1] - 0.4) / 0.5), drive = ease((m.power - 19) / 5) * (1 - lofted), hit: V = [met[0] - mix(0.1, 0.15, soft), Math.max(0.1, met[1] + 0.02), met[2] - sd * 0.07 * soft];
       strike(id + m.t, 0, Q); if (m.side < 0) mirror(Q);
       const near = ease(1 - Math.abs(tau + 0.01) / 0.2) * sure, f = AT.feet[q]!, go: V = blend(feet[q]!, plus(hit, plus([0, 0, 0], plus(at3(f), [Q[f]!, Q[f + 1]!, Q[f + 2]!], -1), ours)), near);
-      feet[q] = blend(go, hit, ease(1 - Math.abs(tau) / 0.14) * sure); feet[q]![1] += met[1] * 0.4 * near * ease(tau / 0.12); toes[q] = mix(toes[q]!, -0.6, near);
-      const plant = ease((tau + 0.2) / 0.12) * ease((0.2 - tau) / 0.14) * sure; feet[o] = blend(feet[o]!, [met[0] - 0.12, 0.077, met[2] - m.side * 0.27], plant); toes[o] = mix(toes[o]!, 0, plant);
-      tip -= near * m.side * 0.1 * big;
+      feet[q] = blend(go, hit, ease(1 - Math.abs(tau) / 0.14) * sure); feet[q]![1] += met[1] * 0.4 * near * ease(tau / 0.12); toes[q] = mix(toes[q]!, mix(-0.6, 0.12, soft), near); splay[q] = sd * 1.05 * soft * ease(1 - Math.abs(tau) / 0.3) * sure;
+      const plant = ease((tau + 0.2) / 0.12) * ease((0.2 - tau) / 0.14) * sure; feet[o] = blend(feet[o]!, [met[0] - mix(0.12, 0.3, lofted), 0.077, mix(met[2] - sd * 0.27, -sd * 0.04, lofted)], plant); toes[o] = mix(toes[o]!, 0, plant);
+      tip -= near * sd * 0.1 * big;
+      if (lofted > 0) { const k = lofted * ease((tau + 0.3) / 0.25) * ease((0.45 - tau) / 0.35) * sure; tip -= sd * 0.5 * k; knees[q] = blend(knees[q]!, [0.6, 0.45, sd * 0.9], k); twist -= sd * 0.35 * k * clamp(tau / 0.15, -1, 1); arms[o] = blend(arms[o]!, [0.05, -0.02, -sd * 0.5], k * 0.8); arms[q] = blend(arms[q]!, [-0.2, -0.2, sd * 0.4], k * 0.7); }
+      // struck so hard that it takes him off the ground, and he comes down on the boot he hit it with
+      if (drive > 0 && tau > 0) { const u = (tau - 0.06) / 0.3, j = u > 0 && u < 1 ? 4 * u * (1 - u) : 0; hop += 0.13 * j * drive * sure; feet[o] = blend(feet[o]!, [-0.3, 0.26, -sd * 0.1], j * drive * sure * 0.8); }
+      if (drive > 0) lean += 0.14 * drive * ease(1 - Math.abs(tau - 0.06) / 0.26) * sure;
       break;
     }
     case 'head': {
       const k = ours || ease((tau + 0.5) / 0.25) * ease((0.5 - tau) / 0.25) * sure;
       if (need > 0.04 && Math.abs(tau) < air) hop = need * (1 - (tau / air) ** 2) * sure;
       if (need < 0) up += need * 0.8 * k;
-      const snap = path([[-0.5, [0, 0, 0]], [-0.1, [-0.3, 0, 0]], [0.07, [0.42, 0, 0]], [0.5, [0, 0, 0]]], tau)[0] * sure; lean = mix(lean, 0.06, k) + snap;
+      const snap = path([[-0.5, [0, 0, 0]], [-0.1, [-0.3, 0, 0]], [0.07, [0.42, 0, 0]], [0.5, [0, 0, 0]]], tau)[0] * sure * (m.got ? 1 : 0.5); lean = mix(lean, 0.06, k) + snap;
+      if (need > 0.04) {
+        // up off one foot with the other knee leading, back arched, and then head and legs come through together
+        const q = id % 2, o = 1 - q, high = ease(need / 0.25) * ease(1.15 - Math.abs(tau) / air) * sure, rising = ease(-tau / (air * 0.6)), bow = path([[-0.3, [0, 0, 0]], [-0.08, [-0.3, 0, 0]], [0.1, [0.1, 0, 0]], [0.3, [0, 0, 0]]], tau)[0];
+        feet[q] = blend(feet[q]!, blend([bow - 0.06, 0.2, (q ? 1 : -1) * 0.13], [0.14, 0.45, (q ? 1 : -1) * 0.12], rising), high); feet[o] = blend(feet[o]!, [bow - 0.1, 0.13, (o ? 1 : -1) * 0.12], high); knees[q] = blend(knees[q]!, [1, 0.2, 0], high); for (const z of [0, 1]) toes[z] = mix(toes[z]!, -0.7, high);
+      }
       // elbows out for balance
       for (const q of [0, 1]) arms[q] = blend(arms[q]!, [0.2 - snap * 0.9, -0.04, (q ? 1 : -1) * 0.34], k * 0.75);
       break;
@@ -175,19 +197,60 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
       const set = ease((tau + 0.5) / 0.25) * ease((0.55 - tau) / 0.25), a = id % 2; feet[a] = blend(feet[a]!, [0.2, 0.077, (a ? 1 : -1) * 0.12], set); feet[1 - a] = blend(feet[1 - a]!, [-0.3, 0.13, (a ? -1 : 1) * 0.12], set); toes[1 - a] = mix(toes[1 - a]!, -0.6, set); toes[a] = mix(toes[a]!, 0, set); break;
     }
     case 'gather': {
-      const k = ease((tau + 0.4) / 0.3) * ease((0.6 - tau) / 0.3), low = clamp(1 - met[1] / 0.9, 0, 1), need = clamp(met[1] - 2.05, 0, 0.6);
-      up -= 0.42 * low * k; lean += 0.75 * low * k; hop = need * Math.max(0, 1 - (tau / 0.3) ** 2); { const j = tau > 0 && m.got && held ? ease(tau / 0.5) : 0, c: V = [met[0], met[1] + 0.125 - (m.got ? 0 : 0.15), met[2]], a = low > 0.5 ? unit([0.5, -1, 0]) : unit([0.35, clamp((c[1] - 1.2) * 2, -1, 1) || 0.1, 0]); hold(blend(c, AT_CHEST, j), k, blend(a, [0.93, 0.36, 0], j), blend([1, 0, 0], [-0.36, 0.93, 0], j), mix(0.8, 0.3, j)); }
+      const k = ease((tau + 0.4) / 0.3) * ease((0.6 - tau) / 0.3), low = clamp(1 - met[1] / 0.9, 0, 1), q = m.side > 0 ? 1 : 0, o = 1 - q;
+      const need = clamp(met[1] - 2.05, 0, 0.6), air = 0.3; hop = need * Math.max(0, 1 - (tau / air) ** 2);
+      up -= 0.4 * low * k; lean += 0.72 * low * k;
+      // a knee behind the ball along the ground, and a knee up in front of him in the air
+      if (low > 0) { feet[o] = blend(feet[o]!, [-0.3, 0.1, (o ? 1 : -1) * 0.2], low * k); toes[o] = mix(toes[o]!, -1.1, low * k); feet[q] = blend(feet[q]!, [0.16, 0.08, (q ? 1 : -1) * 0.16], low * k); }
+      const drive = ease(need / 0.25) * ease((tau + 0.3) / 0.2) * ease((0.32 - tau) / 0.2); feet[q] = blend(feet[q]!, [0.1, 0.5, (q ? 1 : -1) * 0.11], drive); toes[q] = mix(toes[q]!, -0.5, drive); knees[q] = blend(knees[q]!, [1, 0.3, 0], drive);
+      if (m.how === 'punch') {
+        // both fists from under his chin and up through it
+        const go = ease((tau + 0.16) / 0.16) * ease((0.5 - tau) / 0.3), from: V = [0.27, 1.42 + hop, 0], c = blend(from, plus(met, [0.12, 0.08, 0], clamp(tau / 0.12, 0, 1)), go), way = unit([c[0], c[1] - 1.35 - hop, 0]); fist = k; lean += 0.12 * go * k;
+        for (const z of [0, 1]) { const d = z ? 1 : -1; reach[z] = plus([c[0], c[1], c[2] * go + d * 0.06], way, -0.19 * go); grip[z] = k; fingers[z] = way; palms[z] = [0, 0, -d]; flatHand[z] = k; }
+        break;
+      }
+      if (m.how === 'push') {
+        // turned away with the nearer hand, and the other up beside it
+        const c = plus(met, [0, 0.125, 0]), to: V = unit([0.5, met[1] > 1.6 ? 0.8 : 0.1, m.side * 0.9]), past = clamp(tau / 0.16, 0, 1);
+        palm(q, plus(c, to, 0.16 * past), k, [0.5, c[1] - 1.35, met[2] * 0.5], [1, 0.1, 0]); palm(o, plus(c, [-0.06, -0.05, -m.side * 0.24]), k, [0.5, c[1] - 1.35, 0], [1, 0.1, 0]);
+        break;
+      }
+      const j = tau > 0 && m.got && held ? ease(tau / 0.5) : 0, c: V = [met[0], met[1] + 0.125 - (m.got ? 0 : 0.15), met[2]], a = low > 0.5 ? unit([0.5, -1, 0]) : unit([0.35, clamp((c[1] - 1.2) * 2, -1, 1) || 0.1, 0]);
+      hold(blend(c, AT_CHEST, j), k, blend(a, [0.93, 0.36, 0], j), blend([1, 0, 0], [-0.36, 0.93, 0], j), mix(0.8, 0.3, j));
       if (held && tau > 0) { grip[0] = grip[1] = 1; }
       break;
     }
     case 'dive': {
-      // off one foot, flat out at the ball, down on his side, then up again
-      const go = ease((tau + 0.42) / 0.4), rise = ease((tau - 1.35) / 0.85), hp = clamp(met[1] - Math.cos(m.tilt) * 1.15, 0.3, 1.15), land = ease((tau - 0.02) / 0.3);
-      roll = mix(m.tilt * go, 1.5, land) * (1 - rise); flat = Math.min(go, 1 - rise); legsOut = m.side;
-      up = mix(mix(up, hp, go), 0.2, land) * (1 - rise) + up * rise; lean *= 1 - flat; tip = 0; twist = 0;
-      const ground: V = [0.16, 0.13, m.side * 0.95], far: V = m.got ? met : blend([0.1, hp + 0.2, m.side * 0.9], met, 0.8);
-      const k = ease((tau + 0.34) / 0.26) * (1 - rise), to = tau <= 0 ? far : blend(far, ground, land); { const c: V = [to[0], to[1] + (tau <= 0 ? 0.125 : mix(0.125, 0.04, land)), to[2]], s0: V = [0, Math.max(0.2, c[1] - 0.6), 0]; hold(c, k, unit([c[0] - s0[0], c[1] - (up + Math.cos(roll) * 0.45), c[2] - Math.sin(roll) * m.side * 0.45]), [1, 0.15, 0], 0.8); }
-      if (held && rise > 0) hold(blend([to[0], to[1] + 0.06, to[2]], AT_CHEST, rise), 1);
+      // a dip, off the nearer foot, stretched out at the ball, down on his side and over on to it, then knees, one foot, and up
+      const sd = m.side, near = sd > 0 ? 1 : 0, top = 1 - near, kept = m.got && m.how === 'hold', sad = mood === 2, hurry = m.got && !kept;
+      const go = ease((tau + 0.34) / 0.34), dip = ease((tau + 0.5) / 0.2) * (1 - go), hp = clamp(met[1] - Math.cos(m.tilt) * 1.15, 0.3, 1.15), land = ease((tau - 0.03) / 0.3);
+      const t0 = hurry ? 0.75 : sad ? 1.25 : 1.15, kneel = ease((tau - t0) / (sad ? 1 : 0.6)), rise = sad ? 0 : ease((tau - t0 - 0.5) / 0.75), down = land * (1 - kneel);
+      const stand0 = up, lean0 = lean; roll = mix(m.tilt * go, 1.5, land) * (1 - kneel); flat = Math.min(go, 1 - kneel); legsOut = sd; stretch = 1 - land;
+      up = mix(mix(stand0 - 0.17 * dip, hp, go), 0.2, land); up = mix(mix(up, sad ? 0.34 : 0.48, kneel), stand0, rise);
+      lean = mix(lean0 + 0.25 * dip, 0, go) + 0.16 * down; lean = mix(mix(lean, sad ? 0.34 : 0.5, kneel), lean0, rise); tip *= 1 - go; twist = mix(twist * (1 - go), 0.3 * sd * (m.got ? 1 : 0.4), down);
+      if (rise < 1) for (const q of [0, 1]) {
+        // he drives off this foot, which is the last of him to leave the grass
+        const o = q ? 1 : -1, w = Math.max(go, kneel) * (1 - ease((rise - 0.35) / 0.65)), step = q === top ? ease((tau - t0 - 0.35) / 0.35) * (sad ? 0 : 1) : 0;
+        feet[q] = blend(feet[q]!, blend([sad ? -0.3 : -0.38, 0.09, o * 0.15], [0.2, 0.08, o * 0.16], step), w); toes[q] = mix(toes[q]!, mix(-1.35, 0, step), w); knees[q] = blend(knees[q]!, [1, mix(-0.5, 0.4, step), 0], w);
+      }
+      const k = ease((tau + 0.36) / 0.26), c: V = [met[0], met[1] + 0.125, met[2]], s0: V = [0, up + Math.cos(roll) * 0.45, Math.sin(roll) * sd * 0.45], line = unit(plus(c, s0, -1));
+      if (kept) {
+        // both hands, then hugged in to his chest
+        hold(blend(c, [0.24, 0.2, sd * 0.8], land), k, unit(blend(line, [0.2, 0, sd], land)), [1, 0.15, 0], 0.8);
+        const r0: V[] = [reach[0]!, reach[1]!], f0: V[] = [fingers[0]!, fingers[1]!], p0: V[] = [palms[0]!, palms[1]!], hug = ease((tau - 0.1) / 0.45);
+        if (hug > 0) { hold([0.27, 0.19, sd * 0.4], 1, [0.35, 0, sd], [-1, 0, 0], 0.5); for (const q of [0, 1]) { reach[q] = blend(r0[q]!, reach[q]!, hug); fingers[q] = unit(blend(f0[q]!, fingers[q]!, hug)); palms[q] = unit(blend(p0[q]!, palms[q]!, hug)); } }
+        if (kneel > 0) { const r1: V[] = [reach[0]!, reach[1]!], f1: V[] = [fingers[0]!, fingers[1]!], p1: V[] = [palms[0]!, palms[1]!]; hold([mix(0.42, 0.3, rise), mix(0.72, 1.2, rise), 0], 1); for (const q of [0, 1]) { reach[q] = blend(r1[q]!, reach[q]!, kneel); fingers[q] = unit(blend(f1[q]!, fingers[q]!, kneel)); palms[q] = unit(blend(p1[q]!, palms[q]!, kneel)); } }
+      } else {
+        // at full stretch with one hand, the upper one for a high ball and the lower one for a low ball, and the other not far behind
+        const lead = met[1] > 1.35 ? top : near, past = clamp(tau / 0.15, 0, 1) * (m.got ? 0.15 : 0), aim = m.got ? c : plus(s0, line, Math.min(0.82, Math.hypot(c[0] - s0[0], c[1] - s0[1], c[2] - s0[2]) - 0.25));
+        palm(lead, plus(aim, unit([0.4, 0.4, sd]), past), k, line, [1, 0.1, 0]); palm(1 - lead, plus(plus(aim, line, -0.2), [0, lead === top ? -0.16 : 0.2, 0]), k * 0.85, line, [1, 0.1, 0]);
+        // hands out to break his fall, and then to push himself up
+        const flatOut: V[] = [[0.2, 0.06, sd * 0.86], [0.34, 0.07, sd * 0.62]], up1 = 1 - ease((tau - t0 - 0.35) / 0.4);
+        for (const q of [0, 1]) {
+          const g = flatOut[q === near ? 0 : 1]!, h: V = sad ? [0.3, 0.42, (q ? 1 : -1) * 0.15] : [0.4, 0.07, (q ? 1 : -1) * 0.2];
+          reach[q] = blend(blend(reach[q]!, g, land), h, kneel); fingers[q] = unit(blend(fingers[q]!, [0.4, -0.05, sd * 0.8], land)); palms[q] = unit(blend(palms[q]!, [0.05, -1, 0], land)); grip[q] = mix(grip[q]!, 1, land) * (sad ? 1 : up1); flatHand[q] = flatHand[q]! * (sad ? 1 - kneel : up1);
+        }
+      }
       break;
     }
     case 'fall': {
@@ -237,11 +300,41 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
   } else if (mood === 2 && !flat) {
     const k = ease((since - 4) / 8), kind = id % 3; lean += 0.1 * k;
     if (keeper) { // sat back on his heels, head down
-      const d = ease((since - 8) / 9); up = mix(up, 0.34, d); lean = mix(lean, 0.34, d); flat = d * 0.999;
+      const d = ease((since - 8) / 9); legsOut = 0; up = mix(up, 0.34, d); lean = mix(lean, 0.34, d); flat = d * 0.999;
       for (const q of [0, 1]) { const o = q ? 1 : -1; feet[q] = [mix(feet[q]![0], -0.3, d), mix(feet[q]![1], 0.09, d), o * 0.15]; toes[q] = mix(toes[q]!, -1.45, d); reach[q] = [0.3, 0.42, o * 0.15]; grip[q] = d; }
+      // and some of them take it out on the grass
+      const th = id % 2 ? ease((since - 27) / 4) * ease((50 - since) / 6) : 0; if (th > 0) { lean += 0.3 * th; fist = th; for (const q of [0, 1]) reach[q] = blend(reach[q]!, [0.46, 0.07 + (q ? 0.34 * Math.abs(Math.sin(since * 0.42)) : 0), (q ? 1 : -1) * 0.17], th); }
     } else
     for (const q of [0, 1]) { if (kind === 0) { reach[q] = [0.04, 1.69, (q ? 1 : -1) * 0.13]; grip[q] = k; } else if (kind === 1) { reach[q] = [0.06, 0.99, (q ? 1 : -1) * 0.2]; grip[q] = k; } }
   }
+
+  // ── What has just happened, and what he makes of it
+  const pang = mood || m || held || flat || v > 6 ? null : mo.pang(i, t), pk = pang ? ease((t - pang.t) / 4) * ease((pang.to - t) / 6) * ease((5.4 - v) / 0.5) : 0, how = (id + (pang?.t ?? 0)) % 4;
+  const still = ease((2.6 - v) / 0.8);
+  if (pang?.kind === 'rue') { lean += pk * (how === 2 ? 0.55 * still : how === 1 ? 0.16 : how === 0 ? -0.08 : 0.06); if (how === 2) up -= 0.1 * pk * still; }
+  if (pang && pk > 0) for (const q of [0, 1]) {
+    const o = q ? 1 : -1;
+    if (pang.kind === 'rue') {
+      // hands on his head, over his face, on his knees or on his hips
+      const nx = sit[0] + Math.sin(lean) * 0.56, ny = up + Math.cos(lean) * 0.56;
+      reach[q] = how === 0 ? [nx + 0.01, ny + 0.215, o * 0.155] : how === 1 ? [nx + 0.14, ny + 0.06, o * 0.07] : how === 2 ? [0.3, 0.6, o * 0.16] : [0.06, 0.99, o * 0.2]; grip[q] = pk * (how > 1 ? still : 1);
+      if (how === 0) { fingers[q] = unit([-0.25, 0.55, -o * 0.75]); palms[q] = unit([0, -0.75, -o * 0.55]); flatHand[q] = pk; elbowTo[q] = [0.45, 0.1, o * 0.9]; }
+      if (how === 1) { fingers[q] = [-0.05, 0.95, -o * 0.25]; palms[q] = [-1, 0, 0]; flatHand[q] = pk; }
+    } else if (pang.kind === 'mate') { const clap = 0.09 + 0.1 * Math.abs(Math.sin(t * 0.95 + id)); if (how % 2) { reach[q] = [0.36, 1.24 + 0.05 * o, o * clap]; grip[q] = pk; fingers[q] = [0.75, 0.6, 0]; palms[q] = [0, 0, -o]; flatHand[q] = pk; } else arms[q] = blend(arms[q]!, [0.3, -0.2, o * 0.16], pk); }
+    else if (pang.kind === 'appeal') arms[q] = blend(arms[q]!, how % 2 || q === 0 ? [0.3, -0.17 + 0.05 * Math.sin(t * 0.7 + id), o * 0.3] : [0.2, 0.47, o * 0.08], pk), fingers[q] = how % 2 || q === 0 ? unit([0.7, 0.15, o * 0.6]) : [0.3, 0.95, 0], palms[q] = how % 2 || q === 0 ? [0, 1, 0] : [1, 0, 0], flatHand[q] = pk;
+    else { reach[q] = [0.4, 1.14, o * 0.25]; grip[q] = pk; fingers[q] = [0.5, 0.85, o * 0.1]; palms[q] = [1, -0.4, 0]; flatHand[q] = pk; }
+  }
+
+  // ── His face
+  const near0 = m ? ease(1 - Math.abs(tau) / 0.28) : 0, roar = 0.5 + 0.5 * Math.sin(t * 0.21 + id * 1.7), set4 = (a: number, b_: number, c_: number, d: number): void => { const o = out.mien; o[0] = a; o[1] = b_; o[2] = c_; o[3] = d; };
+  if (mood === 1) { if (id % 3 === 0) set4(0.95, 0.08 + 0.16 * roar, 0.18, 0); else set4(0.6, 0.35 + 0.45 * roar, 0.22 * roar, 0.15 * roar); }
+  else if (mood === 2) set4(-0.3, id % 3 === 1 ? 0.14 : 0.03, id % 3 === 0 ? 0.3 : 0.08, 0.8);
+  else if (m?.kind === 'fall') set4(-0.4, 0.3 * ease((2.2 - tau) / 1), 0.75 * ease((2 - tau) / 1), 0.9);
+  else if (m?.kind === 'head') set4(-0.15, 0.1 * near0, 0.85 * ease(1 - Math.abs(tau) / 0.16), 0.5 * near0);
+  else if (m?.kind === 'dive') set4(-0.1, 0.3 * ease(1 - Math.abs(tau) / 0.5), 0.1, 0.5);
+  else if (m?.kind === 'kick' && m.power > 15) set4(-0.15, 0.16 * near0, 0.12 * near0, 0.55 * near0);
+  else if (pang && pk > 0) { if (pang.kind === 'rue') set4(-0.3 * pk, how === 0 ? 0.3 * pk : 0.05, how % 2 ? 0.6 * pk : 0.1, 0.8 * pk); else if (pang.kind === 'mate') set4(0.15, 0.05, 0, 0.1); else set4(-0.25 * pk, pang.kind === 'appeal' ? (0.25 + 0.35 * roar) * pk : 0.12, 0, 0.6 * pk); }
+  else set4(0.06, clamp((v - 5.5) / 18, 0, 0.12), 0, clamp(v / 32, 0, 0.25));
 
   // ── Put him together
   const side = m?.side ?? 1, U0: V = [0, Math.cos(roll), Math.sin(roll) * (roll ? side : 1)], R0: V = cross([1, 0, 0], U0);
@@ -251,11 +344,12 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
   const world = (p: V, o: V): void => { o[0] = p[0] * c - p[2] * s; o[1] = p[1]; o[2] = p[0] * s + p[2] * c; };
 
   // eyes on the ball, as far as a neck will turn
-  const headAt = plus(plus(neck, unit(blend(U, U0, 0.45)), 0.15), F, 0.022), see: V = mood === 2 && (keeper || id % 3 === 2) ? [1, keeper ? 0.1 : 1.1, 0] : mood ? [1, headAt[1] + 0.1, 0] : (held && !(m && tau < 0.5)) || (m?.kind === 'throw' && tau < 0 && grip[0]! > 0.5 && tau > (m.from - m.t) / 10 + 0.9) ? [8, 1.3, 0] : taking && tau < -1.2 && Math.sin(t * 0.13 + id) > -0.3 ? [8, 1.3, 0] : b;
+  const headAt = plus(plus(neck, unit(blend(U, U0, 0.45)), 0.15), F, 0.022), see: V = pang && pk > 0.4 && pang.kind === 'rue' ? [1.6, how === 0 ? 1.9 : how === 1 ? 1.2 : 0.3, 0] : mood === 2 && (keeper || id % 3 === 2) ? [1, keeper ? 0.1 : 1.1, 0] : mood ? [1, headAt[1] + 0.1, 0] : (held && !(m && tau < 0.5)) || (m?.kind === 'throw' && tau < 0 && grip[0]! > 0.5 && tau > (m.from - m.t) / 10 + 0.9) ? [8, 1.3, 0] : taking && tau < -1.2 && Math.sin(t * 0.13 + id) > -0.3 ? [8, 1.3, 0] : b;
   let g = unit([see[0] - headAt[0], (see[1] - headAt[1]) * 0.8, see[2] - headAt[2]]);
   if (g[1] < -0.28) g = unit([g[0], -0.28 + (g[1] + 0.28) * 0.45, g[2]]); // his eyes do the rest
   const ahead = g[0] * F[0] + g[1] * F[1] + g[2] * F[2]; if (ahead < 0.35) g = unit(plus(g, F, 0.35 - ahead + 0.55));
-  const hr = cross(g, unit(blend(U, U0, 0.6))), crown = unit(cross(hr, g));
+  const hr = cross(g, unit(blend(U, U0, 0.6))), crown = unit(cross(hr, g)), to = unit(plus(see, headAt, -1)), dot3 = (a: V, c_: V): number => a[0] * c_[0] + a[1] * c_[1] + a[2] * c_[2];
+  out.eyes[0] = clamp(dot3(to, unit(hr)) * 0.9, -0.42, 0.42); out.eyes[1] = clamp(dot3(to, crown) * 0.7, -0.26, 0.2);
 
   /** How far a point `room` thick has to go to be outside his shirt, which is an oval all the way up. */
   const clear = (p: V, room: number, sd: number): V => {
@@ -269,10 +363,10 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
     const sd = q ? 1 : -1, hip = plus(plus(hips, pr, sd * 0.095), U0, -0.03);
     let foot: V = [feet[q]![0], feet[q]![1] + hop * (hop > 0 ? 1 : 0), feet[q]![2]];
     if (legsOut) { // trailing behind him in the air and along the ground
-      const near = sd === legsOut, o = plus(plus(plus(hips, U0, near ? -0.8 : -0.66), [1, 0, 0], near ? -0.1 : 0.22), R0, sd * 0.1); foot = blend(foot, [o[0], Math.max(0.08, o[1]), o[2]], flat);
+      const near = sd === legsOut, o = plus(plus(plus(hips, U0, near ? mix(-0.7, -0.84, stretch) : mix(-0.5, -0.6, stretch)), [1, 0, 0], near ? mix(0.02, -0.14, stretch) : mix(0.34, 0.26, stretch)), R0, sd * 0.1), off = near ? ease((flat - 0.35) / 0.65) : flat; foot = blend(near && stretch > 0 ? blend(foot, [-0.02, 0.08, sd * 0.16], ease(flat / 0.2)) : foot, [o[0], Math.max(0.08, o[1]), o[2]], off);
     }
-    const [knee, ankle] = bend(hip, foot, THIGH, SHIN, legsOut && flat > 0.3 ? [1, 0.1, 0] : flat ? unit([pel[0], mix(0.05, -0.6, m?.kind === 'fall' || mood ? flat : 0), pel[2] + sd * 0.12]) : unit(plus(knees[q]!, [Math.max(0, 0.25 - knees[q]![0]) + high(foot[1]), high(foot[1]), 0])));
-    const sh: V = unit([ankle[0] - knee[0], ankle[1] - knee[1], ankle[2] - knee[2]]), tp = toes[q]!, level: V = [pel[0] * Math.cos(tp), Math.sin(tp), pel[2] * Math.cos(tp)], square = unit(plus(cross(cross(sh, [1, 0, 0]), sh), [0, 0, 0])), way = unit(blend(level, square, legsOut || (flat > 0.3 && !mood) ? flat * 0.8 : 0));
+    const [knee, ankle] = bend(hip, foot, THIGH, SHIN, legsOut ? unit(blend(knees[q]!, [1, 0.1, 0], ease(flat / 0.6))) : flat ? unit([pel[0], mix(0.05, -0.6, m?.kind === 'fall' || mood ? flat : 0), pel[2] + sd * 0.12]) : unit(plus(knees[q]!, [Math.max(0, 0.25 - knees[q]![0]) + high(foot[1]), high(foot[1]), 0])));
+    const sh: V = unit([ankle[0] - knee[0], ankle[1] - knee[1], ankle[2] - knee[2]]), tp = toes[q]!, yaw = splay[q]!, px = pel[0] * Math.cos(yaw) - pel[2] * Math.sin(yaw), pz = pel[0] * Math.sin(yaw) + pel[2] * Math.cos(yaw), level: V = [px * Math.cos(tp), Math.sin(tp), pz * Math.cos(tp)], square = unit(plus(cross(cross(sh, [1, 0, 0]), sh), [0, 0, 0])), way = unit(blend(level, square, legsOut || (flat > 0.3 && !mood) ? flat * 0.8 : 0));
     put(J.hip + q, hip); put(J.knee + q, knee); put(J.ankle + q, ankle); put(J.toe + q, plus(ankle, [way[0] * 0.19, way[1] * 0.19 - 0.035 * (1 - flat), way[2] * 0.19]));
     const a = arms[q]!, raised = ease(((grip[q]! > 0.5 ? reach[q]![1] - neck[1] + 0.05 : a[1]) + 0.05) / 0.5), shoulder = plus(plus(plus(neck, R, sd * (0.178 - 0.022 * raised)), U, -0.07 + 0.055 * raised), F, grip[q]! * 0.02), n = natural[q]!, home = plus(plus(plus(shoulder, F, n[0]), U, n[1]), R, n[2]), free = plus(plus(plus(shoulder, F, a[0]), U, a[1]), R, a[2]); let want = blend(free, [reach[q]![0], reach[q]![1], reach[q]![2]], grip[q]!);
     want = plus(want, clear(want, 0.045, sd));
@@ -286,7 +380,7 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
     }
     put(J.shoulder + q, shoulder); put(J.elbow + q, elbow); put(J.hand + q, hand);
     // hands
-    const fw: V = [0, 0, 0]; world(fingers[q]!, fw); out.palm.set(fw, q * 7); world(palms[q]!, fw); out.palm.set(fw, q * 7 + 3); out.palm[q * 7 + 6] = flatHand[q]!; out.curl[q] = (keeper ? 0.3 : mix(0.5, 0.95, ease(v / 6))) * (1 - 0.9 * Math.max(flatHand[q]!, m?.kind === 'fall' || (mood !== 2 && grip[q]! > 0) ? grip[q]! : 0));
+    const fw: V = [0, 0, 0]; world(fingers[q]!, fw); out.palm.set(fw, q * 7); world(palms[q]!, fw); out.palm.set(fw, q * 7 + 3); out.palm[q * 7 + 6] = flatHand[q]!; out.curl[q] = (keeper ? 0.3 : mix(0.5, 0.95, ease(v / 6))) * (1 - fist) + fist * 1.05; if (!fist) out.curl[q] = out.curl[q]! * (1 - 0.9 * Math.max(flatHand[q]!, m?.kind === 'fall' || (mood !== 2 && grip[q]! > 0) ? grip[q]! : 0));
     const mid = plus(plus(hand, fingers[q]!, PALM), palms[q]!, ROUND); for (let c = 0; c < 3; c++) middle[c] = middle[c]! + mid[c]! / 2;
   }
   out.held = [w.x + (middle[0] * c - middle[2] * s) * size, middle[1] * size, w.y + (middle[0] * s + middle[2] * c) * size];
