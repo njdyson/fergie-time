@@ -13,6 +13,7 @@ import { onPens, spotKicks } from '../world/pens.ts';
 import { coachSays, SAID, type Thinking } from '../world/plan.ts';
 import type { Player } from '../world/player.ts';
 import { inBrief, judged, verdict, wanted, type Brief, type Find } from '../world/scouting.ts';
+import { inWords, PARTS, type RivalReport } from '../world/rivals.ts';
 import { LOOKS, rank } from '../world/seen.ts';
 import { character, type Staff } from '../world/staff.ts';
 import type { Msg, World } from '../world/types.ts';
@@ -74,6 +75,15 @@ export const onFind = (w: World, b: Brief, f: Find): Piece => ({
   kind: 'find', task: `What you think of ${about(w.players[f.player]!)}, a player at another club that you found when the manager asked for ${/^[aeiou]/.test(wanted(b)) ? 'an' : 'a'} ${wanted(b)}. Two to four short sentences.`, plain: [verdict(w, b, f)],
   more: f.marks.map((m) => `${LOOKS[m.k].name}: ${rank(m.z, m.k)}${m.sure < 0.5 ? ', but not seen enough to be sure' : ''}`),
 });
+/** A scout on the side we play next. */
+export function onRival(w: World, r: RivalReport): Piece {
+  const o = clubOf(w, r.club), says = PARTS.flatMap(([k]) => { const xs = r.found.filter((x) => x.part === k); return xs.length ? [xs.map((x) => inWords(w, x)).join(' ')] : []; });
+  return {
+    kind: 'rival', task: `Your report on ${o.name}, who we play next and whom you have been watching. Two short paragraphs: how they play and who to watch, then where we can hurt them. Do not tell the manager what team or tactics to pick.`,
+    plain: says.length ? says : [r.seen ? 'Nothing about them stands out, good or bad.' : 'I have not seen them play yet.'],
+    more: [...r.found.flatMap((x) => (x.meets ? [`Their ${w.players[x.who!]!.last} is likely to come up against our ${w.players[x.meets]!.last}`] : [])), `Usual shape: ${o.tactic.name}`], must: [...new Set(r.found.flatMap((x) => (x.who ? [w.players[x.who]!.last] : [])))],
+  };
+}
 /** The assistant on players who have met before. */
 export const onOldScores = (rows: ReturnType<typeof oldScores>): Piece => ({
   kind: 'scores', task: `A word before the match about ${rows.length > 1 ? 'players' : 'a player'} of ours who met one of theirs last time. One short sentence for each of ours.`, must: rows.flatMap((r) => [r.p.last, r.q.last]),

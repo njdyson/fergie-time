@@ -17,7 +17,7 @@ import { LOOKS, rank, TRAITS, traitsFor, type Trait } from '../world/seen.ts';
 import { character, scoutNo, scoutsOf, type Staff } from '../world/staff.ts';
 import type { Group } from '../world/style.ts';
 import { LEAGUE_NAMES, type World } from '../world/types.ts';
-import { find, man, obj, VOICE } from './assistant.ts';
+import { find, man, obj, scouted, VOICE } from './assistant.ts';
 import type { Desk } from './converse.ts';
 import type { Tool } from './model.ts';
 
@@ -30,7 +30,7 @@ const LEAGUES = { ours: 'our own', top: 'the top one', lower: 'the lower one' } 
 
 export function scoutBrief(w: World, s: Staff): string {
   const c = clubOf(w, w.me);
-  return `You are ${s.first} ${s.last}, a scout for ${c.name}, a football club. You are talking to ${w.manager}, the manager. They may tell you what sort of player the club needs, which you write down with note_down before you go and look. They may also ask about players at other clubs, or about what the scouts have found.
+  return `You are ${s.first} ${s.last}, a scout for ${c.name}, a football club. You are talking to ${w.manager}, the manager. They may tell you what sort of player the club needs, which you write down with note_down before you go and look. They may also ask about players at other clubs, about what the scouts have found, or about the side we play next.
 
 Your character: ${character(s)} ${VOICE[s.manner]}
 
@@ -58,6 +58,7 @@ How you talk
 - If hardly anybody fits, or nobody does, say so, and say which one thing you would loosen.
 - While you are taking a brief you have not gone to look yet, so do not name players for it.
 - Use players' surnames. No lists, no markdown, no dashes as punctuation. Never talk about notes, tools, fields, artificial intelligence, a game or a program.
+- For the side we play next, use next_opponent. Say how they play, who to watch and where they can be hurt. What we do about it is the manager's business.
 - Our own team, tactics and training are for the assistant or the coach. Say so if the manager asks you about them.`;
 }
 
@@ -86,6 +87,7 @@ export const SCOUT_TOOLS: Tool[] = [
   { name: 'findings', about: 'What all the scouts are on, and everything they have found so far: for each brief the names in order with what was made of them, every player being followed, and the finished reports on single players.', takes: { type: 'object', properties: {} } },
   { name: 'other_player', about: 'What is known about one player who is not ours: his club, age, scores, season in figures, what he might cost, how well we know him, what you make of each side of his game, and what a scout has said about him.', takes: { type: 'object', properties: { name: txt('His surname, or his full name.') }, required: ['name'] } },
   { name: 'watch_him', about: 'Go and watch one player at another club for some weeks, and report when you know him. Only when the manager has asked for it or agreed to it.', takes: { type: 'object', properties: { name: txt('His surname, or his full name.') }, required: ['name'] } },
+  { name: 'next_opponent', about: 'The report on the side we play next: how they play, who to watch and where they can be hurt, with the figures.', takes: { type: 'object', properties: {} } },
   { name: 'our_player', about: 'What is on record about one of our own players: where he plays, his scores and his figures against others in his position.', takes: { type: 'object', properties: { name: txt('His surname, or his full name.') }, required: ['name'] } },
 ];
 
@@ -218,6 +220,7 @@ export function scoutDesk(w: World, s: Staff, text: string, on: { r: Reading | n
         if (!field(w, r).length) throw new Error('There is nobody to go and see. Say so, and say what you would loosen.');
         sent = true; on.off(); return 'You are on your way.';
       }
+      if (name === 'next_opponent') { const f = w.fixtures.find((x) => x.md === w.md && !x.score && (x.home === w.me || x.away === w.me)); return f ? `${clubOf(w, f.home === w.me ? f.away : f.home).name}. ${scouted(w, f)}` : 'We have no match on the next matchday.'; }
       if (name === 'our_player') return man({ w, f: null, live: null }, obj(input).name);
       throw new Error('There is nothing like that to look at.');
     },

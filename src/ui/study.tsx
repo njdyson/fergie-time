@@ -5,6 +5,7 @@ import { nextFixture, W } from './store.ts';
 import { ClubLink, Crest, PlayerLink, plural, Seg, status } from './kit.tsx';
 import { Key, Marks, OUT, useTip } from './charts.tsx';
 import { Info } from './hint.tsx';
+import { RivalPanel } from './rival.tsx';
 import { clubOf, squadOf } from '../world/brains.ts';
 import { ordinal } from '../world/week.ts';
 import { cell, sumRows, tallyOf, TEAM, teamValue, views, zoneOf, type Col, type Season, type Shot, type View } from '../world/numbers.ts';
@@ -27,6 +28,7 @@ export function Study({ s }: { s: Season }): JSX.Element {
       <section class="panel lit row wrap between"><div class="row"><Crest club={c} size={52} /><div><h2><ClubLink c={c} /></h2><div class="small mist">{id === next ? `Your next opponent, ${f!.home === w.me ? 'at home' : 'away'}. ` : ''}{LEAGUE_NAMES[c.div]}, {plural(vs.length, 'match', 'matches')} counted</div></div></div>
         <div class="row wrap"><select class="slim" style="width:auto" aria-label="Which club" value={id} onChange={(e) => setPick(e.currentTarget.value === next ? '' : e.currentTarget.value)}>{([0, 1] as const).map((d) => <optgroup key={d} label={LEAGUE_NAMES[d]}>{w.clubs.filter((x) => x.div === d).sort((a, b) => a.name.localeCompare(b.name)).map((x) => <option key={x.id} value={x.id}>{x.name}{x.id === next ? ' (next)' : x.id === w.me ? ' (us)' : ''}</option>)}</optgroup>)}</select>
           <Seg label="How far back" of={[['all', 'All season'], ['five', 'Last five']]} value={span} onPick={setSpan} /></div></section>
+      {id === next && <RivalPanel f={f!} />}
       {!vs.length ? <section class="panel"><p class="empty">They have not played a match that was counted.</p></section> : <div class="cols two">
         <div class="stack">
           {map && <section class="panel"><header><h2>{who === 'own' ? 'Where they get the ball' : 'Where opponents get the ball'}<Info about="this picture" text={`Compared with the usual side in the ${LEAGUE_NAMES[c.div]}. The three figures are for the last third of the pitch.\n${who === 'own' ? 'Their left is your right.' : 'The attackers\' left is where this side\'s right back plays.'}`} /></h2></header>

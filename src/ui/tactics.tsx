@@ -63,10 +63,12 @@ export interface BoardProps {
   energy?: (id: string) => number;
   /** he has been dragged off the pitch. Null once he is back on it or has been let go without an answer */
   onOut?: (at: { id: string; x: number; y: number; end: boolean } | null) => void;
+  /** nobody is to be moved for now: a finger that slips while choosing a man still chooses him */
+  fixed?: boolean;
   /** somebody being dragged from elsewhere is over this man */
   hot?: string | null;
 }
-export function Board({ t, men, club, ball, sel, onPick, onMove, onSwap, bad, energy, onOut, hot }: BoardProps): JSX.Element {
+export function Board({ t, men, club, ball, sel, onPick, onMove, onSwap, bad, energy, onOut, hot, fixed }: BoardProps): JSX.Element {
   const box = useRef<HTMLDivElement>(null), [drag, setDrag] = useState<{ i: number; x: number; y: number; over: number } | null>(null), from = useRef<{ i: number; x: number; y: number; dx: number; dy: number; moved: boolean } | null>(null), dragged = useRef(false);
   const pt = (e: PointerEvent): { x: number; y: number } => { const r = box.current!.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
   /** well clear of the pitch, and not just a finger over the edge */
@@ -93,7 +95,7 @@ export function Board({ t, men, club, ball, sel, onPick, onMove, onSwap, bad, en
         const p = men[i] ?? null, at = drag?.i === i ? { left: `${drag.x * 100}%`, top: `${drag.y * 100}%` } : spot(s, ball, t.line), why = p && bad ? bad(p, i) : null, e = p && energy ? energy(p.id) : p?.energy ?? 1;
         return (
           <button key={i} data-man={p?.id} class={`man ${p && p.id === sel ? 'sel' : ''} ${drag?.over === i || (p && hot === p.id) ? 'drop' : ''} ${why || !p ? 'warn' : ''} ${drag?.i === i ? 'drag' : ''}`} style={at} data-tip={why ?? undefined} aria-label={`${s.pos}, ${p ? `${p.first} ${p.last}` : 'nobody'}, ${ROLES[s.role].name}${why ? `. ${why}` : ''}`}
-            onPointerDown={(ev) => { if (!onMove && !onSwap) return; const q = pt(ev), h = spot(s, ball, t.line); dragged.current = false; from.current = { i, ...q, dx: parseFloat(h.left) / 100 - q.x, dy: parseFloat(h.top) / 100 - q.y, moved: false }; ev.currentTarget.setPointerCapture(ev.pointerId); }}
+            onPointerDown={(ev) => { dragged.current = false; if (fixed || (!onMove && !onSwap)) return; const q = pt(ev), h = spot(s, ball, t.line); from.current = { i, ...q, dx: parseFloat(h.left) / 100 - q.x, dy: parseFloat(h.top) / 100 - q.y, moved: false }; ev.currentTarget.setPointerCapture(ev.pointerId); }}
             onPointerMove={(ev) => { const f = from.current; if (!f) return; const q = pt(ev); if (!f.moved && Math.hypot(q.x - f.x, q.y - f.y) * box.current!.offsetWidth < 6) return; f.moved = dragged.current = true; const x = q.x + f.dx, y = q.y + f.dy, off = outside(ev); if (p) onOut?.(off ? { id: p.id, x: ev.clientX, y: ev.clientY, end: false } : null); setDrag({ i: f.i, x, y, over: onSwap && !off ? near(x, y, f.i) : -1 }); }}
             onPointerUp={(ev) => { const f = from.current, d = drag; from.current = null; setDrag(null); if (!f?.moved || !d) return; if (outside(ev)) { if (p) onOut?.({ id: p.id, x: ev.clientX, y: ev.clientY, end: true }); } else if (d.over >= 0) onSwap?.(f.i, d.over); else if (ball) onMove?.(f.i, 0.06 + ((0.88 - d.y) / 0.79) * 0.72, (d.x - 0.07) / 0.86); }}
             onPointerCancel={() => { from.current = null; dragged.current = false; setDrag(null); onOut?.(null); }}
