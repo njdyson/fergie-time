@@ -23,6 +23,9 @@ function paintShirt(g: CanvasRenderingContext2D, k: Kit, num: number, name: stri
   // a pattern woven into the cloth, in the same colour: bands, hoops or a sash of pinstripes
   const kind = [...k.body + k.trim].reduce((a, c) => a + c.charCodeAt(0), 0) % 3; g.fillStyle = 'rgba(0,0,0,0.075)';
   if (kind === 0) for (let i = 0; i < W; i += 64) g.fillRect(i, 0, 32, H); else if (kind === 1) for (let i = 0; i < H; i += 58) g.fillRect(0, i, W, 29); else for (let i = 0; i < W; i += 16) g.fillRect(i, 0, 3, H);
+  if (!num) { // a referee: a badge on his chest, and no name or number
+    g.fillStyle = k.ink; g.beginPath(); g.arc(W * 0.75 + 58, 148, 24, 0, 7); g.fill(); g.fillStyle = k.body; g.beginPath(); g.arc(W * 0.75 + 58, 148, 15, 0, 7); g.fill(); return;
+  }
   g.fillStyle = k.ink; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.font = '800 232px "Archivo Variable", sans-serif'; g.fillText(String(num), W * 0.25, 232);
   g.font = '750 50px "Archivo Variable", sans-serif'; const last = name.replace(/^\S+\.\s*/, '').toUpperCase(), w = g.measureText(last).width, fit = Math.min(1, 236 / w); g.save(); g.translate(W * 0.25, 112); g.scale(fit, 1); g.fillText(last, 0, 0); g.restore();
@@ -284,6 +287,7 @@ function crop(from: T.BufferGeometry, his: Float32Array, look: Look, hair: Style
 }
 const IRIS = ['#3a2112', '#2c180d', '#4a2c17', '#5d3b1e', '#3f5a6e', '#55755f', '#4f6f8f'];
 
+const REFS: Kit[] = [{ body: '#15171f', trim: '#15171f', ink: '#e8ecf5' }, { body: '#ffe14a', trim: '#15171f', ink: '#15171f' }, { body: '#37d6e6', trim: '#15171f', ink: '#15171f' }, { body: '#ff5fa2', trim: '#15171f', ink: '#15171f' }];
 const GLOVES = ['#f6ff4d', '#ff7a2f', '#39e6ff'], KEEPERS: Kit[] = [{ body: '#d6ff3a', trim: '#0b1026', ink: '#0b1026' }, { body: '#ff8a1f', trim: '#0b1026', ink: '#0b1026' }, { body: '#b06bff', trim: '#0b1026', ink: '#ffffff' }, { body: '#35d6ff', trim: '#0b1026', ink: '#0b1026' }, { body: '#1a1d2b', trim: '#d6ff3a', ink: '#d6ff3a' }];
 const BOOTS = ['#f7f9ff', '#ff4f8b', '#d9ff3f', '#15182a', '#ff7b2e', '#3fe9ff', '#f7f9ff', '#15182a'];
 
@@ -302,7 +306,9 @@ export class Men {
   constructor(kits: [Kit, Kit], fig: Figure) {
     this.fig = fig;
     const [a, b] = kits, free = KEEPERS.filter((k) => apart(k.body, a.body) > 170 && apart(k.body, b.body) > 170 && apart(k.body, '#2f8a40') > 170), gk = [free[0] ?? KEEPERS[0]!, free[1] ?? KEEPERS[1]!];
-    this.kits = Array.from({ length: N }, (_, i) => (i % 11 === 0 ? gk[i ? 1 : 0]! : kits[i < 11 ? 0 : 1]!));
+    // the referee wears whatever nobody else on the pitch is in
+    const near = (k: Kit): number => Math.min(...[a, b, gk[0]!, gk[1]!].map((q) => apart(k.body, q.body))), ref = REFS.reduce((p, q) => (near(p) > 150 || near(p) >= near(q) ? p : q));
+    this.kits = Array.from({ length: N + 1 }, (_, i) => (i === N ? ref : i % 11 === 0 ? gk[i ? 1 : 0]! : kits[i < 11 ? 0 : 1]!));
     this.men = this.kits.map((): Man => {
       const bones = new Bones(), [, sg, st] = sheet(1024, 512), worn = outfit(st), seen = visage(), hair = new Hair(bones), make = (g: T.BufferGeometry, m: T.Material): T.SkinnedMesh => { const x = new T.SkinnedMesh(g, m); x.bind(bones, new T.Matrix4()); x.castShadow = x.receiveShadow = true; x.frustumCulled = false; x.matrixAutoUpdate = false; x.visible = false; if (g === fig.mesh.near) x.customDepthMaterial = hem; this.root.add(x); return x; };
       this.root.add(hair.mesh);
@@ -310,12 +316,12 @@ export class Men {
     });
   }
 
-  /** Put this man in shirt i. Does nothing if he is already in it. */
+  /** Put this man in shirt i; 22 is the referee's. Does nothing if he is already in it. */
   dress(i: number, l: Likeness): void {
     const key = `${l.id}|${l.num}|${l.name}`, man = this.men[i]!;
     if (man.who === key) return;
     man.who = key;
-    const k = this.kits[i]!, keeper = i % 11 === 0, hash = [...l.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), u = man.worn.u, pal = u.pal!.value as T.Color[];
+    const k = this.kits[i]!, keeper = i % 11 === 0 && i < N, hash = [...l.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), u = man.worn.u, pal = u.pal!.value as T.Color[];
     paintShirt(man.shirt[0], k, l.num, l.name); man.shirt[1].needsUpdate = true;
     pal[PART.shirt]!.set(k.body); pal[PART.shorts]!.set(k.trim); pal[PART.sock]!.set(k.body); pal[PART.boot]!.set(BOOTS[hash % BOOTS.length]!); (u.trim!.value as T.Color).set(k.trim); (u.ink!.value as T.Color).set(k.ink); u.keeper!.value = keeper ? 1 : 0;
     // tall men tend to be leaner; after that it is how he was made

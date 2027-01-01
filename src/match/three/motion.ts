@@ -62,6 +62,8 @@ class Reach {
   moves: Move[][] = Array.from({ length: N }, () => []);
   pangs: Pang[][] = Array.from({ length: N }, () => []);
   jolts: Jolt[][] = Array.from({ length: N }, () => []);
+  /** the referee: where he is, which way he faces, and what he is telling everybody */
+  ref: Record<'x' | 'y' | 'face' | 'phase' | 'v' | 'vx' | 'vy', Float32Array>; calls: Call[] = [];
   /** for each man: how hard he is up against an opponent, and that much of the way to him */
   rub: Float32Array;
   constructor(a: number, b: number) {
@@ -69,11 +71,14 @@ class Reach {
     const f = (): Float32Array => new Float32Array(this.n * N);
     this.x = f(); this.y = f(); this.face = f(); this.phase = f(); this.v = f(); this.vx = f(); this.vy = f();
     this.ball = new Float32Array(this.n * 3); this.here = new Uint8Array(this.n * N); this.rub = new Float32Array(this.n * N * 3);
+    const g = (): Float32Array => new Float32Array(this.n); this.ref = { x: g(), y: g(), face: g(), phase: g(), v: g(), vx: g(), vy: g() };
   }
 }
 
 /** How somebody takes what has just happened: his own chance gone, a friend's, a foul on one of his, or a foul he gave away. */
 export interface Pang { t: number; to: number; kind: 'rue' | 'mate' | 'appeal' | 'plea' }
+/** What the referee signals: he blows from t, and then points along (x, y) until `to`. */
+export interface Call { t: number; to: number; x: number; y: number; blows: boolean }
 /** Knocked off his stride: when, which way, and how hard. */
 export interface Jolt { t: number; x: number; y: number; hard: number }
 /** An opponent he is up against: how hard, from 0 to 1, and how far away along the pitch and across it. */
@@ -102,6 +107,7 @@ export class Motion {
       const d = w.phase[(from - w.a) * N + i]! - r.phase[(from - lo) * N + i]!;
       for (let k = i; k < r.phase.length; k += N) r.phase[k] = r.phase[k]! + d;
     }
+    if (w && lo > w.a && from < w.a + w.n) { const d = w.ref.phase[from - w.a]! - r.ref.phase[from - lo]!; for (let k = 0; k < r.n; k++) r.ref.phase[k] = r.ref.phase[k]! + d; }
     this.now = r; this.kept = [r, ...this.kept.slice(0, 2)];
     return r;
   }
@@ -109,8 +115,8 @@ export class Motion {
   // ── Asking ────────────────────────────────────────────────────────────────
 
   man(i: number, t: number, o: Where): Where {
-    const r = this.at(t), f = clamp(t - r.a, 0, r.n - 1), k = Math.min(r.n - 1, Math.floor(f)), q = Math.min(r.n - 1, k + 1), u = f - k, A = k * N + i, B = q * N + i;
-    o.here = r.here[A] === 1 && r.here[B] === 1;
+    const all = this.at(t), ref = i === REF, r = ref ? { ...all.ref, n: all.n, a: all.a } : all, N_ = ref ? 1 : N, i_ = ref ? 0 : i, f = clamp(t - r.a, 0, r.n - 1), k = Math.min(r.n - 1, Math.floor(f)), q = Math.min(r.n - 1, k + 1), u = f - k, A = k * N_ + i_, B = q * N_ + i_;
+    o.here = ref || (all.here[A] === 1 && all.here[B] === 1);
     const mix = (s: Float32Array): number => s[A]! + (s[B]! - s[A]!) * u, curve = (s: Float32Array, d: Float32Array): number => {
       if (Math.abs(s[B]! - s[A]!) > 2.5) return u < 0.5 ? s[A]! : s[B]!;
       const h = u * u, c = h * u; // through each point at the speed he was going
@@ -118,7 +124,7 @@ export class Motion {
     };
     o.x = curve(r.x, r.vx); o.y = curve(r.y, r.vy); o.phase = mix(r.phase); o.v = mix(r.v); o.vx = mix(r.vx); o.vy = mix(r.vy);
     o.face = r.face[A]! + angle(r.face[B]! - r.face[A]!) * u;
-    const gain = (s: Float32Array, j: number): number => clamp((s[Math.min(r.n - 1, j + 1) * N + i]! - s[Math.max(0, j - 1) * N + i]!) / 0.2, -8, 8);
+    const gain = (s: Float32Array, j: number): number => clamp((s[Math.min(r.n - 1, j + 1) * N_ + i_]! - s[Math.max(0, j - 1) * N_ + i_]!) / 0.2, -8, 8);
     const ax = gain(r.vx, k) * (1 - u) + gain(r.vx, q) * u, ay = gain(r.vy, k) * (1 - u) + gain(r.vy, q) * u, c = Math.cos(o.face), s = Math.sin(o.face);
     o.af = ax * c + ay * s; o.ar = -ax * s + ay * c;
     return o;
@@ -133,6 +139,7 @@ export class Motion {
   sure = 1;
   /** What he is in the middle of: the move nearest to now, if it is near enough to show. */
   move(i: number, t: number): Move | null {
+    this.sure = 1; if (i >= N) return null;
     let best: Move | null = null, d = 1e9, next = 1e9;
     for (const m of this.at(t).moves[i]!) {
       const s = (t - m.t) / 10, [lo, usual] = SPAN[m.kind], hi = m.kind === 'lunge' && m.fast ? 1.3 : usual;
@@ -144,11 +151,14 @@ export class Motion {
     this.sure = ease((next - d) / 0.15);
     return best;
   }
-  pang(i: number, t: number): Pang | null { return this.at(t).pangs[i]!.find((p) => t >= p.t && t < p.to) ?? null; }
+  /** What the referee is signalling. */
+  call(t: number): Call | null { return this.at(t).calls.find((c) => t >= c.t && t < c.to) ?? null; }
+  pang(i: number, t: number): Pang | null { return i >= N ? null : this.at(t).pangs[i]!.find((p) => t >= p.t && t < p.to) ?? null; }
   /** The last knock he took, if he is still feeling it. */
-  jolt(i: number, t: number): Jolt | null { return this.at(t).jolts[i]!.find((j) => t >= j.t - 1 && t < j.t + JOLT) ?? null; }
+  jolt(i: number, t: number): Jolt | null { return i >= N ? null : this.at(t).jolts[i]!.find((j) => t >= j.t - 1 && t < j.t + JOLT) ?? null; }
   /** Who he is up against, if anybody. */
   rub(i: number, t: number, o: Rub): Rub {
+    if (i >= N) { o.k = o.x = o.y = 0; return o; }
     const r = this.at(t), f = clamp(t - r.a, 0, r.n - 1), k = Math.floor(f), q = Math.min(r.n - 1, k + 1), u = f - k, at = (c: number): number => r.rub[(k * N + i) * 3 + c]! * (1 - u) + r.rub[(q * N + i) * 3 + c]! * u;
     o.k = at(0); o.x = o.k > 1e-4 ? at(1) / o.k : 0; o.y = o.k > 1e-4 ? at(2) / o.k : 0; return o;
   }
@@ -187,7 +197,7 @@ export class Motion {
     }
     return null;
   }
-  mood(i: number, t: number): Mood { const g = this.party(t); return !g || t < g.t + 2 ? 0 : (i < 11 ? 0 : 1) === g.side ? 1 : 2; }
+  mood(i: number, t: number): Mood { if (i >= N) return 0; const g = this.party(t); return !g || t < g.t + 2 ? 0 : (i < 11 ? 0 : 1) === g.side ? 1 : 2; }
 
   private hero(g: { t: number; side: Side; id: string; own: boolean }): number {
     const { men, tape } = this.p;
@@ -225,6 +235,7 @@ export class Motion {
     for (const g of this.p.goals) if (g.t < b && g.t + PARTY > a && g.t > a) this.celebrate(r, g);
     this.turn(r, raw);
     this.tussle(r);
+    this.officiate(r, raw);
     this.dribble(r);
     return r;
   }
@@ -244,6 +255,41 @@ export class Motion {
       for (let q = 0; q < ox.length; q++) { ox[q] = ox[q]! + dx[q]!; oy[q] = oy[q]! + dy[q]!; }
     }
     for (let q = 0; q < ox.length; q++) { r.x[q] = r.x[q]! + ox[q]!; r.y[q] = r.y[q]! + oy[q]!; }
+  }
+
+  /**
+   * There is no referee on the tape, so he is made up: behind the play and to one side of it, seeing it a little late, and out of
+   * everybody's way. Each place he is in depends only on the few seconds round it, so he is the same wherever the film is joined.
+   */
+  private officiate(r: Reach, raw: (k: number, c: number) => number): void {
+    const { tape } = this.p, { x, y, v, vx, vy, face, phase } = r.ref, live = (k: number): boolean => tape.playing(clamp(r.a + k, 1, tape.n));
+    const even = (s: Float32Array, w: number): void => { const o = s.slice(); let sum = 0, m = 0; for (let k = -w; k < r.n; k++) { if (k + w < r.n) { sum += o[k + w]!; m++; } if (k - w - 1 >= 0) { sum -= o[k - w - 1]!; m--; } if (k >= 0) s[k] = sum / m; } };
+    for (let k = 0; k < r.n; k++) { x[k] = clamp(raw(k - 12, 0), 0, W); y[k] = clamp(raw(k - 12, 1), 0, H); }
+    for (const s of [x, y]) for (let n = 0; n < 3; n++) even(s, 14);
+    for (let k = 0; k < r.n; k++) { x[k] = W / 2 + (x[k]! - W / 2) * 0.72; y[k] = H / 2 + (y[k]! - H / 2) * 0.5 - 9; }
+    // clear of the ball by a long way, and of everybody by an arm's length
+    const give = (k: number, px: number, py: number, room: number, by: number): void => { const dx = x[k]! - px, dy = y[k]! - py, d = Math.hypot(dx, dy); if (d < room) { const f = ((room - d) * by) / Math.max(d, 0.3); x[k] = x[k]! + dx * f; y[k] = y[k]! + dy * f; } };
+    for (let go = 0; go < 4; go++) {
+      for (let k = 0; k < r.n; k++) { give(k, r.ball[k * 3]!, r.ball[k * 3 + 1]!, 7, 0.6); for (let i = 0; i < N; i++) if (r.here[k * N + i]) give(k, r.x[k * N + i]!, r.y[k * N + i]!, 2.2, 0.8); }
+      for (const s of [x, y]) for (let n = 0; n < 2; n++) even(s, [9, 7, 6, 5][go]!);
+    }
+    for (let k = 0; k < r.n; k++) { give(k, r.ball[k * 3]!, r.ball[k * 3 + 1]!, 2, 0.8); for (let i = 0; i < N; i++) if (r.here[k * N + i]) give(k, r.x[k * N + i]!, r.y[k * N + i]!, 1.1, 0.9); }
+    for (const s of [x, y]) { even(s, 2); even(s, 2); }
+    // what he blows for, and which way he points: the way the side with the ball is going, at the corner or the goal kick, or back to the middle
+    for (let k = 2; k < r.n - 2; k++) {
+      if (live(k) || !live(k - 1)) continue;
+      const t = r.a + k, goal = this.p.goals.some((g) => Math.abs(g.t - t) <= 2); let hurt = -1; for (let i = 0; i < N; i++) if (r.moves[i]!.some((m) => m.kind === 'fall' && Math.abs(m.t - t) < 4)) hurt = i;
+      let back = k; while (back < r.n - 1 && !live(back)) back++;
+      const bx = raw(back, 0), by = raw(back, 1), corner = Math.min(bx, W - bx) < 1.5 && Math.min(by, H - by) < 1.5, kick = Math.min(bx, W - bx) < 7 && Math.abs(by - H / 2) < 11; let dx = 0, dy = 0;
+      if (goal) { dx = W / 2 - x[k]!; dy = H / 2 - y[k]!; } else if (hurt >= 0) { dx = (hurt < 11) === tape.homeRight(clamp(t - 1, 1, tape.n)) ? 1 : -1; } else if (corner || kick) { dx = bx - x[k]!; dy = by - y[k]!; } else continue;
+      const d = Math.hypot(dx, dy) || 1; r.calls.push({ t: t + 1, to: t + (goal ? 30 : hurt >= 0 ? 28 : 22), x: dx / d, y: dy / d, blows: goal || hurt >= 0 });
+    }
+    let was = 0;
+    for (let k = 0, first = true; k < r.n; k++) {
+      const p = Math.max(0, k - 1), q = Math.min(r.n - 1, k + 1); vx[k] = ((x[q]! - x[p]!) * 10) / (q - p || 1); vy[k] = ((y[q]! - y[p]!) * 10) / (q - p || 1); v[k] = Math.hypot(vx[k]!, vy[k]!);
+      const ball = Math.atan2(r.ball[k * 3 + 1]! - y[k]!, r.ball[k * 3]! - x[k]!), want = ball + angle(Math.atan2(vy[k]!, vx[k]!) - ball) * ease((v[k]! - 2.4) / 2);
+      was = first ? want : was + clamp(angle(want - was) * 0.3, -0.45, 0.45); first = false; face[k] = was; phase[k] = (k ? phase[k - 1]! : 0.3) + 0.1 / cycle(v[k]!);
+    }
   }
 
   /** Opponents shoulder to shoulder near the ball lean on each other, and a man who runs into one, or has the ball taken off him, is knocked off his stride. */
@@ -607,6 +653,8 @@ const [ex, ey] = this.spot(m), z = k * N + i, cx = ex - x[z]!, cy = ey - y[z]!;
 /** how close two men can stand, in metres */
 const ROOM = 0.6;
 export const SLIDE = 20;
+/** the referee, wherever a player's number would go */
+export const REF = 23;
 /** how long a knock lasts */
 export const JOLT = 9;
 /** Seconds before and after contact that a move shows for. */

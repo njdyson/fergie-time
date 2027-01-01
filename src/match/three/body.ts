@@ -13,7 +13,7 @@
  */
 import { clamp } from '../../engine/pitch.ts';
 import { AT, cycle, into as towards, leap, mirror, moment, ready, stand, stride, strike } from './recorded.ts';
-import { angle, CLOSE, JOLT, type Motion, type Move, type Rub, SLIDE, type Where } from './motion.ts';
+import { angle, CLOSE, JOLT, type Motion, type Move, REF, type Rub, SLIDE, type Where } from './motion.ts';
 
 type V = [number, number, number];
 /** Joints, three numbers each. Left comes before right. */
@@ -378,6 +378,14 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
     } else if (pang.kind === 'mate') { const clap = 0.09 + 0.1 * Math.abs(Math.sin(t * 0.95 + id)); if (how % 2) { reach[q] = [0.36, 1.24 + 0.05 * o, o * clap]; grip[q] = pk; fingers[q] = [0.75, 0.6, 0]; palms[q] = [0, 0, -o]; flatHand[q] = pk; } else arms[q] = blend(arms[q]!, [0.3, -0.2, o * 0.16], pk); }
     else if (pang.kind === 'appeal') arms[q] = blend(arms[q]!, how % 2 || q === 0 ? [0.3, -0.17 + 0.05 * Math.sin(t * 0.7 + id), o * 0.3] : [0.2, 0.47, o * 0.08], pk), fingers[q] = how % 2 || q === 0 ? unit([0.7, 0.15, o * 0.6]) : [0.3, 0.95, 0], palms[q] = how % 2 || q === 0 ? [0, 1, 0] : [1, 0, 0], flatHand[q] = pk;
     else { reach[q] = [0.4, 1.14, o * 0.25]; grip[q] = pk; fingers[q] = [0.5, 0.85, o * 0.1]; palms[q] = [1, -0.4, 0]; flatHand[q] = pk; }
+  }
+
+  // ── A referee's signals: the whistle up to his mouth, and then an arm out
+  const call = i === REF ? mo.call(t) : null;
+  if (call) {
+    const s0 = t - call.t, blow = call.blows ? ease(s0 / 3) * ease((9 - s0) / 3) : 0, out_ = ease((s0 - (call.blows ? 8 : 1)) / 4) * ease((call.to - t) / 5), f = call.x * c + call.y * s, r = -call.x * s + call.y * c, q = r < 0 && !call.blows ? 0 : r < -0.5 ? 0 : 1, o = q ? 1 : -1;
+    if (out_ > 0) { const a = unit([f, 0.16, r * o < -0.2 ? -0.2 * o : r]); arms[q] = blend(arms[q]!, [a[0] * 0.53, a[1] * 0.53, a[2] * 0.53], out_); fingers[q] = a; palms[q] = [0, -1, 0]; flatHand[q] = out_; }
+    if (blow > 0) { const nx = sit[0] + Math.sin(lean) * 0.56, ny = up + Math.cos(lean) * 0.56; reach[1] = [nx + 0.185, ny - 0.03, 0.07]; grip[1] = blow; fist = Math.max(fist, blow * 0.75); fingers[1] = unit([-0.3, 0.8, -0.35]); palms[1] = unit([-0.8, -0.2, -0.3]); flatHand[1] = blow * 0.6; elbowTo[1] = [0.35, -0.3, 0.9]; }
   }
 
   // ── His face
