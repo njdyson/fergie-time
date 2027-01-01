@@ -39,7 +39,7 @@ Nobody's true qualities are used, only what the shot did. What most men make of 
 
 Attacking, passing, defending and physical, out of 100, with goalkeeping for keepers (`scoresOf` in `src/world/numbers.ts`). Each is the plain average of a man's places among everybody in his kind of position, on a handful of figures (`GOES_IN`), so 50 is ordinary. The figures are ones that say how well he does a thing. How often he tackles or clears says more about his team, and averaging those in made the defending score worthless.
 
-They come from this season once he has played 450 minutes, from last season until then, and from the three friendlies when a career has only just begun. The page says which.
+They come from this season once he has played 450 minutes, from last season until then, which in a new career is the one played before you arrived (`docs/PAST.md`). Careers begun before that was added had three friendlies to go on. The page says which.
 
 ## What is never shown
 

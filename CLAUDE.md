@@ -11,7 +11,7 @@ A browser football management game. Start with [README.md](README.md), then [doc
 ## Working on it
 
 - `npm run dev` runs the game, `npm test` runs every test (about a minute), `npx tsc --noEmit` checks types. Run the engine tests alone if the machine is busy: vitest can report a timeout that is not a real failure.
-- After changing the engine, run `npm run lab` and compare with the tables in `docs/ENGINE.md`. Passing tests do not prove it still looks like football.
+- After changing the engine, run `npm run lab` and compare with the tables in `docs/ENGINE.md`. Passing tests do not prove it still looks like football. If the figures players get have moved, learn players' past seasons again too (`docs/PAST.md`).
 - Imports only go one way: `engine` knows nothing of `world`, and `world` nothing of `match` or `ui`. The table is in the README.
 - A match must give the same result from the same team sheets and seed. Use the seeded generator in `src/engine/rng.ts`, never `Math.random`, in `engine` and `world`.
 - Saves belong to people with careers under way. Give new fields a default when an old save is opened (`unpack` in `src/ui/saves.ts`).

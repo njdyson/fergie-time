@@ -1,7 +1,9 @@
 /** One world, one revision counter, and everything the screens are allowed to do to it. */
 import { effect, signal } from '@preact/signals';
 import type { World } from '../world/types.ts';
-import { createWorld, friendlies, landFriendlies, nextSeason, offersForMe, summarise, takeCharge } from '../world/world.ts';
+import { nextSeason, offersForMe, summarise, takeCharge } from '../world/world.ts';
+import { endYear, forgetStaff, meetStaff, playDay, yearBefore, yearOver } from '../world/prologue.ts';
+import { USUAL_DEAL, type Deal } from '../world/welcome.ts';
 import { closeMatchday, openMatchday, type Today } from '../world/week.ts';
 import { clubOf } from '../world/brains.ts';
 import { normsOf, type Norms } from '../world/style.ts';
@@ -21,7 +23,7 @@ import { compName } from '../world/season.ts';
 import type { Club, Fixture } from '../world/types.ts';
 
 export type Page = 'home' | 'team' | 'training' | 'league' | 'room' | 'market' | 'club';
-export type Mode = 'title' | 'start' | 'game' | 'match' | 'summer' | 'sacked' | 'review';
+export type Mode = 'title' | 'start' | 'lobby' | 'game' | 'match' | 'summer' | 'sacked' | 'review';
 export const mode = signal<Mode>('title');
 export const page = signal<Page>('home');
 export const tab = signal<Record<string, string>>({});
@@ -56,7 +58,7 @@ export function act<T>(f: (w: World) => T): T {
   return r;
 }
 /** A career left behind at the title screen was saved on the way out. It may since have been deleted, so it is not written again. */
-export function saveNow(): void { clearTimeout(timer); timer = 0; if (world && slot && mode.value !== 'start' && mode.value !== 'title') void save(slot, world); }
+export function saveNow(): void { clearTimeout(timer); timer = 0; if (world && slot && mode.value !== 'start' && mode.value !== 'lobby' && mode.value !== 'title') void save(slot, world); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && saveState.value.kind !== 'saving') saveNow(); });
 // closing the page does not wait for a save, so while one is still to be made the browser asks first
 window.addEventListener('beforeunload', (e) => { if (timer || !isKept()) { saveNow(); e.preventDefault(); } });
@@ -96,24 +98,62 @@ export const closeSheet = (): void => { sheets.value = sheets.value.slice(0, -1)
 
 // ── Beginning ───────────────────────────────────────────────────────────────
 
-let warm: Promise<void> | null = null;
-/** Build the world. Everybody plays three friendlies in the background while you choose a club. */
+/** The season before the career, as it is being played: matchdays done, and about how many seconds are left. `wrong` if it stopped. */
+export interface Year { done: number; of: number; left: number | null; over: boolean; wrong?: string }
+export const year = signal<Year | null>(null);
+/** The job you have said yes to. You start it when the year is over. */
+export const taking = signal<{ club: string; deal: Deal; /** what the club was called before you */ was: Rename } | null>(null);
+
+/** Build the world a year early and play that year in the background, while you choose a club and meet its people. */
 export function begin(seed: string, manager: string): void {
-  const w = createWorld(seed, manager);
+  const w = yearBefore(seed, manager);
   world = w; norms = null; scoutsAt.value = {}; coachAt.value = null; groundAt.value = null; training_ = null;
-  slot = `c${Date.now().toString(36)}`;
-  const games = friendlies(w);
-  working.value = null;
-  let done = 0;
-  preseason.value = { done: 0, of: games.length };
-  warm = Promise.all(games.map((g) => pool().run(g).then((r) => { preseason.value = { done: ++done, of: games.length }; return r; }))).then((reps) => { if (world === w) { landFriendlies(w, reps); norms = null; rev.value++; } preseason.value = null; });
-  warm.catch((e: unknown) => { preseason.value = null; say(e instanceof Error ? e.message : 'The match engine did not start.', true); });
+  slot = `c${Date.now().toString(36)}`; working.value = null; taking.value = null;
   rev.value++;
+  void playYear();
 }
-export const preseason = signal<{ done: number; of: number } | null>(null);
-export async function takeJob(club: string, rename?: { name: string; short: string; colours: [string, string] }): Promise<void> {
-  if (warm) { await warm.catch(() => undefined); warm = null; }
-  act((w) => takeCharge(w, club, rename));
+/** Also picks up again from the last matchday finished, if it was cut short. */
+export async function playYear(): Promise<void> {
+  const w = world!, still = (): boolean => world === w && mode.value !== 'title', of = w.calendar.length, from = w.md, t0 = performance.now();
+  const tell = (x: Partial<Year> = {}): void => { year.value = { done: w.md, of, left: w.md - from > 1 ? ((performance.now() - t0) / 1000 / (w.md - from)) * (of - w.md) : null, over: false, ...x }; };
+  tell();
+  const awake = await keepAwake();
+  try {
+    while (!yearOver(w)) { if (!(await playDay(w, (ms) => Promise.all(ms.map((m) => pool().run(m))), still))) return; tell(); rev.value++; }
+    // let the last results show before the summer's work, which takes a moment
+    await new Promise((ok) => setTimeout(ok, 30));
+    if (!still()) return;
+    endYear(w); norms = null;
+    tell({ over: true, done: of, left: 0 }); rev.value++;
+  } catch (e) { if (still()) tell({ wrong: e instanceof Error ? e.message : 'The match engine stopped.' }); } finally { awake(); }
+}
+/** A phone that goes to sleep stops playing. */
+async function keepAwake(): Promise<() => void> {
+  let lock: WakeLockSentinel | null = null, on = true;
+  const ask = async (): Promise<void> => { if (on && document.visibilityState === 'visible') lock = await navigator.wakeLock?.request('screen').catch(() => null) ?? null; };
+  const again = (): void => { void ask(); };
+  document.addEventListener('visibilitychange', again);
+  await ask();
+  return () => { on = false; document.removeEventListener('visibilitychange', again); void lock?.release().catch(() => undefined); };
+}
+export interface Rename { name: string; short: string; colours: [string, string] }
+/** Say yes to a club. Its people come to meet you while the old season finishes. */
+export function accept(club: string, rename?: Rename): void {
+  const w = world!, c = clubOf(w, club);
+  const was: Rename = { name: c.name, short: c.short, colours: c.colours };
+  if (rename) Object.assign(c, rename);
+  forgetStaff(w); meetStaff(w, club);
+  taking.value = { club, deal: { ...USUAL_DEAL }, was };
+  mode.value = 'lobby'; rev.value++; window.scrollTo(0, 0);
+}
+/** Think again, and leave the club as you found it. */
+export function decline(): void { const t = taking.value; if (t) Object.assign(clubOf(world!, t.club), t.was); taking.value = null; mode.value = 'start'; rev.value++; }
+export const agreeTo = (d: Partial<Deal>): void => { const t = taking.value; if (t) taking.value = { ...t, deal: { ...t.deal, ...d } }; };
+/** The first day. */
+export function startWork(): void { const t = taking.value; if (!t || !year.value?.over) return; year.value = null; taking.value = null; takeJob(t.club, t.deal); }
+export function takeJob(club: string, deal?: Deal): void {
+  act((w) => takeCharge(w, club, undefined, deal));
+  norms = null;
   void openCupboard(slot);
   mode.value = W().state === 'seasonEnd' ? 'summer' : 'game'; go('home');
   saveNow();
@@ -255,7 +295,7 @@ export const scoutsAt = signal<Record<number, { done: number; of: number; drill:
  */
 export function workScouts(): void {
   const w = world;
-  if (!w || !w.me || mode.value === 'start' || mode.value === 'title') return;
+  if (!w || !w.me || mode.value === 'start' || mode.value === 'lobby' || mode.value === 'title') return;
   for (const b of w.briefs ?? []) if (b.due && !scoutsAt.value[b.id]) void work(w, b.id);
 }
 async function work(w: World, id: number): Promise<void> {

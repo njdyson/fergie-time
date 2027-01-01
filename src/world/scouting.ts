@@ -80,6 +80,7 @@ export function beingWatched(w: World): string[] {
 export const learned = (scouting: number, days: number, mins: number): number => (0.1 + 0.12 * scouting) * (days / 7) * (0.45 + 0.75 * Math.min(1, mins / 90));
 
 export function scoutingWeek(w: World, days: number, mins: Map<string, number>): void {
+  if (!w.me) return;
   const me = clubOf(w, w.me), r3 = (v: number): number => Math.round(v * 1000) / 1000;
   const done: string[] = [];
   for (const j of w.scouts) {

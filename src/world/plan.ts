@@ -137,7 +137,7 @@ export function coachThinks(w: World, c: Club, g: Pending): Thinking {
 
 // ── Mine ────────────────────────────────────────────────────────────────────
 
-export const myWeek = (w: World): Thinking | null => (w.ground ? coachThinks(w, clubOf(w, w.me), w.ground) : null);
+export const myWeek = (w: World): Thinking | null => (w.ground && w.me ? coachThinks(w, clubOf(w, w.me), w.ground) : null);
 /** Decide a day myself, or give it back to him with null. */
 export function setDay(w: World, i: number, d: Day | null): void {
   const g = w.ground;
