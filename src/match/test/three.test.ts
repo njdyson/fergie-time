@@ -7,8 +7,8 @@ import { Tape } from '../tape.ts';
 import { commentate } from '../words.ts';
 import { openReel, packReel, passages, wholeMatch, type Passage, type Played } from '../film.ts';
 import { J, makeBody, pose } from '../three/body.ts';
-import { Bones, BONES, read } from '../three/figure.ts';
-import { features } from '../three/men.ts';
+import { Bones, BONES, HEADS, read } from '../three/figure.ts';
+import { build, features, study } from '../three/men.ts';
 import { plan } from '../three/ground.ts';
 import { Motion, type Move, type Where } from '../three/motion.ts';
 import { Pace, STEPS } from '../three/pace.ts';
@@ -157,6 +157,20 @@ describe('the match in 3D', () => {
     expect(features(draw(97, 100), w).lips - 97).toBeCloseTo(54, -1);
   });
 
+  it('gives every man a face of his own, and lets it move without coming apart', () => {
+    const raw = readFileSync(new URL('../three/player.bin', import.meta.url)), fig = read(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer), look = { skin: [200, 150, 120], hair: [40, 30, 20], brow: [40, 30, 20], cut: 'short', curl: 0, beard: 0, long: 0 } as Parameters<typeof build>[1];
+    const faces = [11, 12, 13, 14].map((n) => fig.shape(build(n, look))), apart = (a: Float32Array, b: Float32Array): number => a.reduce((m, v, i) => Math.max(m, Math.abs(v - b[i]!)), 0);
+    expect(apart(faces[0]![0]!, fig.shape(build(11, look))[0]!)).toBe(0);
+    for (let i = 1; i < faces.length; i++) { expect(apart(faces[0]![0]!, faces[i]![0]!)).toBeGreaterThan(0.002); expect(apart(faces[0]![0]!, faces[i]![0]!)).toBeLessThan(0.03); }
+    // from nearer or further off he is the same man: his lips part, and his lids close, on every copy
+    for (const k of HEADS) for (const w of ['open', 'smile', 'blink', 'frown']) { const d = fig.mesh[k].attributes[w]!; let most = 0; for (let i = 0; i < d.count; i++) most = Math.max(most, Math.hypot(d.getX(i), d.getY(i), d.getZ(i))); expect(most, `${k} ${w}`).toBeGreaterThan(0.004); expect(most).toBeLessThan(0.06); }
+  });
+
+  it('tells a beard from a bare chin in a portrait', () => {
+    const paint = (beard: boolean): number => { const px = new Uint8ClampedArray(200 * 240 * 4); for (let y = 0; y < 240; y++) for (let x = 0; x < 200; x++) { const hair = y < 45 || (y > 76 && y < 84 && Math.abs(Math.abs(x - 100) - 28) < 14) || (beard && y > 156) || (beard && y > 134 && y < 147 && Math.abs(x - 100) < 24), v = hair ? 40 : 190; px.set([v, v * 0.8, v * 0.65, 255], (y * 200 + x) * 4); } return study(px, 200).beard; };
+    expect(paint(false)).toBeLessThan(0.1); expect(paint(true)).toBeGreaterThan(0.6);
+  });
+
   it('gives a slow device less to draw, and lets it back up when it has time to spare', () => {
     // what a picture takes on a device that can draw so many million dots in a 60th of a second
     const run = (p: Pace, might: number, seconds: number, chip: boolean): number[] => { const seen: number[] = []; for (let s = 0; s < seconds;) { const d = STEPS[p.step]!, busy = (Math.min(3.4, d.dots) * (d.frills ? 1.25 : 1) * 16 / might), ms = Math.max(16.7, busy); if (p.tick(ms / 1000, chip ? busy : null, 3.4)) seen.push(p.step); s += ms / 1000; } return seen; };
@@ -179,6 +193,12 @@ describe('the match in 3D', () => {
       const s = readFileSync(`src/match/three/${f}.ts`, 'utf8');
       expect([...s.matchAll(/(?<![\w.])pow\((?!\)|max\().{0,40}/g)].map((x) => x[0]), f).toEqual([]);
     }
+  });
+
+  it('tells straight hair from curls in a portrait', () => {
+    const paint = (shade: (x: number, y: number) => number): number => { const px = new Uint8ClampedArray(200 * 240 * 4); for (let y = 0; y < 240; y++) for (let x = 0; x < 200; x++) { const v = y > 50 ? 180 : shade(x, y); px.set([v, v * 0.8, v * 0.6, 255], (y * 200 + x) * 4); } return study(px, 200).curl; };
+    expect(paint((x) => 60 + 30 * Math.sin(x))).toBeLessThan(0.1);
+    expect(paint((x, y) => 60 + 30 * Math.sin(x) * Math.sin(y))).toBeGreaterThan(0.9);
   });
 
   it('builds a ground to fit the number of seats', () => {

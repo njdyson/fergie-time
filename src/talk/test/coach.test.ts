@@ -51,7 +51,7 @@ describe('the coach', () => {
 
   it('reads nothing that comes from a true rating', () => {
     // which jobs suit him is left out: the team page shows the same hints
-    const p = men[4]!, all = (): string => [desk().use('player', { name: full(p) }), desk().use('how_training_went', {})].join('\n').split('\n').filter((l) => !/^At \w+:/.test(l)).join('\n'), before = all();
+    const p = men[4]!, all = (): string => [desk().use('player', { name: full(p) }), desk().use('how_training_went', {})].join('\n').split('\n').filter((l) => !/^At \w+[:,]/.test(l)).join('\n'), before = all();
     for (const k of SKILL_KEYS) if (k !== 'stamina') p.skills[k] = 0.97;
     p.ceiling = 0.99; expect(all()).toBe(before);
     expect([coachBrief(w), JSON.stringify(COACH_TOOLS)].join()).not.toMatch(/undefined|NaN|—/);

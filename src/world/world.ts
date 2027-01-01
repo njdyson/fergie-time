@@ -15,7 +15,8 @@ import { fade, noteDown } from './seen.ts';
 import { keepFriendlies, turnPage } from './numbers.ts';
 import { asJudged, firstWord, wordOfSeason } from './repute.ts';
 import { goal, shake, type Deal } from './welcome.ts';
-import { coachOf, hireStaff, staffId } from './staff.ts';
+import { assistantOf, coachOf, hireStaff, staffId, trustOf } from './staff.ts';
+import { backroomSummer, leaveBehind, openBackroom } from './backroom.ts';
 import { commonLesson, takeHome } from './learning.ts';
 import { story, transfer } from './market.ts';
 import { ordinal, seasonTotal } from './week.ts';
@@ -47,7 +48,7 @@ export function createWorld(seed: string, manager: string): World {
 }
 /** Give a newcomer a name nobody in the game has. */
 function christen(w: World, p: Player, c?: Club): void {
-  settleName(w.rng, p, new Set([...Object.values(w.players).map(fullName), ...w.clubs.map((x) => x.boss.name), ...(w.staff ?? []).map(fullName)]), new Set(c ? squadOf(w, c).map((q) => q.last) : []));
+  settleName(w.rng, p, new Set([...Object.values(w.players).map(fullName), ...w.clubs.map((x) => x.boss.name), ...(w.staff ?? []).map(fullName), ...(w.hands ?? []).map(fullName)]), new Set(c ? squadOf(w, c).map((q) => q.last) : []));
 }
 const round = (v: number): number => Math.round(v * 100) / 100;
 
@@ -89,19 +90,20 @@ export function landFriendlies(w: World, reps: Report[]): void {
 export function takeCharge(w: World, clubId: string, rename?: { name: string; short: string; colours: [string, string] }, deal?: Deal): void {
   const c = clubOf(w, clubId);
   if (rename) { c.name = rename.name; c.short = rename.short; c.colours = rename.colours; }
+  if (w.me && w.me !== clubId) leaveBehind(w);
   w.me = clubId;
   w.state = w.md >= w.calendar.length ? 'seasonEnd' : 'playing'; w.jobs = [];
   const f = chooseFormation(w.rng, w, c);
   c.tactic = makeTactic(f);
   for (const p of squadOf(w, c)) p.known = Math.max(p.known, 0.45);
-  // picked by people who can only judge what they see
-  const seen = squadOf(w, c).map((p) => asJudged(w, p));
+  // he may have met his staff already. They pick the first side, and can only judge what they see
+  if (w.staff?.[0]?.id !== staffId(w.season, c.id, 0)) hireStaff(w, c);
+  w.hands = w.hands?.filter((s) => s.club !== c.id); openBackroom(w);
+  const seen = squadOf(w, c).map((p) => asJudged(w, p, trustOf(assistantOf(w))));
   c.xi = pickEleven(seen, c.tactic.slots);
   c.bench = pickBench(seen, c.xi);
   c.tactic.slots.forEach((s, i) => { s.role = bestRole(seen.find((p) => p.id === c.xi[i])!, s.pos); });
   w.offers = []; w.scouts = []; w.briefs = []; w.dossiers = []; w.reports = [];
-  // he may have met them already
-  if (w.staff?.[0]?.id !== staffId(w.season, c.id, 0)) hireStaff(w, c);
   if (deal) shake(w, c, deal); else w.board = target(w, c);
   news(w, 'board', `Welcome to ${c.name}`, `The board want you to ${w.board.text.toLowerCase()}. You have ${c.cash >= 1000 ? `£${(c.cash / 1000).toFixed(1)}m` : `£${c.cash}k`} to spend and the window is ${w.md < 7 ? 'open' : 'closed'}.`, { club: c.id });
 }
@@ -205,6 +207,7 @@ export function nextSeason(w: World): void {
   fixtures(w);
   w.state = 'playing'; w.jobs = []; w.summary = s;
   if (!w.me) { w.serial = serialNow(); dealFaces(w); return; }
+  backroomSummer(w);
   const conf = w.board.confidence;
   w.board = target(w, clubOf(w, w.me)); w.board.confidence = clamp(45 + (conf - 45) * 0.4 + (s.mine.pos <= w.board.target ? 8 : 0), 35, 85);
   news(w, 'board', `Season ${seasonName(w.season)}`, `The board want you to ${w.board.text.toLowerCase()}. ${s.up.includes(w.me) ? 'Promotion has raised everybody\'s sights.' : s.down.includes(w.me) ? 'They expect you to lead the way back.' : `You finished ${ordinal(s.mine.pos)} last time.`}`);

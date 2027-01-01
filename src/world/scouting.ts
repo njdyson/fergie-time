@@ -17,11 +17,12 @@ import { opinion, type Player } from './player.ts';
 import type { Report } from './report.ts';
 import type { DrillKind } from './drills.ts';
 import { addRows, figuresOf, LOOKS, mark, matchesIn, rank, rowOf, shiftsOf, traitsFor, usual, usualFigures, type Mark, type Row, type Shift, type Trait, type Usual } from './seen.ts';
-import { scoutNo } from './staff.ts';
+import { LIMIT, scoutNo, scoutsOf } from './staff.ts';
 import { groupOf } from './style.ts';
 import type { Club, World } from './types.ts';
 
-export const SCOUTS = 3;
+/** The most a club can have. How many there are now is `scoutsOf(w).length`. */
+export const SCOUTS = LIMIT.scout;
 /** Men tried at one go, and how many goes a brief gets before the scout has seen enough. */
 export const TRIED = 6, GOES = 3;
 
@@ -57,14 +58,14 @@ export const busyScouts = (w: World): number => w.scouts.length + (w.briefs?.len
 /** The lowest numbered scout with nothing to do, or -1. */
 export function freeScout(w: World): number {
   const out = new Set([...w.scouts.map((s, i) => s.scout ?? i), ...(w.briefs ?? []).map((b) => b.scout)]);
-  for (let i = 0; i < SCOUTS; i++) if (!out.has(i)) return i;
+  for (let i = 0; i < scoutsOf(w).length; i++) if (!out.has(i)) return i;
   return -1;
 }
 
 // ── One player ──────────────────────────────────────────────────────────────
 
 export function follow(w: World, player: string): boolean {
-  const n = busyScouts(w) < SCOUTS ? freeScout(w) : -1;
+  const n = freeScout(w);
   if (n < 0) return false;
   w.scouts.push({ player, weeks: 0, scout: n });
   return true;
@@ -86,7 +87,7 @@ export function scoutingWeek(w: World, days: number, mins: Map<string, number>):
   for (const j of w.scouts) {
     const p = w.players[j.player];
     if (!p) { done.push(j.player); continue; }
-    p.known = Math.max(p.known, Math.min(0.92, r3(p.known + learned(me.scouting, days, mins.get(p.id) ?? 0))));
+    p.known = Math.max(p.known, Math.min(0.92, r3(p.known + learned(scoutNo(w, j.scout ?? 0).eye, days, mins.get(p.id) ?? 0))));
     j.weeks++;
     if (p.known >= 0.85) { done.push(j.player); file(w, p.id, scoutNo(w, j.scout ?? 0).last); news(w, 'coach', `Scout report ready: ${p.first} ${p.last}`, `We know what we need to know about the ${clubOfPlayer(w, p.id)?.name ?? 'free agent'} man. ${inBrief(judged(w, p))} The report is under Scouts in the transfer market.`, { player: p.id, from: scoutNo(w, j.scout ?? 0).id }); }
   }
@@ -125,7 +126,7 @@ export function onRecord(w: World, p: Player): Array<{ label: string; club: stri
 // ── A brief ─────────────────────────────────────────────────────────────────
 
 export function giveBrief(w: World, wish: Wish): Brief | null {
-  const scout = busyScouts(w) < SCOUTS ? freeScout(w) : -1;
+  const scout = freeScout(w);
   if (scout < 0 || !wish.group || !wish.want.length) return null;
   const b: Brief = { text: wish.text, group: wish.group, pos: wish.pos, want: [...wish.want], limits: { ...wish.limits }, id: w.ids++, scout, season: w.season, md: w.md, trials: {}, spots: {}, ours: [], tests: {}, goes: 0, due: true, finds: [], told: false };
   (w.briefs ??= []).push(b);

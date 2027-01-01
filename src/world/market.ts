@@ -7,6 +7,7 @@ import { clubOf, levelOf, squadOf, useIn } from './brains.ts';
 import { levelFor, shirt } from './clubs.ts';
 import { groupOf, type Group } from './style.ts';
 import { news } from './news.ts';
+import { staffWages } from './staff.ts';
 import type { Club, Offer, World } from './types.ts';
 
 /** Two windows: before round 6, and around the turn of the year. */
@@ -24,7 +25,8 @@ export function windowNote(w: World): string {
 }
 
 export const clubOfPlayer = (w: World, id: string): Club | null => w.clubs.find((c) => c.squad.includes(id)) ?? null;
-export const wageBill = (w: World, c: Club): number => squadOf(w, c).reduce((s, p) => s + p.wage, 0);
+/** Everybody's wages. What other clubs pay their staff is not counted. */
+export const wageBill = (w: World, c: Club): number => squadOf(w, c).reduce((s, p) => s + p.wage, 0) + (c.id === w.me ? staffWages(w) : 0);
 
 /** What a club would want for him, in thousands. */
 export function asking(w: World, c: Club, p: Player): number {

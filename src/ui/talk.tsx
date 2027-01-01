@@ -10,7 +10,7 @@ import { forgetKey, keepKey, key } from './key.ts';
 import { clubOf, trade } from '../world/brains.ts';
 import type { Reading } from '../world/brief.ts';
 import { follow, giveBrief, rankFinds } from '../world/scouting.ts';
-import { assistantOf, JOB_NAME, staffById, type Staff } from '../world/staff.ts';
+import { assistantOf, staffById, titleOf, type Staff } from '../world/staff.ts';
 import type { World } from '../world/types.ts';
 import type { Op } from '../match/live.ts';
 import type { Session } from '../match/session.ts';
@@ -72,7 +72,7 @@ function seat(s: Staff, c: Chat, text: string, puts: Put[], heard: Heard): { kno
   const w = W(), same = (): void => { if (W() !== w) throw new Error('He has gone.'); }, offer = (p: Omit<Put, 'taken'>): void => { puts.splice(0, puts.length, { ...p, taken: false }); };
   if (s.job === 'coach') return {
     knows: coachKnows(w),
-    desk: coachDesk(w, coachBrief(w), {
+    desk: coachDesk(w, coachBrief(w, s), {
       offer: (o) => offer({ name: o.name, terms: trainingTerms(w, o), done: 'That is how we will do it.', take: () => { const bad = wontTrain(W(), o); if (!bad) act((x) => setTraining(x, o)); return bad; } }),
       look: (id) => { same(); lookAt(id); },
     }),
@@ -228,9 +228,9 @@ export function Drawer(): JSX.Element | null {
   // new staff come with a new club, so whoever was in here may have gone
   const w = W(), s = staffById(w, drawer.value!) ?? assistantOf(w);
   return (
-    <aside class="drawer" aria-label={`${s.first} ${s.last}, ${JOB_NAME[s.job].toLowerCase()}`}>
-      <header><div><b>{s.first} {s.last}</b><div class="tiny mist">{JOB_NAME[s.job]}</div></div><button class="btn quiet small" onClick={() => { drawer.value = null; }}>Close</button></header>
-      <div class="faces" role="group" aria-label="Talk to somebody else">{(w.staff ?? []).map((x) => <button key={x.id} aria-pressed={x.id === s.id} aria-label={`${x.first} ${x.last}, ${JOB_NAME[x.job].toLowerCase()}`} data-tip={`${x.first} ${x.last} | ${JOB_NAME[x.job]}`} onClick={() => talkTo(x.id)}><StaffFace s={x} size={38} plain /></button>)}</div>
+    <aside class="drawer" aria-label={`${s.first} ${s.last}, ${titleOf(w, s).toLowerCase()}`}>
+      <header><div><b>{s.first} {s.last}</b><div class="tiny mist">{titleOf(w, s)}</div></div><button class="btn quiet small" onClick={() => { drawer.value = null; }}>Close</button></header>
+      <div class="faces" role="group" aria-label="Talk to somebody else">{(w.staff ?? []).map((x) => <button key={x.id} aria-pressed={x.id === s.id} aria-label={`${x.first} ${x.last}, ${titleOf(w, x).toLowerCase()}`} data-tip={`${x.first} ${x.last} | ${titleOf(w, x)}`} onClick={() => talkTo(x.id)}><StaffFace s={x} size={38} plain /></button>)}</div>
       <Talk key={s.id} s={s} />
     </aside>
   );

@@ -105,7 +105,9 @@ export interface World {
   faces?: number[];
   /** who works for me: see staff.ts */
   staff?: Staff[];
-  /** every staff portrait this career has used */
+  /** coaches, scouts and assistants elsewhere who would listen to an offer: see backroom.ts */
+  hands?: Staff[];
+  /** every staff portrait this career has used, the one seen longest ago first */
   staffFaces?: number[];
   fixtures: Fixture[];
   cupIn: string[];

@@ -66,13 +66,14 @@ const TELLS: Record<Broad, SkillKey[]> = {
 /**
  * Him as our staff would picture him, for anything they work out on our behalf:
  * his name in the game and his figures, and for our own men what they see every
- * day on the training ground as well. They are good at this, not perfect.
+ * day on the training ground as well. They are good at this, not perfect. `trust`
+ * is how far they go by what they see and not by his name.
  */
-export function asJudged(w: World, p: Player): Player {
+export function asJudged(w: World, p: Player, trust = 0.5): Player {
   const s: Skills = typical(p.pos[0]!, opinion(p)), sc = scoresOf(w, p.id);
   if (sc) for (const [k, v] of Object.entries(sc.at) as Array<[Broad, number]>) for (const key of TELLS[k]) s[key] += 0.22 * (v / 100 - 0.5) * (sc.mins / (sc.mins + 900));
   const mine = w.clubs.find((c) => c.id === w.me)?.squad.includes(p.id) ? asSeen(p).skills : null;
-  for (const k of SKILL_KEYS) s[k] = clamp(mine ? 0.5 * s[k] + 0.5 * mine[k] : s[k], 0.02, 0.98);
+  for (const k of SKILL_KEYS) s[k] = clamp(mine ? (1 - trust) * s[k] + trust * mine[k] : s[k], 0.02, 0.98);
   return { ...p, skills: s };
 }
 /** What stands out about him for his position, once we have watched him enough to say. Words only. */

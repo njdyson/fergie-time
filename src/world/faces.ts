@@ -69,11 +69,12 @@ export function dealFaces(w: World): void {
 /** Older men, drawn for the staff and never worn by a player. One picture each, so a man is the age he looks. */
 const staffMen = STAFF_LIBRARY.split(' ').map((x) => ({ group: FACE_GROUPS[x.charCodeAt(0) - 65]!, age: Number(x.slice(1)) }));
 export const STAFF_FACES = staffMen.length;
-/** Somebody this career has not met, of the right kind if there is one. If you have worked with them all, a face comes round again. */
+/** Somebody this career has not met, of the right kind if there is one. If you have met them all, the one you saw longest ago comes round again, never one who is still about. */
 export function staffFace(w: World, s: Pick<Player, 'nation' | 'first' | 'last' | 'look'>): { face: number; age: number } {
-  const met = new Set(w.staffFaces ?? []), g = faceGroup(s), all = staffMen.map((_, i) => i), free = all.filter((i) => !met.has(i));
-  const from = [[g], NEXT[g], FACE_GROUPS].map((gs) => free.filter((i) => gs.includes(staffMen[i]!.group))).find((xs) => xs.length) ?? all;
+  const met = new Set(w.staffFaces ?? []), now = new Set([...(w.staff ?? []), ...(w.hands ?? [])].map((x) => x.face)), g = faceGroup(s), all = staffMen.map((_, i) => i), free = all.filter((i) => !met.has(i));
+  const from = [[g], NEXT[g], FACE_GROUPS].map((gs) => free.filter((i) => gs.includes(staffMen[i]!.group))).find((xs) => xs.length) ?? [[...met].find((i) => !now.has(i)) ?? 0];
   const face = from[Math.floor(roll(s.look, 3) * from.length)]!;
+  met.delete(face);
   w.staffFaces = [...met.add(face)];
   return { face, age: staffMen[face]!.age };
 }
