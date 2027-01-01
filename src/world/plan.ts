@@ -14,6 +14,7 @@ import type { Pos, SkillKey } from '../engine/types.ts';
 import { clubOf, squadOf } from './brains.ts';
 import type { Work } from './ground.ts';
 import type { Player } from './player.ts';
+import { trainsAs } from './places.ts';
 import { coachOf } from './staff.ts';
 import type { Club, Drill, World } from './types.ts';
 
@@ -68,9 +69,9 @@ export const unitOf = (p: Player): Unit => { const q = p.pos[0]!; return q === '
 export const drillFor = (d: Day, p: Player): Drill => d.split?.[unitOf(p)] ?? d.drill;
 /** What a session should take out of him. */
 export function toll(p: Player, d: Day): number {
-  const k = drillFor(d, p), u = unitOf(p), at = u === 'def' ? 1 : 0, go = (x: Work): number => goesOf(k, d.load, x);
+  const k = drillFor(d, p), u = unitOf(p), job = trainsAs(p), at = DEF.includes(job) ? 1 : 0, go = (x: Work): number => goesOf(k, d.load, x);
   if (k === 'rest') return 0;
-  const cross = WIDE.includes(p.pos[0]!) ? TIRES.cross[0] : u === 'mid' || u === 'gk' ? 0 : TIRES.cross[1];
+  const cross = WIDE.includes(job) ? TIRES.cross[0] : job !== 'CB' && job !== 'ST' ? 0 : TIRES.cross[1];
   return thirst(p) * (go('run') * TIRES.run[0] + go('gym') * TIRES.gym[0]) + HEAVY * thirst(p) * (u === 'gk' ? go('pass') * TIRES.pass[0] + (go('game') * TIRES.game[0] + go('small') * TIRES.small[0]) * 0.4 : go('duel') * TIRES.duel[at]! + go('finish') * TIRES.finish[0] + go('pen') * TIRES.pen[0] + go('cross') * cross + go('pass') * TIRES.pass[0] + go('race') * TIRES.race[0] + go('game') * TIRES.game[0] + go('small') * TIRES.small[0] + go('setPiece') * TIRES.setPiece[0]);
 }
 /** What a night's sleep and a day without football gives back. */

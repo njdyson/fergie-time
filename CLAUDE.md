@@ -17,6 +17,7 @@ A browser football management game. Start with [README.md](README.md), then [doc
 - Saves belong to people with careers under way. Give new fields a default when an old save is opened (`unpack` in `src/ui/saves.ts`).
 - Film of goals is stored as positions, so the tape layout (`POS` and `META` in `src/match/live.ts`, `Act` in the engine) is a saved format. If it has to change, raise `VERSION` in `src/match/film.ts` and keep reading the old one.
 - Explanations go in a tooltip, not in text on the page: `<Info about text>` beside the heading, or `data-tip` on anything else, never `title` (`src/ui/hint.tsx`). What stays on the page is what is true now, what staff say, what a choice does, warnings, and what to do when a screen is empty.
+- Words on screen belong to football. Nothing about seasons being replayed, matches being simulated, or the engine: this is meant to be a football world, not a program.
 - Look at screens in a real browser, at desktop and phone size, before calling them finished.
 
 ## Going live

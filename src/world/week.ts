@@ -11,13 +11,13 @@ import { makeBoss, SCHOOLS, schoolTactic } from './clubs.ts';
 import { CUP_ROUNDS, drawCup, place, table, winnerOf } from './season.ts';
 import { news } from './news.ts';
 import { keepNumbers } from './numbers.ts';
-import { noteDown } from './seen.ts';
+import { newJob, noteDown } from './seen.ts';
 import { scoutingWeek } from './scouting.ts';
 import { coachOf } from './staff.ts';
 import { addReps, repsOf } from './ground.ts';
 import { trainNow } from './growing.ts';
 import { refit } from './plan.ts';
-import { aJob, playThere, type Changed } from './places.ts';
+import { nowKnown, playThere } from './places.ts';
 import { commonLesson, mindOf, takeHome, taughtBy, type Common } from './learning.ts';
 import { CUP_NAME, type Club, type Drill, type Fixture, type World } from './types.ts';
 
@@ -77,15 +77,6 @@ export function seasonTotal(p: Player, season: number): SeasonLine {
 
 const HURTS: Array<[string, number, number]> = [['a dead leg', 1, 1], ['a twisted ankle', 1, 3], ['a tight hamstring', 1, 3], ['a knock to the knee', 2, 4], ['a pulled calf', 2, 5], ['a torn hamstring', 4, 8], ['a broken metatarsal', 6, 10], ['knee ligament damage', 10, 24]];
 
-/** He has played somewhere long enough for people to notice. */
-function nowKnown(w: World, p: Player, k: Changed): void {
-  const now = k.main ?? k.gained[0];
-  if (!now) return;
-  const title = k.main ? `${p.last} is ${aJob(now)} now` : `${p.last} can play as ${aJob(now)}`;
-  news(w, 'coach', title, k.main ? 'He has played there so long that it has become his best position.' : 'He has played there enough to feel at home in it. It is his second position now.', { player: p.id, from: coachOf(w).id });
-  story(w, p, k.main ? `Became ${aJob(now)}` : `Learned to play as ${aJob(now)}`);
-}
-
 function applyReport(w: World, f: Fixture, rep: Report, common: Common): void {
   keepNumbers(w, f, rep);
   f.score = rep.score; f.pens = rep.pens; f.xg = rep.xg;
@@ -99,7 +90,8 @@ function applyReport(w: World, f: Fixture, rep: Report, common: Common): void {
     const c = teams[l.side], own = rep.score[l.side], opp = rep.score[1 - l.side]!;
     const me = c.id === w.me;
     p.habits = takeHome(p, l, common);
-    const known = playThere(p, l.places ?? { [l.pos]: l.mins });
+    const was = p.pos[0]!, known = playThere(p, l.places ?? { [l.pos]: l.mins });
+    if (known?.main) newJob(p, was, l);
     if (known && me) nowKnown(w, p, known);
     for (const [id, b] of Object.entries(l.bonds)) if (b > 0.2 && c.squad.includes(id)) p.bonds[id] = r3(b);
     const foes = Object.entries({ ...(p.foes ?? {}), ...l.foes }).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6);

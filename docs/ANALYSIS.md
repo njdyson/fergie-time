@@ -20,7 +20,7 @@ The columns are a saved format: add to the end only. A figure added while career
 
 Goals mix up four things: how good the chance was, how well it was hit, how good the keeper was, and luck. So each shot is valued twice. Expected goals says how good the chance was before he hit it. Once it is struck, the engine asks how often an ordinary keeper, stood where this one is, would let that very shot in (`armKeeper` in `src/engine/kick.ts`).
 
-- **Goals added, in the box, from range and by heading:** the value of the shot once struck, less what most men make of a chance like that, for every ten tries. The three are kept apart because they need different skills. The keeper and anybody who blocks it have no part in it.
+- **Finishing, in the box, from range and headers:** the value of the shot once struck, less what most men make of a chance like that, for every ten tries. The three are kept apart because they need different skills. The keeper and anybody who blocks it have no part in it.
 - **Goals kept out:** what an ordinary keeper would have let in from the shots on target he faced, less what went in.
 
 Nobody's true qualities are used, only what the shot did. What most men make of a chance was fitted to 11,000 shots by league sides, so nought is about the average man in the league. It is a figure, not a verdict: see how far to trust it, below.
@@ -28,7 +28,7 @@ Nobody's true qualities are used, only what the shot did. What most men make of 
 ## How far to trust a figure
 
 - **Likely range.** The true figure is inside it four times out of five. It comes from how much the man varies from match to match, steadied by how much others in his position vary while he has played little. Percentages use the number of tries instead.
-- **Down to the men, not luck.** The share of the gaps between these players that is more than match to match luck would make. After a season (`npm run lab:numbers`) most passing and running figures are above 80%, expected goals about 80 to 90%, goals 0 to 60%, assists 10 to 40%, and the share of crosses found or men beaten is often near 0.
+- **How far to trust it,** in the tooltip on each heading (`src/ui/explain.ts`). The share of the gaps between these players that is more than match to match luck would make. After a season (`npm run lab:numbers`) most passing and running figures are above 80%, expected goals about 80 to 90%, goals 0 to 60%, assists 10 to 40%, and the share of crosses found or men beaten is often near 0. Under 35% the column is shaded grey.
 - It measures whether a figure is a lasting difference, not whether it is a good quality. A man in a strong side has better figures than the same man in a weak one, and working that out is left to the manager.
 
 ## Did it work?
