@@ -2,6 +2,7 @@
 import { useMemo } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { W } from './store.ts';
+import { Info } from './hint.tsx';
 import { GN } from './market.tsx';
 import { columnsFor, peers, placeIn, range } from './figures.tsx';
 import { BROAD, FAMILY, FIGS, scoresOf, tallyOf, valueOf, type Broad, type Family, type Scores as Scored } from '../world/numbers.ts';
@@ -18,7 +19,7 @@ export function Evidence({ p }: { p: Player }): JSX.Element {
   const cols = useMemo(() => (s ? columnsFor(FIGS, peers(w, s.season, { g, div: '', mins: s.pre ? 150 : 450, age: 0, q: '' })) : []), [s, g]);
   if (!s || !t) return <section class="panel"><header><h2>His figures</h2></header><p class="empty">He has not played enough to judge by. Give him a game, or ask the staff.</p></section>;
   return (
-    <section class="panel"><header><h2>His figures</h2><span class="tiny haze">{from(s)}</span></header>
+    <section class="panel"><header><h2>His figures<Info about="his figures" text={`For every 90 minutes, unless it is a percentage.\nA full bar is the best of the ${GN[g].toLowerCase()} who have played enough.\nThe smaller numbers are where the truth probably lies.${s.pre ? '' : ' Faded figures could easily look different if he played the season again.'}`} /></h2><span class="tiny haze">{from(s)}</span></header>
       <div class="cols even" style="gap:20px 30px">{ORDER[g].map((fam) => <div key={fam}><h3 class="mist" style="margin-bottom:7px">{FAMILY[fam]}</h3>
         {cols.filter((c) => c.f.fam === fam).map((c) => {
           const v = valueOf(c.f, t.n);
@@ -28,7 +29,7 @@ export function Evidence({ p }: { p: Player }): JSX.Element {
             <div class="row between small"><span>{c.f.name}{rough && !s.pre && <span class="tiny haze"> mostly luck so far</span>}</span><span class="num nowrap">{r && <span class="tiny haze">{r[0]} to {r[1]} </span>}<b>{c.f.show(v)}</b></span></div><Bar at={placeIn(c, v)} />
           </div>;
         })}</div>)}</div>
-      <p class="tiny haze" style="margin-top:12px">A full bar is the best of the {GN[g].toLowerCase()} who have played enough. For every 90 minutes, unless it is a percentage. The smaller numbers are where the truth probably lies.{s.pre ? ' Three friendlies say very little, so treat all of this as a first look.' : ' Faded figures could easily look different if he played the season again.'}</p>
+      {s.pre && <p class="tiny haze" style="margin-top:12px">Three friendlies say very little, so treat this as a first look.</p>}
     </section>
   );
 }
@@ -38,9 +39,9 @@ export function Scores({ p }: { p: Player }): JSX.Element {
   const s = scoresOf(W(), p.id);
   if (!s) return <section class="panel"><header><h2>At a glance</h2></header><p class="empty">He has not played enough for anybody to say.</p></section>;
   return (
-    <section class="panel"><header><h2>At a glance</h2><span class="tiny haze">{from(s)}</span></header>
+    <section class="panel"><header><h2>At a glance<Info about="these scores" text={`Averages of his match figures, where 50 is ordinary for ${GN[s.g].toLowerCase()}.\nA strong side flatters him, and an average hides what he is good and bad at. That is in Figures.`} /></h2><span class="tiny haze">{from(s)}</span></header>
       <div class="cols even" style="gap:14px 30px">{(Object.keys(BROAD) as Broad[]).filter((k) => s.at[k] !== undefined).map((k) => <div key={k}><div class="row between"><span>{BROAD[k].name}</span><b class="num">{s.at[k]}</b></div><Bar at={s.at[k]! / 100} h={8} mid /></div>)}</div>
-      <p class="tiny haze" style="margin-top:12px">Averages of his match figures, where 50 is ordinary for {GN[s.g].toLowerCase()}. {s.pre ? 'They come from three friendlies, so they can easily mislead. ' : ''}A strong side flatters him, and an average hides what he is good and bad at. That is in Figures.</p>
+      {s.pre && <p class="tiny haze" style="margin-top:12px">Three friendlies can easily mislead.</p>}
     </section>
   );
 }

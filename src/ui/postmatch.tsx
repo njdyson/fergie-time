@@ -3,6 +3,7 @@ import type { JSX } from 'preact';
 import { W } from './store.ts';
 import { Crest, Rate, Tabs } from './kit.tsx';
 import { FlowChart, ShotMap, Versus } from './charts.tsx';
+import { Info } from './hint.tsx';
 import { HisMatch, type Shot, type Whole } from './hismatch.tsx';
 import { Comments } from './review.tsx';
 import { compName } from '../world/season.ts';
@@ -39,7 +40,7 @@ export function PostMatch({ f, side, r, taught, fresh, done, watch, film }: { f:
       {at === 'table' && <MatchTable r={r} men={men} side={side} names={names} open={show} />}
       {at === 'over' && <div class="cols two after">
         <div class="stack">
-          <section class="panel"><header><h2>Every shot</h2></header><ShotMap r={r} us={side} names={names} watch={watch} /></section>
+          <section class="panel"><header><h2>Every shot<Info about="this picture" text="Bigger circles were better chances. Filled with a cross means it went in. Press one to watch it again." /></h2></header><ShotMap r={r} us={side} names={names} watch={watch} /></section>
           <section class="panel"><header><h2>The run of it</h2></header><FlowChart r={r} us={side} names={names} /></section>
           <section class="panel last"><header><h2>Elsewhere</h2></header><div class="small">{others.map((q) => <Result key={q.id} f={q} />)}</div></section>
         </div>
