@@ -8,8 +8,7 @@ import { CUP_ROUNDS, dateOf, table, winnerOf } from '../world/season.ts';
 import { seasonTotal } from '../world/week.ts';
 import { CUP_NAME, LEAGUE_NAMES, type Fixture } from '../world/types.ts';
 import type { SeasonLine } from '../world/player.ts';
-import { Archive, watchCard } from './film.tsx';
-import { ours } from './cupboard.ts';
+import { Archive, WatchIcon } from './film.tsx';
 
 export function League(): JSX.Element {
   const w = W(), t = tab.value.league ?? 'table', set = (k: string): void => { tab.value = { ...tab.value, league: k }; }, [div, setDiv] = useState<0 | 1>(me().div);
@@ -36,10 +35,10 @@ function Table({ div }: { div: 0 | 1 }): JSX.Element {
 export function Result({ f, all }: { f: Fixture; all?: boolean }): JSX.Element {
   const w = W(), h = clubOf(w, f.home), a = clubOf(w, f.away), mine = f.home === w.me || f.away === w.me, won = f.score ? winnerOf(f) ?? '' : '';
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto minmax(0,1fr)', gap: '10px', alignItems: 'center', padding: '7px 8px', borderRadius: '4px', background: mine ? 'color-mix(in oklab, var(--club) 24%, transparent)' : undefined }}>
+    <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto minmax(0,1fr)', gap: '10px', alignItems: 'center', padding: '7px 8px', borderRadius: '4px', background: mine ? 'color-mix(in oklab, var(--club) 24%, transparent)' : undefined }}>
       <span class="row end" style={{ opacity: won && won !== h.id ? 0.7 : 1 }}><span class="clip"><ClubLink c={h} /></span><Crest club={h} size={22} /></span>
       <b class="num nowrap" style="min-width:52px;text-align:center">{f.score ? `${f.score[0]} - ${f.score[1]}` : <span class="haze" style="font-weight:500">v</span>}</b>
-      <span class="row" style={{ opacity: won && won !== a.id ? 0.7 : 1 }}><Crest club={a} size={22} /><span class="clip"><ClubLink c={a} /></span></span>
+      <span class="row" style={{ opacity: won && won !== a.id ? 0.7 : 1 }}><Crest club={a} size={22} /><span class="clip"><ClubLink c={a} /></span>{mine && f.score && <WatchIcon match={`${w.season}-${f.id}`} />}</span>
       {f.pens && <span class="tiny mist" style="grid-column:1/-1;text-align:center">{clubOf(w, winnerOf(f)!).name} win {Math.max(...f.pens)}-{Math.min(...f.pens)} on penalties</span>}
       {all && f.goals.length > 0 && <><span class="tiny mist" style="text-align:right">{who(f, 0)}</span><span /><span class="tiny mist">{who(f, 1)}</span></>}
     </div>
@@ -55,7 +54,7 @@ function Games({ div }: { div: 0 | 1 }): JSX.Element {
     <section class="panel">
       <header><Seg label="Which matches" of={[['all', 'Round by round'], ['mine', 'Mine']]} value={mine ? 'mine' : 'all'} onPick={(k) => setMine(k === 'mine')} />
         {!mine && <div class="row"><button class="btn small" disabled={i === 0} onClick={() => set(i - 1)}>Earlier</button><button class="btn small" disabled={i >= days.length - 1} onClick={() => set(i + 1)}>Later</button></div>}</header>
-      {mine ? <div class="col" style="gap:2px">{my.map((f) => <div key={f.id} class="row"><span class="tiny haze" style="width:92px;flex:none">{f.comp === 'cup' ? CUP_ROUNDS[f.round] : DAY.format(dateOf(w.season, w.calendar[f.md]!.day))}</span><div class="grow"><Result f={f} /></div>{ours().some((c) => c.match === `${w.season}-${f.id}`) ? <button class="btn small" onClick={() => void watchCard(`${w.season}-${f.id}`)}>Watch</button> : null}</div>)}</div>
+      {mine ? <div class="col" style="gap:2px">{my.map((f) => <div key={f.id} class="row dated"><span class="tiny haze">{f.comp === 'cup' ? CUP_ROUNDS[f.round] : DAY.format(dateOf(w.season, w.calendar[f.md]!.day))}</span><div class="grow"><Result f={f} /></div></div>)}</div>
         : <><h3 style="margin-bottom:10px">Round {d.round + 1} <span class="mist small" style="font-weight:500">{DAY.format(dateOf(w.season, d.day))}</span></h3><div class="cols even" style="gap:4px 24px">{fs.map((f) => <Result key={f.id} f={f} all />)}</div></>}
     </section>
   );

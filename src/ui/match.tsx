@@ -80,21 +80,20 @@ export function Match(): JSX.Element {
   const css = { '--club': me().colours[0], '--home': side === 0 ? 'var(--us)' : 'var(--them)', '--away': side === 0 ? 'var(--them)' : 'var(--us)' };
   if (stage === 'pre') return <div class="shell" style={css}><Preview f={mine} watch={watch} setWatch={setWatch} kick={kick} changed={day.changed} /></div>;
   if (stage === 'live') return <div class="match" style={css}><Live s={sess.current!} h={h} a={a} side={side} kits={kits} live={live} day={day} finish={finish} busy={busy} f={mine} rewatch={() => roll(film())} /></div>;
-  return <div class="shell" style={css}><PostMatch f={mine} side={side} r={after.current!} taught={W().reports.find((x) => x.fixture === mine.id && x.season === w.season)?.taught ?? null} fresh done={afterDay} watch={(t) => roll(film(), t)} film={() => Promise.resolve(film())} /></div>;
+  return <div class="shell" style={css}><PostMatch f={mine} side={side} r={after.current!} taught={W().reports.find((x) => x.fixture === mine.id && x.season === w.season)?.taught ?? null} done={afterDay} watch={(t) => roll(film(), t)} film={() => Promise.resolve(film())} /></div>;
 }
 /** Start the film at the beginning, or at something that happened. */
 function roll(x: Omit<Showing, 'first'>, shot?: Shot): void { showing.value = { ...x, first: shot && x.whole ? { ...around(x.whole, x.passages, shot.t, shot.side, x.half, shot.kind), ...(shot.who ? { focus: shot.who } : {}) } : opening(x) }; }
 
-/** The last match again: the same page as after it, for as long as the match is the last one. */
-export function Review(): JSX.Element {
-  const w = W(), last = lastPlayed(w), back = (): void => { mode.value = 'game'; };
-  useEffect(() => { if (!last) back(); else window.scrollTo(0, 0); }, []);
-  if (!last) return <div class="shell" />;
+/** The last match again: the same reports as after it, for as long as the match is the last one. */
+export function LastMatch(): JSX.Element {
+  const w = W(), last = lastPlayed(w);
+  if (!last) return <section class="panel"><p class="empty">Nothing to review yet. Your latest match will be here once you have played one this season.</p></section>;
   const { f, report, taught } = last, side: Side = f.home === w.me ? 0 : 1;
-  const css = { '--club': me().colours[0], '--home': side === 0 ? 'var(--us)' : 'var(--them)', '--away': side === 0 ? 'var(--them)' : 'var(--us)' };
+  const css = { '--home': side === 0 ? 'var(--us)' : 'var(--them)', '--away': side === 0 ? 'var(--them)' : 'var(--us)' };
   const film = () => wholeOf(`${w.season}-${f.id}`);
   const watch = (shot?: Shot): void => { void film().then((x) => { if (x) roll(x, shot); else say('The film of that match is not on this device.', true); }); };
-  return <div class="shell" style={css}><PostMatch f={f} side={side} r={report} taught={taught} done={back} watch={watch} film={film} /></div>;
+  return <div class="stack inroom" style={css}><PostMatch key={f.id} f={f} side={side} r={report} taught={taught} watch={watch} film={film} /></div>;
 }
 
 // ── Before ──────────────────────────────────────────────────────────────────
