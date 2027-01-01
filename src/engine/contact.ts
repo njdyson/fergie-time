@@ -209,10 +209,10 @@ function inOwnBox(S: MatchState, p: MP): boolean {
 }
 
 const BL = 0.5;
-const AC = 0.35;
-const TP = 0.9;
+const AC = Number(process.env.AC ?? 0.35);
+const TP = Number(process.env.TP ?? 0.55);
 const BN = 0.5;
-const RD = 0.8, RW = 0.8, VR = 0.045;
+const RD = Number(process.env.RD ?? 0.88), RW = Number(process.env.RW ?? 0.55), VR = Number(process.env.VR ?? 0.04);
 /** One man, one ball along the floor or bouncing. Returns true if he changed its course. */
 function meet(S: MatchState, p: MP, d: number, z: number): boolean {
   const b = S.ball, R = S.rng;
