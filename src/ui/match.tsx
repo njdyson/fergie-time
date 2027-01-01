@@ -25,7 +25,7 @@ import { compName } from '../world/season.ts';
 import { beingWatched } from '../world/scouting.ts';
 import { passagesOf } from '../match/scoutfilm.ts';
 import { Session } from '../match/session.ts';
-import { heart } from '../match/heart.ts';
+import { heart, SPENT, TIRED } from '../match/heart.ts';
 import { opening, showing, wholeOf, type Showing } from './film.tsx';
 import { around, passages, reelsOf, wholeMatch, type Played } from '../match/film.ts';
 import { assistantOf } from '../world/staff.ts';
@@ -101,7 +101,7 @@ export function LastMatch(): JSX.Element {
 function Preview({ f, watch, setWatch, kick, changed }: { f: Fixture; watch: Watch; setWatch: (w: Watch) => void; kick: (t: Talk | null) => void; changed: string[] }): JSX.Element {
   const w = W(), c = me(), home = f.home === w.me, o = clubOf(w, home ? f.away : f.home), nm = theNorms(), [talk, setTalk] = useState<Talk | null>(null), ref = w.refs[(f.id * 7 + w.season) % w.refs.length]!;
   const word = useMemo(() => wordOnThem(w, f), []), ex = squadOf(w, o).filter((p) => p.story?.some((s) => s.text.includes(c.name))).slice(0, 1);
-  const out = squadOf(w, o).filter((p) => !available(p) && p.value > 1500).slice(0, 4), rows = oldScores(w, c, o).slice(0, 2), d = dangerMan(w, o), men = c.xi.map((id) => w.players[id]!), tired = men.filter((p) => p.energy < 0.7);
+  const out = squadOf(w, o).filter((p) => !available(p) && p.value > 1500).slice(0, 4), rows = oldScores(w, c, o).slice(0, 2), d = dangerMan(w, o), men = c.xi.map((id) => w.players[id]!), tired = men.filter((p) => p.energy < TIRED);
   const aide = assistantOf(w), today = planFor(w, f);
   return (
     <main class="page" style="max-width:1180px">
@@ -280,7 +280,7 @@ function Elsewhere({ s, live, day }: { s: Session; live: Map<number, Report>; da
 
 function HalfTime({ s, side, open }: { s: Session; side: Side; open: (p: Pane) => void }): JSX.Element {
   void s.beat.value;
-  const sm = s.sample(), men = sm?.men.slice(side * 11, side * 11 + 11).filter((m) => !m.off) ?? [], [said, setSaid] = useState<Talk | null>(null), low = men.filter((m) => m.conf < -0.22).map((m) => m.name), hot = men.filter((m) => m.frus > 0.5).map((m) => m.name), dead = men.filter((m) => m.energy < 0.5).map((m) => m.name), fly = men.filter((m) => m.conf > 0.4).map((m) => m.name);
+  const sm = s.sample(), men = sm?.men.slice(side * 11, side * 11 + 11).filter((m) => !m.off) ?? [], [said, setSaid] = useState<Talk | null>(null), low = men.filter((m) => m.conf < -0.22).map((m) => m.name), hot = men.filter((m) => m.frus > 0.5).map((m) => m.name), dead = men.filter((m) => m.energy < SPENT).map((m) => m.name), fly = men.filter((m) => m.conf > 0.4).map((m) => m.name);
   const T: Array<[Talk, string, string]> = [['encourage', 'Pick them up', 'Good for those who have lost belief'], ['demand', 'Read the riot act', 'Fires up the strong, frightens the nervous'], ['calm', 'Take the heat out', 'Settles tempers, takes the edge off too'], ['praise', 'Tell them they were superb', 'Only works if it is true']];
   return (
     <div style="position:absolute;inset:0;background:rgba(6,10,28,.9);overflow:auto;display:grid;place-items:center;padding:18px"><div class="col" style="width:min(560px,100%);gap:14px">

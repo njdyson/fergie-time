@@ -17,6 +17,7 @@ import type { Report } from '../world/report.ts';
 import { watchCard } from './film.tsx';
 import { ours } from './cupboard.ts';
 import { CUP_NAME, type Club, type Fixture, type Msg, type World } from '../world/types.ts';
+import { TIRED } from '../match/heart.ts';
 
 export function Home(): JSX.Element {
   const w = W(), f = nextFixture(w);
@@ -122,7 +123,7 @@ function sayResult(w: World, f: Fixture, c: Club): string {
 }
 
 function Week(): JSX.Element {
-  const w = W(), plan = myWeek(w), sq = squadOf(w, me()), out = sq.filter((p) => !available(p)), tired = sq.filter((p) => available(p) && p.energy < 0.72), low = sq.filter((p) => p.unhappy), ends = sq.filter((p) => p.contract <= 1), hot = [...sq].filter((p) => p.form.length > 2).sort((a, b) => avg(b) - avg(a))[0];
+  const w = W(), plan = myWeek(w), sq = squadOf(w, me()), out = sq.filter((p) => !available(p)), tired = sq.filter((p) => available(p) && p.energy < TIRED), low = sq.filter((p) => p.unhappy), ends = sq.filter((p) => p.contract <= 1), hot = [...sq].filter((p) => p.form.length > 2).sort((a, b) => avg(b) - avg(a))[0];
   return (
     <section class="panel"><header><h2>This week</h2></header>
       {plan && <div style="margin-bottom:8px"><p class="small"><b>{coachOf(w).first} on training:</b> {coachSays(w, plan).slice(0, 2).join(' ')}</p><button class="btn small" style="margin-top:8px" onClick={() => go('training', 'week')}>See the week</button></div>}

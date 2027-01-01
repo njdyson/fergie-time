@@ -4,6 +4,7 @@ import { clamp, H, W } from '../engine/pitch.ts';
 import { COLS, ROWS } from './hisday.ts';
 import { META, POS } from './live.ts';
 import type { Tape } from './tape.ts';
+import { fresh } from './heart.ts';
 
 export interface Kit { body: string; trim: string; ink: string }
 export interface Look {
@@ -102,6 +103,9 @@ function backdrop(scale: number, colours: [string, string], seed: number, crowd:
   }
   return c;
 }
+
+/** the page's own good, amber and bad, for the canvas */
+const LEGS = { good: '#62e08d', amber: '#ffc061', bad: '#ff7391' };
 
 export class PitchView {
   private g: CanvasRenderingContext2D;
@@ -207,7 +211,7 @@ export class PitchView {
       g.fillStyle = kit.body; g.beginPath(); g.arc(0, 0, R * 0.8, 0, 7); g.fill();
       g.restore();
       const l = look.legs ? look.legs(i) : 0;
-      if (look.legs) { g.strokeStyle = l > 0.62 ? '#5fe08a' : l > 0.42 ? '#ffb84d' : '#ff5a7a'; g.lineWidth = 0.3; g.beginPath(); g.arc(x, y, R + 0.3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * l); g.stroke(); }
+      if (look.legs) { g.strokeStyle = LEGS[fresh(l)]; g.lineWidth = 0.3; g.beginPath(); g.arc(x, y, R + 0.3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * l); g.stroke(); }
       const info = look.names(i);
       g.fillStyle = kit.ink; g.font = `700 ${R * 1.02}px "Archivo Variable", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(info.num), x, y + R * 0.07);
       if (has || i === look.focus || (look.near && info.name && !look.busy)) {

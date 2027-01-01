@@ -16,12 +16,13 @@ import { coachOf } from '../world/staff.ts';
 import { DRILL_NAMES } from '../world/week.ts';
 import type { Drill, World } from '../world/types.ts';
 import type { SkillKey } from '../engine/types.ts';
+import { fresh, TIRED } from '../match/heart.ts';
 
 const LOADS: Array<[Load, string]> = [['light', 'Light'], ['normal', 'Normal'], ['hard', 'Hard']];
 const UNIT: Record<Unit, string> = { gk: 'Keepers', def: 'Defenders', mid: 'Midfielders', att: 'Attackers' };
 const DRILLS = Object.keys(SESSION) as Drill[];
 const pct = (v: number): string => `${Math.round(100 * v)}%`;
-const tone = (e: number): string => (e < 0.6 ? 'var(--bad)' : e < 0.72 ? 'var(--amber)' : 'var(--good)');
+const tone = (e: number): string => `var(--${fresh(e)})`;
 
 export function Training(): JSX.Element {
   const t = tab.value.training ?? 'week', w = W(), plan = myWeek(w);
@@ -45,7 +46,7 @@ export function coachSays(w: World, t: Thinking): string[] {
   else if (weary.length > 5) out.push('There are a lot of tired legs in there. I would start slowly.');
   else out.push('Their legs are fine, so we can get some work done.');
   if (own < free && theme && free > 3) out.push(w.steer?.aim === t.first ? `You asked for ${theme}, so that comes first.` : `I would start with ${theme}${t.first !== 'balanced' ? ', because I think that is where we are short' : ''}.`);
-  const low = eleven.filter((p) => p.energy < 0.7);
+  const low = eleven.filter((p) => p.energy < TIRED);
   if (low.length) out.push(`${list(low.slice(0, 3).map((p) => p.last))}${low.length > 3 ? ' and a few others' : ''} will still be tired for the match${low.length > 3 ? '. I would think about changing the side' : ''}.`);
   else if (sq.length) out.push('They should be ready for the match.');
   return out;
