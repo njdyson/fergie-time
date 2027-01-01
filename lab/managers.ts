@@ -22,7 +22,7 @@ import { headOps, imagine, judge, type Plan, type Scene } from '../src/match/adv
 import { glimpse } from '../src/match/live.ts';
 
 export type Eye = (w: World) => (p: Player) => number;
-export interface Manager { /** how he judges a man to buy; without it he buys nobody */ buy?: Eye; /** added to "Pick for me" when he picks his side */ pick?: Eye; tactic?: (w: World, c: Club) => void; /** signs who his scouts put forward */ scouts?: boolean; /** takes his assistant's plan before every match */ assistant?: boolean }
+export interface Manager { /** how he judges a man to buy; without it he buys nobody */ buy?: Eye; /** added to "Assistant Picks" when he picks his side */ pick?: Eye; tactic?: (w: World, c: Club) => void; /** signs who his scouts put forward */ scouts?: boolean; /** takes his assistant's plan before every match */ assistant?: boolean }
 
 // ── Judging players ─────────────────────────────────────────────────────────
 
@@ -72,7 +72,7 @@ const sumWorth = Object.values(WORTH).reduce((a, b) => a + b, 0);
 const engine = (p: Player): number => (p.pos[0] === 'GK' ? rate(p) : Object.entries(WORTH).reduce((a, [k, v]) => a + v * p.skills[k as SkillKey], 0) / sumWorth);
 const trueWorth: Eye = () => engine;
 
-/** As a nudge to "Pick for me", which already goes by the bands, legs and form. */
+/** As a nudge to "Assistant Picks", which already goes by the bands, legs and form. */
 const nudge = (e: Eye): Eye => (w) => { const f = e(w); return (p) => f(w.players[p.id]!) - rate(p); };
 
 // ── Setting up ──────────────────────────────────────────────────────────────
@@ -94,7 +94,7 @@ function read(w: World, c: Club): void {
 
 export const MANAGERS: Record<string, Manager> = {
   same: {},
-  /** "Pick for me" before every match, and nothing else */
+  /** "Assistant Picks" before every match, and nothing else */
   auto: {},
   /** the same, with one slider pushed up and left there */
   press: { tactic: always({ press: 0.95 }) },

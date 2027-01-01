@@ -16,19 +16,19 @@ npm run lab:bands -- /tmp/skill/skill-a.world     # seconds: how much the rating
 
 24 clubs in 3 worlds. The points are what the chances in each match were worth, which is steadier than the results. "Give or take" is one standard error, over clubs. Rows marked * were played twice with different luck.
 
-| Manager | Points more than "Pick for me" | Give or take |
+| Manager | Points more than "Assistant Picks" | Give or take |
 |---|---|---|
 | Analyst: figures and bands to buy and pick, a plan for each opponent * | +5.6 | 0.7 |
 | Sorts the market by level, buys from the top, pressing at 95 * | +5.2 | 0.7 |
 | Knows every true level, buys and picks by it | +3.3 | 0.9 |
 | Sorts the market by level, nothing else * | +3.3 | 0.6 |
-| "Pick for me", pressing at 95 * | +2.3 | 0.5 |
+| "Assistant Picks", pressing at 95 * | +2.3 | 0.5 |
 | Plan for each opponent, nothing else | +2.2 | 0.7 |
 | Buys by figures and bands, nothing else | +2.1 | 1.0 |
 | Signs the first name from his scouts | +1.0 | 0.9 |
 | Picks the side by figures, nothing else | -0.9 | 0.8 |
 
-"Pick for me" averages 44 points. **Doing something beats doing nothing, but the analyst is level with somebody who sorts one column and pushes one slider** (+0.4 between them, give or take 0.7).
+"Assistant Picks" averages 44 points. **Doing something beats doing nothing, but the analyst is level with somebody who sorts one column and pushes one slider** (+0.4 between them, give or take 0.7).
 
 ## Where the skill goes
 
@@ -117,7 +117,7 @@ Prices that lean more on last season, or half as much on the club, made little d
 
 Three fresh worlds and 24 clubs on the version in the game (engine as of PR 31), played the same way. Commands as above, with `npm run lab:skill-weights -- <folder> weights.json skill-a,skill-b,skill-c` first and `WEIGHTS=weights.json` set for the expert.
 
-| Manager | Points a season | More than "Pick for me" | Give or take | Rating points added to the best eleven |
+| Manager | Points a season | More than "Assistant Picks" | Give or take | Rating points added to the best eleven |
 |---|---|---|---|---|
 | Knows the truth | 51.1 | +5.0 | 1.1 | 2.6 |
 | Expert: figures, price and club, weighed by what worked in other worlds | 49.2 | +3.1 | 1.1 | 1.9 |
@@ -125,7 +125,7 @@ Three fresh worlds and 24 clubs on the version in the game (engine as of PR 31),
 | Average match rating | 47.9 | +1.8 | 1.0 | 0.8 |
 | The dearest man he can get | 46.6 | +0.5 | 0.9 | 0.4 |
 | Overall score for the job | 46.6 | +0.5 | 0.9 | 0.8 |
-| "Pick for me", buys nobody | 46.1 | | | |
+| "Assistant Picks", buys nobody | 46.1 | | | |
 
 - **The easy ways no longer work.** Sorting by price or by an overall score earned about the same as doing nothing. The expert beat the scores by 2.5 (give or take 0.8) and the dearest man by 2.6 (1.2).
 - **The expert is not ahead of a shrewd price reader** in points: +0.1, give or take 0.9. He did build the stronger side (by 0.8 rating points, give or take 0.1), but it did not show in the points. That price reader undoes the age, position and contract parts of a price with the game's own formula, which a person could only do roughly.

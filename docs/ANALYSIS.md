@@ -47,6 +47,6 @@ No rating is shown, for anybody, in any form.
 
 Prices and wages go by what football thinks of a man, kept as `fame` (`src/world/repute.ts`). Four fifths of that is the size of his club and how last season went beside others in his position and division: goals and assists, or clean sheets for those who keep them. One fifth is how good he is, give or take a fixed 4 points. Most of it moves in the summer, and a little every four matchdays as this season takes over from the last. So a good player after a poor year goes cheap. Rival clubs shop half by what they see and half by reputation, so a man who has been lucky can be sold for more than he is worth.
 
-"Pick for me", the suggested roles and the player to watch out for work from that reputation and the overall scores (`asJudged`). For our own men the staff add a rough view of their own, as people who work with them every day. They are good at it, not perfect, and nothing built on it may show a number.
+"Assistant Picks", the suggested roles and the player to watch out for work from that reputation and the overall scores (`asJudged`). For our own men the staff add a rough view of their own, as people who work with them every day. They are good at it, not perfect, and nothing built on it may show a number.
 
 Staff may still put things in words: what the coaches think of a young player's future, what a scout says stands out about a man once he knows him, and the two words under every name. Those come from rough bands (`guess` in `src/world/player.ts`) and say nothing about how good he is overall.

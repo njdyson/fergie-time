@@ -53,7 +53,7 @@ function Side(): JSX.Element {
         <p class="tiny haze">Drag a man to change the shape, or on to a team-mate to swap them. White lines join players who know each other's game.</p>
       </section>
       <section class="panel">
-        <header><h2>Bench</h2><button class="btn small" onClick={auto}>Pick for me</button></header>
+        <header><h2>Bench</h2><button class="btn small" onClick={auto}>Assistant Picks</button></header>
         <p class="small mist" style="margin-bottom:4px">{sel ? `Choose who takes ${sp?.last}'s place, or press him again to cancel.` : 'Press one man, then another, to swap them.'}</p>
         <ul class="list" style="--pad:4px">{bench.map((p) => <Row key={p.id} p={p} />)}</ul>
         {rest.length > 0 && <><h3 class="mist" style="margin:14px 0 2px">Left out</h3><ul class="list">{rest.map((p) => <Row key={p.id} p={p} />)}</ul></>}
