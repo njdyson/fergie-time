@@ -194,6 +194,7 @@ export function step(S: MatchState): void {
     // the ball is out in front of him: he has to go and get it before he can take it anywhere else
     const tx = p.tx, ty = p.ty;
     if (mine && !p.kick && !b.hands && !phaseDead && b.toucher === i && b.knock >= 0.5 && t < b.touchAt + b.touchFor) { const l = Math.max(2, hyp(tx - p.x, ty - p.y)); p.tx = p.x + Math.cos(b.touchDir) * l; p.ty = p.y + Math.sin(b.touchDir) * l; }
+    if (mine && !p.kick && !b.hands && !phaseDead) p.urg *= 1 - BODY.inTheWay * inTheWay(S, p);
     if (!phaseDead && p.who >= 0 && (p.act === Act.PRESS || p.act === Act.COVER || p.act === Act.MARK)) move(p, mine, p.gx, p.gy); else move(p, mine);
     p.tx = tx; p.ty = ty;
     p.urg = u;
@@ -234,6 +235,22 @@ export function step(S: MatchState): void {
   }
 
   whistle(S);
+}
+
+/** Nobody runs the ball through a man. How much of his way is barred by somebody on his feet and ready for him? */
+function inTheWay(S: MatchState, c: MP): number {
+  const dx = c.tx - c.x, dy = c.ty - c.y, l = hyp(dx, dy);
+  if (l < 0.3) return 0;
+  let most = 0;
+  for (let i = from((1 - c.side) as Side), e = i + 11; i < e; i++) {
+    const q = S.P[i]!;
+    if (q.off || q.down > S.tick || q.busy > S.tick) continue;
+    const rx = q.x - c.x, ry = q.y - c.y, d = hyp(rx, ry);
+    if (d > 2.6 || d < 0.01) continue;
+    const square = (rx * dx + ry * dy) / (l * d);
+    if (square > 0.3) most = Math.max(most, c01((2.6 - d) / 1.6) * c01((square - 0.3) / 0.5));
+  }
+  return most;
 }
 
 /**

@@ -27,7 +27,7 @@ const WAY: Record<string, [sd: number, lo: number, hi: number]> = {
 } as never;
 const FLESH: Record<keyof typeof BODY, [sd: number, lo: number, hi: number, log?: 1]> = {
   pressPass: [0.15, 0.2, 2.5, 1], farPass: [0.2, 0.02, 0.35, 1], farShot: [0.2, 0.02, 0.3, 1], pressShot: [0.15, 0.3, 3, 1], cross: [0.15, 0.4, 2.5, 1], pressTouch: [0.2, 0.05, 1.5, 1], dropTouch: [0.2, 0.05, 1, 1], read: [0.04, 0.6, 1.08], readReach: [0.08, 0.1, 1.2], readPace: [0.15, 0.01, 0.1, 1],
-  block: [0.07, 0.02, 0.8], blockNear: [0.1, 0, 1], goIn: [0.25, 0.0003, 0.02, 1], foul: [0.03, 0.02, 0.5], beaten: [0.3, 0.5, 5], standing: [0.3, -3, 1.5], nearer: [0.25, 0, 3], nick: [0.12, 0, 1.3], heavy: [0.15, 0.12, 1.4, 1], withBall: [0.03, 0.28, 0.7],
+  block: [0.07, 0.02, 0.8], blockNear: [0.1, 0, 1], goIn: [0.25, 0.0003, 0.02, 1], foul: [0.03, 0.02, 0.5], beaten: [0.3, 0.5, 5], standing: [0.3, -3, 1.5], nearer: [0.25, 0, 3], nick: [0.12, 0, 1.3], heavy: [0.15, 0.12, 1.4, 1], withBall: [0.03, 0.28, 0.7], inTheWay: [0.1, 0, 1],
 };
 /** What real matches look like, and how much each counts. Checked figures and loose guides alike are in lab/realism.ts. */
 const REAL: [name: string, lo: number, hi: number, weight: number, of: (t: Nums, e: Nums, s: ReturnType<typeof playOut>) => number][] = [
@@ -62,7 +62,7 @@ export function ridge(X: number[][], Y: number[][], l: number): { B: number[][];
   return { B: Array.from({ length: n }, (_, i) => Array.from({ length: m }, (_, k) => G.reduce((s, g, j) => s + A[i]![n + j]! * g[k]!, 0))), se: Array.from({ length: n }, (_, i) => Math.sqrt(Math.max(0, A[i]![n + i]!))) };
 }
 if (isMainThread && process.argv[1]?.endsWith('evolve.ts')) {
-  const rounds = Number(process.argv[2] ?? 10), N = Number(process.argv[3] ?? 320), file = process.argv[4] ?? '/tmp/evolve.json';
+  const rounds = Number(process.argv[2] ?? 10), N = Number(process.argv[3] ?? 320), file = process.argv[4] ?? '/tmp/evolve.json', still = process.argv[5] === 'still';
   const wk = Object.keys(WAY), bk = Object.keys(FLESH) as (keyof typeof BODY)[];
   const toZ = (k: keyof typeof BODY, v: number): number => (FLESH[k][3] ? Math.log(v) : v) / FLESH[k][0], ofZ = (k: keyof typeof BODY, z: number): number => { const [sd, lo, hi, lg] = FLESH[k]; return Math.min(hi, Math.max(lo, lg ? Math.exp(z * sd) : z * sd)); };
   interface State { round: number; ways: Nums; z: Nums; drift: Nums; past: [number[], number[]][] }
@@ -80,14 +80,14 @@ if (isMainThread && process.argv[1]?.endsWith('evolve.ts')) {
     // what wins
     const fitW = ridge(plan.map((p, q) => [1, ...wk.map((_, i) => p.h[i]! - p.a[i]!), 20 * out[q]!.better]), out.map((o) => [Math.max(-3, Math.min(3, o.won))]), 20);
     const moved: [string, number][] = [];
-    wk.forEach((k, i) => { const v = fitW.B[i + 1]![0]!; S.drift[k] = 0.7 * (S.drift[k] ?? 0) + 0.3 * v; const d = Math.max(-0.5, Math.min(0.5, 2.5 * S.drift[k]!)), [sd, lo, hi] = WAY[k]!; S.ways[k] = Math.min(hi, Math.max(lo, S.ways[k]! + d * sd)); moved.push([k, d]); });
+    wk.forEach((k, i) => { const v = fitW.B[i + 1]![0]!; S.drift[k] = 0.7 * (S.drift[k] ?? 0) + 0.3 * v; const d = Math.max(-0.8, Math.min(0.8, 3.5 * S.drift[k]!)), [sd, lo, hi] = WAY[k]!; S.ways[k] = Math.min(hi, Math.max(lo, S.ways[k]! + d * sd)); moved.push([k, d]); });
     // what looks like football
     S.past.push(...plan.map((p, q): [number[], number[]] => [bk.map((k, i) => Number((S.z[k]! + 0.7 * p.b[i]!).toFixed(3))), out[q]!.stats.map((v) => Number(v.toFixed(3)))])); S.past = S.past.slice(-8 * N);
     const now = bk.map((k) => S.z[k]!), fitB = ridge(S.past.map(([z]) => [1, ...z.map((v, i) => v - now[i]!)]), S.past.map((p) => p[1]), 60), mean = REAL.map((_, k) => out.reduce((s, o) => s + o.stats[k]!, 0) / N);
     const H = bk.map((_, i) => bk.map((_, j) => (i === j ? 6 : 0))), G = bk.map(() => 0); let miss = 0;
     REAL.forEach(([, lo, hi, w], k) => { const half = (hi - lo) / 2, off = (mean[k]! - (lo + hi) / 2) / half, res = Math.sign(off) * Math.max(0, Math.abs(off) - 0.6); miss += w * Math.min(4, Math.max(0, Math.abs(off) - 1)); const c = w / (1 + Math.abs(res) / 2); bk.forEach((_, i) => { const a = fitB.B[i + 1]![k]! / half; G[i]! -= c * a * res; bk.forEach((_, j) => { H[i]![j]! += (c * a * fitB.B[j + 1]![k]!) / half; }); }); });
     for (let i = 0; i < bk.length; i++) { const d = H[i]![i]!; for (let j = 0; j < bk.length; j++) if (j !== i) { const f = H[j]![i]! / d; for (let k = 0; k < bk.length; k++) H[j]![k]! -= f * H[i]![k]!; G[j]! -= f * G[i]!; } }
-    if (S.round > 0) bk.forEach((k, i) => { const d = Math.max(-0.35, Math.min(0.35, 0.5 * (G[i]! / H[i]![i]!))), [sd, lo, hi, lg] = FLESH[k]; S.z[k] = Math.min((lg ? Math.log(hi) : hi) / sd, Math.max((lg ? Math.log(lo) : lo) / sd, S.z[k]! + d)); });
+    if (S.round > 0 && !still) bk.forEach((k, i) => { const d = Math.max(-0.35, Math.min(0.35, 0.5 * (G[i]! / H[i]![i]!))), [sd, lo, hi, lg] = FLESH[k]; S.z[k] = Math.min((lg ? Math.log(hi) : hi) / sd, Math.max((lg ? Math.log(lo) : lo) / sd, S.z[k]! + d)); });
     S.round++; save();
     console.log(`round ${S.round} ${((performance.now() - t0) / 1000).toFixed(0)}s miss ${miss.toFixed(1)} | ${REAL.map(([n, lo, hi], k) => `${n} ${mean[k]! < 10 ? mean[k]!.toFixed(1) : mean[k]!.toFixed(0)}${mean[k]! < lo ? '-' : mean[k]! > hi ? '+' : ''}`).join(' ')}`);
     console.log('   leaning', moved.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 9).map(([k, d]) => `${k} ${d > 0 ? '+' : ''}${d.toFixed(2)} (${S.ways[k]!.toFixed(2)})`).join(', '));

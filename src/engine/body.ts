@@ -4,9 +4,9 @@
  */
 export const BODY = {
   /** How much a man on his toes spoils a pass. */
-  pressPass: 0.658,
+  pressPass: 0.4,
   /** How much wilder a pass gets for every metre past 18. */
-  farPass: 0.137,
+  farPass: 0.1,
   /** And a shot, for every metre past 20. */
   farShot: 0.064,
   /** How much a man on his toes spoils a shot. */
@@ -14,7 +14,7 @@ export const BODY = {
   /** How much harder a cross is to place than a pass as long. */
   cross: 1.19,
   /** How much a man on his toes spoils a first touch. */
-  pressTouch: 0.432,
+  pressTouch: 0.3,
   /** How much harder it is to bring down a ball out of the air. */
   dropTouch: 0.35,
   /** How often a man cuts out a ball that comes straight at him. */
@@ -28,19 +28,21 @@ export const BODY = {
   /** How often he can, stood right on top of the shooter. */
   blockNear: 0.5,
   /** How readily a man goes in for the ball. */
-  goIn: 0.0022,
+  goIn: 0.08,
   /** How often a tackle that misses the ball is a foul. */
-  foul: 0.243,
+  foul: 0.08,
   /** How much harder it is to go past a man than he thinks. */
-  beaten: 2.79,
+  beaten: 3,
   /** How well a man does who just sticks a foot in. */
-  standing: -0.21,
+  standing: 1,
   /** How much it helps to be nearer the ball. */
   nearer: 1.6,
   /** How often a touch too far is punished. */
-  nick: 0.533,
+  nick: 0.9,
   /** How far a running man knocks it ahead of himself. */
-  heavy: 0.645,
+  heavy: 0.7,
   /** Share of his own pace a man keeps with the ball at his feet, before his dribbling is added. */
   withBall: 0.435,
+  /** How far a man stood in front of him stops a runner in his tracks. */
+  inTheWay: 0.8,
 };
