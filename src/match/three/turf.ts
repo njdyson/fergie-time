@@ -9,10 +9,11 @@ import { FULL_H as H, FULL_W as W } from '../../engine/pitch.ts';
 
 const CY = H / 2, n = (v: number): string => v.toFixed(5);
 /** The colour of the pitch at a spot: mown one way and then the other, and worn down the middle and in front of goal. `patchy` is slow noise either side of nothing. */
-export const TURF = `vec3 turfAt(vec2 at, float patchy){
+export const TURF = `float wear_(float across, float out_){ float a = across / 7., b = across / 4.5, c = out_ / 3.5; return max(exp(-a * a) * .35, exp(-b * b - c * c)); }
+vec3 turfAt(vec2 at, float patchy){
   float on = step(0., at.x) * step(at.x, ${n(W)}) * step(0., at.y) * step(at.y, ${n(H)}), row = smoothstep(-.06, .06, sin(at.x * ${n(Math.PI / (W / 18))}));
   vec3 turf = mix(vec3(.022,.135,.030), vec3(.036,.19,.042), mix(.35, row, on));
-  float worn = on * (.5 + patchy * 5.) * max(exp(-pow((at.y - 34.) / 7., 2.)) * .35, exp(-pow((at.y - 34.) / 4.5, 2.) - pow((52.5 - abs(at.x - 52.5) - 3.5) / 3.5, 2.)));
+  float worn = on * (.5 + patchy * 5.) * wear_(at.y - 34., 52.5 - abs(at.x - 52.5) - 3.5);
   return mix(turf, vec3(.105,.125,.04), clamp(worn, 0., .55)) * (1. + patchy * .5); }
 float lightAt(vec2 at){ return mix(1.22, .72, smoothstep(.1, 1.15, length((at - vec2(${n(W / 2)}, ${n(CY)})) / vec2(64., 46.)))); }`;
 /** How much paint there is at a spot. */
