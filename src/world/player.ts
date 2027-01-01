@@ -70,6 +70,8 @@ export interface Player extends Squaddie {
   now?: number;
   /** the team-mate he is put with in training, only for my players */
   partner?: string | null;
+  /** the position he trains for, if he was asked to learn one: see places.ts */
+  learning?: Pos | null;
   /** what people have seen him do in matches; the columns are in seen.ts */
   seen?: number[];
 }

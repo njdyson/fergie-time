@@ -17,6 +17,7 @@ import { addReps, hold, lad, SMALL, SMALL_SLOTS, type Held, type Reps, type Turn
 import { keepGoes, keepMarks } from './marks.ts';
 import { news } from './news.ts';
 import { coachThinks, drillFor, EXTRA, goesOf, walk, weighs, type Day, type Pending } from './plan.ts';
+import { DRILLED, nowKnown, placeFor, PRACTICE, trainsAs, trainThere } from './places.ts';
 import { rate, SKILL_KEYS, type Player } from './player.ts';
 import { groupOf } from './style.ts';
 import type { Club, Drill, World } from './types.ts';
@@ -58,13 +59,13 @@ export function turnsFor(w: World, c: Club, g: Pending, plan = coachThinks(w, c,
 type Add = (work: Work, men: Array<Player | Squaddie>, times: number) => void;
 const goalie = (gk: Player[], i: number): Player | Squaddie => (gk.length ? gk[i % gk.length]! : lad(0, 'GK'));
 const sides = (field: Player[]): [Player[], Player[]] => {
-  const att = field.filter((p) => ATTACK.includes(p.pos[0]!)), def = field.filter((p) => DEFEND.includes(p.pos[0]!));
+  const att = field.filter((p) => ATTACK.includes(trainsAs(p))), def = field.filter((p) => DEFEND.includes(trainsAs(p)));
   for (const p of field) if (!att.includes(p) && !def.includes(p)) (att.length <= def.length ? att : def).push(p);
   return [att, def];
 };
 /** the man he has been put with if he is there, otherwise whoever is next */
 const facing = (p: Player, them: Player[], i: number): Player => them.find((q) => q.id === p.partner || q.partner === p.id) ?? them[i % them.length]!;
-const isTall = (p: Player): boolean => p.pos[0] === 'ST' || p.pos[0] === 'CB', isWide = (p: Player): boolean => WIDE.includes(p.pos[0]!);
+const isTall = (p: Player): boolean => trainsAs(p) === 'ST' || trainsAs(p) === 'CB', isWide = (p: Player): boolean => WIDE.includes(trainsAs(p));
 
 /** One session for the whole squad, or for the part of it that is doing this. */
 function session(c: Club, men: Player[], here: Player[], goes: (k: Work) => number, add: Add): void {
@@ -87,7 +88,7 @@ function session(c: Club, men: Player[], here: Player[], goes: (k: Work) => numb
   for (const k of ['run', 'gym'] as const) { const lots = Math.ceil(men.length / 14); for (let i = 0; i < lots; i++) add(k, men.filter((_, j) => j % lots === i), goes(k)); }
   // small games, as many as it takes for everyone to be in one
   if (men.length >= 6 && goes('small')) {
-    const games = Math.ceil(men.length / (2 * SMALL.side)), left = new Set(men), pick = teams(left, () => 0, -1), lots = Array.from({ length: 2 * games }, () => [] as Array<Player | Squaddie>);
+    const games = Math.ceil(men.length / (2 * SMALL.side)), left = new Set(men), pick = teams(left, SMALL_SLOTS, () => 0, -1), lots = Array.from({ length: 2 * games }, () => [] as Array<Player | Squaddie>);
     // position by position across all the teams, so that nobody gets the leftovers
     SMALL_SLOTS.forEach((s, i) => lots.forEach((t, k) => t.push(pick(s, k * 11 + i))));
     for (let k = 0; k < games; k++) add('small', [...lots[2 * k]!, ...lots[2 * k + 1]!], goes('small'));
@@ -95,15 +96,15 @@ function session(c: Club, men: Player[], here: Player[], goes: (k: Work) => numb
   const full = makeTactic('4-4-2').slots;
   for (const [k, n] of [['game', match], ['setPiece', men.length >= 9 ? goes('setPiece') : 0]] as const) {
     if (!n) continue;
-    const first = teams(new Set(men), (p) => (c.xi.includes(p.id) ? 0.3 : 0)), a = full.map((s, i) => first(s, i)), b = teams(new Set(men.filter((p) => !a.includes(p))), () => 0);
+    const first = teams(new Set(men), full, (p) => (c.xi.includes(p.id) ? 0.3 : 0)), a = full.map((s, i) => first(s, i)), b = teams(new Set(men.filter((p) => !a.includes(p))), full, () => 0);
     add(k, [...a, ...full.map((s, i) => b(s, i + 11))], n);
   }
 }
-/** Picks the best man left for each place, or a youth player. */
-function teams(pool: Set<Player>, extra: (p: Player) => number, least = 0.2): (s: Slot, i: number) => Player | Squaddie {
+/** Picks the best man left for each place, or a youth player. A man learning a position gets the place nearest to it, and no other if it can be helped. */
+function teams(pool: Set<Player>, slots: readonly Slot[], extra: (p: Player) => number, least = 0.2): (s: Slot, i: number) => Player | Squaddie {
   return (s, i) => {
     let best: Player | null = null, v = least;
-    for (const p of pool) { const x = useIn(p, s.pos) + extra(p); if (p.pos.some((q) => (q === 'GK') === (s.pos === 'GK')) && x > v) { v = x; best = p; } }
+    for (const p of pool) { const to = p.learning ? placeFor(p.learning, slots) : null, x = useIn(p, s.pos) + extra(p) + (to ? (to === s.pos ? 1 : -0.3) : 0); if (p.pos.some((q) => (q === 'GK') === (s.pos === 'GK')) && x > v) { v = x; best = p; } }
     if (best) pool.delete(best);
     return best ?? lad(i, s.pos);
   };
@@ -192,6 +193,9 @@ function watchMates(p: Player, mates: Map<string, Array<{ p: Player; n: number; 
 /** Nerve in a week of penalties: a season of them is worth about three points in a hundred. */
 const STEADIES = 0.0008;
 
+/** Work for the body, which is the same in any position. */
+const BODY: Work[] = ['race', 'run', 'gym', 'pen'];
+
 /** A tired man who trains hard is the one who gets hurt. */
 const HURT = 0.027;
 /** The week's training is over, for everyone or for some. Pass nothing and they learn from the match alone. */
@@ -209,11 +213,16 @@ export function landGround(w: World, held: Held[], turns: Turn[] = [], who: Who 
   for (const c of clubs) {
     const mine = by.get(c.id) ?? [], sq = squadOf(w, c), here = new Set(c.squad), did = new Map<string, Reps>(sq.map((p) => [p.id, addReps({}, p.did ?? {})]));
     const jobs = new Map<string, Array<{ p: Player; n: number; ok: number; reps: Reps }>>();
+    const jobbed = new Map<Player, { mins: number; days: Set<number> }>();
     for (const t of mine) t.lessons.forEach((l) => {
       const p = w.players[l.id];
       if (!p || !here.has(p.id)) return;
       addReps(did.get(p.id)!, l.reps);
       if (c.id === w.me && l.marks) keepMarks(p, t.work, 100 * g.season + g.md, l.marks);
+      if (p.learning) {
+        const x = jobbed.get(p) ?? { mins: 0, days: new Set<number>() }; jobbed.set(p, x);
+        if (!l.where) { if (!BODY.includes(t.work)) x.days.add(t.day ?? 0); } else if (l.where.pos === placeFor(p.learning, t.work === 'small' ? SMALL_SLOTS : makeTactic('4-4-2').slots)) x.mins += PRACTICE * l.where.mins;
+      }
       if (c.id === w.me) keepGoes(p, t.work, l.at, 100 * g.season + g.md, l.n, l.ok);
       if (t.work === 'pen' && l.at === 0) {
         p.mind.nerve = Math.round(1e5 * c01(p.mind.nerve + STEADIES * (1 - p.mind.nerve) * (1 - Math.exp(-l.n / 15)))) / 1e5;
@@ -227,6 +236,7 @@ export function landGround(w: World, held: Held[], turns: Turn[] = [], who: Who 
       if (x) { x.n += l.n; x.ok += l.ok; addReps(x.reps, l.reps); } else them.push({ p, n: l.n, ok: l.ok, reps: addReps({}, l.reps) });
       jobs.set(k, them);
     });
+    for (const [p, x] of jobbed) { const known = trainThere(p, x.mins + DRILLED * x.days.size); if (known && c.id === w.me) nowKnown(w, p, known); }
     const copied = sq.flatMap((p) => watchMates(p, jobs, did.get(p.id)!));
     const plan = plans.get(c)!, spent = new Map<string, number[]>();
     for (const t of mine) for (const l of t.lessons) { const s = spent.get(l.id) ?? plan.week.map(() => 0); s[t.day ?? 0]! += weighs(t.work) * (l.spent ?? 0); spent.set(l.id, s); }
