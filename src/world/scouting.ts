@@ -194,6 +194,15 @@ export function field(w: World, b: Wish): Player[] {
 /** One number from several marks. A man who does half the job is not half as useful, so the weakest counts extra. */
 const fitOf = (ms: Mark[]): number => { const z = ms.map((m) => m.z); return 0.7 * (z.reduce((a, b) => a + b, 0) / z.length) + 0.3 * Math.min(...z); };
 
+/**
+ * All of it together, beside others in the position, for a grade. Averages of several qualities bunch up around the
+ * middle, so they are spread out again as if the qualities had nothing to do with each other.
+ */
+export function overall(f: Find): Mark {
+  const n = Math.max(1, f.marks.length), mean = (of: (m: Mark) => number): number => f.marks.reduce((a, m) => a + of(m), 0) / n;
+  return { z: mean((m) => m.z) * Math.sqrt(n), sure: mean((m) => m.sure) };
+}
+
 const shiftsFor = (w: World, b: Brief, u: Usual): Record<string, Shift> => shiftsOf(b.group!, u, Object.keys(b.trials).filter((id) => w.players[id]).map((id) => ({ seen: w.players[id]!.seen, trial: b.trials[id]!, spot: b.spots[id] ?? '' })));
 
 /** Attempts each man gets in a drill. */

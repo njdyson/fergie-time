@@ -4,8 +4,8 @@ import { clubOf, squadOf } from '../brains.ts';
 import { rate } from '../player.ts';
 import type { Report } from '../report.ts';
 import { runMatch } from '../run.ts';
-import { busyScouts, endBrief, field, figures, follow, freeScout, giveBrief, landTests, landTrials, learned, looks, SCOUTS, testsFor, trialsFor, TRIED, verdict, worths } from '../scouting.ts';
-import { fade, mark, matchesIn, newJob, noteDown, usual, type Row } from '../seen.ts';
+import { busyScouts, endBrief, field, figures, follow, freeScout, giveBrief, inBrief, judged, landTests, landTrials, learned, looks, onRecord, overall, scoutingWeek, SCOUTS, testsFor, trialsFor, TRIED, verdict, worths } from '../scouting.ts';
+import { fade, grade, mark, matchesIn, newJob, noteDown, usual, type Row } from '../seen.ts';
 import { cameOff, runDrill } from '../drills.ts';
 import { scoutNo } from '../staff.ts';
 import type { World } from '../types.ts';
@@ -91,6 +91,18 @@ describe('scouts', () => {
     expect(follow(w, x!.id)).toBe(true); expect(follow(w, y!.id)).toBe(true); expect(follow(w, z!.id)).toBe(false);
     expect(busyScouts(w)).toBe(SCOUTS); expect(brief(w)).toBeNull();
     endBrief(w, b.id); expect(freeScout(w)).toBe(0);
+  });
+
+  it('files a report on a man he has followed, graded from his matches alone', () => {
+    const w = fresh(), p = Object.values(w.players).find((x) => !clubOf(w, w.me).squad.includes(x.id) && matchesIn(x.seen) > 1.8 && x.pos[0] === 'CB')!;
+    p.known = 0.84; expect(follow(w, p.id)).toBe(true); for (let i = 0; i < 9 && w.scouts.length; i++) scoutingWeek(w, 7, new Map([[p.id, 90]]));
+    expect(w.scouts).toHaveLength(0); expect(w.dossiers).toEqual([{ player: p.id, by: scoutNo(w, 0).last }]);
+    const ms = judged(w, p), before = JSON.stringify([ms, inBrief(ms), onRecord(w, p)]);
+    expect(ms.length).toBeGreaterThan(5); expect(ms.some((m) => m.k === 'finishes')).toBe(false); expect(inBrief([])).toContain('not seen enough'); expect(onRecord(w, p).some((l) => l.usual)).toBe(true);
+    for (const k in p.skills) p.skills[k as 'pace'] = 0.01;
+    expect(JSON.stringify([judged(w, p), inBrief(judged(w, p)), onRecord(w, p)])).toBe(before);
+    expect([2, 1.5, 1, 0.6, 0.3, 0, -0.4, -0.8, -1, -2].map(grade)).toEqual(['A+', 'A', 'B+', 'B', 'C+', 'C', 'C-', 'D+', 'D', 'E']);
+    expect(overall({ player: 'x', fit: 0, marks: [{ k: 'air', z: 0.5, sure: 1 }, { k: 'wins', z: 0.5, sure: 0 }] })).toEqual({ z: 0.5 * Math.SQRT2, sure: 0.5 });
   });
 
   it('tries each man in our side under the same conditions, leaves the world alone, and reports', () => {

@@ -7,7 +7,7 @@ import { Info } from './hint.tsx';
 import { character, scoutNo } from '../world/staff.ts';
 import { asking } from '../world/market.ts';
 import { readBrief, type Limits, type Reading } from '../world/brief.ts';
-import { busyScouts, cheapFor, endBrief, field, figures, freeScout, giveBrief, GOES, marksOf, modestFor, ourMan, SCOUTS, verdict, wanted, type Brief, type Find, type Line } from '../world/scouting.ts';
+import { busyScouts, cheapFor, endBrief, field, figures, freeScout, giveBrief, GOES, marksOf, modestFor, ourMan, overall, SCOUTS, verdict, wanted, type Brief, type Find, type Line } from '../world/scouting.ts';
 import { LOOKS, rank } from '../world/seen.ts';
 import { FilmButton } from './scoutfilm.tsx';
 import { key } from './key.ts';
@@ -97,7 +97,7 @@ function Report({ b }: { b: Brief }): JSX.Element {
 }
 
 /** How well he does all of what was asked for. */
-const Overall = ({ f }: { f: Find }): JSX.Element => <Grade m={{ z: f.fit, sure: f.marks.reduce((a, m) => a + m.sure, 0) / Math.max(1, f.marks.length) }} />;
+const Overall = ({ f }: { f: Find }): JSX.Element => <Grade m={overall(f)} />;
 
 function Man({ b, f, first, ours, open, flip }: { b: Brief; f: Find; first: boolean; ours: Find[]; open: boolean; flip: () => void }): JSX.Element | null {
   const w = W(), p = w.players[f.player], nm = theNorms();
