@@ -36,7 +36,7 @@ Sprints, the long run and the gym each leave a figure for every man (`src/world/
 
 The sprints and the long run are the engine's own legs, lungs and tiredness (`move` in `move.ts`). A time over a fixed distance was tried first and dropped: it agreed with pace at 0.97 and with stamina at only 0.33. The gym is the one drill the engine does not play out, because there is nothing to lift in it: what a man can squat is worked out from his strength and how he feels that day.
 
-Six sessions of each, for men under 24, out of 100: sprints put 0.4 on pace and 0.3 on acceleration, long runs 0.6 on stamina, and the gym 0.7 on strength. A long run takes about 14% of a man's energy, more than any other session. The coach does not choose the long run or the gym by himself yet, here or at other clubs, but he will if I ask him to work on them.
+Six sessions of each, for men under 24, out of 100: sprints put 0.4 on pace and 0.3 on acceleration, long runs 0.6 on stamina, and the gym 0.6 on strength. A long run takes about 14% of a man's energy, more than any other session. Every club's coach plans long runs when the squad is short of stamina, and the gym when it is short of strength. Each comes to about 6% of days.
 
 ### Finding a penalty taker
 
@@ -122,6 +122,20 @@ Our own last session is kept in the save as the squad was that day, so any drill
 | 25 to 28 | +0.18 | +0.17 |
 | 29 to 32 | -0.07 | -0.08 |
 | 33 and over | -0.66 | -0.65 |
+
+Long runs and the gym then joined what every coach can choose, which left fewer days for everything else. Two things were changed to make up for it: there is a little of each drill after the gym, and strength comes a bit less readily for each attempt (`USUAL`). Ten matchdays in one world, just before and after:
+
+| Age | Before | After |
+|---|---|---|
+| 16 to 18 | +1.12 | +1.05 |
+| 19 to 20 | +1.07 | +1.04 |
+| 21 to 22 | +0.82 | +0.81 |
+| 23 to 24 | +0.55 | +0.54 |
+| 25 to 28 | +0.16 | +0.16 |
+| 29 to 32 | -0.08 | -0.08 |
+| 33 and over | -0.67 | -0.66 |
+
+For men under 25, stamina went from +0.68 to +0.80, strength from +0.79 to +0.81 and pace from +0.74 to +0.69. Nothing else moved by more than 0.05. The likely eleven still had 88% of their energy on the day of the match.
 
 With small-sided games, long shots and set pieces added, and the passing drill put right (every receiver past halfway had been given offside), ten matchdays gave the same growth to within 0.03 at every age.
 

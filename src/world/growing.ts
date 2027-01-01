@@ -126,7 +126,7 @@ export const allTurns = (w: World, who: Who = 'all'): Turn[] => (w.ground ? club
 
 /** Attempts in an ordinary week for someone whose job it is, and how readily the skill comes (`npm run lab:growth`). */
 export const USUAL: Record<SkillKey, [reps: number, ease: number]> = {
-  pace: [5.3, 1], accel: [9.4, 0.8], agility: [16, 0.75], strength: [4.3, 0.9], stamina: [9.3, 0.8], jumping: [4.3, 0.8], passing: [24, 1.35], technique: [37, 1.3], dribbling: [5.4, 1.25], finishing: [4.4, 1], longShots: [1.2, 0.6], crossing: [6.2, 1.4],
+  pace: [5.3, 1], accel: [9.4, 0.8], agility: [16, 0.75], strength: [4.3, 0.76], stamina: [9.3, 0.8], jumping: [4.3, 0.8], passing: [24, 1.35], technique: [37, 1.3], dribbling: [5.4, 1.25], finishing: [4.4, 1], longShots: [1.2, 0.6], crossing: [6.2, 1.4],
   heading: [5.6, 1.1], tackling: [5.7, 1.35], marking: [12, 1.2], vision: [2.2, 1.6], anticipation: [7.6, 1.6], positioning: [12, 1.3], concentration: [4, 0.8], reflexes: [22, 1.7], handling: [23, 1.6], command: [6.8, 1.9], oneOnOne: [22, 1.5], kicking: [13, 1.1],
 };
 /** How much an attempt teaches: most when it is as likely to fail as to come off. */
