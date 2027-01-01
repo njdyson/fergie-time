@@ -12,11 +12,11 @@ import { figure, type Figure } from './figure.ts';
 import { Ground, SKY, type Club } from './ground.ts';
 import { Lens } from './lens.ts';
 import { Men, type Likeness } from './men.ts';
-import { Motion, type Where } from './motion.ts';
+import { CLOSE, Motion, type Where } from './motion.ts';
 import { Shade } from './shade.ts';
 import { Turf } from './turf.ts';
 
-export type Camera = 'auto' | 'tv' | 'goal' | 'close' | 'eyes' | 'replay';
+export type Camera = 'auto' | 'tv' | 'goal' | 'close' | 'eyes' | 'replay' | 'reverse';
 export type { Likeness };
 const N = 22, CY = H / 2;
 
@@ -97,7 +97,7 @@ export class Stage {
     this.clock += dt; this.dress(t);
 
     const star = this.star(t, focus), eyes = view === 'eyes', party = m.party(t), cut = Math.abs(t - this.lastT) > 12 || this.lastT < 0;
-    for (let i = 0; i < N; i++) { const l = this.likes[i]!; pose(m, i, t, l.tall, hash(l.id), this.bodies[i]!); const a = this.bodies[i]!.at, far = Math.hypot(a[0]! - this.cam.position.x, a[1]! - this.cam.position.y, a[2]! - this.cam.position.z); this.men.stand(i, this.bodies[i]!, l.tall / 1.8, eyes && i === star, (ch * dpr * 1.8) / (far * 2 * Math.tan((this.cam.fov * Math.PI) / 360)), cut ? 0 : dt, this.clock, m.mood(i, t)); this.shade.lay(i, this.bodies[i]!, l.tall / 1.8); }
+    for (let i = 0; i < N; i++) { const l = this.likes[i]!; pose(m, i, t, l.tall, hash(l.id), this.bodies[i]!); const a = this.bodies[i]!.at, far = Math.hypot(a[0]! - this.cam.position.x, a[1]! - this.cam.position.y, a[2]! - this.cam.position.z); this.men.stand(i, this.bodies[i]!, l.tall / 1.8, (eyes && i === star) || this.near(i, far), (ch * dpr * 1.8) / (far * 2 * Math.tan((this.cam.fov * Math.PI) / 360)), cut ? 0 : dt, this.clock, m.mood(i, t)); this.shade.lay(i, this.bodies[i]!, l.tall / 1.8); }
 
     // the ball: in somebody's hands, or where the tape has it
     const b = m.ball(t, BALL), h = this.holding(t);
@@ -116,7 +116,7 @@ export class Stage {
     if (ob?.here && clear) { this.ring.position.set(ob.at[0]!, 0.02, ob.at[2]!); this.label(this.likes[own]!.name); this.tag.position.set(ob.at[J.head * 3]!, ob.at[J.head * 3 + 1]! + 0.42, ob.at[J.head * 3 + 2]!); const k = this.fov / 30, s = 0.017 * k * (cw < 700 ? 1.5 : 1); this.tag.scale.set(s * this.wide, s, 1); }
 
     this.look(p, t, dt, view, star, b, cut);
-    const s = this.ground.sun, f = this.aim, box = view === 'tv' || view === 'auto' || view === 'goal' || view === 'replay' ? 34 : 20; s.target.position.set(clamp(f.x, 0, W), 0, clamp(f.z, 0, H)); s.position.set(s.target.position.x - 24, 46, s.target.position.z + 20);
+    const s = this.ground.sun, f = this.aim, box = view === 'tv' || view === 'auto' || view === 'goal' || view === 'replay' || view === 'reverse' ? 34 : 20; s.target.position.set(clamp(f.x, 0, W), 0, clamp(f.z, 0, H)); s.position.set(s.target.position.x - 24, 46, s.target.position.z + 20);
     if (s.shadow.camera.right !== box) { Object.assign(s.shadow.camera, { left: -box, right: box, top: box, bottom: -box }); s.shadow.camera.updateProjectionMatrix(); }
     const buzz = party ? clamp((t - party.t) / 5, 0, 1) : 0, hope = this.hope(t, b); const joy: [number, number] = [hope[0], hope[1]]; if (party) { joy[party.side] = buzz; joy[1 - party.side] = 0; }
     this.ground.update(this.clock, joy, this.cam.position);
@@ -125,6 +125,9 @@ export class Stage {
     this.lastT = t;
   }
   private at = new T.Vector3();
+  /** Somebody who has wandered right in front of a camera that is watching somebody else. */
+  private near(i: number, far: number): boolean { return (this.shot === 'team' || this.shot === 'hero' || this.shot === 'beaten') && far < 3 && this.subject !== i; }
+  private subject = -1;
 
   /** Both ends get to their feet as their side closes in. */
   private hope(t: number, b: [number, number, number]): [number, number] {
@@ -163,7 +166,9 @@ export class Stage {
   private look(p: Passage, t: number, dt: number, view: Camera, star: number, b: [number, number, number], cut: boolean): void {
     const m = this.motion!, party = m.party(t), tall = this.cam.aspect < 1.1 ? 1.25 : 1, E = WANT_E, A = WANT_A;
     let shot: string = view, soft = 2.6, fov = 30;
-    if (view === 'auto') shot = party && t > party.t + 9 ? 'hero' : 'tv';
+    const since = party ? t - party.t : 0, set = view === 'auto' && since < 9 ? m.setPiece(t) : null;
+    // behind whoever takes it, then the scorer, the beaten keeper and the whole lot of them together
+    if (view === 'auto') shot = since < 9 ? (set && t > set.t - 24 && set.t - p.a > 9 ? 'taker' : 'tv') : since < 31 ? 'hero' : since < 41 ? 'beaten' : 'team';
     // which goal it is about: the one it goes in, or the one being attacked
     const k = clamp(Math.floor(t), 1, p.tape.n), g = p.goals.find((x) => t < x.t + 62), end = g ? m.ball(g.t - 1, PAST)[0] > W / 2 : p.tape.poss(k) === 0 ? p.tape.homeRight(k) : !p.tape.homeRight(k), gx = end ? W : 0, d = end ? 1 : -1;
     if (shot === 'goal' || shot === 'replay') shot += end ? 'R' : 'L';
@@ -175,9 +180,25 @@ export class Stage {
       case 'goalR': case 'goalL': E.set(gx + d * 7.6, 5.6, CY + (b[1] - CY) * 0.1); A.set(b[0] * 0.8 + gx * 0.2 - d * 2, 0.8, CY + (b[1] - CY) * 0.75); fov = 40 * tall; soft = 3.4; break;
       case 'replayR': case 'replayL': { const from = g ? g.t - 12 : t, q = m.ball(from, PAST), s = q[1] < CY ? 1 : -1; E.set(gx + d * 3.4, 1.9, CY + s * 7.6); A.set(end ? Math.min(b[0], W - 2) : Math.max(b[0], 2), Math.max(0.9, Math.min(2.2, b[2] * 0.7 + 0.35)), clamp(b[1], CY - 9, CY + 9)); if (Math.abs(b[1] - CY) > 9) A.x = gx - d * 8; fov = 36 * tall; soft = 7; break; }
       case 'close': { const o = m.owner(t), a = o >= 0 ? o : star, h = m.man(a, t, HIM), hx = party ? h.x : b[0], hy = party ? h.y : b[1]; E.set(hx - d * 8, 3.7, hy + 4.2); A.set(hx + d * 3.5, 0.7 + b[2] * 0.3, hy - 0.6); fov = 42 * tall; soft = 3.2; break; }
-      case 'hero': {
+      case 'hero': { this.subject = party!.hero;
         // in front of him as he runs, then slowly round him
         const h = m.man(party!.hero, t, HIM), s = (t - party!.t - 9) / 10, a = h.face + 0.55 * (h.y < CY ? 1 : -1) + s * 0.1; E.set(h.x + Math.cos(a) * 5.2, 1.45, h.y + Math.sin(a) * 5.2); A.set(h.x, 1.12, h.y); fov = 38 * tall; soft = 3; break;
+      }
+      case 'taker': {
+        // over his shoulder, looking where it is going
+        const q = m.ball(set!.t, PAST), tx = gx - d * 7, ty = CY, l = Math.hypot(tx - q[0], ty - q[1]) || 1, ux = (tx - q[0]) / l, uy = (ty - q[1]) / l; E.set(q[0] - ux * 5.4 - uy * 1.5, 2.5, q[1] - uy * 5.4 + ux * 1.5); A.set(q[0] + ux * 11 + (b[0] - q[0]) * 0.5, 1 + b[2] * 0.3, q[1] + uy * 11 + (b[1] - q[1]) * 0.5); fov = 44 * tall; soft = 2.2; break;
+      }
+      case 'beaten': { this.subject = (1 - party!.side) * 11; const h = m.man((1 - party!.side) * 11, t, HIM); E.set(h.x - d * (3.9 - (since - 31) * 0.04), 0.95, h.y + (h.y < CY ? 1.7 : -1.7)); A.set(h.x, 0.72, h.y); fov = 36 * tall; break; }
+      case 'team': { this.subject = party!.hero;
+        // from in front of him, or a huddle with the crowd behind it
+        let x = 0, y = 0, n = 0; for (const i of [party!.hero, ...party!.mates.slice(0, CLOSE[party!.rite])]) { const h = m.man(i, t, HIM), k = i === party!.hero ? 3 : 1; x += h.x * k; y += h.y * k; n += k; } x /= n; y /= n;
+        const out = y < CY ? -1 : 1, a = party!.rite === 'huddle' ? -out * Math.PI / 2 : m.man(party!.hero, t, HIM).face, v = a + 0.5 - (since - 41) * 0.022, far = party!.rite === 'line' ? 5.6 : 6.2; E.set(x + Math.cos(v) * far, 1.35, y + Math.sin(v) * far); A.set(x, 1.1, y); fov = 38 * tall; break;
+      }
+      case 'reverse': {
+        // the finish as the man who took it saw it, or from inside the net when he was on top of the goal
+        const hit = g ? m.moves(m.party(g.t)!.hero, g.t).filter((v) => v.t <= g.t && v.t > g.t - 30 && (v.kind === 'kick' || v.kind === 'head')).pop() : null, q = m.ball(hit?.t ?? t, PAST);
+        if (!hit || Math.abs(hit.x - gx) < 7.5) { E.set(gx + d * 1.1, 2.1, CY + (q[1] < CY ? 1.5 : -1.5)); A.set(end ? Math.min(b[0], gx - 1) : Math.max(b[0], 1), Math.max(0.5, b[2]), b[1]); fov = 50 * tall; soft = 5; break; }
+        const l = Math.hypot(gx - q[0], CY - q[1]), ux = (gx - q[0]) / l, uy = (CY - q[1]) / l, s = q[1] < CY ? -1 : 1; E.set(q[0] - ux * 5.2 - uy * 1.3 * s * d, 1.9, q[1] - uy * 5.2 + ux * 1.3 * s * d); A.set(gx + (b[0] - gx) * 0.35, 1.2 + b[2] * 0.25, CY + (b[1] - CY) * 0.5); fov = 36 * tall; soft = 4; break;
       }
       default: {
         const a = this.bodies[star]!, q = J.head * 3; if (!a.here) { shot = 'tv'; E.set(W / 2, 17, H + 27); A.set(b[0], 0, b[1]); break; }
@@ -186,8 +207,10 @@ export class Stage {
         A.set(E.x + Math.cos(h.face) * 9 * near + (b[0] - E.x) * (1 - near), E.y * near * 0.72 + b[2] * (1 - near), E.z + Math.sin(h.face) * 9 * near + (b[1] - E.z) * (1 - near)); if (party) A.set(E.x + Math.cos(h.face) * 9, E.y - 0.2, E.z + Math.sin(h.face) * 9); fov = 66; soft = 9;
       }
     }
+    // never in among the seats
+    if (shot !== 'tv') { E.x = clamp(E.x, -4, W + 4); E.z = clamp(E.z, -3.9, H + 3.9); }
     const jump = cut || shot !== this.shot, e = jump ? 1 : 1 - Math.exp(-dt * soft);
-    this.shot = shot; const want = shot === 'hero' ? 0.4 : shot === 'close' ? 0.3 : shot.startsWith('replay') ? 0.2 : 0; this.soft = jump ? want : this.soft + (want - this.soft) * e;
+    this.shot = shot; const want = shot === 'hero' ? 0.4 : shot === 'close' ? 0.3 : shot === 'team' || shot === 'beaten' ? 0.35 : shot.startsWith('replay') ? 0.2 : 0; this.soft = jump ? want : this.soft + (want - this.soft) * e;
     if (shot === 'eyes') this.eye.copy(E); else this.eye.lerp(E, e);
     // the aim is a direction when looking through somebody's eyes, so that turning is smooth however near the ball is
     if (shot === 'eyes') { D.copy(A).sub(E).normalize().multiplyScalar(10).add(E); this.aim.lerp(D, e); } else this.aim.lerp(A, e);
