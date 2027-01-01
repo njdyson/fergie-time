@@ -305,6 +305,16 @@ describe('the match in 3D', () => {
     expect(n).toBeGreaterThan(10000); expect(worst.down).toBeLessThan(60); expect(worst.up).toBeLessThan(35); expect(worst.side).toBeLessThan(40); expect(worst.knee).toBeGreaterThan(0.6);
   });
 
+  it('stands still with his feet apart', () => {
+    const mo = new Motion(wholeMatch(p)), b = makeBody(), q = { here: false, x: 0, y: 0, phase: 0, v: 0, vx: 0, vy: 0, face: 0, af: 0, ar: 0 }; let n = 0;
+    for (let t = 1; t < p.ticks; t += 53) for (let i = 0; i < 22; i++) {
+      mo.man(i, t, q); if (!q.here || q.v > 0.25 || mo.move(i, t) || mo.pang(i, t)) continue;
+      pose(mo, i, t, TALL, 3, b); if (!b.here) continue;
+      n++; expect(Math.hypot(b.at[J.ankle * 3 + 3]! - b.at[J.ankle * 3]!, b.at[J.ankle * 3 + 5]! - b.at[J.ankle * 3 + 2]!), `${i} at ${t}`).toBeGreaterThan(0.14);
+    }
+    expect(n).toBeGreaterThan(100);
+  });
+
   it('has them take a miss to heart, but not a goal', () => {
     const mo = new Motion(wholeMatch(p)), goals = p.tape.events.filter((e) => e.kind === 'goal'); let n = 0;
     for (let t = 1; t < p.ticks; t += 10) for (let i = 0; i < 22; i++) {
