@@ -160,6 +160,9 @@ tr.line td { border-bottom: 1px solid var(--lamp); } tr.dangerline td { border-b
 .figures table { font-size: 0.86rem; } .figures th, .figures td { padding: 5px 6px; } .figures th:first-child, .figures td:first-child { padding-left: 0; } .figures th { white-space: normal; vertical-align: bottom; }
 .more { margin-top: 12px; } .more > summary { cursor: pointer; color: var(--mist); font-size: 0.9rem; padding: 4px 0; } .more > summary:hover { color: var(--ink); }
 
+/* the scout on the side we play next */
+.tellings:not(:empty) { margin-top: 12px; max-width: 78ch; display: grid; gap: 8px; } .cols.rival { margin-top: 16px; gap: 14px 34px; align-items: start; } .rival h3 { padding-bottom: 6px; border-bottom: 1px solid var(--seat); } .rival .list > li { display: grid; gap: 3px; } .rival b { color: var(--ink); }
+
 table.figs { font-size: 0.86rem; margin-top: 6px; } .figs td { vertical-align: top; } .figs td, .figs th { padding: 5px 4px; } .figs td:first-child, .figs th:first-child { padding-left: 0; } .figs + p { margin-top: 8px; max-width: 68ch; }
 .pair { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; align-items: start; }
 
