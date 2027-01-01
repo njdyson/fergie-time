@@ -121,6 +121,8 @@ export interface World {
   /** the training still to come before the next match, and my own squad's last session: see growing.ts */
   ground?: Pending | null;
   session?: Session | null;
+  /** what the assistant talked me into, for one match only: see tacticFor in brains.ts */
+  forToday?: { season: number; fixture: number; name: string; tactic: Tactic; usual: Tactic } | null;
   shortlist: string[];
   inbox: Msg[];
   past: SeasonSummary[];

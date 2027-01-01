@@ -1,0 +1,187 @@
+/**
+ * The managers skill.ts compares. Everybody but the two called `true...` uses only what the screens
+ * show: rating bands, prices, figures. An Eye turns that into one number per man, in the units of a level.
+ */
+import type { MatchSetup, Side, SkillKey, Tactic } from '../src/engine/types.ts';
+import { fitFor } from '../src/engine/roles.ts';
+import { clamp } from '../src/engine/pitch.ts';
+import { clubOf, squadOf } from '../src/world/brains.ts';
+import type { asking, bid, sign } from '../src/world/market.ts';
+import * as market from '../src/world/market.ts';
+import { asSeen, guess, rate, type Player } from '../src/world/player.ts';
+import { cell, figBy, settled, swing, tallyOf, teamBy, teamValue, valueOf, views, wobble, type Season } from '../src/world/numbers.ts';
+import { groupOf, type Group } from '../src/world/style.ts';
+import type { Club, World } from '../src/world/types.ts';
+import { assistantOf } from '../src/world/staff.ts';
+import { giveBrief, landTests, landTrials, testsFor, trialsFor } from '../src/world/scouting.ts';
+import { NEEDS } from '../src/world/brief.ts';
+import { cameOff, runDrill } from '../src/world/drills.ts';
+import { runMatch } from '../src/world/run.ts';
+import { headOps, imagine, judge, type Plan, type Scene } from '../src/match/advice.ts';
+import { glimpse } from '../src/match/live.ts';
+
+export type Eye = (w: World) => (p: Player) => number;
+export interface Manager { /** how he judges a man to buy; without it he buys nobody */ buy?: Eye; /** added to "Pick for me" when he picks his side */ pick?: Eye; tactic?: (w: World, c: Club) => void; /** signs who his scouts put forward */ scouts?: boolean; /** takes his assistant's plan before every match */ assistant?: boolean }
+
+// ── Judging players ─────────────────────────────────────────────────────────
+
+/** The middle of the level band, which is what the market sorts by. */
+const level: Eye = () => (p) => guess(p, 'level').mid;
+/** Bands and nothing else, but both of them: the level, and what the skills add up to. */
+const bands = (p: Player): number => 0.5 * guess(p, 'level').mid + 0.5 * rate(asSeen(p));
+
+const WANT: Record<Group, Record<string, number>> = {
+  GK: { goalsKept: 2, 'stopped/tested': 1, claims: 0.5 },
+  CB: { 'tacklesOk/tackles': 1, won: 1, 'aerialsOk/aerials': 1, interceptions: 0.5, 'passesOk/passes': 0.5, 'rating/apps': 1 },
+  FB: { won: 1, 'tacklesOk/tackles': 0.5, sprint: 0.5, progressive: 0.5, threat: 1, xa: 0.5, 'rating/apps': 1 },
+  DM: { won: 1, interceptions: 1, 'passesOk/passes': 0.5, progressive: 1, 'rating/apps': 1 },
+  CM: { progressive: 1, threat: 1, xa: 1, won: 0.5, lost: -0.5, 'rating/apps': 1 },
+  AM: { xa: 1.5, xg: 1, threat: 1, takeOnsOk: 0.5, 'rating/apps': 1 },
+  W: { takeOnsOk: 1, xa: 1.5, xg: 1, threat: 1, 'rating/apps': 1 },
+  ST: { xg: 1.5, 'close/closed': 1.5, threat: 0.5, 'aerialsOk/aerials': 0.5, 'rating/apps': 1 },
+};
+const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+/** How much better or worse a man's figures are than those of men in his position at clubs as strong as his, in spreads, less what may be luck. */
+export function standing(w: World): Map<string, number> {
+  const out = new Map<string, number>(), seasons = [w.numbers?.last, w.numbers?.now].filter((s): s is Season => !!s && Object.keys(s.men).length > 0), home = new Map(w.clubs.flatMap((c) => c.squad.map((id) => [id, c] as const)));
+  const strong = new Map(w.clubs.map((c) => [c.id, mean(squadOf(w, c).map((p) => guess(p, 'level').mid).sort((a, b) => b - a).slice(0, 14))]));
+  // last season until this one is ten matches old
+  const s = seasons.length > 1 && w.md >= 12 ? seasons[1]! : seasons[0];
+  if (!s) return out;
+  for (const g of Object.keys(WANT) as Group[]) {
+    const men = Object.values(w.players).flatMap((p) => { const t = groupOf(p.pos[0]!) === g ? tallyOf(s, p.id, g) : null, c = home.get(p.id); return t && c && cell(t.n, 'mins') >= 600 ? [{ p, t, x: strong.get(c.id)! }] : []; });
+    if (men.length < 12) continue;
+    const z = men.map(() => 0);
+    for (const [key, weight] of Object.entries(WANT[g])) {
+      const f = figBy(key), pool = swing(f, men.map((m) => m.t)), vs = men.map((m) => ({ v: valueOf(f, m.t.n) ?? 0, se: wobble(f, m.t, pool) })), sure = settled(vs) ?? 0.6, m = mean(vs.map((v) => v.v)), sd = Math.sqrt(mean(vs.map((v) => (v.v - m) ** 2))) || 1;
+      vs.forEach((v, i) => { z[i]! += (weight * Math.sqrt(Math.max(0, sure)) * (v.v - m)) / sd; });
+    }
+    const mx = mean(men.map((m) => m.x)), mz = mean(z), b = men.reduce((a, m, i) => a + (m.x - mx) * (z[i]! - mz), 0) / men.reduce((a, m) => a + (m.x - mx) ** 2, 0), left = z.map((v, i) => v - mz - b * (men[i]!.x - mx)), sd = Math.sqrt(mean(left.map((v) => v * v))) || 1;
+    men.forEach((m, i) => out.set(m.p.id, clamp(left[i]! / sd, -2.5, 2.5)));
+  }
+  return out;
+}
+/** Both bands, moved by what he did last season for a side like his. */
+const figures: Eye = (w) => { const st = standing(w); return (p) => bands(p) + 0.015 * (st.get(p.id) ?? -0.3); };
+/** Cannot be known in the game: the exact level. */
+const trueLevel: Eye = () => (p) => rate(p);
+/** Nor can this: what each skill is worth in the engine, from `npm run lab:audit effects`, brought to the units of a level. */
+const WORTH: Partial<Record<SkillKey, number>> = { agility: 0.5, pace: 0.4, anticipation: 0.35, technique: 0.35, accel: 0.32, concentration: 0.31, tackling: 0.29, passing: 0.28, stamina: 0.26, heading: 0.22, vision: 0.19, dribbling: 0.18 };
+const sumWorth = Object.values(WORTH).reduce((a, b) => a + b, 0);
+const engine = (p: Player): number => (p.pos[0] === 'GK' ? rate(p) : Object.entries(WORTH).reduce((a, [k, v]) => a + v * p.skills[k as SkillKey], 0) / sumWorth);
+const trueWorth: Eye = () => engine;
+
+/** As a nudge to "Pick for me", which already goes by the bands, legs and form. */
+const nudge = (e: Eye): Eye => (w) => { const f = e(w); return (p) => f(w.players[p.id]!) - rate(p); };
+
+// ── Setting up ──────────────────────────────────────────────────────────────
+
+type Dials = Partial<Pick<Tactic, 'mentality' | 'line' | 'press' | 'counterPress' | 'width' | 'tempo' | 'direct' | 'compact' | 'marking'>>;
+const always = (d: Dials) => (_: World, c: Club): void => { Object.assign(c.tactic, d); };
+const PLAIN: Dials = { mentality: 0.5, line: 0.5, press: 0.5, counterPress: 0.5, width: 0.5, tempo: 0.5, direct: 0.5, compact: 0.5, marking: 0.5 };
+const BOLD: Dials = { mentality: 0.7, line: 0.7, press: 0.95, marking: 0.7 };
+/** From the league's figures: go for it unless they are plainly better, sit in and break when they are, and go over a side that presses hard. */
+function read(w: World, c: Club): void {
+  const f = w.fixtures.find((x) => x.md === w.md && x.comp !== 'cup' && (x.home === c.id || x.away === c.id));
+  Object.assign(c.tactic, PLAIN);
+  if (!f) return;
+  const now = w.numbers!.now, last = w.numbers!.last, them = f.home === c.id ? f.away : f.home, of = (id: string, key: string): number => { const a = views(now, id), b = last ? views(last, id) : []; return teamValue(teamBy(key), a.length >= 8 ? a : [...b, ...a]) ?? 0; };
+  const edge = of(c.id, 'xgd') - of(them, 'xgd') + (f.home === c.id ? 0.2 : -0.2), all = w.clubs.filter((x) => x.div === c.div).map((x) => of(x.id, 'ppda')).sort((a, b) => a - b);
+  Object.assign(c.tactic, edge > -1 ? { mentality: 0.65, line: 0.62, press: 0.8, marking: 0.6 } : { mentality: 0.35, line: 0.35, compact: 0.65, direct: 0.65, press: 0.45 });
+  if (of(them, 'ppda') <= all[3]!) c.tactic.direct = 0.65;
+}
+
+export const MANAGERS: Record<string, Manager> = {
+  same: {},
+  /** "Pick for me" before every match, and nothing else */
+  auto: {},
+  /** the same, with one slider pushed up and left there */
+  press: { tactic: always({ press: 0.95 }) },
+  bold: { tactic: always(BOLD) },
+  /** buys whoever the market lists at the highest level */
+  level: { buy: level },
+  levelBold: { buy: level, tactic: always(BOLD) },
+  levelPress: { buy: level, tactic: always({ press: 0.95 }) },
+  /** the analyst, a part at a time and then whole */
+  figBuy: { buy: figures },
+  figPick: { pick: nudge(figures) },
+  figPlan: { tactic: read },
+  analyst: { buy: figures, pick: nudge(figures), tactic: read },
+  /** does as his scouts and his assistant tell him */
+  scouts: { scouts: true },
+  staff: { scouts: true, assistant: true },
+  /** the most there is to win by judging players */
+  trueLevel: { buy: trueLevel, pick: nudge(trueLevel) },
+  trueWorth: { buy: trueWorth, pick: nudge(trueWorth) },
+};
+
+// ── Buying ──────────────────────────────────────────────────────────────────
+
+export type Signed = Array<{ id: string; pos: string; fee: number; level: number }>;
+const MOST = 5;
+/** Everybody shops the same way: the biggest improvement on the man in the side, five signings at most, none for more than two fifths of the money. Only the eye differs. */
+export function shop(w: World, eye: (p: Player) => number, how: { asking: typeof asking; bid: typeof bid; sign: typeof sign }): Signed {
+  const me = clubOf(w, w.me), purse = 0.9 * me.cash, cap = 0.4 * me.cash, out: Signed = [];
+  let left = purse;
+  const at = (p: Player, pos: Player['pos'][number]): number => eye(p) * (0.4 + 0.6 * fitFor(p.pos, pos));
+  while (out.length < MOST) {
+    const side: Array<Player | null> = me.tactic.slots.map(() => null), used = new Set<string>();
+    // the side as he sees it: strongest men first
+    for (const p of [...squadOf(w, me)].sort((a, b) => eye(b) - eye(a))) { let i = -1; me.tactic.slots.forEach((s, k) => { if (!side[k] && fitFor(p.pos, s.pos) > 0.85 && (i < 0 || fitFor(p.pos, s.pos) > fitFor(p.pos, me.tactic.slots[i]!.pos))) i = k; }); if (i >= 0 && !used.has(p.id)) { side[i] = p; used.add(p.id); } }
+    let best: { p: Player; fee: number; gain: number } | null = null;
+    for (const c of w.clubs) for (const id of c.id === me.id ? [] : c.squad) {
+      const p = w.players[id]!;
+      if (p.injury > 3) continue;
+      const fee = how.asking(w, c, p);
+      if (fee > left || fee > cap) continue;
+      let gain = 0;
+      me.tactic.slots.forEach((s, k) => { gain = Math.max(gain, at(p, s.pos) - (side[k] ? at(side[k]!, s.pos) : 0.4)); });
+      // money is short, so a dear man has to be that much better
+      const net = gain - 0.02 * (fee / purse);
+      if (net > (best?.gain ?? 0.01) && how.bid(w, id, fee).ok) best = { p, fee, gain: net };
+    }
+    if (!best) break;
+    out.push({ id: best.p.id, pos: best.p.pos[0]!, fee: best.fee, level: rate(best.p) });
+    how.sign(w, best.p.id, best.fee); left -= best.fee;
+  }
+  return out;
+}
+
+// ── Doing as you are told ───────────────────────────────────────────────────
+
+/** A brief for each of the three thinnest positions, with the qualities the scout suggests himself, and the first name on each list is signed. */
+export function staffShop(w: World): Signed {
+  const me = clubOf(w, w.me), out: Signed = [], see = (p: Player): number => guess(p, 'level').mid, by = new Map<Group, number>();
+  me.tactic.slots.forEach((s, i) => { const g = groupOf(s.pos), v = see(w.players[me.xi[i]!]!) * fitFor(w.players[me.xi[i]!]!.pos, s.pos); by.set(g, Math.min(by.get(g) ?? 1, v)); });
+  const purse = me.cash;
+  for (const [g] of [...by].sort((a, b) => a[1] - b[1]).slice(0, 3)) {
+    const b = giveBrief(w, { text: g, group: g, pos: null, want: NEEDS[g], limits: { fee: Math.round(0.3 * purse) } });
+    if (!b) continue;
+    landTests(w, b.id, testsFor(w, b).map((t) => ({ k: t.k, id: t.id, v: cameOff(runDrill(t)) })));
+    if (b.finds.length) landTrials(w, b.id, trialsFor(w, b).map((t) => ({ men: t.men, report: runMatch(t.setup) })));
+    for (const f of b.finds) {
+      const p = w.players[f.player]!, c = market.clubOfPlayer(w, p.id), fee = c ? market.asking(w, c, p) : 0;
+      if (!market.bid(w, p.id, fee).ok) continue;
+      out.push({ id: p.id, pos: p.pos[0]!, fee, level: rate(p) });
+      if (c) market.sign(w, p.id, fee);
+      break;
+    }
+    w.briefs = (w.briefs ?? []).filter((x) => x !== b);
+  }
+  return out;
+}
+const c01 = (v: number): number => Math.min(0.95, Math.max(0.05, Math.round(v * 100) / 100));
+const bend = (t: Tactic, d: Dials, focus?: Tactic['focus']): Tactic => { const o = structuredClone(t); for (const [k, v] of Object.entries(d)) { const q = k as 'mentality'; o[q] = c01(o[q] + v!); } if (focus) o.focus = focus; return o; };
+/** The plans he weighs up before a match, as in src/ui/advice.tsx, which needs a browser. */
+export const before = (t: Tactic): Plan[] => [
+  { key: 'now', name: 'Stay as we are', dir: 0, tactic: null },
+  { key: 'deep', name: 'Sit in and break', dir: -0.8, tactic: bend(t, { mentality: -0.2, line: -0.25, compact: 0.2, direct: 0.15 }) },
+  { key: 'press', name: 'Go and hunt them', dir: 0.8, tactic: bend(t, { press: 0.3, line: 0.2, counterPress: 0.3, mentality: 0.08 }) },
+  { key: 'keep', name: 'Keep the ball', dir: -0.2, tactic: bend(t, { direct: -0.28, tempo: -0.12, press: 0.05 }) },
+  { key: 'middle', name: 'Go through the middle', dir: 0.4, tactic: bend(t, { mentality: 0.15, compact: 0.2, width: -0.2, tempo: -0.15, marking: -0.2 }, 'centre') },
+];
+export async function staffAdvice(w: World, su: MatchSetup, side: Side, t: Tactic, knockout: boolean): Promise<Tactic> {
+  const sheets = [su.home, su.away] as const, scene: Scene = { side, score: [0, 0], knockout, minute: 0, ours: sheets[side].xi.map((q) => q.id), theirs: sheets[1 - side]!.xi.map((q) => q.id), squad: [...sheets[side].xi, ...sheets[side].bench].map((q) => q.id), names: {} };
+  const plans = before(t), s = assistantOf(w), seen = await imagine(plans, async (seed, x) => glimpse(su, seed, headOps(side, x)), scene, s);
+  return plans[judge(plans, seen, scene, s).pick]!.tactic ?? t;
+}

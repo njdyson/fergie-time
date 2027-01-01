@@ -78,3 +78,14 @@ describe('advice', () => {
     expect(seen.map((x) => x.length).sort((x, y) => x - y)).toEqual([6, 30, 30]); expect(n).toBe(66);
   });
 });
+
+describe('thinking harder about the best idea', () => {
+  it('goes only by the evenings since, because the first few are why he chose it', () => {
+    // it shone on the six evenings that got it noticed, and did nothing on the twenty after
+    const now = [...nights(1.4, 1.4).slice(0, 6), ...nights(1.4, 1.4)], go = [...nights(3, 1.4).slice(0, 6), ...nights(1.4, 1.4)], seen = [now, go, nights(1, 1.4).slice(0, 6)];
+    const v = judge(plans, seen, scene(), man());
+    expect(v).toMatchObject({ pick: 0, rival: 1 });
+    expect(figures(seen, scene(), v.pick).plans[1]!.gain).toBeCloseTo(0, 5);
+    expect(judge(plans, [now, [...nights(1.4, 1.4).slice(0, 6), ...nights(2.6, 1.4)], seen[2]!], scene(), man()).pick).toBe(1);
+  });
+});
