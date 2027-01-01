@@ -79,7 +79,7 @@ export function Match(): JSX.Element {
     setBusy(false);
   };
   const css = { '--club': me().colours[0], '--home': side === 0 ? 'var(--us)' : 'var(--them)', '--away': side === 0 ? 'var(--them)' : 'var(--us)' };
-  if (stage === 'pre') return <div class="shell" style={css}><Preview f={mine} watch={watch} setWatch={setWatch} kick={kick} changed={day.changed} /></div>;
+  if (stage === 'pre') return <div class="shell" style={css}><Preview f={mine} watch={watch} setWatch={setWatch} kick={kick} /></div>;
   if (stage === 'live') return <div class="match" style={css}><Live s={sess.current!} h={h} a={a} side={side} kits={kits} live={live} day={day} finish={finish} busy={busy} f={mine} rewatch={() => roll(film())} /></div>;
   return <div class="shell" style={css}><PostMatch f={mine} side={side} r={after.current!} taught={W().reports.find((x) => x.fixture === mine.id && x.season === w.season)?.taught ?? null} done={afterDay} watch={(t) => roll(film(), t)} film={() => Promise.resolve(film())} /></div>;
 }
@@ -99,11 +99,14 @@ export function LastMatch(): JSX.Element {
 
 // ── Before ──────────────────────────────────────────────────────────────────
 
-function Preview({ f, watch, setWatch, kick, changed }: { f: Fixture; watch: Watch; setWatch: (w: Watch) => void; kick: (t: Talk | null) => void; changed: string[] }): JSX.Element {
+function Preview({ f, watch, setWatch, kick }: { f: Fixture; watch: Watch; setWatch: (w: Watch) => void; kick: (t: Talk | null) => void }): JSX.Element {
   const w = W(), c = me(), home = f.home === w.me, o = clubOf(w, home ? f.away : f.home), nm = theNorms(), [talk, setTalk] = useState<Talk | null>(null), ref = w.refs[(f.id * 7 + w.season) % w.refs.length]!;
   const word = useMemo(() => wordOnThem(w, f), []), ex = squadOf(w, o).filter((p) => p.story?.some((s) => s.text.includes(c.name))).slice(0, 1);
   const out = squadOf(w, o).filter((p) => !available(p) && p.value > 1500).slice(0, 4), rows = oldScores(w, c, o).slice(0, 2), d = dangerMan(w, o), men = c.xi.map((id) => w.players[id]!), tired = men.filter((p) => p.energy < TIRED);
   const aide = assistantOf(w), today = planFor(w, f);
+  // who I picked and cannot have, as long as I have not changed it since
+  const cannot = (id: string): Player[] => { const p = w.players[id]; return p && !available(p) && c.squad.includes(id) && !c.xi.includes(id) ? [p] : []; };
+  const ins = (w.standIns?.subs ?? []).filter((x) => c.xi[x.slot] === x.on), away = ins.flatMap((x) => cannot(x.out).map((p) => ({ p, on: x.on }))), holes = ins.filter((x) => !c.squad.includes(x.out)), gone = (w.standIns?.bench ?? []).flatMap(cannot);
   return (
     <main class="page" style="max-width:1180px">
       <div class="row between wrap"><button class="btn quiet" onClick={() => { mode.value = 'game'; }}>Back to the office</button><span class="mist">{compName(f)}</span></div>
@@ -127,8 +130,8 @@ function Preview({ f, watch, setWatch, kick, changed }: { f: Fixture; watch: Wat
           </section>
         </div>
         <div class="stack">
-          <section class="panel"><header><h2>Your side</h2><button class="btn small" onClick={() => { mode.value = 'game'; go('team', 'side'); }}>Change it</button></header>
-            {changed.length > 0 && <p class="small amber" style="margin-bottom:8px">{assistantOf(w).name} had to bring in {list(changed.map((id) => w.players[id]!.last))}.</p>}
+          <section class="panel"><header><h2>Your side{away.length > 0 && <Info about="stand-ins" text={`${aide.first} fills the gaps for this match only. Your own choices have their places back afterwards, unless you change them.`} />}</h2><button class="btn small" onClick={() => { mode.value = 'game'; go('team', 'side'); }}>Change it</button></header>
+            {(away.length > 0 || holes.length > 0 || gone.length > 0) && <ul class="list small away">{away.map((x) => <li key={x.on} class="row wrap"><span class="grow"><PlayerLink p={x.p} /> cannot play. <PlayerLink p={w.players[x.on]!} /> comes in.</span><span class="tag bad">{status(x.p)!.text}</span></li>)}{holes.map((x) => <li key={x.on}><PlayerLink p={w.players[x.on]!} /> comes in, because nobody was picked at {c.tactic.slots[x.slot]!.pos}.</li>)}{gone.map((p) => <li key={p.id} class="row wrap"><span class="grow"><PlayerLink p={p} /> cannot be on the bench.</span><span class="tag bad">{status(p)!.text}</span></li>)}</ul>}
             <p class="small mist" style="margin-bottom:8px">{c.tactic.name}{tired.length ? `. Heavy legs: ${list(tired.map((p) => p.last))}` : ''}</p>
             <ul class="list small">{men.map((p, i) => <li key={p.id} class="row" style="padding:5px 0"><Num p={p} /><PosTag pos={c.tactic.slots[i]!.pos} /><span class="grow"><PlayerLink p={p} /></span>{status(p) && <span class={`tag ${status(p)!.tone}`}>{status(p)!.text}</span>}<span style="width:46px"><Meter v={p.energy} label="Energy" /></span></li>)}</ul></section>
           <section class="panel col"><h2>Last word before they go out<Info about="the last word" text="It does not land the same way with everyone. Big egos like a challenge. Nervous players do not." /></h2>
