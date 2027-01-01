@@ -7,6 +7,7 @@ import { OfferButtons } from './home.tsx';
 import { CoachView } from './coach.tsx';
 import { HisWeek } from './ground.tsx';
 import { HisMarks } from './hismarks.tsx';
+import { Info } from './hint.tsx';
 import { HisGoals } from './film.tsx';
 import { Evidence, Scores } from './evidence.tsx';
 import { standsOut } from '../world/repute.ts';
@@ -53,7 +54,7 @@ export function PlayerSheet({ id }: { id: string }): JSX.Element {
             </ul>}
           </section>
           <ScoutFilm id={id} />
-          {bonds.length > 0 && <section class="panel"><header><h2>Understanding with team-mates</h2></header>
+          {bonds.length > 0 && <section class="panel"><header><h2>Understanding with team-mates<Info about="understanding" text="How well he and a team-mate know each other's game. It grows as they find each other with passes, in matches and in training, and most when one sets up a goal for the other. They spot each other sooner and their passes to each other are a little better. It starts again if he changes club." /></h2></header>
             <ul class="list" style="--pad:6px">{bonds.map(([q, v]) => <li key={q} class="row between wrap"><PlayerLink p={w.players[q]!} full /><span class="row" style="flex:0 1 250px"><span class="small mist grow">{v > 0.65 ? 'They read each other perfectly' : v > 0.45 ? 'They know each other well' : 'Starting to click'}</span><span style="width:60px"><Meter v={v} colour="var(--us)" label="Understanding" /></span></span></li>)}</ul></section>}
         </>}
         {t === 'skills' && <>
