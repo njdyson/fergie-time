@@ -136,7 +136,7 @@ export function KeyForm({ done }: { done?: () => void }): JSX.Element {
   );
 }
 
-/** In the office, with the other settings. */
+/** On the Settings page. */
 export function KeyPanel(): JSX.Element {
   const [open, setOpen] = useState(false), [state, set] = useState<'' | 'trying' | 'good' | Why>(''), k = key.value, s = assistantOf(W());
   const test = async (): Promise<void> => { set('trying'); try { await (await MODEL.open(k)).check(); set('good'); } catch (e) { set(e instanceof Trouble ? e.why : 'other'); } };

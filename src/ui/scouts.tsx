@@ -55,7 +55,7 @@ function Ask(): JSX.Element {
       {key.value && !full ? <Tell key={`${free}.${talk}`} n={free} r={r} setR={(x, by) => { setR(x); setTold(by); }} setBusy={setBusy} send={send} /> : <>
         <label class="field"><span>Say it in your own words</span><textarea rows={2} value={text} placeholder={TRY[0]} onInput={(e) => hear(e.currentTarget.value)} /></label>
         {!r && <Tries pick={hear} />}
-        {!key.value && <p class="small mist">He only picks out the words he knows. With a key of your own you can talk it through with him. <button class="link" onClick={() => go('club')}>Add a key</button></p>}
+        {!key.value && <p class="small mist">He only picks out the words he knows. With a key of your own you can talk it through with him. <button class="link" onClick={() => go('settings')}>Add a key</button></p>}
       </>}
       {r && <Ready r={r} told={told && !!key.value} full={full} busy={busy} send={() => void send(r)} />}
     </section>
