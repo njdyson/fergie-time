@@ -51,7 +51,7 @@ export const CLOSE: Record<Rite, number> = { huddle: 5, slide: 4, line: 4, leap:
 /** the most ticks somebody is shown waiting over a dead ball */
 const WAIT = 150;
 const N = 22, LEAD = 160, TAIL = 160, WINDOW = 600, PARTY = 64;
-const angle = (a: number): number => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+export const angle = (a: number): number => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const ease = (k: number): number => { const x = clamp(k, 0, 1); return x * x * (3 - 2 * x); };
 
 /** One stretch of film, worked out. */

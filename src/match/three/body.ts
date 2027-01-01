@@ -12,8 +12,8 @@
  * pitch, y up, z across it.
  */
 import { clamp } from '../../engine/pitch.ts';
-import { AT, into as towards, leap, mirror, moment, ready, stand, stride, strike } from './recorded.ts';
-import { CLOSE, type Motion, type Move, SLIDE, type Where } from './motion.ts';
+import { AT, cycle, into as towards, leap, mirror, moment, ready, stand, stride, strike } from './recorded.ts';
+import { angle, CLOSE, type Motion, type Move, SLIDE, type Where } from './motion.ts';
 
 type V = [number, number, number];
 /** Joints, three numbers each. Left comes before right. */
@@ -63,7 +63,11 @@ function bend(a: V, b: V, l1: number, l2: number, pole: V): [V, V, V] {
 }
 
 /** Which way a boot can point, given the shin above it (`sh`, pointing down) and the way his kneecap faces: an ankle bends a long way down, not far up, and hardly sideways. */
-function ankled(way: V, sh: V, cap: V, up: number): V {
+function ankled(way: V, sh: V, cap: V, up: number, floor: number): V {
+  for (let n = 0; n < 4; n++) { way = jointed(way[1] < floor ? unit([way[0], floor * Math.hypot(way[0], way[2]), way[2]]) : way, sh, cap, up); if (way[1] >= floor) break; } // and not through the grass
+  return way;
+}
+function jointed(way: V, sh: V, cap: V, up: number): V {
   const on = cap[0] * sh[0] + cap[1] * sh[1] + cap[2] * sh[2], f = unit(plus(cap, sh, -on)), s = cross(sh, f), dot = (a: V): number => way[0] * a[0] + way[1] * a[1] + way[2] * a[2];
   const a = clamp(Math.atan2(dot(sh), dot(f)), -up, 0.95), b = clamp(Math.asin(clamp(dot(s), -1, 1)), -0.5, 0.5), k = Math.cos(b);
   return plus(plus(plus([0, 0, 0], f, Math.cos(a) * k), sh, Math.sin(a) * k), s, Math.sin(b));
@@ -72,7 +76,7 @@ function ankled(way: V, sh: V, cap: V, up: number): V {
 /** A boot up at the height of his hips needs the knee in front of it. */
 const high = (y: number): number => clamp((y - 0.5) * 2.5, 0, 1);
 
-const w: Where = { here: false, x: 0, y: 0, face: 0, phase: 0, v: 0, vx: 0, vy: 0, af: 0, ar: 0 }, other: Where = { ...w };
+const w: Where = { here: false, x: 0, y: 0, face: 0, phase: 0, v: 0, vx: 0, vy: 0, af: 0, ar: 0 }, other: Where = { ...w }, then: Where = { ...w };
 /** how long after the goal the scorer takes off */
 const LEAP = 21;
 /** him, and what he is turning into */
@@ -104,6 +108,17 @@ export function pose(mo: Motion, i: number, t: number, tall: number, id: number,
     stand(id % ready, secs, Q); if (flip) mirror(Q);
     if (alert > 0) { stand(ready, secs, K); if (flip) mirror(K); towards(Q, K, alert); }
     towards(Rec, Q, calm);
+  }
+  // a boot that is down stays where it came down, however he turns or stops over it
+  const swivel = [0, 0];
+  if (calm < 1 && !mood) for (const q of [0, 1]) {
+    const walk = 1 - ease((v - 1.4) / 1.4), mid = 0.075 + 0.075 * walk + q * 0.5, half = 0.095 + 0.1 * walk, du = angle((w.phase - mid) * Math.PI * 2) / (Math.PI * 2), k0 = (1 - ease((Math.abs(du) - half) / 0.15)) * (1 - calm);
+    if (k0 <= 0) continue;
+    let when = t - du * cycle(v) * 10; for (let n = 0; n < 2; n++) { mo.man(i, when, then); if (!then.here) break; when -= (then.phase - (w.phase - du)) * cycle(then.v) * 10; }
+    when = clamp(when, t - 9, t + 9); mo.man(i, when, then); if (!then.here || Math.hypot(then.x - w.x, then.y - w.y) > 4) continue;
+    const c0 = Math.cos(then.face), s0 = Math.sin(then.face), go = Math.max(then.v, 0.05), f = (then.vx * c0 + then.vy * s0) / go, g = (-then.vx * s0 + then.vy * c0) / go;
+    stride(then.v, then.phase, K); const o = AT.feet[q]!, x = K[o]! * f * size, z = (K[o]! * g + K[o + 2]!) * size, down = into(then.x + x * c0 - z * s0, then.y + x * s0 + z * c0, 0), dx = down[0] - Rec[o]!, dz = down[2] - Rec[o + 2]!, far = Math.hypot(dx, dz), k = k0 * ease((9 - Math.abs(when - t)) / 4) * Math.min(1, 0.55 / (far || 1));
+    Rec[o] = Rec[o]! + dx * k; Rec[o + 2] = Rec[o + 2]! + dz * k; swivel[q] = clamp(angle(then.face - w.face) * k, -0.55, 0.55);
   }
   /** seconds before and after the ball is met that a kick or a header has hold of him, and what it makes of him */
   let ours = 0;
@@ -392,7 +407,7 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
     const leg = unit(plus(foot, hip, -1)), on = out_[0] * leg[0] + out_[1] * leg[1] + out_[2] * leg[2], lost = clamp((0.45 - Math.sqrt(Math.max(0, 1 - on * on))) / 0.45, 0, 1), ahead_ = leg[0] * pel[0] + leg[2] * pel[2];
     if (lost > 0) out_ = plus(out_, [-leg[1] * pel[0], ahead_, -leg[1] * pel[2]], lost * 0.9);
     const [knee, ankle, cap] = bend(hip, foot, THIGH, SHIN, out_);
-    const sh: V = unit([ankle[0] - knee[0], ankle[1] - knee[1], ankle[2] - knee[2]]), tp = toes[q]!, yaw = splay[q]!, px = pel[0] * Math.cos(yaw) - pel[2] * Math.sin(yaw), pz = pel[0] * Math.sin(yaw) + pel[2] * Math.cos(yaw), level: V = [px * Math.cos(tp), Math.sin(tp), pz * Math.cos(tp)], square = unit(plus(cross(cross(sh, [1, 0, 0]), sh), [0, 0, 0])), way = ankled(unit(plus(unit(blend(level, square, legsOut || (flat > 0.3 && !mood) ? flat * 0.8 : 0)), [0, -0.18 * (1 - flat), 0])), sh, cap, mix(0.8, 0.45, ease((ankle[1] - 0.12) / 0.2)));
+    const sh: V = unit([ankle[0] - knee[0], ankle[1] - knee[1], ankle[2] - knee[2]]), tp = toes[q]!, yaw = splay[q]! + swivel[q]! * (1 - Math.min(1, ours)), px = pel[0] * Math.cos(yaw) - pel[2] * Math.sin(yaw), pz = pel[0] * Math.sin(yaw) + pel[2] * Math.cos(yaw), level: V = [px * Math.cos(tp), Math.sin(tp), pz * Math.cos(tp)], square = unit(plus(cross(cross(sh, [1, 0, 0]), sh), [0, 0, 0])), aim = unit(plus(unit(blend(level, square, legsOut || (flat > 0.3 && !mood) ? flat * 0.8 : 0)), [0, -0.18 * (1 - flat), 0])), way = ankled(aim, sh, cap, mix(1.1, 0.45, ease((ankle[1] - 0.1) / 0.14)), mood || flat || m?.kind === 'dive' || m?.kind === 'fall' ? -9 : (0.032 / size - ankle[1]) / 0.19);
     world(cap, out.knees[q]!);
     put(J.hip + q, hip); put(J.knee + q, knee); put(J.ankle + q, ankle); put(J.toe + q, plus(ankle, [way[0] * 0.19, way[1] * 0.19, way[2] * 0.19]));
     const a = arms[q]!, raised = ease(((grip[q]! > 0.5 ? reach[q]![1] - neck[1] + 0.05 : a[1]) + 0.05) / 0.5), shoulder = plus(plus(plus(neck, R, sd * (0.178 - 0.022 * raised)), U, -0.07 + 0.055 * raised), F, grip[q]! * 0.02), n = natural[q]!, home = plus(plus(plus(shoulder, F, n[0]), U, n[1]), R, n[2]), free = plus(plus(plus(shoulder, F, a[0]), U, a[1]), R, a[2]); let want = blend(free, [reach[q]![0], reach[q]![1], reach[q]![2]], grip[q]!);
