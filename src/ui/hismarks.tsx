@@ -2,8 +2,9 @@
 import type { JSX } from 'preact';
 import { go, me, W } from './store.ts';
 import { Info } from './hint.tsx';
+import { plural } from './kit.tsx';
 import { squadOf } from '../world/brains.ts';
-import { ENOUGH, FAIR_SEASON, FAIR_WEEK, formAt, JOBS, measure, placeOf, type Gauge, type Job, type Measure, TIMED } from '../world/marks.ts';
+import { ENOUGH, FAIR_SEASON, FAIR_WEEK, formAt, gamesOf, JOBS, measure, placeOf, type Gauge, type Job, type Measure, TIMED } from '../world/marks.ts';
 import type { Player } from '../world/player.ts';
 import { dateOf, seasonName } from '../world/season.ts';
 import { ordinal } from '../world/week.ts';
@@ -13,7 +14,7 @@ const pct = (ok: number, n: number): string => `${Math.round((100 * ok) / n)}%`;
 const week = (when: number): string => { const day = W().calendar[when % 100]?.day; return day === undefined ? '' : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(dateOf(Math.floor(when / 100), day)); };
 
 /** Every reading of his season, better always higher. */
-function Trend({ m, g, show }: { m: Measure; g: Gauge; show: (v: number) => string }): JSX.Element {
+export function Trend({ m, g, show }: { m: Measure; g: Gauge; show: (v: number) => string }): JSX.Element {
   // a hundredth of a second either way should look like nothing, because it is
   const vs = m.all.map((x) => x.v), mid = (Math.min(...vs) + Math.max(...vs)) / 2, half = Math.max(Math.max(...vs) - mid, 0.02 * mid), n = vs.length, X = (i: number): number => 5 + (110 * i) / (n - 1), Y = (v: number): number => { const t = 0.5 + (v - mid) / (2 * half); return 5 + 22 * (g.up ? 1 - t : t); };
   return (
@@ -28,6 +29,7 @@ function Trend({ m, g, show }: { m: Measure; g: Gauge; show: (v: number) => stri
 export function HisMarks({ p }: { p: Player }): JSX.Element {
   const w = W(), sq = squadOf(w, me()), timed = TIMED.map((t) => ({ ...t, m: measure(p, t.g) })), has = timed.filter((t) => t.m), none = ([['race', 'timed in the sprints'], ['run', 'on a long run'], ['gym', 'in the gym']] as const).filter(([k]) => !p.marks?.[k]?.length).map((x) => x[1]);
   const jobs = JOBS.flatMap(([k, name, about]) => { const f = formAt(p, k); return f ? [{ k, name, about, f }] : []; }), best = (s: number): string => (s === w.season ? 'Season\'s best' : `Best of ${seasonName(s)}`);
+  const played = gamesOf(p, w.season);
   const rated = (q: Player, k: Job): number | null => { const f = formAt(q, k); return f && f.season === w.season && f.n >= FAIR_SEASON ? f.ok / f.n : null; };
   return (
     <>
@@ -47,6 +49,7 @@ export function HisMarks({ p }: { p: Player }): JSX.Element {
           return <tr key={k}><td>{name}{about && <div class="tiny haze">{about}</div>}</td><td class="r num"><b class={few ? 'haze' : undefined}>{pct(f.ok, f.n)}</b><div class="tiny haze nowrap">{f.ok} of {f.n}</div></td><td class="r num nowrap">{f.best ? `${f.best[2]} of ${f.best[1]}` : <span class="haze">-</span>}</td><td class="r num nowrap">{f.last[2]} of {f.last[1]}</td><td class="r num nowrap">{at ? `${ordinal(at.at)} of ${at.of}` : <span class="haze">-</span>}</td></tr>;
         })}</tbody></table>
           : <p class="empty">Nothing yet. What he does in the drills is kept here after every week of training.</p>}
+        {played && played.mins > 0 && <p class="small" style="margin-top:10px"><b>In practice games this season:</b> {plural(played.goals, 'goal')} from {plural(played.shots, 'shot')}, {played.passesOk} of {plural(played.passes, 'pass', 'passes')} found, {plural(played.tackles, 'tackle')} won and {played.beaten} men beaten in {plural(played.mins, 'minute')} of play.</p>}
         <div style="margin-top:12px"><button class="link small" onClick={() => go('training', 'men')}>Change what he works on</button></div>
       </section>
     </>

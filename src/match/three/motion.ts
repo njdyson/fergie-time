@@ -65,6 +65,8 @@ export class Motion {
   /** each man's better foot */
   feet: Array<-1 | 1> = Array.from({ length: N }, () => 1);
   private now: Reach | null = null;
+  /** the last few stretches, newest first: one picture can ask about both sides of where two of them meet */
+  private kept: Reach[] = [];
   constructor(p: Passage) { this.p = p; }
 
   /** Work out the stretch around tick t, if that is not already done. */
@@ -73,13 +75,14 @@ export class Motion {
     const long = b - a > WINDOW * 1.5, from = long ? a + Math.floor((clamp(t, a, b) - a) / WINDOW) * WINDOW : a, to = long ? Math.min(b, from + WINDOW) : b;
     const lo = Math.max(1, from - LEAD);
     if (w && w.a === lo) return w;
+    const had = this.kept.find((x) => x.a === lo); if (had) return (this.now = had);
     const r = this.build(lo, Math.min(this.p.tape.n, to + TAIL));
     // carry on in step with the stretch before
     if (w && lo > w.a && from < w.a + w.n) for (let i = 0; i < N; i++) {
       const d = w.phase[(from - w.a) * N + i]! - r.phase[(from - lo) * N + i]!;
       for (let k = i; k < r.phase.length; k += N) r.phase[k] = r.phase[k]! + d;
     }
-    this.now = r;
+    this.now = r; this.kept = [r, ...this.kept.slice(0, 2)];
     return r;
   }
 
@@ -183,9 +186,27 @@ export class Motion {
     this.read(r, raw);
     for (const s of [r.x, r.y]) for (let pass = 0; pass < 2; pass++) smooth(s, r.here, n);
     for (let i = 0; i < N; i++) this.nudge(r, i);
+    this.spread(r);
     for (const g of this.p.goals) if (g.t < b && g.t + PARTY > a && g.t > a) this.celebrate(r, g);
     this.turn(r, raw);
     return r;
+  }
+
+  /** On the tape a man is a dot, and two dots can be in the same place. Two bodies cannot, so each gives way by half, and never in a jerk. */
+  private spread(r: Reach): void {
+    const ox = new Float32Array(r.x.length), oy = new Float32Array(r.x.length);
+    for (let go = 0; go < 3; go++) {
+      const dx = new Float32Array(ox.length), dy = new Float32Array(ox.length);
+      for (let k = 0; k < r.n; k++) for (let i = 0, a = k * N; i < N; i++, a++) for (let j = i + 1, b = a + 1; j < N; j++, b++) {
+        if (!r.here[a] || !r.here[b]) continue;
+        const ex = r.x[b]! + ox[b]! - r.x[a]! - ox[a]!; if (ex >= ROOM || ex <= -ROOM) continue;
+        const ey = r.y[b]! + oy[b]! - r.y[a]! - oy[a]!, e = Math.sqrt(ex * ex + ey * ey); if (e >= ROOM || e < 1e-3) continue;
+        const f = ((ROOM - e) / e) * 0.5; dx[a] = dx[a]! - ex * f; dy[a] = dy[a]! - ey * f; dx[b] = dx[b]! + ex * f; dy[b] = dy[b]! + ey * f;
+      }
+      for (const s of [dx, dy]) for (let pass = 0; pass < 2; pass++) smooth(s, r.here, r.n);
+      for (let q = 0; q < ox.length; q++) { ox[q] = ox[q]! + dx[q]!; oy[q] = oy[q]! + dy[q]!; }
+    }
+    for (let q = 0; q < ox.length; q++) { r.x[q] = r.x[q]! + ox[q]!; r.y[q] = r.y[q]! + oy[q]!; }
   }
 
   /** The ball, and what becomes of it once it is out of play. */
@@ -416,6 +437,8 @@ export class Motion {
 }
 
 /** how long after the goal he goes down on his knees */
+/** how close two men can stand, in metres */
+const ROOM = 0.6;
 export const SLIDE = 20;
 /** Seconds before and after contact that a move shows for. */
 export const SPAN: Record<MoveKind, [number, number]> = { kick: [-0.45, 0.6], head: [-0.5, 0.5], trap: [-0.25, 0.25], chest: [-0.3, 0.35], lunge: [-0.25, 0.45], throw: [-1.6, 0.4], dive: [-0.42, 2.3], gather: [-0.4, 0.6], fall: [-0.1, 3.2] };

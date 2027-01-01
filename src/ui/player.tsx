@@ -20,7 +20,8 @@ import { ordinal, seasonTotal } from '../world/week.ts';
 import { squadOf } from '../world/brains.ts';
 import { placeOf } from '../world/marks.ts';
 import { moodOf } from '../world/mood.ts';
-import { busyScouts, follow, SCOUTS } from '../world/scouting.ts';
+import { follow, freeScout } from '../world/scouting.ts';
+import { scoutsOf } from '../world/staff.ts';
 import { clubName } from '../world/elsewhere.ts';
 import { seasonName } from '../world/season.ts';
 import { nationName } from '../world/names.ts';
@@ -56,7 +57,8 @@ export function PlayerSheet({ id }: { id: string }): JSX.Element {
               {le.slice(0, 3).map((x) => <li key={x.habit}><span class="amber">Learned from experience:</span> he {x.text}</li>)}
             </ul>}
           </section>
-          <ScoutFilm id={id} />
+          {/* once he is ours we have better ways to judge him */}
+          {!mine && <ScoutFilm id={id} />}
           {bonds.length > 0 && <section class="panel"><header><h2>Understanding with team-mates<Info about="understanding" text="How well he and a team-mate know each other's game. It grows as they find each other with passes, in matches and in training, and most when one sets up a goal for the other. They spot each other sooner and their passes to each other are a little better. It starts again if he changes club." /></h2></header>
             <ul class="list" style="--pad:6px">{bonds.map(([q, v]) => <li key={q} class="row between wrap"><PlayerLink p={w.players[q]!} full /><span class="row" style="flex:0 1 250px"><span class="small mist grow">{v > 0.65 ? 'They read each other perfectly' : v > 0.45 ? 'They know each other well' : 'Starting to click'}</span><span style="width:60px"><Meter v={v} colour="var(--us)" label="Understanding" /></span></span></li>)}</ul></section>}
         </>}
@@ -157,7 +159,7 @@ function Scout({ p }: { p: Player }): JSX.Element {
   return (
     <div class="row wrap">
       <button class="btn" onClick={() => act((x) => { x.shortlist = listed ? x.shortlist.filter((i) => i !== p.id) : [...x.shortlist, p.id]; })}>{listed ? 'Take off shortlist' : 'Add to shortlist'}</button>
-      <button class="btn" disabled={p.known > 0.84} onClick={() => { if (!scouting && busyScouts(w) >= SCOUTS) { say(`All ${SCOUTS} scouts are busy. Call one back first.`, true); return; } act((x) => { if (scouting) x.scouts = x.scouts.filter((s) => s.player !== p.id); else follow(x, p.id); }); }}>{scouting ? 'Call the scout back' : p.known > 0.84 ? 'Fully scouted' : 'Send a scout'}</button>
+      <button class="btn" disabled={p.known > 0.84} onClick={() => { if (!scouting && freeScout(w) < 0) { const n = scoutsOf(w).length; say(!n ? 'You have no scouts. Hire one in the staff market.' : n === 1 ? 'Your scout is busy. Call him back first.' : 'All your scouts are busy. Call one back first.', true); return; } act((x) => { if (scouting) x.scouts = x.scouts.filter((s) => s.player !== p.id); else follow(x, p.id); }); }}>{scouting ? 'Call the scout back' : p.known > 0.84 ? 'Fully scouted' : 'Send a scout'}</button>
     </div>
   );
 }

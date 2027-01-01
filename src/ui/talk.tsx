@@ -10,7 +10,7 @@ import { forgetKey, keepKey, key } from './key.ts';
 import { clubOf, trade } from '../world/brains.ts';
 import type { Reading } from '../world/brief.ts';
 import { follow, giveBrief, rankFinds } from '../world/scouting.ts';
-import { assistantOf, JOB_NAME, staffById, type Staff } from '../world/staff.ts';
+import { assistantOf, staffById, titleOf, type Staff } from '../world/staff.ts';
 import type { World } from '../world/types.ts';
 import type { Op } from '../match/live.ts';
 import type { Session } from '../match/session.ts';
@@ -72,7 +72,7 @@ function seat(s: Staff, c: Chat, text: string, puts: Put[], heard: Heard): { kno
   const w = W(), same = (): void => { if (W() !== w) throw new Error('He has gone.'); }, offer = (p: Omit<Put, 'taken'>): void => { puts.splice(0, puts.length, { ...p, taken: false }); };
   if (s.job === 'coach') return {
     knows: coachKnows(w),
-    desk: coachDesk(w, coachBrief(w), {
+    desk: coachDesk(w, coachBrief(w, s), {
       offer: (o) => offer({ name: o.name, terms: trainingTerms(w, o), done: 'That is how we will do it.', take: () => { const bad = wontTrain(W(), o); if (!bad) act((x) => setTraining(x, o)); return bad; } }),
       look: (id) => { same(); lookAt(id); },
     }),
@@ -193,7 +193,7 @@ export function KeyForm({ done }: { done?: () => void }): JSX.Element {
   };
   return (
     <form class="col" style="gap:10px" onSubmit={(e) => { e.preventDefault(); void go(); }}>
-      <label class="field"><span>Your {MODEL.company} key<Info about="the key" text={`Your staff speak through Claude, which is made by ${MODEL.company}. What you use is charged to your own account with them.\nThe key stays on this device. It is not in your saves, and we never see it.\nIt is best to make a key just for this, with a spending limit.`} /></span>
+      <label class="field"><span>Your {MODEL.company} key<Info about="the key" text={`Your staff speak through Claude, which is made by ${MODEL.company}. What you use is charged to your own account with them.\nThe key stays on this device. It is not in your saves, and we never see it.\nIt is best to make a key just for this, with a spending limit.\nIt pays for talking to them, and for the reports, comments and messages they write. Each of those is written once.`} /></span>
         <input type="password" autocomplete="off" spellcheck={false} value={k} placeholder="sk-ant-" onInput={(e) => { setK(e.currentTarget.value); if (state !== 'trying') set(''); }} /></label>
       {state && state !== 'trying' && <p class="small amber" role="alert">{state === 'key' ? 'That key does not work. Check that you have copied all of it.' : state === 'line' ? 'No connection, so the key could not be tried.' : 'The key could not be tried just now. Give it a moment.'}</p>}
       <div class="row wrap"><button class="btn main" disabled={!k.trim() || state === 'trying'}>{state === 'trying' ? 'Trying it' : 'Try it and keep it'}</button><a class="link small" href={MODEL.console} target="_blank" rel="noreferrer">Get a key</a></div>
@@ -207,7 +207,7 @@ export function KeyPanel(): JSX.Element {
   const test = async (): Promise<void> => { set('trying'); try { await (await MODEL.open(k)).check(); set('good'); } catch (e) { set(e instanceof Trouble ? e.why : 'other'); } };
   return (
     <section class="panel col"><header><h2>Talking to your staff</h2></header>
-      {!k ? <><p class="small mist">With a key of your own you can talk to {s.first} {s.last} before and during a match, and tell your scouts in your own words who we need.</p><KeyForm /></> : open ? <><KeyForm done={() => { setOpen(false); set('good'); }} /><div><button class="btn quiet small" onClick={() => setOpen(false)}>Keep the old one</button></div></> : <>
+      {!k ? <><p class="small mist">With a key of your own you can talk to {s.first} {s.last} before and during a match, and to your coach and scouts. What they write to you, such as reports and comments, will be in their own words too.</p><KeyForm /></> : open ? <><KeyForm done={() => { setOpen(false); set('good'); }} /><div><button class="btn quiet small" onClick={() => setOpen(false)}>Keep the old one</button></div></> : <>
         <p class="small" role="status">{state === 'good' ? <span class="good">Your key works.</span> : state && state !== 'trying' ? <span class="amber">{state === 'busy' || state === 'other' ? 'The key could not be tried just now. Give it a moment.' : state === 'line' ? 'No connection, so the key could not be tried.' : SORRY[state]}</span> : <>Your key ends in <b>{k.slice(-4)}</b>, and is kept on this device.</>}</p>
         <div class="row wrap"><button class="btn small" disabled={state === 'trying'} onClick={() => void test()}>{state === 'trying' ? 'Trying it' : 'Test it'}</button><button class="btn small" onClick={() => { set(''); setOpen(true); }}>Change it</button><button class="btn small quiet" onClick={() => { forgetKey(); set(''); }}>Forget it</button></div>
       </>}
@@ -228,9 +228,9 @@ export function Drawer(): JSX.Element | null {
   // new staff come with a new club, so whoever was in here may have gone
   const w = W(), s = staffById(w, drawer.value!) ?? assistantOf(w);
   return (
-    <aside class="drawer" aria-label={`${s.first} ${s.last}, ${JOB_NAME[s.job].toLowerCase()}`}>
-      <header><div><b>{s.first} {s.last}</b><div class="tiny mist">{JOB_NAME[s.job]}</div></div><button class="btn quiet small" onClick={() => { drawer.value = null; }}>Close</button></header>
-      <div class="faces" role="group" aria-label="Talk to somebody else">{(w.staff ?? []).map((x) => <button key={x.id} aria-pressed={x.id === s.id} aria-label={`${x.first} ${x.last}, ${JOB_NAME[x.job].toLowerCase()}`} data-tip={`${x.first} ${x.last} | ${JOB_NAME[x.job]}`} onClick={() => talkTo(x.id)}><StaffFace s={x} size={38} plain /></button>)}</div>
+    <aside class="drawer" aria-label={`${s.first} ${s.last}, ${titleOf(w, s).toLowerCase()}`}>
+      <header><div><b>{s.first} {s.last}</b><div class="tiny mist">{titleOf(w, s)}</div></div><button class="btn quiet small" onClick={() => { drawer.value = null; }}>Close</button></header>
+      <div class="faces" role="group" aria-label="Talk to somebody else">{(w.staff ?? []).map((x) => <button key={x.id} aria-pressed={x.id === s.id} aria-label={`${x.first} ${x.last}, ${titleOf(w, x).toLowerCase()}`} data-tip={`${x.first} ${x.last} | ${titleOf(w, x)}`} onClick={() => talkTo(x.id)}><StaffFace s={x} size={38} plain /></button>)}</div>
       <Talk key={s.id} s={s} />
     </aside>
   );

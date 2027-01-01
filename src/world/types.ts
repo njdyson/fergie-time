@@ -7,7 +7,7 @@ import type { Numbers } from './numbers.ts';
 import type { Brief } from './scouting.ts';
 import type { Staff } from './staff.ts';
 import type { Training } from './coaching.ts';
-import type { Day, Pending, Steer } from './plan.ts';
+import type { Day, Pending, Steer, Recipe } from './plan.ts';
 import type { Session } from './growing.ts';
 
 export type Comp = 'l0' | 'l1' | 'cup';
@@ -105,7 +105,9 @@ export interface World {
   faces?: number[];
   /** who works for me: see staff.ts */
   staff?: Staff[];
-  /** every staff portrait this career has used */
+  /** coaches, scouts and assistants elsewhere who would listen to an offer: see backroom.ts */
+  hands?: Staff[];
+  /** every staff portrait this career has used, the one seen longest ago first */
   staffFaces?: number[];
   fixtures: Fixture[];
   cupIn: string[];
@@ -113,6 +115,8 @@ export interface World {
   /** what training I ask for, and the weeks I have planned myself, by how many days they have: see plan.ts */
   steer?: Steer;
   standing?: Record<number, Day[]>;
+  /** sessions I have changed for good: the drills in each */
+  recipes?: Partial<Record<Drill, Recipe>>;
   board: Goalpost;
   offers: Offer[];
   scouts: ScoutJob[];

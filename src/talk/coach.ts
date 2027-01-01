@@ -1,5 +1,5 @@
 /**
- * The first-team coach, to talk to. He knows the training: what was done, how everybody got on, and what is planned.
+ * A coach, to talk to. The first one runs the training and the others help him. He knows the training: what was done, how everybody got on, and what is planned.
  *
  * What he says about a man comes from the drills and the matches, never from a rating. If nobody has looked at
  * something yet he can hold a session and report back, which is the same look that the player's page asks him for.
@@ -9,19 +9,19 @@ import { clubOf, squadOf } from '../world/brains.ts';
 import { aloud, cannotLook, reportOn, standing } from '../world/coaching.ts';
 import { ENOUGH, FAIR_SEASON, FAIR_WEEK, formAt, JOBS, measure, placeOf, TIMED } from '../world/marks.ts';
 import { aJob } from '../world/places.ts';
-import { coachSays, myWeek, SAID, setDay, STEER, THEMES, walk, type Day, type Load, type Steer } from '../world/plan.ts';
+import { coachSays, inWords, myWeek, recipeIn, SAID, setDay, STEER, THEMES, walk, type Day, type Load, type Steer, type Unit } from '../world/plan.ts';
 import { keySkills, SKILL_NAME, type Player } from '../world/player.ts';
 import { dateOf } from '../world/season.ts';
-import { character, coachOf } from '../world/staff.ts';
+import { character, coachOf, titleOf } from '../world/staff.ts';
 import type { Drill, World } from '../world/types.ts';
 import { DRILL_NAMES, ordinal } from '../world/week.ts';
 import { arr, find, man, MANNERS, none, obj, pc, VOICE } from './assistant.ts';
 import type { Desk } from './converse.ts';
 import type { Tool } from './model.ts';
 
-export function coachBrief(w: World): string {
-  const s = coachOf(w), c = clubOf(w, w.me);
-  return `You are ${s.first} ${s.last}, first-team coach of ${c.name}, a football club. You are talking to ${w.manager}, the manager. You run the training, and they have the last word on it.
+export function coachBrief(w: World, s = coachOf(w)): string {
+  const c = clubOf(w, w.me), boss = coachOf(w), help = s !== boss;
+  return `You are ${s.first} ${s.last}, ${titleOf(w, s).toLowerCase()} of ${c.name}, a football club. You are talking to ${w.manager}, the manager. ${help ? `${boss.first} ${boss.last} runs the training and you help him with it` : 'You run the training'}. The manager has the last word on it.
 
 Your character: ${character(s)} ${VOICE[s.manner]}
 
@@ -32,7 +32,7 @@ ${MANNERS}
 What you know
 - Everything you say about players or training must come from what you look up or what you have been told here. Look before you answer. Never make up a figure, a name or something that happened.
 - A few goes in one week say little, because luck comes into it. A season of them says more. Say so when it matters.
-- If you are asked how good a player is at something and the record does not show it, offer to have a proper look at him. Once the manager agrees, or if they ask you to look, call look_at_him. It takes a session, so tell them you will send a report, and do not guess what it will say.
+- If you are asked how good a player is at something and the record does not show it, offer to have a proper look at him. Once the manager agrees, or if they ask you to look, call look_at_him. It takes a session, so tell them ${help ? `${boss.first} will send a report` : 'you will send a report'}, and do not guess what it will say.
 - You cannot tell how good a player will become, and nobody can promise it.
 - If you do not know something, say so. Tactics and who to pick against the next opponents are for the assistant. Players at other clubs are for the scouts.
 
@@ -67,7 +67,7 @@ export const COACH_TOOLS: Tool[] = [
 const DATE = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 /** The date of a day in the week after a matchday, counted from 0. */
 const dayName = (w: World, season: number, md: number, i: number): string => { const from = w.calendar[md]?.day; return from === undefined ? `Day ${i + 1}` : DATE.format(dateOf(season, from + 1 + i)); };
-const session = (d: Day): string => `${DRILL_NAMES[d.drill][0]}${d.drill === 'rest' ? '' : `, ${d.load}`}${d.split ? ` (${Object.entries(d.split).map(([u, k]) => `${{ gk: 'keepers', def: 'defenders', mid: 'midfielders', att: 'attackers' }[u]}: ${DRILL_NAMES[k][0]}`).join(', ')})` : ''}`;
+const session = (d: Day): string => `${DRILL_NAMES[d.drill][0]}${d.drill === 'rest' ? '' : `, ${d.load} (${inWords(recipeIn(d), d.load)})`}${d.split ? `. Instead, ${(Object.entries(d.split) as Array<[Unit, Drill]>).map(([u, k]) => `${{ gk: 'keepers', def: 'defenders', mid: 'midfielders', att: 'attackers' }[u]}: ${DRILL_NAMES[k][0]}${k === 'rest' ? '' : ` (${inWords(recipeIn(d, u), d.load)})`}`).join('; ')}` : ''}`;
 const hurt = (p: Player): string => (p.injury > 0 ? `injured for ${Math.ceil(p.injury)} more weeks` : '');
 const extra = (p: Player): string => (p.focus === 'rest' ? 'told to rest, not training' : p.focus ? `extra work on ${SKILL_NAME[p.focus].toLowerCase()}` : '');
 
@@ -160,7 +160,7 @@ export function readTraining(w: World, input: unknown): Training {
 /** What the button will do, in words. */
 export function trainingTerms(w: World, o: Training): string[] {
   return [
-    ...[...o.days].sort((a, b) => a.i - b.i).map(({ i, d }) => `${w.ground ? dayName(w, w.ground.season, w.ground.md, i) : `Day ${i + 1}`}: ${session(d)}`),
+    ...[...o.days].sort((a, b) => a.i - b.i).map(({ i, d }) => `${w.ground ? dayName(w, w.ground.season, w.ground.md, i) : `Day ${i + 1}`}: ${DRILL_NAMES[d.drill][0]}${d.drill === 'rest' ? '' : `, ${d.load}`}`),
     ...(o.aim ? [`Every week, most work on ${SAID[o.aim]}`] : []), ...(o.push ? [`Every week, ${PUSH[o.push] === 'normal' ? 'train at a normal level' : PUSH[o.push]}`] : []),
     ...o.focus.map((f) => `${w.players[f.who]!.last}: ${f.on === 'rest' ? 'rest instead of training' : f.on ? `extra work on ${SKILL_NAME[f.on].toLowerCase()}` : 'no extra work'}`),
   ];

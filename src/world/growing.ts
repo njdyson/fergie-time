@@ -13,20 +13,21 @@ import { makeTactic } from '../engine/roles.ts';
 import { int, makeRng, rand, type Rng } from '../engine/rng.ts';
 import { HABIT_INDEX, HABITS, type Habit, type Pos, type SkillKey, type Slot, type Squaddie } from '../engine/types.ts';
 import { squadOf, useIn } from './brains.ts';
-import { addReps, hold, lad, SMALL, SMALL_SLOTS, type Held, type Reps, type Turn, type Work } from './ground.ts';
-import { keepGoes, keepMarks } from './marks.ts';
+import { addReps, GYM, hold, lad, SMALL, SMALL_SLOTS, type Held, type Reps, type Turn, type Work } from './ground.ts';
+import { keepGames, keepGoes, keepMarks } from './marks.ts';
 import { news } from './news.ts';
-import { coachThinks, drillFor, EXTRA, goesOf, walk, weighs, type Day, type Pending } from './plan.ts';
+import { coachThinks, EXTRA, goesIn, recipeIn, unitOf, walk, weighs, type Day, type Pending, type Recipe } from './plan.ts';
 import { DRILLED, nowKnown, placeFor, PRACTICE, trainsAs, trainThere } from './places.ts';
 import { rate, SKILL_KEYS, type Player } from './player.ts';
 import { newJob } from './seen.ts';
+import { guidance, teaching } from './staff.ts';
 import { groupOf } from './style.ts';
-import type { Club, Drill, World } from './types.ts';
+import type { Club, World } from './types.ts';
 
 /** What one of ours picked up from watching another. */
 export interface Copied { id: string; from: string; work: Work; /** true for the second man in the drill: the defender, the keeper, the one meeting the cross */ other?: boolean }
 /** The last session of my own squad, kept so it can be watched. */
-export interface Session { season: number; md: number; /** missing from older saves */ week?: Day[]; /** everyone as he was that day */ men: Record<string, Squaddie>; turns: Array<Omit<Turn, 'men'> & { men: string[] }>; tally: Array<Array<{ id: string; n: number; ok: number; marks?: number[] }>>; copied: Copied[] }
+export interface Session { season: number; md: number; /** missing from older saves */ week?: Day[]; /** everyone as he was that day */ men: Record<string, Squaddie>; turns: Array<Omit<Turn, 'men'> & { men: string[] }>; tally: Array<Array<{ id: string; n: number; ok: number; marks?: number[]; /** as in PLAYED */ play?: number[] }>>; copied: Copied[] }
 
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
 export const turnAgain = (s: Session, i: number): Turn => ({ ...s.turns[i]!, men: s.turns[i]!.men.map((id) => s.men[id]!) });
@@ -36,7 +37,7 @@ export const turnAgain = (s: Session, i: number): Turn => ({ ...s.turns[i]!, men
 /** Where extra work on a skill is done. The rest only come up in play, so he is asked to think about them there. */
 export const WHERE: Partial<Record<SkillKey, Work>> = {
   passing: 'pass', technique: 'pass', kicking: 'pass', dribbling: 'duel', agility: 'duel', tackling: 'duel', marking: 'duel', positioning: 'duel',
-  finishing: 'finish', longShots: 'range', strength: 'gym', reflexes: 'finish', handling: 'finish', oneOnOne: 'finish', crossing: 'cross', heading: 'cross', jumping: 'cross', pace: 'race', accel: 'race', stamina: 'race',
+  finishing: 'finish', longShots: 'range', strength: 'gym', reflexes: 'finish', handling: 'finish', oneOnOne: 'finish', crossing: 'cross', heading: 'cross', jumping: 'jump', pace: 'race', accel: 'race', stamina: 'race',
 };
 const ATTACK: Pos[] = ['ST', 'LW', 'RW', 'AM', 'LM', 'RM'], DEFEND: Pos[] = ['CB', 'LB', 'RB', 'DM'], WIDE: Pos[] = ['LB', 'RB', 'LM', 'RM', 'LW', 'RW'];
 const mix = <T>(r: Rng, xs: T[]): T[] => { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand(r) * (i + 1)); [a[i], a[j]] = [a[j]!, a[i]!]; } return a; };
@@ -47,11 +48,12 @@ export function turnsFor(w: World, c: Club, g: Pending, plan = coachThinks(w, c,
   const R = makeRng(`${w.seed}|ground|${g.season}|${g.md}|${c.id}`), out: Turn[] = [], sq = squadOf(w, c), walks = new Map(sq.map((p) => [p, walk(p, plan.week, plan.sit)]));
   const stays = new Set(sq.filter((p) => p.focus && p.focus !== 'rest' && WHERE[p.focus]));
   plan.week.forEach((d, day) => {
-    const here = mix(R, sq.filter((p) => walks.get(p)!.in[day])), by = new Map<Drill, Player[]>();
+    const here = mix(R, sq.filter((p) => walks.get(p)!.in[day])), by = new Map<string, { r: Recipe; men: Player[] }>();
     if (here.length < 2) return;
-    for (const p of here) { const k = drillFor(d, p); by.set(k, [...(by.get(k) ?? []), p]); }
+    // those doing the same thing do it together, whichever part of the squad they are
+    for (const p of here) { const r = recipeIn(d, unitOf(p)), k = JSON.stringify(Object.entries(r).sort()), x = by.get(k); if (x) x.men.push(p); else by.set(k, { r, men: [p] }); }
     const add = (work: Work, men: Array<Player | Squaddie>, times: number): void => { if (times > 0) out.push({ club: c.id, work, times, men: men.map((p) => ('last' in p ? asSent(p) : p)), seed: `${c.id}${g.season}.${g.md}.${out.length}`, day }); };
-    for (const [k, men] of by) session(c, men, here, (x) => goesOf(k, d.load, x), add);
+    for (const { r, men } of by.values()) session(c, men, here, (x) => goesIn(r, d.load, x), add);
     // staying behind, once a week
     for (const p of here) if (stays.delete(p)) extra(p, here, add);
   });
@@ -86,7 +88,7 @@ function session(c: Club, men: Player[], here: Player[], goes: (k: Work) => numb
   while (left.length > 1) { const p = left.shift()!, k = left.findIndex((q) => q.id === p.partner || q.partner === p.id); add('pass', [p, left.splice(Math.max(0, k), 1)[0]!], goes('pass') + (match ? 0 : goes('game')) + (men.length < 6 ? goes('small') : 0)); }
   for (let i = 0; i + 1 < field.length; i += 4) add('race', field.slice(i, i + 4), goes('race'));
   // a long run and the gym are for everybody, a dozen or so at a time
-  for (const k of ['run', 'gym'] as const) { const lots = Math.ceil(men.length / 14); for (let i = 0; i < lots; i++) add(k, men.filter((_, j) => j % lots === i), goes(k)); }
+  for (const k of ['run', ...GYM] as Work[]) { const lots = Math.ceil(men.length / 14); for (let i = 0; i < lots; i++) add(k, men.filter((_, j) => j % lots === i), goes(k)); }
   // small games, as many as it takes for everyone to be in one
   if (men.length >= 6 && goes('small')) {
     const games = Math.ceil(men.length / (2 * SMALL.side)), left = new Set(men), pick = teams(left, SMALL_SLOTS, () => 0, -1), lots = Array.from({ length: 2 * games }, () => [] as Array<Player | Squaddie>);
@@ -113,7 +115,7 @@ function teams(pool: Set<Player>, slots: readonly Slot[], extra: (p: Player) => 
 function extra(p: Player, here: Player[], add: Add): void {
   const k = WHERE[p.focus as SkillKey]!, gk = here.filter((q) => q.pos[0] === 'GK'), [att, def] = sides(here.filter((q) => q.pos[0] !== 'GK')), i = here.indexOf(p), mate = here.find((q) => q.id === p.partner) ?? here.find((q) => q !== p)!;
   if (k === 'race') add('race', [p, mate], EXTRA);
-  else if (k === 'gym') add('gym', [p], EXTRA / 2);
+  else if (GYM.includes(k)) add(k, [p], EXTRA / 2);
   else if (k === 'pass') add('pass', [p, mate], 2 * EXTRA);
   else if (k === 'finish' || k === 'range') add(k, p.pos[0] === 'GK' ? [att[i % Math.max(1, att.length)] ?? lad(1, 'ST'), p] : [p, goalie(gk, i)], EXTRA);
   else if (k === 'cross') { const tall = here.filter((q) => isTall(q) && q !== p), other = tall.find((q) => q.id === p.partner) ?? tall[0] ?? lad(1, 'ST'); add('cross', p.focus === 'crossing' ? [p, other] : [here.find((q) => isWide(q) && q !== p) ?? lad(1, 'RM'), p], EXTRA); }
@@ -128,7 +130,7 @@ export const allTurns = (w: World, who: Who = 'all'): Turn[] => (w.ground ? club
 
 /** Attempts in an ordinary week for someone whose job it is, and how readily the skill comes (`npm run lab:growth`). */
 export const USUAL: Record<SkillKey, [reps: number, ease: number]> = {
-  pace: [5.3, 1], accel: [9.4, 0.8], agility: [16, 0.75], strength: [4.3, 0.76], stamina: [9.3, 0.8], jumping: [4.3, 0.8], passing: [24, 1.35], technique: [37, 1.3], dribbling: [5.4, 1.25], finishing: [4.4, 1], longShots: [1.2, 0.6], crossing: [6.2, 1.4],
+  pace: [5.3, 1], accel: [9.4, 0.8], agility: [16, 0.75], strength: [4.3, 0.76], stamina: [9.3, 0.8], jumping: [5.5, 0.7], passing: [24, 1.35], technique: [37, 1.3], dribbling: [5.4, 1.25], finishing: [4.4, 1], longShots: [1.2, 0.6], crossing: [6.2, 1.4],
   heading: [5.6, 1.1], tackling: [5.7, 1.35], marking: [12, 1.2], vision: [2.2, 1.6], anticipation: [7.6, 1.6], positioning: [12, 1.3], concentration: [4, 0.8], reflexes: [22, 1.7], handling: [23, 1.6], command: [6.8, 1.9], oneOnOne: [22, 1.5], kicking: [13, 1.1],
 };
 /** How much an attempt teaches: most when it is as likely to fail as to come off. */
@@ -142,9 +144,11 @@ const LEGS: SkillKey[] = ['pace', 'accel', 'agility', 'stamina', 'jumping'];
 const WISE: SkillKey[] = ['anticipation', 'positioning', 'concentration', 'vision', 'command'];
 export const drive = (c: Club, p: Player): number => springs(p.age) * Math.sqrt(c01((p.ceiling - rate(p)) / 0.09)) * (0.7 + 0.6 * c.coaching) * (0.8 + 0.4 * p.mind.workRate) * (p.injury > 0 ? 0.15 : 1);
 
-function grow(R: Rng, c: Club, p: Player, days: number, reps: Reps): void {
-  const wk = days / 7, g = drive(c, p), played = c01((reps.concentration?.[0] ?? 0) / 6);
+function grow(R: Rng, w: World, c: Club, p: Player, days: number, reps: Reps): void {
+  const wk = days / 7, all = drive(c, p), ours = c.id === w.me, played = c01((reps.concentration?.[0] ?? 0) / 6);
   for (const k of SKILL_KEYS) {
+    // our own coaches each know one side of the game better than the rest
+    const g = ours ? all * (0.7 + 0.6 * teaching(w, c, k)) / (0.7 + 0.6 * c.coaching) : all;
     let d = 0.0019 * USUAL[k][1] * g * dose(k, reps[k]) * (p.focus === k ? 1.25 : 1) * (0.4 + 1.2 * rand(R));
     // bodies fill out, and wear out
     if (p.age <= 21 && (k === 'strength' || LEGS.includes(k))) d += 0.0002 * g * wk;
@@ -165,7 +169,7 @@ function grow(R: Rng, c: Club, p: Player, days: number, reps: Reps): void {
     const i = p.coach.habit, h = p.habits[i]!;
     // some listen, some nod
     const listens = 0.35 + 0.55 * p.mind.discipline + 0.3 * p.content - 0.3 * p.mind.ego;
-    p.habits[i] = r3(clamp(h + p.coach.dir * 0.034 * wk * clamp(listens, 0.1, 1.1) * (0.7 + 0.6 * c.coaching) * (1 - Math.abs(h) * (Math.sign(h) === p.coach.dir ? 0.9 : 0)), -0.95, 0.95));
+    p.habits[i] = r3(clamp(h + p.coach.dir * 0.034 * wk * clamp(listens, 0.1, 1.1) * (0.7 + 0.6 * guidance(w, c)) * (1 - Math.abs(h) * (Math.sign(h) === p.coach.dir ? 0.9 : 0)), -0.95, 0.95));
   }
 }
 
@@ -195,7 +199,7 @@ function watchMates(p: Player, mates: Map<string, Array<{ p: Player; n: number; 
 const STEADIES = 0.0008;
 
 /** Work for the body, which is the same in any position. */
-const BODY: Work[] = ['race', 'run', 'gym', 'pen'];
+const BODY: Work[] = ['race', 'run', ...GYM, 'pen'];
 
 /** A tired man who trains hard is the one who gets hurt. */
 const HURT = 0.027;
@@ -224,6 +228,7 @@ export function landGround(w: World, held: Held[], turns: Turn[] = [], who: Who 
         const x = jobbed.get(p) ?? { mins: 0, days: new Set<number>() }; jobbed.set(p, x);
         if (!l.where) { if (!BODY.includes(t.work)) x.days.add(t.day ?? 0); } else if (l.where.pos === placeFor(p.learning, t.work === 'small' ? SMALL_SLOTS : makeTactic('4-4-2').slots)) x.mins += PRACTICE * l.where.mins;
       }
+      if (c.id === w.me && l.play) keepGames(p, 100 * g.season + g.md, l.play);
       if (c.id === w.me) keepGoes(p, t.work, l.at, 100 * g.season + g.md, l.n, l.ok);
       if (t.work === 'pen' && l.at === 0) {
         p.mind.nerve = Math.round(1e5 * c01(p.mind.nerve + STEADIES * (1 - p.mind.nerve) * (1 - Math.exp(-l.n / 15)))) / 1e5;
@@ -232,7 +237,7 @@ export function landGround(w: World, held: Held[], turns: Turn[] = [], who: Who 
       const s = sum.get(key(t.work, p))!;
       p.habits = p.habits.map((h, j) => r3(clamp(h + l.hab[j]! - (s.n ? (s.h[j]! / s.n) * l.n : 0), -1, 1)));
       for (const [id, b] of Object.entries(l.bonds)) if (here.has(id)) p.bonds[id] = r3(Math.min(0.95, (p.bonds[id] ?? 0.2) + b));
-      if (t.work === 'game' || t.work === 'small' || t.work === 'setPiece' || t.work === 'race' || t.work === 'run' || t.work === 'gym') return;
+      if (t.work === 'game' || t.work === 'small' || t.work === 'setPiece' || t.work === 'race' || t.work === 'run' || GYM.includes(t.work)) return;
       const k = jobIn(t.work, l.at), them = jobs.get(k) ?? [], x = them.find((y) => y.p === p);
       if (x) { x.n += l.n; x.ok += l.ok; addReps(x.reps, l.reps); } else them.push({ p, n: l.n, ok: l.ok, reps: addReps({}, l.reps) });
       jobs.set(k, them);
@@ -242,7 +247,7 @@ export function landGround(w: World, held: Held[], turns: Turn[] = [], who: Who 
     const plan = plans.get(c)!, spent = new Map<string, number[]>();
     for (const t of mine) for (const l of t.lessons) { const s = spent.get(l.id) ?? plan.week.map(() => 0); s[t.day ?? 0]! += weighs(t.work) * (l.spent ?? 0); spent.set(l.id, s); }
     for (const p of sq) {
-      grow(R, c, p, g.days, did.get(p.id)!); delete p.did;
+      grow(R, w, c, p, g.days, did.get(p.id)!); delete p.did;
       const x = walk(p, plan.week, plan.sit, mine.length ? spent.get(p.id) ?? [] : undefined);
       p.energy = r3(x.end); delete p.now;
       if (p.injury <= 0 && rand(R) < HURT * x.spent * (2.2 - 1.5 * Math.min(1, x.morning.reduce((a, b) => a + b, 0) / Math.max(1, x.morning.length)))) {
@@ -251,7 +256,7 @@ export function landGround(w: World, held: Held[], turns: Turn[] = [], who: Who 
       }
     }
     const ours = turns.filter((t) => t.club === c.id);
-    if (c.id === w.me) w.session = mine.length ? { season: g.season, md: g.md, week: plan.week, men: Object.fromEntries(ours.flatMap((t) => t.men.map((q) => [q.id, q]))), turns: ours.map((t) => ({ ...t, men: t.men.map((q) => q.id) })), tally: mine.map((t) => t.lessons.map(({ id, n, ok, marks }) => ({ id, n, ok, ...(marks ? { marks } : {}) }))), copied } : null;
+    if (c.id === w.me) w.session = mine.length ? { season: g.season, md: g.md, week: plan.week, men: Object.fromEntries(ours.flatMap((t) => t.men.map((q) => [q.id, q]))), turns: ours.map((t) => ({ ...t, men: t.men.map((q) => q.id) })), tally: mine.map((t) => t.lessons.map(({ id, n, ok, marks, play }) => ({ id, n, ok, ...(marks ? { marks } : {}), ...(play ? { play } : {}) }))), copied } : null;
   }
 }
 /** Hold it all here and now. The game does the other clubs in the background as soon as the last match is over, and mine when I am ready. */

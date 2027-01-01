@@ -215,6 +215,12 @@ export function pose(mo: Motion, i: number, t: number, tall: number, id: number,
   const ahead = g[0] * F[0] + g[1] * F[1] + g[2] * F[2]; if (ahead < 0.35) g = unit(plus(g, F, 0.35 - ahead + 0.55));
   const hr = cross(g, unit(blend(U, U0, 0.6))), crown = unit(cross(hr, g));
 
+  /** How far a point `room` thick has to go to be outside his shirt, which is an oval all the way up. */
+  const clear = (p: V, room: number, sd: number): V => {
+    const d = plus(p, hips, -1), h = d[0] * U[0] + d[1] * U[1] + d[2] * U[2], f = d[0] * F[0] + d[1] * F[1] + d[2] * F[2] - 0.024, r = d[0] * R[0] + d[1] * R[1] + d[2] * R[2] + sd * 0.02;
+    const far = Math.max(0.15, Math.hypot(f / (0.13 + room), r / (0.172 + 0.03 * clamp(h / 0.3, 0, 1) + room))), k = far < 1 ? (1 / far - 1) * ease((h + 0.16) / 0.1) * ease((0.56 - h) / 0.1) : 0;
+    return plus(plus([0, 0, 0], F, f * k), R, r * k);
+  };
   put(J.hips, hips); put(J.neck, neck); put(J.head, headAt); world(F, out.chest); world(pel, out.pelvis); world(g, out.look); world(crown, out.crown);
   for (const q of [0, 1]) {
     const sd = q ? 1 : -1, hip = plus(plus(hips, pr, sd * 0.095), U0, -0.03);
@@ -225,8 +231,16 @@ export function pose(mo: Motion, i: number, t: number, tall: number, id: number,
     const [knee, ankle] = bend(hip, foot, THIGH, SHIN, legsOut && flat > 0.3 ? [1, 0.1, 0] : flat ? unit([pel[0], mix(0.05, -0.6, m?.kind === 'fall' || mood ? flat : 0), pel[2] + sd * 0.12]) : unit(plus(knees[q]!, [Math.max(0, 0.25 - knees[q]![0]) + high(foot[1]), high(foot[1]), 0])));
     const sh: V = unit([ankle[0] - knee[0], ankle[1] - knee[1], ankle[2] - knee[2]]), tp = toes[q]!, level: V = [pel[0] * Math.cos(tp), Math.sin(tp), pel[2] * Math.cos(tp)], square = unit(plus(cross(cross(sh, [1, 0, 0]), sh), [0, 0, 0])), way = unit(blend(level, square, legsOut || (flat > 0.3 && !mood) ? flat * 0.8 : 0));
     put(J.hip + q, hip); put(J.knee + q, knee); put(J.ankle + q, ankle); put(J.toe + q, plus(ankle, [way[0] * 0.19, way[1] * 0.19 - 0.035 * (1 - flat), way[2] * 0.19]));
-    const shoulder = plus(plus(neck, R, sd * 0.178), U, -0.07), a = arms[q]!, n = natural[q]!, home = plus(plus(plus(shoulder, F, n[0]), U, n[1]), R, n[2]), free = plus(plus(plus(shoulder, F, a[0]), U, a[1]), R, a[2]), want = blend(free, [reach[q]![0], reach[q]![1], reach[q]![2]], grip[q]!);
-    const moved = Math.hypot(want[0] - home[0], want[1] - home[1], want[2] - home[2]), elbowed = 1 - ease(moved / 0.25), above = clamp((want[1] - shoulder[1]) * 2, 0, 1), [elbow, hand] = bend(shoulder, want, UPPER, FORE, unit(blend(plus(plus(plus([0, 0, 0], F, mix(-0.9, 0.25, above)), U, mix(-0.5, -0.1, above)), R, sd * mix(0.35, 1, above)), plus(plus(plus([0, 0, 0], F, elbows[q]![0]), U, elbows[q]![1]), R, elbows[q]![2]), elbowed)));
+    const shoulder = plus(plus(neck, R, sd * 0.178), U, -0.07), a = arms[q]!, n = natural[q]!, home = plus(plus(plus(shoulder, F, n[0]), U, n[1]), R, n[2]), free = plus(plus(plus(shoulder, F, a[0]), U, a[1]), R, a[2]); let want = blend(free, [reach[q]![0], reach[q]![1], reach[q]![2]], grip[q]!);
+    want = plus(want, clear(want, 0.045, sd));
+    const moved = Math.hypot(want[0] - home[0], want[1] - home[1], want[2] - home[2]), elbowed = 1 - ease(moved / 0.25), above = clamp((want[1] - shoulder[1]) * 2, 0, 1), pole0: V = unit(blend(plus(plus(plus([0, 0, 0], F, mix(-0.9, 0.25, above)), U, mix(-0.5, -0.1, above)), R, sd * mix(0.35, 1, above)), plus(plus(plus([0, 0, 0], F, elbows[q]![0]), U, elbows[q]![1]), R, elbows[q]![2]), elbowed));
+    let pole = pole0, [elbow, hand] = bend(shoulder, want, UPPER, FORE, pole);
+    // an arm goes round him, not through him: his elbow, the middle of his forearm, his wrist and the ends of his fingers all stay outside his shirt
+    for (let n = 0; n < 5; n++) {
+      const out_ = clear(elbow, 0.06, sd), half = clear(blend(elbow, hand, 0.5), 0.06, sd), wrist = clear(hand, 0.055, sd), tips = clear(plus(hand, unit(plus(hand, elbow, -1)), 0.15), 0.045, sd);
+      want = plus(plus(plus(hand, wrist), half, 0.5), tips, 0.6); if (!(out_[0] || out_[2] || half[0] || half[2] || wrist[0] || wrist[2] || tips[0] || tips[2])) break;
+      pole = unit(plus(plus(pole, out_, 10), half, 5)); [elbow, hand] = bend(shoulder, want, UPPER, FORE, pole);
+    }
     put(J.shoulder + q, shoulder); put(J.elbow + q, elbow); put(J.hand + q, hand);
   }
   return out;
