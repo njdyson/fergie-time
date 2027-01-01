@@ -79,7 +79,7 @@ export function HisWeek({ p }: { p: Player }): JSX.Element | null {
 /** Who he is put with: against each other in one on ones, side by side in everything else. */
 export function Partner({ p, slim }: { p: Player; slim?: boolean }): JSX.Element {
   const w = W(), sq = squadOf(w, me()).filter((q) => q.id !== p.id).sort((a, b) => a.last.localeCompare(b.last));
-  return <select class={slim ? 'slim' : ''} style={slim ? 'min-width:140px' : ''} aria-label={`Training partner for ${p.last}`} value={sq.some((q) => q.id === p.partner) ? p.partner! : ''} onChange={(e) => { const v = e.currentTarget.value; act(() => { p.partner = v || null; }); }}><option value="">Anyone</option>{sq.map((q) => <option key={q.id} value={q.id}>{q.last}, {q.pos[0]}</option>)}</select>;
+  return <select class={slim ? 'slim' : ''} style={slim ? 'min-width:140px' : ''} aria-label={`Training partner for ${p.last}`} value={sq.some((q) => q.id === p.partner) ? p.partner! : ''} onChange={(e) => { const v = e.currentTarget.value; act(() => { p.partner = v || null; }); }}><option value="">Anyone</option>{sq.map((q) => <option key={q.id} value={q.id}>{q.num}. {q.last}, {q.pos[0]}</option>)}</select>;
 }
 
 /** How much closer to stand than for a match. */
