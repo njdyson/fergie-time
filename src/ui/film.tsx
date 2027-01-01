@@ -10,6 +10,8 @@ import { clockAt, manAt, scoreAt, type Card, type Occasion, type Passage, type R
 import type { Side } from '../engine/types.ts';
 import type { Pass } from '../match/hisday.ts';
 import { PitchView } from '../match/pitchview.ts';
+import type { Camera, Likeness, Stage } from '../match/three/stage.ts';
+import { portrait } from '../world/faces.ts';
 import { seasonName } from '../world/season.ts';
 
 export interface Showing extends Occasion {
@@ -30,18 +32,35 @@ const isBest = (p: Passage): boolean => p.goals.length > 0 || p.weight >= 0.14;
 const WHAT: Record<Passage['kind'], string> = { goal: 'Goal', chance: 'Chance', card: 'Red card', penalty: 'Penalty', flow: 'Passage of play' };
 const headline = (p: Passage): string => (p.goals.length ? p.goals.map((g) => `${last(g.name)}${g.own ? ' (og)' : ''}`).join(', ') : WHAT[p.kind]);
 
+const CAMERAS: Array<[Camera, string]> = [['auto', 'Highlights'], ['tv', 'TV'], ['goal', 'Behind the goal'], ['close', 'Close up'], ['eyes', 'Player\'s eyes']];
+const LIKED = 'fergie-3d', liked = (): Camera | '' => { const v = localStorage.getItem(LIKED); return CAMERAS.find(([k]) => k === v)?.[0] ?? ''; };
+/** What we know of a man's looks. Somebody long retired gets an ordinary build and a plain face. */
+function likeness(id: string, num: number, name: string): Likeness {
+  const p = W().players[id];
+  return { id, num, name, face: p ? portrait(p) : null, tall: p?.height ?? 1.81, foot: p?.foot ?? 1 };
+}
+
 export function Film({ s }: { s: Showing }): JSX.Element {
   const [cur, setCur] = useState<Passage>(s.first), [playing, setPlaying] = useState(true), [pace, setPace] = useState(1), [minds, setMinds] = useState(false), [on, setOn] = useState(false), [whose, setWhose] = useState<Whose>('both'), [man, setMan] = useState(-1), of: Occasion = cur.of ?? s, side = s.side, noted = s.passages.some((p) => p.good !== undefined), [, beat] = useState(0);
   const has = { goals: s.passages.some((p) => p.goals.length), rest: s.passages.some((p) => !isBest(p)) };
   const [pick, setPick] = useState<Pick>(() => (s.first === s.whole || isBest(s.first) ? 'best' : 'all'));
-  const cv = useRef<HTMLCanvasElement>(null), bar = useRef<HTMLInputElement>(null), box = useRef<HTMLDivElement>(null), t = useRef(cur.a), live = useRef({ cur, playing, pace, minds, man, of });
-  live.current = { cur, playing, pace, minds, man, of };
+  const cv = useRef<HTMLCanvasElement>(null), bar = useRef<HTMLInputElement>(null), box = useRef<HTMLDivElement>(null), t = useRef(cur.a), solid = useRef<HTMLCanvasElement>(null);
+  // '' is the view from above; anything else is a camera in the stadium
+  const [cam, setCam] = useState<Camera | ''>(liked), [ready, setReady] = useState(false), again = useRef<{ from: number; to: number } | null>(null), stage = useRef<Stage | null>(null);
+  const live = useRef({ cur, playing, pace, minds, man, of, cam });
+  live.current = { cur, playing, pace, minds, man, of, cam };
+  const film = (to: Camera | ''): void => { again.current = null; setCam(to); localStorage.setItem(LIKED, to); };
   const shown = s.passages.filter((p) => (whose === 'both' || (p.side === side) === (whose === 'us')) && (noted || pick === 'all' || (pick === 'goals' ? p.goals.length > 0 : isBest(p))));
   // somebody watching a shot that is not on the list goes to whatever came after it
   const step = (d: 1 | -1): Passage | undefined => { const i = shown.indexOf(cur); return i >= 0 ? shown[i + d] : cur === s.whole ? undefined : d > 0 ? shown.find((p) => p.a + p.at > cur.a + cur.at) : [...shown].reverse().find((p) => p.a + p.at < cur.a + cur.at); };
-  const start = (p: Passage): void => { t.current = p.a; setCur(p); setPlaying(true); };
+  const start = (p: Passage): void => { again.current = null; t.current = p.a; setCur(p); setPlaying(true); };
   const next = useRef<() => void>(() => undefined);
-  next.current = () => { const n = on ? step(1) : undefined; if (n) start(n); else setPlaying(false); };
+  next.current = () => {
+    // a goal is shown again, slowly and from beside the net
+    const g = cur.goals[cur.goals.length - 1];
+    if (again.current) { again.current = null; t.current = cur.b; } else if (cam === 'auto' && ready && g && cur !== s.whole) { again.current = { from: Math.max(cur.a, g.t - 22), to: Math.min(cur.b, g.t + 12) }; t.current = again.current.from; return; }
+    const n = on ? step(1) : undefined; if (n) start(n); else setPlaying(false);
+  };
   const toggle = (): void => { if (!playing && t.current >= cur.b) t.current = cur.a; setPlaying(!playing); };
   const press = useRef(toggle); press.current = toggle;
 
@@ -49,11 +68,12 @@ export function Film({ s }: { s: Showing }): JSX.Element {
     const v = new PitchView(cv.current!); v.seed = s.seed;
     let id = 0, was = performance.now(), told = 0;
     const loop = (now: number): void => {
-      const dt = Math.min(0.1, (now - was) / 1000), { cur: p, playing: go, pace: x, minds: m, man: f, of: o } = live.current; was = now;
-      if (go) { t.current = Math.min(p.b, t.current + dt * 10 * x); if (t.current >= p.b) next.current(); }
+      const dt = Math.min(0.1, (now - was) / 1000), { cur: p, playing: go, pace: x, minds: m, man: f, of: o, cam: c } = live.current, r = again.current, end = r ? r.to : p.b; was = now;
+      if (go) { t.current = Math.min(end, t.current + dt * 10 * x * (r ? 0.4 : 1)); if (t.current >= end) next.current(); }
       v.colours = o.home.colours;
       const him = f < 0 && p.focus ? p.men[p.men.length - 1]!.who.findIndex((x) => x[2] === p.focus) : f;
-      v.draw(p.tape, t.current, dt, { kits: o.kits, names: (i) => { const [num, name] = manAt(p, t.current, i); return { num, name }; }, minds: m, legs: null, watch: 1, focus: him });
+      if (c && stage.current) { try { stage.current.draw(p, t.current, dt, again.current ? 'replay' : c, him); } catch (e) { console.error(e); flat.current(); } }
+      else v.draw(p.tape, t.current, dt, { kits: o.kits, names: (i) => { const [num, name] = manAt(p, t.current, i); return { num, name }; }, minds: m, legs: null, watch: 1, focus: him });
       if (bar.current) bar.current.value = String(t.current);
       if (now - told > 120) { told = now; beat((n) => n + 1); }
       id = requestAnimationFrame(loop);
@@ -69,7 +89,24 @@ export function Film({ s }: { s: Showing }): JSX.Element {
     return () => { cancelAnimationFrame(id); window.removeEventListener('keydown', key, true); document.body.style.overflow = flow; back?.focus?.(); };
   }, [s]);
 
-  const now = t.current, sc = scoreAt(cur, now), g = cur.goals.find((x) => now >= x.t && now - x.t < 40), over = !playing && now >= cur.b, len = Math.max(1, cur.b - cur.a);
+  // if the picture fails, go back to the view from above and carry on
+  const flat = useRef<() => void>(() => undefined);
+  flat.current = () => { stage.current = null; again.current = null; setCam(''); say('The 3D view could not run on this device.', true); };
+  // the stadium is built the first time somebody asks for it, and again for a match between other clubs
+  const wanted = cam !== '', match = `${of.home.id}${of.away.id}${of.seed}`;
+  useEffect(() => {
+    if (!wanted) return undefined;
+    let on = true, made: Stage | null = null;
+    Promise.all([import('../match/three/stage.ts'), document.fonts.load('800 20px "Archivo Variable"')]).then(([m]) => {
+      if (!on) return;
+      made = new m.Stage(solid.current!, { kits: of.kits, home: of.home, away: of.away, seed: of.seed, who: likeness });
+      solid.current!.addEventListener('webglcontextlost', () => { if (on) flat.current(); });
+      stage.current = made; setReady(true);
+    }).catch((e) => { console.error(e); if (on) flat.current(); });
+    return () => { on = false; stage.current = null; setReady(false); made?.close(); };
+  }, [wanted, match]);
+
+  const now = t.current, sc = scoreAt(cur, again.current ? cur.b : now), g = cur.goals.find((x) => now >= x.t && now - x.t < 40), over = !playing && now >= cur.b, len = Math.max(1, cur.b - cur.a);
   return (
     <div class="film match" role="dialog" aria-modal="true" aria-label={s.title} tabIndex={-1} ref={box}>
       <header class="score">
@@ -80,23 +117,28 @@ export function Film({ s }: { s: Showing }): JSX.Element {
       <div class="arena">
         <div class="main">
           <div class="pitchbox">
-            <canvas ref={cv} aria-label="The match from above" />
-            {g && <div key={g.t} class="goalflash" style={{ '--glow': of.kits[g.side].body }}><b>{g.own ? 'Own goal' : 'Goal'}</b><span>{g.name}, {g.side === 0 ? of.home.name : of.away.name}</span></div>}
+            <canvas ref={cv} aria-label="The match from above" style={{ visibility: wanted && ready ? 'hidden' : 'visible' }} />
+            {wanted && <canvas key={match} ref={solid} class="solid" aria-label="The match in 3D" style={{ visibility: ready ? 'visible' : 'hidden' }} />}
+            {wanted && !ready && <div class="shoutout"><span class="dots">Opening the stadium</span></div>}
+            {again.current && <div class="again">Replay</div>}
+            {g && !again.current && <div key={g.t} class={`goalflash ${wanted ? 'low' : ''}`} style={{ '--glow': of.kits[g.side].body }}><b>{g.own ? 'Own goal' : 'Goal'}</b><span>{g.name}, {g.side === 0 ? of.home.name : of.away.name}</span></div>}
             {!g && (cur.caption || (cur.text && now > cur.b - 40)) && <div class="shoutout"><span class="min">{cur.label}'</span>{cur.caption ?? cur.text}</div>}
           </div>
           <div class="scrub">
-            <input ref={bar} type="range" min={cur.a} max={cur.b} step={0.1} aria-label="Where you are" aria-valuetext={`Minute ${clockAt(cur, now, of.half)}`} onInput={(e) => { t.current = Number(e.currentTarget.value); beat((n) => n + 1); }} />
+            <input ref={bar} type="range" min={cur.a} max={cur.b} step={0.1} aria-label="Where you are" aria-valuetext={`Minute ${clockAt(cur, now, of.half)}`} onInput={(e) => { again.current = null; t.current = Number(e.currentTarget.value); beat((n) => n + 1); }} />
             {cur === s.whole && <div class="marks" aria-hidden="true">{cur.goals.map((x) => <i key={x.t} style={{ left: `${(100 * (x.t - cur.a)) / len}%`, background: of.kits[x.side].body }} />)}</div>}
           </div>
           <div class="controls">
             <button class="btn main" style="min-width:104px" onClick={toggle}>{playing ? 'Pause' : over ? 'Again' : 'Play'}</button>
-            {!over && <button class="btn quiet" onClick={() => { t.current = cur.a; setPlaying(true); }}>From the start</button>}
+            {!over && <button class="btn quiet" onClick={() => { again.current = null; t.current = cur.a; setPlaying(true); }}>From the start</button>}
             <button class="btn" disabled={!step(-1)} onClick={() => start(step(-1)!)}>Previous</button>
             <button class="btn" disabled={!step(1)} onClick={() => start(step(1)!)}>Next</button>
             <span class="grow" />
             <button class="btn small quiet" aria-pressed={on} data-tip="Go straight on to the next one" onClick={() => { setOn(!on); if (!on && over) { const n = step(1); if (n) start(n); } }}>Play on</button>
             <select class="slim" style="width:auto" aria-label="Speed" value={pace} onChange={(e) => setPace(Number(e.currentTarget.value))}><option value={0.5}>Half speed</option><option value={1}>Real speed</option><option value={1.6}>Brisk</option><option value={2.5}>Fast</option><option value={8}>Very fast</option></select>
-            <button class="btn small quiet" aria-pressed={minds} data-tip="Show what the player on the ball was weighing up" onClick={() => setMinds(!minds)}>Minds</button>
+            <Seg label="View" of={[['2d', '2D'], ['3d', '3D']]} value={wanted ? '3d' : '2d'} onPick={(k) => film(k === '3d' ? cam || 'auto' : '')} />
+            {wanted && <select class="slim" style="width:auto" aria-label="Camera" value={cam} onChange={(e) => film(e.currentTarget.value as Camera)}>{CAMERAS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
+            {!wanted && <button class="btn small quiet" aria-pressed={minds} data-tip="Show what the player on the ball was weighing up" onClick={() => setMinds(!minds)}>Minds</button>}
           </div>
         </div>
         <aside>
