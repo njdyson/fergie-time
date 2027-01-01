@@ -44,6 +44,7 @@ export const SESSION: Record<Drill, Record<Work, number>> = {
   defending: { ...NONE, duel: 6, pass: 2, cross: 1, race: 1 },
   crossing: { ...NONE, finish: 1, pass: 2, cross: 6 },
   setPieces: { ...NONE, pass: 2, setPiece: 12, pen: 2 },
+  penalties: { ...NONE, pass: 2, pen: 20 },
   fitness: { ...NONE, duel: 1, pass: 2, race: 6 },
   matchPrep: { ...NONE, pass: 2, game: 8 },
   rest: NONE,
@@ -66,7 +67,7 @@ export function toll(p: Player, d: Day): number {
   const k = drillFor(d, p), u = unitOf(p), at = u === 'def' ? 1 : 0, go = (x: Work): number => goesOf(k, d.load, x);
   if (k === 'rest') return 0;
   const cross = WIDE.includes(p.pos[0]!) ? TIRES.cross[0] : u === 'mid' || u === 'gk' ? 0 : TIRES.cross[1];
-  return HEAVY * thirst(p) * (u === 'gk' ? go('pass') * TIRES.pass[0] + (go('game') * TIRES.game[0] + go('small') * TIRES.small[0]) * 0.4 : go('duel') * TIRES.duel[at]! + go('finish') * TIRES.finish[0] + go('cross') * cross + go('pass') * TIRES.pass[0] + go('race') * TIRES.race[0] + go('game') * TIRES.game[0] + go('small') * TIRES.small[0] + go('setPiece') * TIRES.setPiece[0]);
+  return HEAVY * thirst(p) * (u === 'gk' ? go('pass') * TIRES.pass[0] + (go('game') * TIRES.game[0] + go('small') * TIRES.small[0]) * 0.4 : go('duel') * TIRES.duel[at]! + go('finish') * TIRES.finish[0] + go('pen') * TIRES.pen[0] + go('cross') * cross + go('pass') * TIRES.pass[0] + go('race') * TIRES.race[0] + go('game') * TIRES.game[0] + go('small') * TIRES.small[0] + go('setPiece') * TIRES.setPiece[0]);
 }
 /** What a night's sleep and a day without football gives back. */
 export const mend = (p: Player): number => 1.35 * (0.03 + 0.038 * p.skills.stamina) * (p.age > 30 ? 0.86 : 1);

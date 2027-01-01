@@ -8,7 +8,7 @@ import { PostMatch } from './postmatch.tsx';
 import type { Shot } from './hismatch.tsx';
 import { passesOf } from '../match/hisday.ts';
 import { dangerMan, lastPlayed, oldScores } from './home.tsx';
-import { available, clubOf, prepare, schoolOf, setupFor, squadOf, useIn } from '../world/brains.ts';
+import { available, clubOf, planFor, prepare, schoolOf, setupFor, squadOf, useIn } from '../world/brains.ts';
 import { fitFor } from '../engine/roles.ts';
 import { openMatchday, type Today } from '../world/week.ts';
 import type { Report } from '../world/report.ts';
@@ -101,7 +101,7 @@ function Preview({ f, watch, setWatch, kick, changed }: { f: Fixture; watch: Wat
   const out = squadOf(w, o).filter((p) => !available(p) && p.value > 1500).slice(0, 4), rows = oldScores(w, c, o).slice(0, 4), d = dangerMan(w, o), men = c.xi.map((id) => w.players[id]!), tired = men.filter((p) => p.energy < 0.7);
   const help = useAdvice(), side: Side = home ? 0 : 1;
   useEffect(() => {
-    const su = setupFor(w, f), sheets = [su.home, su.away] as const, scene: Scene = { side, score: [0, 0], knockout: f.comp === 'cup', minute: 0, ours: sheets[side].xi.map((q) => q.id), theirs: sheets[1 - side]!.xi.map((q) => q.id), squad: [...sheets[side].xi, ...sheets[side].bench].map((q) => q.id), names: Object.fromEntries(sheets.flatMap((t) => [...t.xi, ...t.bench]).map((q) => [q.id, w.players[q.id]?.last ?? q.name])) };
+    const su = setupFor(w, f, true), sheets = [su.home, su.away] as const, scene: Scene = { side, score: [0, 0], knockout: f.comp === 'cup', minute: 0, ours: sheets[side].xi.map((q) => q.id), theirs: sheets[1 - side]!.xi.map((q) => q.id), squad: [...sheets[side].xi, ...sheets[side].bench].map((q) => q.id), names: Object.fromEntries(sheets.flatMap((t) => [...t.xi, ...t.bench]).map((q) => [q.id, w.players[q.id]?.last ?? q.name])) };
     help.ask({ plans: before(c.tactic), scene, turn: f.id, key: JSON.stringify(su), play: async () => (seed, t) => pool().glimpse(su, seed, headOps(side, t)) });
     return () => pool().clear();
   }, []);
@@ -122,7 +122,8 @@ function Preview({ f, watch, setWatch, kick, changed }: { f: Fixture; watch: Wat
               {ex.map((p) => <li key={p.id}><PlayerLink p={p} /> <span class="mist">used to play for you.</span></li>)}
               <li><b>{ref.name}</b> <span class="mist">has the whistle. {ref.strict > 0.62 ? 'He blows for everything.' : ref.strict < 0.38 ? 'He lets a lot go.' : 'A fair referee.'} {ref.cards > 0.62 ? 'Quick to his pocket.' : ''} {ref.generous > 0.66 ? 'He adds on every second.' : ref.generous < 0.34 ? 'He does not hang about at the end.' : ''}</span></li>
             </ul></section>
-          <Advice a={help} use={(p) => { if (p.tactic) { act(() => { c.tactic = structuredClone(p.tactic!); }); say(`${p.name}. The players have been told.`); } }} />
+          <Advice a={help} today={planFor(w, f)?.name ?? null} undo={() => { act(() => { w.forToday = null; }); say('Back to our usual plan.'); }}
+            use={(p) => { if (p.tactic) { act(() => { w.forToday = { season: w.season, fixture: f.id, name: p.name, tactic: structuredClone(p.tactic!), usual: structuredClone(c.tactic) }; }); say(`${p.name}. The players have been told.`); } }} />
         </div>
         <div class="stack">
           <section class="panel"><header><h2>Your side</h2><button class="btn small" onClick={() => { mode.value = 'game'; go('team', 'side'); }}>Change it</button></header>

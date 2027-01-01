@@ -19,7 +19,7 @@ const HALF = 45 * 60;
 function team(sheet: TeamSheet, side: Side): TeamState {
   return {
     id: sheet.id, name: sheet.name, side, tactic: structuredClone(sheet.tactic), bench: sheet.bench, subs: 0, pendingSubs: [],
-    auto: sheet.autoManage, bold: sheet.managerBoldness, lineX: 30, nextManage: 600, poss: 0, push: 0, used: [],
+    auto: sheet.autoManage, bold: sheet.managerBoldness, takers: sheet.takers ?? [], lineX: 30, nextManage: 600, poss: 0, push: 0, used: [],
   };
 }
 
