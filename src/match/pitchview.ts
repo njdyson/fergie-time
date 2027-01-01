@@ -31,6 +31,8 @@ export interface Look {
   small?: Marked;
   /** too many men for all their names: only the one on the ball has his */
   busy?: boolean;
+  /** stood on end, for a screen held upright: what was left to right now runs up the screen */
+  upright?: boolean;
 }
 /** Seconds in each square, `COLS` by `ROWS`, as if his side always attacked left to right. */
 export interface Heat { where: number[]; side: Side }
@@ -120,7 +122,7 @@ export class PitchView {
   private shake = 0;
   private cv: HTMLCanvasElement;
   /** how the last picture was laid out, to tell who is under a finger */
-  private laid = { sc: 1, x: 0, y: 0, men: [] as Array<[number, number, number]> };
+  private laid = { sc: 1, x: 0, y: 0, up: false, men: [] as Array<[number, number, number]> };
   private warm: { of: Heat; cv: HTMLCanvasElement } | null = null;
   colours: [string, string] = ['#e23b4a', '#ffffff'];
   seed = 7;
@@ -139,9 +141,10 @@ export class PitchView {
     const dpr = Math.min(2, window.devicePixelRatio || 1), cw = cv.clientWidth, ch = cv.clientHeight;
     if (cw === 0 || ch === 0) return;
     if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
-    const fit = Math.min(cv.width / (W + OUT * 2), cv.height / (H + OUT * 2));
+    // on end, touchline to touchline fills the width, and a short window follows the play up and down
+    const up = !!look.upright, fit = up ? cv.width / (H + OUT * 2) : Math.min(cv.width / (W + OUT * 2), cv.height / (H + OUT * 2));
     const near = look.near ?? 1, key = `${Math.round(fit * 10)}|${this.colours.join()}|${near}|${look.small?.w ?? ''}`;
-    if (key !== this.backKey) { this.back = backdrop(fit * (cw < 700 ? 2 : 1.35) * Math.min(1.6, near), this.colours, this.seed, !look.near, look.small); this.backKey = key; }
+    if (key !== this.backKey) { this.back = backdrop(fit * (cw < 700 && !up ? 2 : 1.35) * Math.min(1.6, near), this.colours, this.seed, !look.near, look.small); this.backKey = key; }
     if (tape.n < 2) { g.fillStyle = '#0a0f26'; g.fillRect(0, 0, cv.width, cv.height); return; }
     const ti = clamp(Math.floor(t), 1, tape.n), jumped = Math.abs(t - this.lastT) > 30 && look.watch > 0;
     this.lastT = t;
@@ -163,17 +166,18 @@ export class PitchView {
     if (jumped || running) this.trail.length = 0;
 
     // camera
-    const small = cw < 700, zw = running ? 1 : (small ? 1.75 : 1.3) * near;
-    const cxT = running ? W / 2 : clamp(look.at?.[0] ?? bx, 0, W), cyT = running ? H / 2 : clamp(look.at?.[1] ?? by, 0, H);
+    const small = cw < 700, zw = running ? 1 : (up ? 1.2 : small ? 1.75 : 1.3) * near;
+    const cxT = running && !(up && cv.height / fit < W) ? W / 2 : clamp(look.at?.[0] ?? bx, 0, W), cyT = running ? H / 2 : clamp(look.at?.[1] ?? by, 0, H);
     const e = jumped ? 1 : 1 - Math.exp(-dt * (running ? 3 : 2.4));
     this.cam.z = mix(this.cam.z, zw, 1 - Math.exp(-dt * 2.5)); this.cam.x = mix(this.cam.x, cxT, e); this.cam.y = mix(this.cam.y, cyT, e);
-    const sc = fit * this.cam.z, vw = cv.width / sc, vh = cv.height / sc;
+    const sc = fit * this.cam.z, vw = (up ? cv.height : cv.width) / sc, vh = (up ? cv.width : cv.height) / sc;
     const cx = vw >= W + OUT * 2 ? W / 2 : clamp(this.cam.x, vw / 2 - OUT, W + OUT - vw / 2);
     const cy = vh >= H + OUT * 2 ? H / 2 : clamp(this.cam.y, vh / 2 - OUT, H + OUT - vh / 2);
     this.shake = Math.max(0, this.shake - dt);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = '#0a0f26'; g.fillRect(0, 0, cv.width, cv.height);
-    g.setTransform(sc, 0, 0, sc, cv.width / 2 - cx * sc, cv.height / 2 - cy * sc + (this.shake > 0 ? Math.sin(t * 9) * sc * 0.25 * this.shake : 0));
+    const left = cv.width / 2 - (up ? cy : cx) * sc, top = cv.height / 2 + (up ? cx : -cy) * sc, jolt = this.shake > 0 ? Math.sin(t * 9) * sc * 0.25 * this.shake : 0;
+    if (up) g.setTransform(0, -sc, sc, 0, left, top + jolt); else g.setTransform(sc, 0, 0, sc, left, top + jolt);
     g.imageSmoothingEnabled = true;
     g.drawImage(this.back!, -OUT, -OUT, W + OUT * 2, H + OUT * 2);
 
@@ -181,7 +185,7 @@ export class PitchView {
     const own = tape.owner(ti);
     const R = (small ? 1.55 : 1.22) / Math.sqrt(near);
 
-    this.laid = { sc, x: cv.width / 2 - cx * sc, y: cv.height / 2 - cy * sc, men: [] };
+    this.laid = { sc, x: left, y: top, up, men: [] };
     if (look.heat) this.heat(look.heat, tape.homeRight(ti));
     if (running || look.shape) this.shape(pt, look);
     const seen = !running && (look.minds || (look.mind ?? -1) >= 0) ? tape.thoughtAt(ti) : null, th = seen && (look.minds || seen.p === look.mind) ? seen : null;
@@ -213,12 +217,12 @@ export class PitchView {
       const l = look.legs ? look.legs(i) : 0;
       if (look.legs) { g.strokeStyle = LEGS[fresh(l)]; g.lineWidth = 0.3; g.beginPath(); g.arc(x, y, R + 0.3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * l); g.stroke(); }
       const info = look.names(i);
-      g.fillStyle = kit.ink; g.font = `700 ${R * 1.02}px "Archivo Variable", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(info.num), x, y + R * 0.07);
+      g.fillStyle = kit.ink; g.font = `700 ${R * 1.02}px "Archivo Variable", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; this.level(x, y, () => g.fillText(String(info.num), 0, R * 0.07));
       if (has || i === look.focus || (look.near && info.name && !look.busy)) {
         const fs = (small ? 2 : 1.6) / Math.sqrt(near); g.font = `650 ${fs}px "Archivo Variable", sans-serif`;
         const w = g.measureText(info.name).width + 1;
-        const top = look.near && i > 10 ? y - R - 0.6 - fs * 1.3 : y + R + 0.6; // close up, the two sides' names must not cover each other
-        g.fillStyle = 'rgba(8,13,36,0.82)'; g.fillRect(x - w / 2, top, w, fs * 1.3); g.fillStyle = '#ffffff'; g.fillText(info.name, x, top + fs * 0.7);
+        const over = look.near && i > 10 ? -R - 0.6 - fs * 1.3 : R + 0.6; // close up, the two sides' names must not cover each other
+        this.level(x, y, () => { g.fillStyle = 'rgba(8,13,36,0.82)'; g.fillRect(-w / 2, over, w, fs * 1.3); g.fillStyle = '#ffffff'; g.fillText(info.name, 0, over + fs * 0.7); });
       }
     }
 
@@ -226,14 +230,17 @@ export class PitchView {
     const [ux, uy] = running ? [this.softBall[0]!, this.softBall[1]!] : [bx, by];
     g.fillStyle = 'rgba(0,0,0,0.4)'; g.beginPath(); g.ellipse(ux + 0.15 + bz * 0.25, uy + 0.2 + bz * 0.35, 0.5, 0.38, 0, 0, 7); g.fill();
     const br = (small ? 0.72 : 0.56) * (1 + Math.min(bz, 14) * 0.07);
-    g.fillStyle = '#ffffff'; g.strokeStyle = '#0a0f26'; g.lineWidth = 0.12; g.beginPath(); g.arc(ux, uy - bz * 0.42, br, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#ffffff'; g.strokeStyle = '#0a0f26'; g.lineWidth = 0.12; g.beginPath(); g.arc(ux + (up ? bz * 0.42 : 0), uy - (up ? 0 : bz * 0.42), br, 0, 7); g.fill(); g.stroke();
   }
+
+  /** Draw something at a spot on the pitch that reads level, whichever way the pitch lies. */
+  private level(x: number, y: number, f: () => void): void { const g = this.g; g.save(); g.translate(x, y); if (this.laid.up) g.rotate(Math.PI / 2); f(); g.restore(); }
 
   cheer(): void { this.shake = 1; }
 
   /** Who is at this spot on the screen, or -1. Generous, because thumbs are. */
   manAt(clientX: number, clientY: number): number {
-    const b = this.cv.getBoundingClientRect(), k = this.cv.width / Math.max(1, b.width), { sc, x, y, men } = this.laid, px = ((clientX - b.left) * k - x) / sc, py = ((clientY - b.top) * k - y) / sc;
+    const b = this.cv.getBoundingClientRect(), k = this.cv.width / Math.max(1, b.width), { sc, x, y, up, men } = this.laid, h = ((clientX - b.left) * k - x) / sc, v = ((clientY - b.top) * k - y) / sc, [px, py] = up ? [-v, h] : [h, v];
     let best = -1, near = Math.max(2, (22 * k) / sc);
     for (const [i, mx, my] of men) { const d = Math.hypot(mx - px, my - py); if (d < near) { near = d; best = i; } }
     return best;
@@ -284,7 +291,7 @@ export class PitchView {
       if (seen.some((s) => Math.hypot(s[0] - mx, s[1] - my) < 3)) return;
       seen.push([mx, my]);
       const s = `${Math.round(o.ok * 100)}%`; g.font = '700 1.7px "Archivo Variable", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const w = g.measureText(s).width + 1; g.fillStyle = best ? '#ffe08a' : 'rgba(10,15,38,0.85)'; g.fillRect(mx - w / 2, my - 1.1, w, 2.2); g.fillStyle = best ? '#1a1503' : '#dbe6ff'; g.fillText(s, mx, my + 0.1);
+      const w = g.measureText(s).width + 1; this.level(mx, my, () => { g.fillStyle = best ? '#ffe08a' : 'rgba(10,15,38,0.85)'; g.fillRect(-w / 2, -1.1, w, 2.2); g.fillStyle = best ? '#1a1503' : '#dbe6ff'; g.fillText(s, 0, 0.1); });
     });
   }
 }

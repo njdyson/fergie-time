@@ -23,7 +23,7 @@ export function StaffMenu(): JSX.Element {
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('focusin', away); window.removeEventListener('keydown', k); };
   }, [open]);
   return (
-    <div class="staffmenu" ref={box}>
+    <div class="staffmenu hide-s" ref={box}>
       <button ref={button} class="cog" aria-label="Talk to your staff" aria-expanded={open} data-tip={open ? undefined : 'Talk to your staff'} onClick={() => setOpen(!open)}><Bubble /></button>
       {open && <ul aria-label="Your staff">{(W().staff ?? []).map((s) => {
         const job = s.job === 'scout' ? jobOf(W(), (W().staff ?? []).filter((x) => x.job === 'scout').indexOf(s)) : null;
