@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lab": "node --import tsx lab/realism.ts",
+    "lab:money": "node --import tsx lab/money.ts",
     "lab:season": "node --import tsx lab/season.ts",
     "lab:minds": "node --import tsx lab/minds.ts",
     "lab:styles": "node --import tsx lab/matrix.ts",

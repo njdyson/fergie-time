@@ -9,6 +9,7 @@ import type { World } from '../world/types.ts';
 import { dealFaces } from '../world/faces.ts';
 import { fillStaff } from '../world/staff.ts';
 import { openBackroom } from '../world/backroom.ts';
+import { oldPrices } from '../world/market.ts';
 import { clubOf } from '../world/brains.ts';
 import { place, seasonName } from '../world/season.ts';
 import type { Tin } from './cupboard.ts';
@@ -44,6 +45,7 @@ export async function unpackFile(data: Uint8Array): Promise<{ world: World; film
   dealFaces(o.world);
   fillStaff(o.world);
   openBackroom(o.world);
+  oldPrices(o.world);
   if (Object.values(o.world.players).some((p) => p.fame === undefined)) firstWord(o.world);
   firstGoes(o.world);
   for (const b of o.world.briefs ?? []) b.tests ??= {};
