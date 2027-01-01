@@ -67,6 +67,19 @@ export interface Club {
   /** money in and out this season, and in the one before */
   books: Books;
   lastBooks?: Books;
+  /** what the board have done with the ground. Without one, nothing yet: see `homeOf` in money.ts */
+  home?: Home;
+}
+
+export interface Home {
+  /** the size of ground the people who follow the club would suit */
+  fans: number;
+  /** ticket prices beside what a club of this name usually charges */
+  price: number;
+  /** seats added since the career began, which cost less to look after */
+  added: number;
+  /** the season they last built for, and how many seats; the season prices last changed, and the ticket before that, in thousands */
+  built?: number; last?: number; moved?: number; was?: number;
 }
 
 export type Drill = 'balanced' | 'possession' | 'smallSided' | 'finishing' | 'defending' | 'fitness' | 'running' | 'gym' | 'crossing' | 'setPieces' | 'penalties' | 'rest' | 'matchPrep';

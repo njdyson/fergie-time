@@ -5,8 +5,9 @@ import { ClubLink, money } from './kit.tsx';
 import { useTip } from './charts.tsx';
 import { Info } from './hint.tsx';
 import { clubOf, squadOf } from '../world/brains.ts';
-import { crowdAt, CUP_PRIZE, earned, leaguePrize, outlook, playerWages, pullOf, result, seasonPay, spent, takeFrom, type Outlook } from '../world/money.ts';
+import { crowdAt, CUP_PRIZE, earned, homeOf, leaguePrize, outlook, playerWages, pullOf, result, seasonPay, spent, takeFrom, ticket, type Outlook } from '../world/money.ts';
 import { ordinal } from '../world/week.ts';
+import { FULL } from '../world/boardroom.ts';
 import { CUP_ROUNDS, dateOf } from '../world/season.ts';
 import { staffWages } from '../world/staff.ts';
 import { LEAGUE_NAMES, type Books, type Club, type Fixture, type World } from '../world/types.ts';
@@ -127,7 +128,7 @@ function Crowds(): JSX.Element {
   const w = W(), c = me(), { tip, show, hide, box } = useTip(), home = w.fixtures.filter((f) => f.home === c.id && !(f.comp === 'cup' && f.round === 4)).sort((a, b) => a.md - b.md), been = home.filter((f) => f.score), next = home.find((f) => !f.score);
   const mean = been.reduce((s, f) => s + f.gate, 0) / Math.max(1, been.length);
   return (
-    <section class="panel"><header><h2>Crowds<Info about="crowds" text={'Recent results | the last five count, and it is the quickest way to fill the ground\nWhere we are in the table | counts for more as the season goes on\nThe visitors | big clubs bring people in\nThe cup | early rounds draw fewer, late ones more'} /></h2><span class="small mist">{n0(c.seats)} seats</span></header>
+    <section class="panel"><header><h2>Crowds<Info about="crowds" text={'Recent results | the last five count, and it is the quickest way to fill the ground\nWhere we are in the table | counts for more as the season goes on\nThe visitors | big clubs bring people in\nThe cup | early rounds draw fewer, late ones more\nTicket prices | when they go up, a few people stay away'} /></h2></header>
       {been.length ? <>
         <p><b class="num">{n0(mean)}</b> <span class="mist">on average, {Math.round((100 * mean) / c.seats)}% full. A usual gate brings in {money(takeFrom(c, mean))}.</span></p>
         <div ref={box} style="position:relative;margin-top:14px"><div style="display:flex;gap:2px;align-items:flex-end;height:96px;border-bottom:1px solid var(--seat-2)" role="list" aria-label="Every home crowd this season">
@@ -135,13 +136,24 @@ function Crowds(): JSX.Element {
         </div>{tip}</div>
       </> : <p class="mist">Nobody has been through the gates yet this season.</p>}
       {next && <Next w={w} c={c} f={next} />}
+      <Ground w={w} c={c} />
     </section>
   );
 }
 function Next({ w, c, f }: { w: World; c: Club; f: Fixture }): JSX.Element {
-  const p = pullOf(w, f), bits = ([['Recent results', p.form], ['Our place in the table', p.table], ['Who is visiting', p.visitors], ['The cup', p.cup]] as Array<[string, number]>).filter(([, v]) => Math.abs(v * c.seats) >= 50);
+  const p = pullOf(w, f), fans = homeOf(c).fans, bits = ([['Recent results', p.form], ['Our place in the table', p.table], ['Who is visiting', p.visitors], ['The cup', p.cup], ['Dearer tickets', -0.3 * (homeOf(c).price - 1)]] as Array<[string, number]>).filter(([, v]) => Math.abs(v * fans) >= 50);
   return <div style="margin-top:16px"><p>Next at home: <ClubLink c={clubOf(w, f.away)} />. <span class="mist">About <b class="num" style="color:var(--ink)">{n0(Math.round(crowdAt(w, f) / 100) * 100)}</b> should come.</span></p>
-    <ul class="list" style="margin-top:4px">{bits.map(([l, v]) => <Line key={l} l={<span class="mist">{l}</span>} v={`${v > 0 ? '+' : '-'}${n0(Math.round(Math.abs(v * c.seats) / 50) * 50)}`} />)}</ul></div>;
+    <ul class="list" style="margin-top:4px">{bits.map(([l, v]) => <Line key={l} l={<span class="mist">{l}</span>} v={`${v > 0 ? '+' : '-'}${n0(Math.round(Math.abs(v * fans) / 50) * 50)}`} />)}</ul></div>;
+}
+/** What the board have done with the ground. He hears about it, and has no say. */
+const GROUND = `The board decide these in the summer\nMore seats | when a season of league matches is ${Math.round(100 * FULL)}% full or more and the crowds are growing, though not two summers running. They pay for it themselves\nTicket prices | go up with promotion, and after a good season in front of big crowds. They come down after relegation, or when too many seats are empty`;
+const POUNDS = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
+function Ground({ w, c }: { w: World; c: Club }): JSX.Element {
+  const h = homeOf(c), now = ticket(c);
+  return <div style="margin-top:16px"><h3>The ground<Info about="the ground and ticket prices" text={GROUND} /></h3><ul class="list" style="margin-top:4px">
+    <Line l="Seats" s={h.built === w.season ? `${n0(h.last!)} added in the summer` : h.built !== undefined ? `${n0(h.added)} added over the years` : undefined} v={n0(c.seats)} />
+    <Line l="Average ticket" s={h.moved === w.season && h.was ? `${now > h.was ? 'Up' : 'Down'} from ${POUNDS.format(h.was * 1000)} last season` : undefined} v={POUNDS.format(now * 1000)} />
+  </ul></div>;
 }
 
 // ── What results are worth ──────────────────────────────────────────────────
@@ -149,14 +161,14 @@ function Next({ w, c, f }: { w: World; c: Club; f: Fixture }): JSX.Element {
 function Stakes(): JSX.Element {
   const w = W(), c = me(), o = outlook(w), still = w.cupIn.includes(c.id) ? w.calendar.slice(w.md).find((d) => d.kind === 'cup') : undefined, left = still ? CUP_PRIZE.slice(still.round).reduce<number>((a, b) => a + b, 0) : 0, cup = c.books.prize + c.books.cupGate;
   // up, and safe with a place to spare; or down, and straight back among the front runners
-  const other = (1 - c.div) as 0 | 1, then = other ? 3 : 13, move = seasonPay(other, c.rep + (c.div ? 0.04 : -0.04), c.seats) + leaguePrize(other, then) - seasonPay(c.div, c.rep, c.seats) - leaguePrize(c.div, o.at), full = takeFrom(c, c.seats);
+  const other = (1 - c.div) as 0 | 1, then = other ? 3 : 13, move = seasonPay(other, c.rep + (c.div ? 0.04 : -0.04), c.seats, homeOf(c).added) + leaguePrize(other, then) - seasonPay(c.div, c.rep, c.seats, homeOf(c).added) - leaguePrize(c.div, o.at), full = takeFrom(c, c.seats);
   return (
     <section class="panel"><header><h2>What results are worth</h2></header>
       <ul class="list">
         <Line l="Each place in the table" s={`${ordinal(o.at)} pays ${money(leaguePrize(c.div, o.at))}, and 1st pays ${money(leaguePrize(c.div, 1))}`} v={money(leaguePrize(c.div, 1) - leaguePrize(c.div, 2))} />
         {still ? <Line l="Winning the next cup tie" s={`${CUP_ROUNDS[still.round]}. Win the cup from here and it is ${money(left)}, plus half of every gate`} v={money(CUP_PRIZE[still.round]!)} /> : <Line l="The cup" s="We are out of it. This is what the run brought in" v={money(cup)} />}
         <Line l="A full house" s="Every seat sold, for one match" v={money(full)} />
-        <Line l="Winning five in a row" s="More through the gate at each home match than after five defeats" v={money(takeFrom(c, 0.16 * 1.4 * c.seats))} />
+        <Line l="Winning five in a row" s="More through the gate at each home match than after five defeats" v={money(takeFrom(c, 0.16 * 1.4 * homeOf(c).fans))} />
         <Line l={c.div ? 'Going up' : 'Going down'} s={c.div ? 'A season in the First Division from television, sponsors and prizes, even finishing 13th, after the higher running costs' : 'A season in the Second Division from television, sponsors and prizes, even finishing 3rd, after the lower running costs'} v={signed(move)} />
       </ul>
     </section>
