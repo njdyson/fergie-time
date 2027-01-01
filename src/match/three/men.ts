@@ -251,8 +251,8 @@ function visage(): { m: T.MeshStandardMaterial; u: Feel } {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (fine > 0.) normal = tipped(-vViewPosition, normal, vec2(dFdx(bump), dFdy(bump)));')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// light goes a little way into skin and comes back red\nif (vIs.z < .5) totalEmissiveRadiance += diffuseColor.rgb * vec3(.085, .028, .018);');
     rim(s);
-    // an eye sits back in his head, where the light round his edge does not reach
-    s.fragmentShader = s.fragmentShader.replace('* edge * edge * edge', '* (vIs.z > .5 ? 0. : 1. - vIs.y) * edge * edge * edge');
+    // an eye sits back in his head, where the light round his edge does not reach. Nor does it pick out his brow and eyelids when he looks down, like a pair of glasses
+    s.fragmentShader = s.fragmentShader.replace('* edge * edge * edge', '* (vIs.z > .5 ? 0. : 1. - vIs.y) * (1. - .85 * smoothstep(.02, .06, vRest.x) * smoothstep(1.57, 1.6, vRest.y)) * edge * edge * edge');
     // no light gets in behind his lips
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight *= 1. - .85 * inner;\n#include <opaque_fragment>');
   };

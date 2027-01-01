@@ -13,7 +13,7 @@
  */
 import { clamp } from '../../engine/pitch.ts';
 import { AT, cycle, into as towards, leap, mirror, moment, ready, stand, stride, strike } from './recorded.ts';
-import { angle, CLOSE, type Motion, type Move, SLIDE, type Where } from './motion.ts';
+import { angle, CLOSE, JOLT, type Motion, type Move, type Rub, SLIDE, type Where } from './motion.ts';
 
 type V = [number, number, number];
 /** Joints, three numbers each. Left comes before right. */
@@ -77,6 +77,7 @@ function jointed(way: V, sh: V, cap: V, up: number): V {
 const high = (y: number): number => clamp((y - 0.5) * 2.5, 0, 1);
 
 const w: Where = { here: false, x: 0, y: 0, face: 0, phase: 0, v: 0, vx: 0, vy: 0, af: 0, ar: 0 }, other: Where = { ...w }, then: Where = { ...w };
+const rub: Rub = { k: 0, x: 0, y: 0 };
 /** how long after the goal the scorer takes off */
 const LEAP = 21;
 /** him, and what he is turning into */
@@ -159,6 +160,29 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
   // ── A keeper waiting for it: knees bent, hands out in front of him
   const set = keeper && !held && !mood && !taking ? alert * ease((30 - away) / 10) * (mo.live(t) ? 1 : 0.4) * (m ? ease(-tau / 0.4) : 1) : 0;
   if (set > 0) { up -= 0.09 * set; lean += 0.2 * set; for (const q of [0, 1]) { const o = q ? 1 : -1; feet[q]![2] += o * 0.07 * set; arms[q] = blend(arms[q]!, [0.3, -0.27, o * 0.13], set); } }
+
+  // ── Up against somebody: he leans on him, holds him off with the nearer arm and keeps the other one out
+  const busy = !m ? 0 : m.kind === 'trap' || (m.kind === 'lunge' && !m.fast) ? 0.5 : m.kind === 'kick' ? Math.max(ours, ease(1 - Math.abs(tau) / 0.5)) : 1, free_ = keeper || held || mood ? 0 : 1 - busy * (m && m.kind !== 'kick' ? sure : 1);
+  mo.rub(i, t, rub); const press = rub.k * free_;
+  if (press > 0.01) {
+    const pf = (rub.x * c + rub.y * s) / size, pr_ = (-rub.x * s + rub.y * c) / size, d = Math.hypot(pf, pr_) || 1, f = pf / d, r = pr_ / d, slow_ = 1 - ease((v - 2) / 3);
+    tip += 0.19 * r * press; lean += press * (f > 0 ? 0.1 * f : 0.16 * f * slow_); up -= press * (0.035 + 0.035 * slow_);
+    for (const q of [0, 1]) {
+      const o = q ? 1 : -1, near = ease((o * r + (id % 2 === q ? 0.3 : -0.1) * (1 - Math.abs(r)) + 0.15) / 0.45), k = press * near * (0.72 + 0.28 * Math.sin(t * 0.3 + id));
+      feet[q]![2] += o * 0.05 * press * slow_;
+      // the back of a forearm to the side or behind, a hand on the back of a man in front
+      const gap = Math.max(0.24, d - 0.2); reach[q] = [f * gap + 0.1 * (1 - Math.abs(f)), f < -0.3 ? 1.02 : 1.16, r * gap + o * 0.07 * Math.abs(f)]; grip[q] = k * 0.85;
+      fingers[q] = unit([0.5 + f * 0.3, 0.45, r * 0.5]); palms[q] = f > -0.3 ? [f, 0, r] : [-f, -0.3, -r]; flatHand[q] = k * 0.8;
+      arms[q] = blend(arms[q]!, [-0.02, -0.2, o * 0.36], press * (1 - near) * 0.6);
+    }
+  }
+  // ── Knocked off his stride
+  const jolt = mood || held ? null : mo.jolt(i, t);
+  if (jolt) {
+    const u = (t - jolt.t) / 10, k = ease((u + 0.1) / 0.22) * ease((JOLT / 10 - u) / 0.6) * jolt.hard * (1 - busy), f = jolt.x * c + jolt.y * s, r = -jolt.x * s + jolt.y * c;
+    lean += 0.34 * f * k + 0.1 * k; tip += 0.3 * r * k; twist += 0.3 * r * k; up -= 0.07 * k;
+    for (const q of [0, 1]) { const o = q ? 1 : -1; grip[q] = grip[q]! * (1 - k); flatHand[q] = flatHand[q]! * (1 - k); arms[q] = blend(arms[q]!, [0.14 * o * r + 0.08, -0.08 - 0.1 * o * r, o * 0.46], k * 0.85); }
+  }
 
   // ── What he is doing to the ball
   if (m) switch (m.kind) {
@@ -365,6 +389,7 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
   else if (m?.kind === 'dive') set4(-0.1, 0.3 * ease(1 - Math.abs(tau) / 0.5), 0.1, 0.5);
   else if (m?.kind === 'kick' && m.power > 15) set4(-0.15, 0.16 * near0, 0.12 * near0, 0.55 * near0);
   else if (pang && pk > 0) { if (pang.kind === 'rue') set4(-0.3 * pk, how === 0 ? 0.3 * pk : 0.05, how % 2 ? 0.6 * pk : 0.1, 0.8 * pk); else if (pang.kind === 'mate') set4(0.15, 0.05, 0, 0.1); else set4(-0.25 * pk, pang.kind === 'appeal' ? (0.25 + 0.35 * roar) * pk : 0.12, 0, 0.6 * pk); }
+  else if (press > 0.3 || jolt) set4(-0.15, 0.08, 0.1, 0.6 * Math.max(ease((press - 0.3) / 0.4), jolt ? 0.5 : 0));
   else set4(0.06, clamp((v - 5.5) / 18, 0, 0.12), 0, clamp(v / 32, 0, 0.25));
 
   // ── Put him together
