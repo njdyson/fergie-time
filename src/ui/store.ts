@@ -15,8 +15,8 @@ import { refit } from '../world/plan.ts';
 import type { Turn } from '../world/ground.ts';
 import { askCoach, landSession, sessionFor, training } from '../world/coaching.ts';
 import { pool } from '../match/pool.ts';
-import { exportFile, isKept, loadSlot, save, saveState, settled, unpackFile } from './saves.ts';
-import { cards, discard, keep, openCupboard, putAll, syncFilm, takeAll } from './cupboard.ts';
+import { account, cloudSlots, exportFile, fetchCloud, isKept, loadSlot, overrule, save, saveState, settle, settled, standing, takeCloud, unpackFile } from './saves.ts';
+import { cards, discard, dropFilm, keep, openCupboard, putAll, syncFilm, takeAll } from './cupboard.ts';
 import { listed, openReel, type Card, type Reel } from '../match/film.ts';
 import { kitsFor } from '../match/pitchview.ts';
 import { compName } from '../world/season.ts';
@@ -46,7 +46,9 @@ export function theNorms(): Norms {
   return norms;
 }
 
-let timer = 0;
+let timer = 0, clean = -1;
+/** Whether anything has changed since the career was opened or last saved. */
+const changed = (): boolean => timer !== 0 || rev.value !== clean || !isKept();
 /** Change something, redraw, and save soon after. */
 export function act<T>(f: (w: World) => T): T {
   const r = f(world!);
@@ -58,8 +60,31 @@ export function act<T>(f: (w: World) => T): T {
   return r;
 }
 /** A career left behind at the title screen was saved on the way out. It may since have been deleted, so it is not written again. */
-export function saveNow(): void { clearTimeout(timer); timer = 0; if (world && slot && mode.value !== 'start' && mode.value !== 'lobby' && mode.value !== 'title') void save(slot, world); }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && saveState.value.kind !== 'saving') saveNow(); });
+export function saveNow(): void { clearTimeout(timer); timer = 0; if (world && slot && mode.value !== 'start' && mode.value !== 'lobby' && mode.value !== 'title') { clean = rev.value; void save(slot, world); } }
+// a career that was only looked at is not saved again: that would pass it off as newer than what another device has done since
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if ((changed() || saveState.value.kind === 'failed') && saveState.value.kind !== 'saving') saveNow(); } else void catchUp(); });
+window.addEventListener('focus', () => void catchUp());
+window.setInterval(() => void catchUp(), 60_000);
+
+let catching = false, caught = 0;
+/** If this career has been carried on from another device while it sat open here, move up to there. */
+async function catchUp(): Promise<void> {
+  const w = world, id = slot, still = (): boolean => world === w && slot === id && !changed() && !working.value && ['game', 'summer', 'sacked'].includes(mode.value);
+  if (catching || !w || !account.value || document.visibilityState !== 'visible' || Date.now() - caught < 5000 || !still()) return;
+  catching = true; caught = Date.now();
+  try {
+    if (!await settled()) return;
+    const cloud = await cloudSlots();
+    if (!cloud || !still()) return;
+    const s = standing(id, cloud);
+    // the last save never reached the server
+    if (s.at === 'here' && s.server !== undefined) { if (s.behind) saveNow(); else await settle(id, s.server); }
+    if (s.at !== 'there') return;
+    const got = await fetchCloud(id);
+    if (!still()) return;
+    takeCloud(got); adopt(got.world, id); say('Moved on to where you left off on your other device.');
+  } catch { /* no connection: asked again in a minute */ } finally { catching = false; }
+}
 // closing the page does not wait for a save, so while one is still to be made the browser asks first
 window.addEventListener('beforeunload', (e) => { if (timer || !isKept()) { saveNow(); e.preventDefault(); } });
 let filming: Promise<unknown> = Promise.resolve();
@@ -158,19 +183,33 @@ export function takeJob(club: string, deal?: Deal): void {
   mode.value = W().state === 'seasonEnd' ? 'summer' : 'game'; go('home');
   saveNow();
 }
-export async function resume(id: string): Promise<void> {
+/** Carry on with a career from wherever it has got to. If it went on in two places, `pick` says which to keep. */
+export async function resume(id: string, pick?: 'here' | 'there'): Promise<void> {
   // straight back in: let the save made on the way out land first, and if it never did, what is here is newer
-  const ok = await settled();
-  adopt(!ok && world && id === slot ? world : await loadSlot(id), id);
+  const ok = await settled(), w = !ok && world && id === slot ? world : await loadSlot(id);
+  const cloud = await cloudSlots(), s = standing(id, cloud ?? []);
+  if (s.at === 'both' && !pick) throw new Error('This career has been carried on in two places. Choose which one to keep.');
+  if (s.at === 'there' || (s.at === 'both' && pick === 'there')) {
+    const got = await fetchCloud(id);
+    if (s.at === 'both') await dropFilm(id).catch(() => undefined);
+    takeCloud(got); adopt(got.world, id);
+    return;
+  }
+  if (s.at === 'both') overrule(id, s.server!);
+  adopt(w, id);
+  if (cloud && s.behind) saveNow(); else if (s.server !== undefined) await settle(id, s.server);
 }
+/** Open a career that is only on the server. */
+export async function bring(id: string): Promise<void> { const got = await fetchCloud(id); takeCloud(got); adopt(got.world, id); }
 export function adopt(w: World, id: string): void {
-  world = w; slot = id; norms = null; rev.value++; scoutsAt.value = {}; coachAt.value = null; groundAt.value = null; training_ = null;
+  world = w; slot = id; norms = null; rev.value++; clean = rev.value; scoutsAt.value = {}; coachAt.value = null; groundAt.value = null; training_ = null;
   mode.value = w.state === 'sacked' ? 'sacked' : w.state === 'seasonEnd' ? 'summer' : 'game';
   go('home');
+  saveState.value = { kind: 'idle' };
   void openCupboard(id).then(() => syncFilm(id, w.season));
   void workGround(); workScouts(); workCoach();
 }
-export function quit(): void { saveNow(); mode.value = 'title'; sheets.value = []; }
+export function quit(): void { if (changed() || saveState.value.kind === 'failed') saveNow(); mode.value = 'title'; sheets.value = []; }
 
 // ── Matchdays ───────────────────────────────────────────────────────────────
 

@@ -17,8 +17,7 @@ export function League(): JSX.Element {
       <h1>{t === 'cup' ? CUP_NAME : t === 'film' ? 'Goals and chances' : LEAGUE_NAMES[div]}</h1>
       <Tabs of={[['table', 'Table'], ['games', 'Fixtures and results'], ['numbers', 'Leading players'], ['cup', CUP_NAME], ['film', 'Goals and chances']]} value={t} onPick={set} />
       {t !== 'cup' && t !== 'film' && <Seg label="Division" of={[['0', LEAGUE_NAMES[0]], ['1', LEAGUE_NAMES[1]]]} value={String(div) as '0' | '1'} onPick={(k) => setDiv(Number(k) as 0 | 1)} />}
-      {t === 'table' && <Table div={div} />}{t === 'games' && <Games div={div} />}{t === 'numbers' && <Numbers div={div} />}{t === 'cup' && <Cup />}{t === 'film' && <Archive />}
-      {w.past.length > 0 && t === 'table' && <Past />}
+      {t === 'table' && (w.past.length > 0 ? <div class="cols two roomy"><Table div={div} /><Past /></div> : <Table div={div} />)}{t === 'games' && <Games div={div} />}{t === 'numbers' && <Numbers div={div} />}{t === 'cup' && <Cup />}{t === 'film' && <Archive />}
     </>
   );
 }

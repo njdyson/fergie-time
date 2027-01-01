@@ -55,9 +55,9 @@ export function Ground(): JSX.Element {
     <section class="panel"><header><div><h2>On the training ground{s && !busy && <Info about="the training ground" text="What they did between the last two matches. Players learn from what they do here, and from each other." />}</h2>{(busy || !s) && <p class="small mist">{busy ? <span class="dots">The squad is out there now</span> : 'The squad trains after every match. You can watch what they did here.'}</p>}</div></header>
       {s && now && <div class="col">
         <div class="scroll"><Seg label="Drill" of={kinds.map((k): [Work, string] => [k, NAME[k]])} value={now} onPick={(k) => { setWork(k); setAll(false); }} /></div>
-        <ul class="list">{rows.slice(0, all ? 99 : 6).map((i) => <Row key={i} s={s} i={i} watch={setSee} />)}</ul>
-        {rows.length > 6 && !all && <div><button class="btn quiet small" onClick={() => setAll(true)}>Show all {rows.length}</button></div>}
-        {copied.length > 0 && <div><h3 class="mist" style="margin-bottom:4px">Picked up from a team-mate</h3><ul class="list" style="--pad:5px">{copied.slice(0, 6).map((c) => <li key={`${c.id}${at(c)}`} class="small"><PlayerLink p={w.players[c.id]!} /> learned from <PlayerLink p={w.players[c.from]!} /> at {at(c)}</li>)}</ul></div>}
+        <div class={copied.length ? 'cols two roomy' : ''}><div><ul class="list">{rows.slice(0, all ? 99 : 6).map((i) => <Row key={i} s={s} i={i} watch={setSee} />)}</ul>
+        {rows.length > 6 && !all && <div><button class="btn quiet small" onClick={() => setAll(true)}>Show all {rows.length}</button></div>}</div>
+        {copied.length > 0 && <div><h3 class="mist" style="margin-bottom:4px">Picked up from a team-mate</h3><ul class="list" style="--pad:5px">{copied.slice(0, 6).map((c) => <li key={`${c.id}${at(c)}`} class="small"><PlayerLink p={w.players[c.id]!} /> learned from <PlayerLink p={w.players[c.from]!} /> at {at(c)}</li>)}</ul></div>}</div>
       </div>}
       {see !== null && s && <Watch s={s} i={see} onClose={() => setSee(null)} />}
     </section>

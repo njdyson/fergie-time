@@ -77,7 +77,7 @@ export function Selection(): JSX.Element {
   const row = (p: Player): JSX.Element => {
     const s = status(p);
     return <li key={p.id} data-man={p.id} class={`squaddie ${moving === p.id ? 'sel' : ''} ${carry?.over === p.id ? 'hot' : ''}`} onPointerDown={(e) => lift(e, p.id)} onDragStart={(e) => e.preventDefault()} onClickCapture={(e) => { if (dragged.current) { dragged.current = false; e.stopPropagation(); e.preventDefault(); } }}>
-      <button class="row" onClick={() => press(p.id)}><span class="no mist">{p.num}</span><Face p={p} size={36} /><PosTag pos={p.pos[0]!} off={from >= 0 && atHome(p, t.slots[from]!.pos) < 0.6} /><span class="grow clip"><b style="font-weight:620">{p.last}</b></span>{s && <span class={`tag ${s.tone}`}>{s.text}</span>}<span style="width:38px"><Meter v={p.energy} label="Energy" /></span><Bars p={p} /></button>
+      <button class="row" onClick={() => press(p.id)}><span class="no mist">{p.num}</span><Face p={p} size={36} /><PosTag pos={p.pos[0]!} off={from >= 0 && atHome(p, t.slots[from]!.pos) < 0.6} /><span class="grow named" style="min-width:0"><b style="font-weight:620">{p.last}</b>{s && <span class={`tiny ${s.tone}`}>{s.text}</span>}</span><span class="energy" style="width:38px"><Meter v={p.energy} label="Energy" /></span><Bars p={p} /></button>
       <button class="swap" aria-label={`Swap ${p.last}`} data-tip="Swap: press, then choose who he changes places with, or drag" aria-pressed={moving === p.id} onClick={() => start(p.id)}><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V4M3 7l3-3 3 3M14 4v12M11 13l3 3 3-3" /></svg></button></li>;
   };
   return (

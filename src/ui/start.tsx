@@ -31,7 +31,7 @@ export function Start(): JSX.Element {
         <section class="panel flush"><header><h2>{LEAGUE_NAMES[div]}</h2><div class="seg" role="group" aria-label="Division"><button aria-pressed={div === 1} onClick={() => setDiv(1)}>Second</button><button aria-pressed={div === 0} onClick={() => setDiv(0)}>First</button></div></header>
           <div class="scroll"><table><thead><tr><th>Club</th><th class="hide-s">The board want</th><th class="r">Squad worth</th><th class="r">Money</th></tr></thead><tbody>{clubs.map((x) => <tr key={x.id} class="press" style={x.id === pick ? 'background:var(--steel);box-shadow:inset 3px 0 0 var(--lamp)' : ''} onClick={() => { setPick(x.id); if (innerWidth < 960) setTimeout(() => document.getElementById('offer')?.scrollIntoView({ behavior: 'smooth' }), 40); }}><td><button class="row" aria-pressed={x.id === pick}><Crest club={x} size={28} /><b>{x.name}</b></button></td><td class="hide-s mist">{target(w, x).text}</td><td class="r">{money(squadOf(w, x).reduce((a, p) => a + p.value, 0))}</td><td class="r">{money(x.cash)}</td></tr>)}</tbody></table></div>
         </section>
-        <section id="offer" class="panel lit col" style="position:sticky;top:20px">
+        <section id="offer" class="panel lit col" style="position:sticky;top:20px;align-self:start">
           {c ? <Pitch c={c} /> : <p class="empty">Pick a club to see what you would be walking into.</p>}
           {c && <>
             <label class="check"><input type="checkbox" checked={edit} onChange={(e) => { setEdit(e.currentTarget.checked); setOwn({ name: c.name, short: c.short, a: c.colours[0], b: c.colours[1] }); }} /><span>Make it my own club</span></label>
