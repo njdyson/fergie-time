@@ -44,6 +44,7 @@ A match is a pure function of its two team sheets and a seed. The same input giv
 - [How the coach works](docs/COACHING.md)
 - [How training works](docs/TRAINING.md)
 - [How the analysis room works](docs/ANALYSIS.md)
+- [Does good analysis win?](docs/SKILL.md)
 - [How film is kept](docs/FILM.md)
 - [The original design brief](docs/match-engine-design-brief.docx)
 - [The plan for version two](.planning/V2-OVERHAUL.md)

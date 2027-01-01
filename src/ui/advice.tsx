@@ -42,9 +42,10 @@ export function useAdvice(): { state: Answer | null; ask: (q: Question, base?: T
   return { state, ask, take: (p) => set((x) => (x ? { ...x, taken: p.name } : x)) };
 }
 
-export function Advice({ a, use, again, old }: { a: ReturnType<typeof useAdvice>; use: (p: Plan) => void; again?: () => void; old?: string }): JSX.Element {
+/** `today` is the plan already taken for the match to come, which `undo` calls off. Once the match is on, a plan is taken for good. */
+export function Advice({ a, use, again, old, today, undo }: { a: ReturnType<typeof useAdvice>; use: (p: Plan) => void; again?: () => void; old?: string; today?: string | null; undo?: () => void }): JSX.Element {
   const w = W(), s = assistantOf(w), x = a.state, sp = x?.speech, pick = x?.verdict ? x.plans[x.verdict.pick]! : null;
-  const go = (p: Plan): void => { a.take(p); use(p); }, done = !!x?.taken;
+  const go = (p: Plan): void => { a.take(p); use(p); }, done = undo ? !!today : !!x?.taken;
   return (
     <section class="panel">
       <div class="row top" style="gap:14px">
@@ -57,7 +58,8 @@ export function Advice({ a, use, again, old }: { a: ReturnType<typeof useAdvice>
       </div>
       {!x && again && <button class="btn" style="margin-top:12px" onClick={again}>Ask him</button>}
       {old && sp && <div class="row wrap between" style="margin-top:12px"><span class="small amber">{old}</span><button class="btn small" onClick={again}>What now?</button></div>}
-      {sp && !old && done && <p class="small good" style="margin-top:12px">{x!.taken}. The players know.</p>}
+      {undo && today && <div class="row wrap between" style="margin-top:12px"><span class="small good">{today}, for this match only. The players know.</span><button class="btn small" onClick={undo}>Back to our usual plan</button></div>}
+      {!undo && sp && !old && done && <p class="small good" style="margin-top:12px">{x!.taken}. The players know.</p>}
       {sp && !old && !done && <>
         {pick?.tactic && <button class="btn main" style="margin-top:12px" onClick={() => go(pick)}>{pick.name}</button>}
         <details class="more"><summary>What else did you think about?</summary>

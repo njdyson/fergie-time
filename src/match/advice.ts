@@ -92,13 +92,22 @@ export function odds(lead: number, us: number, them: number): { win: number; lev
 }
 const sign = (x: { d: number; z: number }, least: number): number => (Math.abs(x.d) >= least && Math.abs(x.z) >= 1.3 ? Math.sign(x.d) : 0);
 
+/**
+ * The idea that looked best after the first few evenings looked good partly by luck. So once he has thought harder
+ * about one, only the evenings since count for it. Says which plan that was, and how many evenings to leave out.
+ */
+function studied(seen: Glimpse[][]): { plan: number; skip: number } | null {
+  const skip = Math.min(...seen.map((g) => g.length)), plan = seen.findIndex((g, i) => i > 0 && g.length > skip);
+  return plan > 0 && seen[plan]!.length - skip >= 3 ? { plan, skip } : null;
+}
+
 export function judge(plans: Plan[], seen: Glimpse[][], sc: Scene, s: Staff): Verdict {
-  const me = sc.side, it = 1 - me, lead = sc.score[me] - sc.score[it]!;
+  const me = sc.side, it = 1 - me, lead = sc.score[me] - sc.score[it]!, hard = studied(seen);
   const pts = seen.map((gs) => gs.map((g) => worth(lead, g.xg[me], g.xg[it]!, sc.knockout)));
   const fresh = (g: Glimpse): number => mean(sc.ours.filter((id) => id in g.legs).map((id) => g.legs[id]!));
-  const vs = plans.map((p, i) => { const x = versus(pts[i]!, pts[0]!); return { ...x, liked: x.d + 0.16 * (s.bold - 0.5) * p.dir }; });
-  let rival = 1;
-  vs.forEach((x, i) => { if (i > 0 && x.liked > vs[rival]!.liked) rival = i; });
+  const vs = plans.map((p, i) => { const from = hard?.plan === i ? hard.skip : 0, x = versus(pts[i]!.slice(from), pts[0]!.slice(from)); return { ...x, liked: x.d + 0.16 * (s.bold - 0.5) * p.dir }; });
+  let rival = hard?.plan ?? 1;
+  if (!hard) vs.forEach((x, i) => { if (i > 0 && x.liked > vs[rival]!.liked) rival = i; });
   const r = vs[rival]!, sure: Sure = r.liked > 0.12 ? (r.z > 2.2 && r.d > 0.2 ? 'clear' : r.z > 0.9 ? 'lean' : 'even') : r.z < -1.3 && r.d < -0.12 ? 'clear' : r.d < -0.06 ? 'lean' : 'even';
   const pick = r.liked > 0.12 && sure !== 'even' ? rival : 0;
   const change = seen.map((gs): Change => {
@@ -129,10 +138,10 @@ export interface Figures {
 export function figures(seen: Glimpse[][], sc: Scene, pick: number): Figures {
   const me = sc.side, it = 1 - me, lead = sc.score[me] - sc.score[it]!, avg = (gs: Glimpse[], f: (g: Glimpse) => number): number => mean(gs.map(f));
   const left = (gs: Glimpse[], id: string): number => mean(gs.filter((g) => id in g.legs).map((g) => g.legs[id]!)), pts = seen.map((gs) => gs.map((g) => worth(lead, g.xg[me], g.xg[it]!, sc.knockout)));
-  const best = seen[pick]!, mine = shooters(best, sc, true).map((x) => ({ id: x.id, xg: x.v })), quiet = sc.ours.filter((id) => !mine.some((x) => x.id === id)).map((id) => ({ id, xg: 0 }));
+  const best = seen[pick]!, mine = shooters(best, sc, true).map((x) => ({ id: x.id, xg: x.v })), quiet = sc.ours.filter((id) => !mine.some((x) => x.id === id)).map((id) => ({ id, xg: 0 })), hard = studied(seen);
   return {
     plans: seen.map((gs, plan) => {
-      const o = gs.map((g) => odds(lead, g.xg[me], g.xg[it]!)), v = versus(pts[plan]!, pts[0]!);
+      const o = gs.map((g) => odds(lead, g.xg[me], g.xg[it]!)), from = hard?.plan === plan ? hard.skip : 0, v = versus(pts[plan]!.slice(from), pts[0]!.slice(from));
       return { plan, matches: gs.length, win: mean(o.map((x) => x.win)), level: mean(o.map((x) => x.level)), lose: mean(o.map((x) => x.lose)), made: avg(gs, (g) => g.xg[me]), allowed: avg(gs, (g) => g.xg[it]!), legs: mean(sc.ours.map((id) => left(gs, id)).filter((x) => x > 0)), gain: plan ? v.d : 0, give: plan ? 2 * v.se : 0 };
     }),
     ours: [...mine, ...quiet].map((x) => ({ ...x, legs: sc.ours.includes(x.id) ? left(best, x.id) : null })), theirs: shooters(best, sc, false).map((x) => ({ id: x.id, xg: x.v })),
