@@ -64,7 +64,7 @@ export interface Club {
   books: { gate: number; tv: number; prize: number; wages: number; bought: number; sold: number; other: number };
 }
 
-export type Drill = 'balanced' | 'possession' | 'smallSided' | 'finishing' | 'defending' | 'fitness' | 'crossing' | 'setPieces' | 'penalties' | 'rest' | 'matchPrep';
+export type Drill = 'balanced' | 'possession' | 'smallSided' | 'finishing' | 'defending' | 'fitness' | 'running' | 'gym' | 'crossing' | 'setPieces' | 'penalties' | 'rest' | 'matchPrep';
 
 export interface Offer {
   id: number;

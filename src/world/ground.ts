@@ -16,18 +16,18 @@ import { predict } from '../engine/ball.ts';
 import { makeTactic } from '../engine/roles.ts';
 import { onPitch } from '../engine/pitch.ts';
 import { setRestart } from '../engine/rules.ts';
-import { makeRng, rand, type Rng } from '../engine/rng.ts';
+import { gauss, makeRng, rand, type Rng } from '../engine/rng.ts';
 import { HABITS, type MatchEvent, type MatchState, type MP, type Pos, type SkillKey, type Side, type Slot, type Squaddie } from '../engine/types.ts';
 import { empty, give, plain, put } from './drills.ts';
 import { makeReport, type Line } from './report.ts';
 
-export const WORKS = ['duel', 'finish', 'pass', 'cross', 'race', 'game', 'range', 'small', 'setPiece', 'pen'] as const;
+export const WORKS = ['duel', 'finish', 'pass', 'cross', 'race', 'game', 'range', 'small', 'setPiece', 'pen', 'run', 'gym'] as const;
 export type Work = (typeof WORKS)[number];
 /** One thing going on at the training ground. The same ask always goes the same way. */
 export interface Turn { club: string; work: Work; men: Squaddie[]; times: number; seed: string; /** which day of the week, from 0 */ day?: number }
 /** Attempts at something, and how many came off. */
 export type Reps = Partial<Record<SkillKey, [n: number, ok: number]>>;
-export interface Lesson { id: string; /** his place in the drill */ at: number; reps: Reps; /** how his habits moved */ hab: number[]; bonds: Record<string, number>; /** goes he had, and how many came off */ n: number; ok: number; /** energy his legs used, as the engine counts it in a match */ spent?: number }
+export interface Lesson { id: string; /** his place in the drill */ at: number; reps: Reps; /** how his habits moved */ hab: number[]; bonds: Record<string, number>; /** goes he had, and how many came off */ n: number; ok: number; /** energy his legs used, as the engine counts it in a match */ spent?: number; /** what the stopwatch or the bar said: see marks.ts */ marks?: number[] }
 export interface Held { club: string; work: Work; day?: number; lessons: Lesson[] }
 /** Called after every tick of a drill, for anyone who is watching. `said` is set at the end of a go. */
 export type Film = (S: MatchState, said?: string) => void;
@@ -72,7 +72,7 @@ export function repsOf(l: Line): Reps {
 // ── The drills ──────────────────────────────────────────────────────────────
 
 /** Give two men a fresh pitch, themselves as they are now, and whatever they have picked up so far today. */
-interface Pal { q: Squaddie; hab: number[]; bonds: Record<string, number>; reps: Reps; n: number; ok: number; spent: number }
+interface Pal { q: Squaddie; hab: number[]; bonds: Record<string, number>; reps: Reps; n: number; ok: number; spent: number; marks?: number[] }
 const stand = (S: MatchState, a: Pal, i: number): MP => (S.P[i] = Object.assign(toPlayer({ ...a.q, energy: 1, morale: 0, foes: {} }, i, i < 11 ? 0 : 1, i % 11, a.q.pos[0]!), { hab: a.hab, bonds: a.bonds }));
 const count = (a: Pal, ok: boolean, keys: SkillKey[], worth = 1): void => { a.n++; if (ok) a.ok++; addReps(a.reps, one(keys, ok, worth)); };
 /** What a penalty teaches, next to a real chance: the same kick every time, and the ball is not moving. They are for finding out who can take one. */
@@ -83,7 +83,7 @@ export const SMALL_SLOTS: Slot[] = [0, 2, 3, 5, 6, 8, 9].map((i) => makeTactic('
 type Go = (S: MatchState, a: Pal, b: Pal, r: Rng, film: Film, n: number) => string;
 
 /** Drills for more than two. */
-type Team = 'race' | 'game' | 'small' | 'setPiece';
+type Team = 'race' | 'run' | 'gym' | 'game' | 'small' | 'setPiece';
 /** One tick. When the ball goes dead the engine puts it on its next spot at once; for anyone watching, it stays where it went. */
 function stepShown(S: MatchState): void {
   const { x, y, z, vx, vy } = S.ball, live = S.phase === 'play';
@@ -170,18 +170,68 @@ const GO: Record<Exclude<Work, Team>, Go> = {
 };
 
 /** Shuttles, side by side: thirty metres flat out, a breather, and again. */
-function race(men: Pal[], times: number, film: Film): void {
+/** Nobody is at his best every day. What share of it he has in him this time. */
+const onTheDay = (a: Pal, seed: string, swing: number): number => 1 - swing * Math.min(2.5, Math.abs(gauss(makeRng(`${seed}|${a.q.id}`))));
+/** Thirty metres, in lanes, with a watch on ten and on thirty. He keeps his best of the day. */
+function race(men: Pal[], times: number, seed: string, film: Film): void {
+  const day = men.map((a) => onTheDay(a, seed, 0.009)), best = men.map(() => [99, 99]);
   const S = empty(), ps = men.map((a, i) => { const p = stand(S, a, i); return p; });
   S.ball.x = 45; S.ball.y = -25; // nobody needs it
   for (let n = 0; n < times; n++) {
-    ps.forEach((p, i) => { put(p, 30, 14 + (40 * (i + 0.5)) / ps.length); p.tx = 85; p.urg = 1; refreshLegs(p); });
+    ps.forEach((p, i) => { put(p, 30, 14 + (40 * (i + 0.5)) / ps.length); p.tx = 85; p.urg = day[i]!; refreshLegs(p); });
     const home: number[] = [];
-    for (let t = 0; t < 90 && home.length < ps.length; t++) { S.tick++; ps.forEach((p, i) => { move(p, false); refreshLegs(p); if (p.x >= 60 && !home.includes(i)) home.push(i); }); film(S); }
+    for (let t = 0; t < 90 && home.length < ps.length; t++) { S.tick++; ps.forEach((p, i) => { const x = p.x; move(p, false); refreshLegs(p); [40, 60].forEach((line, k) => { if (x < line && p.x >= line) best[i]![k] = Math.min(best[i]![k]!, (t + (line - x) / (p.x - x)) / 10); }); if (p.x >= 60 && !home.includes(i)) home.push(i); }); film(S); }
     men.forEach((a, i) => count(a, home[0] === i, ['pace', 'accel', 'stamina', 'agility']));
     film(S, home.length ? `${men[home[0]!]!.q.name} is first home` : '');
     for (let t = 0; t < 40; t++) for (const p of ps) { p.tx = p.x; p.ty = p.y; p.urg = 0; move(p, false); }
   }
-  men.forEach((a, i) => { a.spent = 1 - ps[i]!.energy; });
+  men.forEach((a, i) => { a.spent = 1 - ps[i]!.energy; if (best[i]![1]! < 99) a.marks = best[i]!.map(hundredth); });
+}
+const hundredth = (v: number): number => Math.round(100 * v) / 100;
+
+/** The share of his top speed each man sets off at: a shade under what he could keep up for ever if his legs stayed fresh (`move` in move.ts). */
+const SETS_OFF = 0.765;
+/**
+ * Laps of the pitch. Everyone picks his own pace and holds it until he is out of
+ * breath. Legs slow as they tire, so the same pace gets harder and harder, and how
+ * long he lasts is down to his stamina and hardly at all to how fast he is.
+ */
+function longRun(men: Pal[], times: number, seed: string, film: Film): void {
+  const S = empty(), ps = men.map((a, i) => stand(S, a, i)), best = men.map(() => [0, 0]);
+  S.ball.x = 45; S.ball.y = -25;
+  for (let n = 0; n < times; n++) {
+    ps.forEach((p, i) => { put(p, 97 - 1.5 * (i % 2), 34 + 0.9 * (i >> 1)); p.wind = 1; refreshLegs(p); });
+    const pace = ps.map((p, i) => p.vmax * SETS_OFF * (1 + 0.0015 * gauss(makeRng(`${seed}|${n}|${men[i]!.q.id}`)))), from = ps.map((p) => p.st.dist), over = new Set<number>();
+    for (let t = 1; t < 9000 && over.size < ps.length; t++) {
+      S.tick++;
+      ps.forEach((p, i) => {
+        const a = Math.atan2((p.y - 34) / 27, (p.x - 52.5) / 44) + 0.3;
+        p.tx = 52.5 + 44 * Math.cos(a); p.ty = 34 + 27 * Math.sin(a); p.urg = over.has(i) ? 0.2 : Math.min(1, pace[i]! / p.vmax); move(p, false); refreshLegs(p);
+        if (over.has(i) || p.wind > 0.5) return;
+        over.add(i); men[i]!.spent = 1 - p.energy;
+        if (t / 10 > best[i]![0]!) best[i] = [Math.round(t / 10), Math.round(p.st.dist - from[i]!)];
+        if (over.size === ps.length) film(S, `${men[i]!.q.name} is the last one running`);
+      });
+      film(S);
+    }
+  }
+  // one run like this does as much for the lungs as a session of sprints
+  men.forEach((a, i) => { a.n += times; a.ok += times; addReps(a.reps, { stamina: [10 * times, 5 * times] }); if (best[i]![0]) a.marks = best[i]!; });
+}
+
+/**
+ * Squats, going up five kilos at a time until he cannot. The engine has no gym in
+ * it, so this is the one drill it does not play out: what a man can lift goes by
+ * his strength, and by how he feels that day.
+ */
+function gym(men: Pal[], sets: number, seed: string): void {
+  for (const a of men) {
+    const r = makeRng(`${seed}|${a.q.id}|bar`), can = (50 + 110 * a.q.skills.strength) * onTheDay(a, seed, 0.05);
+    let kg = 5 * Math.round((0.9 * can + 4 * gauss(r)) / 5), top = 0;
+    for (let n = 0; n < sets; n++) { const ok = rand(r) < 1 / (1 + Math.exp((kg - can) / 2)); count(a, ok, ['strength']); if (ok) { top = Math.max(top, kg); kg += 5; } else kg -= 5; }
+    a.spent = 0.004 * sets * (1.4 - 0.72 * a.q.skills.stamina);
+    if (top) a.marks = [top];
+  }
 }
 
 const REF = { name: '', strict: 0.2, cards: 0, generous: 0.5 };
@@ -235,7 +285,9 @@ export function hold(t: Turn, film: Film = quiet): Held {
     const got = t.work === 'game' ? game(men, 11, makeTactic('4-4-2').slots, t.times, t.seed, film) : t.work === 'setPiece' ? setPieces(men, t.times, t.seed, film) : onPitch(SMALL.w, SMALL.h, SMALL.goal, () => game(men, SMALL.side, SMALL_SLOTS, t.times, t.seed, film));
     const lines = new Map(got.map((l) => [l.id, l]));
     for (const a of men) { const l = lines.get(a.q.id)!; a.hab = l.hab; a.bonds = l.bonds; addReps(a.reps, repsOf(l)); a.n = l.st.passes; a.ok = l.st.passesOk; a.spent = 1 - l.energy; }
-  } else if (t.work === 'race') race(men, t.times, film);
+  } else if (t.work === 'race') race(men, t.times, t.seed, film);
+  else if (t.work === 'run') longRun(men, t.times, t.seed, film);
+  else if (t.work === 'gym') gym(men, t.times, t.seed);
   else for (let n = 0; n < t.times; n++) {
     const S = empty();
     S.rng = makeRng(`${t.seed}k${n}`);
@@ -243,7 +295,7 @@ export function hold(t: Turn, film: Film = quiet): Held {
     for (const a of men) a.spent += 1 - (S.P.find((p) => p.id === a.q.id)?.energy ?? 1);
   }
   return { club: t.club, work: t.work, ...(t.day === undefined ? {} : { day: t.day }), lessons: men.map((a, at) => ({ a, at })).filter(({ a }) => !a.q.id.startsWith(STAND_IN)).map(({ a, at }) => ({
-    id: a.q.id, at, reps: a.reps, n: a.n, ok: a.ok, spent: Math.round(a.spent * 1e5) / 1e5, hab: a.hab.map((h, i) => Math.round((h - a.q.habits[i]!) * 1e4) / 1e4),
+    id: a.q.id, at, ...(a.marks ? { marks: a.marks } : {}), reps: a.reps, n: a.n, ok: a.ok, spent: Math.round(a.spent * 1e5) / 1e5, hab: a.hab.map((h, i) => Math.round((h - a.q.habits[i]!) * 1e4) / 1e4),
     bonds: Object.fromEntries(Object.entries(a.bonds).filter(([id, b]) => !id.startsWith(STAND_IN) && b - (a.q.bonds[id] ?? 0.2) > 0.0005).map(([id, b]) => [id, Math.round(1e4 * (b - (a.q.bonds[id] ?? 0.2))) / 1e4])),
   })) };
 }
