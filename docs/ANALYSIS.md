@@ -2,6 +2,10 @@
 
 The game is meant to reward the manager who reads the data best. So the room shows what was counted and how far to trust it, and never says what to do about it.
 
+## Review last match
+
+The reports from after the final whistle (`src/ui/postmatch.tsx`), open until the next match is played. The maps and film come from the latest match, which is kept in full (`docs/FILM.md`). That film also holds what each man on the ball weighed up: his choice and up to four others, with the pressure on him. Nothing is kept about what men off the ball were thinking.
+
 ## What is kept
 
 Every match in both divisions is played in full. `keepNumbers` in `src/world/numbers.ts` keeps, for the season being played:

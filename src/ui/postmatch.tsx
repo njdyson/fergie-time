@@ -19,7 +19,7 @@ import type { Fixture } from '../world/types.ts';
 
 const TABS: Array<[string, string]> = [['over', 'Overview'], ['team', 'Team'], ['man', 'Player focus'], ['table', 'Player stats']];
 
-export function PostMatch({ f, side, r, taught, fresh, done, watch, film }: { f: Fixture; side: Side; r: Report; taught: Taught | null; /** the final whistle has only just gone */ fresh?: boolean; done: () => void; watch: (shot?: Shot) => void; film: () => Promise<Whole | null> }): JSX.Element {
+export function PostMatch({ f, side, r, taught, done, watch, film }: { f: Fixture; side: Side; r: Report; taught: Taught | null; /** carry on, when the final whistle has only just gone */ done?: () => void; watch: (shot?: Shot) => void; film: () => Promise<Whole | null> }): JSX.Element {
   const w = W(), h = clubOf(w, f.home), a = clubOf(w, f.away), names: [string, string] = [h.name, a.name], [at, setAt] = useState('over'), top = useRef<HTMLDivElement>(null), was = useRef(at);
   const motm = r.lines.find((l) => l.id === r.motm);
   const [who, setWho] = useState(() => [...r.lines].filter((l) => l.side === side && l.mins > 0).sort((p, q) => q.rating - p.rating)[0]!.id), [reel, setReel] = useState<Whole | null | undefined>(undefined);
@@ -29,11 +29,11 @@ export function PostMatch({ f, side, r, taught, fresh, done, watch, film }: { f:
   useLayoutEffect(() => { if (was.current === at) return; was.current = at; const y = top.current!.getBoundingClientRect().top; if (y < 0) window.scrollBy({ top: y, behavior: 'instant' }); }, [at]);
   const [x, y] = [0, 1].map((s) => { const ls = r.lines.filter((l) => l.side === s), t = (k: 'shots' | 'onTarget' | 'passes' | 'passesOk' | 'tacklesOk' | 'fouls' | 'takeOnsOk'): number => ls.reduce((q, l) => q + l.st[k], 0); return { shots: t('shots'), on: t('onTarget'), passes: t('passes'), ok: Math.round((100 * t('passesOk')) / Math.max(1, t('passes'))), tackles: t('tacklesOk'), fouls: t('fouls'), beat: t('takeOnsOk') }; }) as [Record<'shots' | 'on' | 'passes' | 'ok' | 'tackles' | 'fouls' | 'beat', number>, Record<'shots' | 'on' | 'passes' | 'ok' | 'tackles' | 'fouls' | 'beat', number>];
   const others = w.fixtures.filter((q) => q.md === f.md && q.id !== f.id && (f.comp === 'cup' || q.comp === f.comp)), scorers = (s: Side): string => r.goals.filter((g) => g.side === s).map((g) => `${g.name} ${g.label}${g.pen ? ' (pen)' : ''}${g.own ? ' (og)' : ''}`).join(', ');
-  return (
-    <main class="page">
+  const body = (
+    <>
       <section class="panel lit" style="text-align:center"><p class="mist small" style="margin-bottom:10px">{compName(f)}, {f.gate.toLocaleString('en-GB')} in the ground</p>
         <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:center"><div class="col" style="align-items:center;gap:6px"><Crest club={h} size={58} /><b class="wide">{h.name}</b><span class="tiny mist">{scorers(0)}</span></div><div><div class="big num" style="font-size:clamp(2.6rem,7vw,4.2rem)">{r.score[0]} - {r.score[1]}</div>{r.pens && <div class="mist small">{r.pens[0]} - {r.pens[1]} on penalties</div>}</div><div class="col" style="align-items:center;gap:6px"><Crest club={a} size={58} /><b class="wide">{a.name}</b><span class="tiny mist">{scorers(1)}</span></div></div>
-        <div class="row wrap" style="margin-top:16px;justify-content:center"><button class="btn main big" onClick={done}>{fresh ? 'Continue' : 'Back to the office'}</button><button class="btn big" onClick={() => watch()}>Watch it back</button></div></section>
+        <div class="row wrap" style="margin-top:16px;justify-content:center">{done && <button class="btn main big" onClick={done}>Continue</button>}<button class="btn big" onClick={() => watch()}>Watch it back</button></div></section>
       <div ref={top} class="reports"><Tabs of={TABS} value={at} onPick={setAt} /><div class="stack pane" role="tabpanel" aria-label={TABS.find(([k]) => k === at)![1]}>
       {at === 'team' && <TeamMatch r={r} film={reel} men={men} side={side} names={names} open={show} watch={watch} />}
       {at === 'man' && <div class="cols two"><HisMatch r={r} film={reel} men={men} side={side} id={who} pick={setWho} names={names} watch={watch} /><Everybody men={men} side={side} names={names} id={who} pick={setWho} /></div>}
@@ -52,9 +52,11 @@ export function PostMatch({ f, side, r, taught, fresh, done, watch, film }: { f:
         </div>
       </div>}
       </div></div>
-      <div class="row end"><button class="btn main big" onClick={done}>{fresh ? 'Continue' : 'Back to the office'}</button></div>
-    </main>
+      {done && <div class="row end"><button class="btn main big" onClick={done}>Continue</button></div>}
+    </>
   );
+  // on its own after the whistle, or inside the analysis room later on
+  return done ? <main class="page">{body}</main> : body;
 }
 
 /** Both sides to pick from, best first. A phone has the list above the picture instead. */
