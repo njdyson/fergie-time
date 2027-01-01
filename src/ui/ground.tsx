@@ -1,5 +1,5 @@
 /** The training ground: what the squad did this week, who learned from whom, and the drills themselves for anyone who wants to watch. */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { act, groundAt, me, say, W } from './store.ts';
 import type { Pos } from '../engine/types.ts';
@@ -8,22 +8,28 @@ import { DAY, Dialog, PlayerLink, plural, Seg } from './kit.tsx';
 import { Info } from './hint.tsx';
 import { squadOf } from '../world/brains.ts';
 import { turnAgain, type Copied, type Session } from '../world/growing.ts';
-import { SMALL, STAND_IN, WORKS, type Work } from '../world/ground.ts';
-import { clock } from '../world/marks.ts';
+import { GYM, SMALL, STAND_IN, type Work } from '../world/ground.ts';
+import { clock, JOBS, PLAYED } from '../world/marks.ts';
+import { DRILL, ORDER } from '../world/plan.ts';
 import type { Player } from '../world/player.ts';
 import { dateOf } from '../world/season.ts';
+import { DRILL_NAMES } from '../world/week.ts';
 import { pool } from '../match/pool.ts';
 import { PitchView, type Kit } from '../match/pitchview.ts';
 import { Tape } from '../match/tape.ts';
 import { META, POS } from '../match/live.ts';
-import type { Reel } from '../match/reel.ts';
+import { NONSTOP, type Reel } from '../match/reel.ts';
 
-const NAME: Record<Work, string> = { duel: 'One on one', finish: 'Finishing', pass: 'Passing', cross: 'Crossing', race: 'Sprints', game: 'Practice match', range: 'Long shots', small: 'Small-sided', setPiece: 'Corners and free kicks', pen: 'Penalties', run: 'Long run', gym: 'Gym' };
-const COPIED: Record<Work, [string, string?]> = { duel: ['going past people', 'defending one on one'], finish: ['finishing', 'stopping shots'], pass: ['passing'], cross: ['crossing', 'meeting crosses'], race: ['sprinting'], game: ['playing'], range: ['shooting from distance', 'stopping long shots'], small: ['playing'], setPiece: ['set pieces'], pen: ['penalties', 'saving penalties'], run: ['running'], gym: ['lifting'] };
-const at = (c: Copied): string => COPIED[c.work][c.other ? 1 : 0] ?? COPIED[c.work][0];
+const COPIED: Partial<Record<Work, [string, string?]>> = { duel: ['going past people', 'defending one on one'], finish: ['finishing', 'stopping shots'], pass: ['passing'], cross: ['crossing', 'meeting crosses'], range: ['shooting from distance', 'stopping long shots'], pen: ['penalties', 'saving penalties'] };
+const at = (c: Copied): string => COPIED[c.work]?.[c.other ? 1 : 0] ?? COPIED[c.work]?.[0] ?? DRILL[c.work].name.toLowerCase();
+const nameOf = (s: Session, id: string): string => (id.startsWith(STAND_IN) ? 'a youth player' : s.men[id]!.name);
+const real = (ids: string[]): string[] => ids.filter((id) => !id.startsWith(STAND_IN));
+const byMark = (s: Session, i: number, k = 0): Session['tally'][number] => s.tally[i]!.filter((q) => q.marks).sort((p, q) => q.marks![k]! - p.marks![k]!);
+const MARK: Partial<Record<Work, string>> = { gym: 'kg', jump: 'cm', throw: 'm' };
 
+/** One turn on his own page. */
 function what(s: Session, i: number): { title: string; how: string } {
-  const t = s.turns[i]!, name = (id: string): string => (id.startsWith(STAND_IN) ? 'a youth player' : s.men[id]!.name), [a, b] = t.men.map(name), tally = s.tally[i]!, of = (k: number): { n: number; ok: number } | undefined => tally.find((x) => x.id === t.men[k]);
+  const t = s.turns[i]!, [a, b] = t.men.map((id) => nameOf(s, id)), tally = s.tally[i]!, of = (k: number): { n: number; ok: number } | undefined => tally.find((x) => x.id === t.men[k]);
   const x = of(0), y = of(1);
   switch (t.work) {
     case 'duel': return { title: `${a} against ${b}`, how: x ? `Got past ${x.ok} of ${x.n}` : y ? `Stopped ${y.ok} of ${y.n}` : '' };
@@ -31,35 +37,40 @@ function what(s: Session, i: number): { title: string; how: string } {
     case 'finish': case 'pen': return { title: `${a} against ${b}`, how: x ? `Scored ${x.ok} of ${x.n}` : y ? `Kept out ${y.ok} of ${y.n}` : '' };
     case 'pass': return { title: `${a} and ${b}`, how: [x?.n && `${a} ${x.ok} of ${x.n}`, y?.n && `${b} ${y.ok} of ${y.n}`].filter(Boolean).join(', ') };
     case 'cross': return { title: `${a} to ${b}`, how: x ? `On the spot ${x.ok} of ${x.n}` : '' };
-    case 'race': return { title: t.men.map(name).join(', '), how: tally.map((r) => `${s.men[r.id]!.name} ${r.marks ? `${r.marks[1]!.toFixed(2)} s` : `won ${r.ok}`}`).join(', ') };
-    case 'run': { const r = tally.filter((q) => q.marks).sort((p, q) => q.marks![0]! - p.marks![0]!); return { title: `Laps of the pitch, ${tally.length} together`, how: `Kept going longest: ${r.slice(0, 3).map((q) => `${s.men[q.id]!.name} ${clock(q.marks![0]!)}`).join(', ')}` }; }
-    case 'gym': { const r = tally.filter((q) => q.marks).sort((p, q) => q.marks![0]! - p.marks![0]!); return { title: tally.length > 1 ? `Squats, ${tally.length} together` : `Squats, ${name(tally[0]!.id)}`, how: r.slice(0, 3).map((q) => `${s.men[q.id]!.name} ${q.marks![0]} kg`).join(', ') }; }
+    case 'race': return { title: t.men.map((id) => nameOf(s, id)).join(', '), how: tally.map((r) => `${s.men[r.id]!.name} ${r.marks ? `${r.marks[1]!.toFixed(2)} s` : `won ${r.ok}`}`).join(', ') };
+    case 'run': return { title: `Laps of the pitch, ${tally.length} together`, how: `Kept going longest: ${byMark(s, i).slice(0, 3).map((q) => `${s.men[q.id]!.name} ${clock(q.marks![0]!)}`).join(', ')}` };
+    case 'gym': case 'jump': case 'throw': return { title: tally.length > 1 ? `${DRILL[t.work].name}, ${tally.length} together` : DRILL[t.work].name, how: byMark(s, i).slice(0, 3).map((q) => `${s.men[q.id]!.name} ${q.marks![0]} ${MARK[t.work]}`).join(', ') };
     case 'game': return { title: 'Shirts against bibs', how: plural(t.times, 'minute') };
-    case 'small': return { title: `Seven a side, with ${t.men.filter((id) => !id.startsWith(STAND_IN)).slice(-2).map(name).join(' and ')}`, how: plural(t.times, 'minute') };
+    case 'small': return { title: `Seven a side, with ${real(t.men).slice(-2).map((id) => nameOf(s, id)).join(' and ')}`, how: plural(t.times, 'minute') };
     case 'setPiece': return { title: 'Shirts against bibs', how: `${t.times} set pieces, taking turns to attack` };
   }
 }
 
 function Row({ s, i, watch }: { s: Session; i: number; watch: (i: number) => void }): JSX.Element {
-  const x = what(s, i), n = s.turns[i]!.day, from = W().calendar[s.md]?.day, on = n === undefined || from === undefined ? '' : DAY.format(dateOf(s.season, from + 1 + n));
-  return <li class="row between"><div style="min-width:0"><b style="font-weight:620">{x.title}</b><div class="small mist">{[on, x.how].filter(Boolean).join(': ')}</div></div>{s.turns[i]!.work !== 'gym' && <button class="btn small" onClick={() => watch(i)} aria-label={`Watch ${x.title}`}>Watch</button>}</li>;
+  const x = what(s, i), t = s.turns[i]!, from = W().calendar[s.md]?.day, on = t.day === undefined || from === undefined ? '' : DAY.format(dateOf(s.season, from + 1 + t.day));
+  return <li class="row between"><div style="min-width:0"><b style="font-weight:620">{DRILL[t.work].name}</b><div class="small">{x.title}</div><div class="small mist">{[on, x.how].filter(Boolean).join(': ')}</div></div>{!GYM.includes(t.work) && <button class="btn small" onClick={() => watch(i)} aria-label={`Watch ${x.title}`}>Watch</button>}</li>;
 }
 
-/** The whole squad's week, for the training page. */
-export function Ground(): JSX.Element {
-  const w = W(), s = w.session, busy = groundAt.value, [work, setWork] = useState<Work>('duel'), [see, setSee] = useState<number | null>(null), [all, setAll] = useState(false);
-  const kinds = s ? WORKS.filter((k) => s.turns.some((t) => t.work === k)) : [], now = kinds.includes(work) ? work : kinds[0], rows = s ? s.turns.map((_, i) => i).filter((i) => s.turns[i]!.work === now) : [];
-  const copied = (s?.copied ?? []).filter((c) => w.players[c.id] && w.players[c.from]);
+/** The whole squad's week: choose a day, then a drill, and watch everyone do it. */
+export function Ground({ first }: { first?: number }): JSX.Element {
+  const w = W(), s = w.session, busy = groundAt.value, [day, setDay] = useState(first ?? -1), [work, setWork] = useState<Work | null>(null), [part, setPart] = useState(0);
+  const from = s ? w.calendar[s.md]?.day : undefined, days = s ? [...new Set(s.turns.map((t) => t.day ?? 0))].sort((a, b) => a - b) : [], on = days.includes(day) ? day : days[0];
+  const did = s ? ORDER.filter((k) => s.turns.some((t) => (t.day ?? 0) === on && t.work === k)) : [], now = work && did.includes(work) ? work : did[0], all = s ? s.turns.map((_, i) => i).filter((i) => (s.turns[i]!.day ?? 0) === on && s.turns[i]!.work === now) : [];
+  const games = !!now && NONSTOP.includes(now) && all.length > 1, is = games ? [all[part] ?? all[0]!] : all, next = now ? did[did.indexOf(now) + 1] : undefined;
+  const copied = (s?.copied ?? []).filter((c) => w.players[c.id] && w.players[c.from]), pick = (k: Work): void => { setWork(k); setPart(0); };
+  if (busy || !s || !now) return <section class="panel"><header><div><h2>On the training ground</h2><p class="small mist">{busy ? <span class="dots">They are training now</span> : 'Nothing to watch yet. Training starts after the first match.'}</p></div></header></section>;
   return (
-    <section class="panel"><header><div><h2>On the training ground{s && !busy && <Info about="the training ground" text="What they did between the last two matches. Players learn from what they do here, and from each other." />}</h2>{(busy || !s) && <p class="small mist">{busy ? <span class="dots">The squad is out there now</span> : 'The squad trains after every match. You can watch what they did here.'}</p>}</div></header>
-      {s && now && <div class="col">
-        <div class="scroll"><Seg label="Drill" of={kinds.map((k): [Work, string] => [k, NAME[k]])} value={now} onPick={(k) => { setWork(k); setAll(false); }} /></div>
-        <div class={copied.length ? 'cols two roomy' : ''}><div><ul class="list">{rows.slice(0, all ? 99 : 6).map((i) => <Row key={i} s={s} i={i} watch={setSee} />)}</ul>
-        {rows.length > 6 && !all && <div><button class="btn quiet small" onClick={() => setAll(true)}>Show all {rows.length}</button></div>}</div>
-        {copied.length > 0 && <div><h3 class="mist" style="margin-bottom:4px">Picked up from a team-mate</h3><ul class="list" style="--pad:5px">{copied.slice(0, 6).map((c) => <li key={`${c.id}${at(c)}`} class="small"><PlayerLink p={w.players[c.id]!} /> learned from <PlayerLink p={w.players[c.from]!} /> at {at(c)}</li>)}</ul></div>}</div>
-      </div>}
-      {see !== null && s && <Watch s={s} i={see} onClose={() => setSee(null)} />}
-    </section>
+    <>
+      <section class="panel"><header><h2>On the training ground<Info about="the training ground" text="What they did between the last two matches. Players learn from what they do here, and from each other." /></h2></header>
+        <div class="col" style="gap:14px">
+          <ol class="days slim">{days.map((d) => { const x = s.week?.[d]; return <li key={d}><button class="day" aria-pressed={d === on} onClick={() => { setDay(d); setWork(null); setPart(0); }}>{from !== undefined && <span class="small mist">{DAY.format(dateOf(s.season, from + 1 + d))}</span>}<b>{x ? DRILL_NAMES[x.drill][0] : 'Training'}</b></button></li>; })}</ol>
+          <div class="scroll"><Seg label="Drill" of={did.map((k): [Work, string] => [k, DRILL[k].name])} value={now} onPick={pick} /></div>
+          {games && <Seg label="Which one" of={all.map((_, i): [string, string] => [String(i), `${now === 'run' ? 'Group' : 'Game'} ${i + 1}`])} value={String(all[part] === undefined ? 0 : part)} onPick={(k) => setPart(Number(k))} />}
+          <Viewer key={`${s.season}.${s.md}.${is.join()}`} s={s} is={is} more={next && <button class="btn" onClick={() => pick(next)}>Next: {DRILL[next].name.toLowerCase()}</button>} />
+        </div>
+      </section>
+      {copied.length > 0 && <section class="panel"><header><h2>Picked up from a team-mate<Info about="learning from a team-mate" text="A player who knows a better team-mate well learns from watching him do the same drill." /></h2></header><ul class="list" style="--pad:5px">{copied.slice(0, 8).map((c) => <li key={`${c.id}${at(c)}`} class="small"><PlayerLink p={w.players[c.id]!} /> learned from <PlayerLink p={w.players[c.from]!} /> at {at(c)}</li>)}</ul></section>}
+    </>
   );
 }
 
@@ -73,7 +84,7 @@ export function HisWeek({ p }: { p: Player }): JSX.Element | null {
     <section class="panel"><header><h2>His last week in training</h2></header>
       <ul class="list">{mine.map((i) => <Row key={i} s={s} i={i} watch={setSee} />)}</ul>
       {from.length > 0 && <p class="small" style="margin-top:8px">He learned from watching {from.map((c, i) => <span key={at(c)}>{i ? ', and ' : ''}<PlayerLink p={w.players[c.from]!} /> at {at(c)}</span>)}.</p>}
-      {see !== null && <Watch s={s} i={see} onClose={() => setSee(null)} />}
+      {see !== null && <Dialog wide title={`${DRILL[s.turns[see]!.work].name}: ${what(s, see).title}`} onClose={() => setSee(null)}><Viewer s={s} is={[see]} /></Dialog>}
     </section>
   );
 }
@@ -91,41 +102,78 @@ export function Learns({ p }: { p: Player }): JSX.Element {
 }
 
 /** How much closer to stand than for a match. */
-const CLOSE: Partial<Record<Work, number>> = { duel: 2, finish: 1.9, pass: 1.6, cross: 1.5, race: 1.15, run: 1.15, range: 1.5, pen: 2, small: 1.45, setPiece: 1.35 };
+const CLOSE: Partial<Record<Work, number>> = { duel: 1.7, finish: 1.7, pass: 1.6, cross: 1.5, race: 1.15, run: 1.15, range: 1.5, pen: 1.9, small: 1.45, setPiece: 1.35 };
 const SHIRTS: [Kit, Kit] = [{ body: '#f4f7ff', trim: '#0b1026', ink: '#0b1026' }, { body: '#ff9f1c', trim: '#0b1026', ink: '#0b1026' }];
 
-function Watch({ s, i, onClose }: { s: Session; i: number; onClose: () => void }): JSX.Element {
+interface Stand { title: string; rows: Array<{ id: string; n: number; ok: number }> }
+/** How everybody stands after the last go that is over. */
+function table(s: Session, is: number[], reel: Reel, t: number): Stand[] {
+  const work = s.turns[is[0]!]!.work, last = new Map<number, Array<[number, number]>>();
+  for (const q of reel.said) if (q.t <= t && q.score) last.set(q.turn, q.score);
+  const jobs = work === 'pass' ? [JOBS.find(([k]) => k === 'pass')![1]] : work === 'race' ? ['Races won'] : [0, 1].map((k) => JOBS.find(([j]) => j === `${work}${k}`)?.[1]).filter((x): x is string => !!x);
+  return jobs.map((title, job) => {
+    const sum = new Map<string, { id: string; n: number; ok: number }>();
+    is.forEach((i, k) => s.turns[i]!.men.forEach((id, j) => { if ((jobs.length > 1 && j !== job) || id.startsWith(STAND_IN)) return; const x = sum.get(id) ?? { id, n: 0, ok: 0 }, [n, ok] = last.get(k)?.[j] ?? [0, 0]; x.n += n; x.ok += ok; sum.set(id, x); }));
+    return { title, rows: [...sum.values()].sort((a, b) => b.ok / Math.max(1, b.n) - a.ok / Math.max(1, a.n) || b.n - a.n) };
+  }).filter((x) => x.rows.length);
+}
+const Who = ({ s, id }: { s: Session; id: string }): JSX.Element => { const p = W().players[id]; return p ? <PlayerLink p={p} /> : <>{s.men[id]!.name}</>; };
+
+/** What they ended up with, for a drill that is timed, measured or played. */
+function Final({ s, is }: { s: Session; is: number[] }): JSX.Element | null {
+  const work = s.turns[is[0]!]!.work, rows = is.flatMap((i) => s.tally[i]!);
+  if (work === 'small' || work === 'game') {
+    const of = (x: (typeof rows)[number], k: (typeof PLAYED)[number]): number => x.play![PLAYED.indexOf(k)]!, did = rows.filter((x) => x.play).sort((a, b) => of(b, 'goals') - of(a, 'goals') || of(b, 'passesOk') - of(a, 'passesOk'));
+    return did.length ? <table class="figs"><thead><tr><th>Player</th><th class="r">Goals</th><th class="r">Shots</th><th class="r">Passes found</th><th class="r">Tackles won</th></tr></thead><tbody>{did.map((x) => <tr key={x.id}><td><Who s={s} id={x.id} /></td><td class="r num">{of(x, 'goals')}</td><td class="r num">{of(x, 'shots')}</td><td class="r num nowrap">{of(x, 'passesOk')} of {of(x, 'passes')}</td><td class="r num">{of(x, 'tackles')}</td></tr>)}</tbody></table> : null;
+  }
+  const best = new Map<string, number[]>(), up = work !== 'race';
+  for (const x of rows) if (x.marks) { const was = best.get(x.id), v = (m: number[]): number => (up ? m[0]! : -m[1]!); if (!was || v(x.marks) > v(was)) best.set(x.id, x.marks); }
+  if (!best.size) return null;
+  const cols: Array<[string, (m: number[]) => string]> = work === 'race' ? [['10 m', (m) => `${m[0]!.toFixed(2)} s`], ['30 m', (m) => `${m[1]!.toFixed(2)} s`]] : work === 'run' ? [['Kept going', (m) => clock(m[0]!)], ['Distance', (m) => `${m[1]} m`]] : work === 'range' ? [['Hardest shot', (m) => `${m[0]} km/h`]] : [[{ gym: 'Squat', jump: 'Box jump', throw: 'Long throw' }[work as 'gym'] ?? 'Best', (m) => `${m[0]} ${MARK[work] ?? ''}`]];
+  return <table class="figs"><thead><tr><th>Player</th>{cols.map(([l]) => <th key={l} class="r">{l}</th>)}</tr></thead><tbody>{[...best].sort(([, a], [, b]) => (up ? b[0]! - a[0]! : a[1]! - b[1]!)).map(([id, m]) => <tr key={id}><td><Who s={s} id={id} /></td>{cols.map(([l, f]) => <td key={l} class="r num nowrap">{f(m)}</td>)}</tr>)}</tbody></table>;
+}
+
+/** A drill on the pitch with everyone who did it, and how they are all getting on beside it. */
+function Viewer({ s, is, more }: { s: Session; is: number[]; /** where to go next, once it is over */ more?: JSX.Element | undefined }): JSX.Element {
   const cv = useRef<HTMLCanvasElement>(null), [reel, setReel] = useState<Reel | null>(null), [bad, setBad] = useState(''), [run, setRun] = useState(true), [fast, setFast] = useState(false), [, beat] = useState(0), st = useRef({ t: 1, run: true, fast: false });
   st.current.run = run; st.current.fast = fast;
-  const x = what(s, i), turn = s.turns[i]!, match = turn.work === 'game' || turn.work === 'small' || turn.work === 'run', end = reel ? reel.chunk.n : 1, over = st.current.t >= end - 1, said = reel ? [...reel.said].reverse().find((q) => q.t <= st.current.t && (!match || st.current.t - q.t < 60)) : undefined, gone = reel ? reel.said.filter((q) => q.t <= st.current.t).length : 0;
-  useEffect(() => { let on = true; pool().reel(turnAgain(s, i)).then((r) => { if (on) setReel(r); }, (e: Error) => { if (on) setBad(e.message); }); return () => { on = false; }; }, []);
+  const turns = useMemo(() => is.map((i) => turnAgain(s, i)), []), work = turns[0]!.work, still = GYM.includes(work), whole = NONSTOP.includes(work), end = reel ? reel.chunk.n : 1, t = st.current.t, over = !!reel && t >= end - 1;
+  const gone = reel ? reel.said.filter((q) => q.t <= t) : [], last = gone[gone.length - 1], said = last && (!whole || t - last.t < 60) ? last : undefined, goes = reel?.said.length ?? 0;
+  useEffect(() => { if (still) return undefined; let on = true; pool().reel(turns).then((r) => { if (on) setReel(r); }, (e: Error) => { if (on) setBad(e.message); }); return () => { on = false; }; }, []);
   useEffect(() => {
     if (!reel || !cv.current) return undefined;
-    const v = new PitchView(cv.current), tape = new Tape(), men = turn.men.map((id) => s.men[id]!), club = me();
+    const v = new PitchView(cv.current), tape = new Tape(reel.chunk.n + 2), club = me();
     v.colours = club.colours; tape.add(reel.chunk);
-    // which man each dot is: the drills put them in set places
-    const spot = { duel: [9, 13], finish: [9, 11], range: [9, 11], pen: [9, 11], pass: [6, 7], cross: [9, 10], small: men.map((_, k) => (k < SMALL.side ? k : k - SMALL.side + 11)), game: men.map((_, k) => k), race: men.map((_, k) => k), run: men.map((_, k) => k), gym: [] as number[], setPiece: men.map((_, k) => k) }[turn.work];
-    const who = (d: number): { num: number; name: string } => { const k = turn.work === 'pass' ? -1 : spot.indexOf(d), m = men[k]; return m ? { num: m.num, name: m.name } : turn.work === 'pass' ? passer(d) : { num: 1, name: '' }; };
-    const passer = (d: number): { num: number; name: string } => { const go = reel.said.filter((q) => q.t < st.current.t - 8).length; return men[(d === 6 ? 0 : 1) ^ (go % 2)]!; };
-    let id = 0, last = performance.now(), told = 0;
+    const legs = reel.legs.map((l) => ({ from: l.from, who: new Map(l.who), busy: new Set(l.who.slice(0, turns[l.turn]!.men.length).map(([d]) => d)) }));
+    let id = 0, last = performance.now(), told = 0, leg = legs[0]!;
+    const who = (d: number): { num: number; name: string } => { const q = leg.who.get(d), m = q === undefined ? undefined : q.startsWith(STAND_IN) ? turns.flatMap((x) => x.men).find((x) => x.id === q) : s.men[q]; return m ? { num: m.num, name: leg.busy.has(d) ? m.name : '' } : { num: 1, name: '' }; };
     const loop = (now: number): void => {
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
       if (st.current.run) st.current.t = Math.min(tape.n - 1, st.current.t + dt * 10 * (st.current.fast ? 3 : 1));
       const k = Math.floor(st.current.t);
+      for (let j = legs.length - 1; j >= 0; j--) if (legs[j]!.from <= k || !j) { leg = legs[j]!; break; }
       let mx = 0, my = 0, n = 0;
-      if (turn.work === 'race' || turn.work === 'run') for (let d = 0; d < 22; d++) if (tape.meta[k * META + d] !== 255) { mx += tape.pos[k * POS + 3 + d * 2]! / 100; my += tape.pos[k * POS + 4 + d * 2]! / 100; n++; }
-      v.draw(tape, st.current.t, dt, { kits: SHIRTS, names: who, minds: false, legs: null, watch: 1, focus: -1, busy: men.length > 6 && turn.work !== 'game', ...(turn.work === 'small' ? { small: SMALL } : {}), ...(CLOSE[turn.work] ? { near: CLOSE[turn.work]! } : {}), ...(n ? { at: [mx / n, my / n] as [number, number] } : {}) });
+      if (work === 'race' || work === 'run') for (const d of leg.who.keys()) if (tape.meta[k * META + d] !== 255 && (work === 'run' || d < 4)) { mx += tape.pos[k * POS + 3 + d * 2]! / 100; my += tape.pos[k * POS + 4 + d * 2]! / 100; n++; }
+      v.draw(tape, st.current.t, dt, { kits: SHIRTS, names: who, minds: false, legs: null, watch: 1, focus: -1, busy: work === 'small' || work === 'setPiece' || work === 'run', ...(work === 'small' ? { small: SMALL } : {}), ...(CLOSE[work] ? { near: CLOSE[work]! } : {}), ...(n ? { at: [mx / n, my / n] as [number, number] } : {}) });
       if (now - told > 120) { told = now; beat((b) => b + 1); }
       id = requestAnimationFrame(loop);
     };
     id = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(id);
   }, [reel]);
+  if (still) return <div class="col" style="gap:10px"><Final s={s} is={is} />{more && <div>{more}</div>}</div>;
   return (
-    <Dialog wide title={`${NAME[turn.work]}: ${x.title}`} onClose={onClose}>
-      <div class="pitchbox" style="height:min(52vh,430px);flex:none"><canvas ref={cv} role="img" aria-label={`${x.title}. ${x.how}`} /></div>
-      <div class="row between wrap" style="min-height:28px"><b aria-live="polite">{bad || (!reel ? <span class="dots">Setting it up</span> : said?.text ?? '')}</b>{reel && !match && <span class="small mist num">{Math.min(gone, turn.times)} of {turn.times}</span>}</div>
-      <div class="row wrap"><button class="btn main" style="min-width:92px" disabled={!reel} onClick={() => { if (over) { st.current.t = 1; setRun(true); } else setRun(!run); }}>{over ? 'Again' : run ? 'Pause' : 'Play'}</button><button class="btn" aria-pressed={fast} onClick={() => setFast(!fast)}>Faster</button><button class="btn quiet" onClick={onClose}>Close</button></div>
-    </Dialog>
+    <div class="watching">
+      <div class="col" style="gap:10px;min-width:0">
+        <div class="pitchbox drill"><canvas ref={cv} role="img" aria-label={`${DRILL[work].name} on the training pitch`} /></div>
+        <div class="row between wrap" style="min-height:28px"><b aria-live="polite">{bad || (!reel ? <span class="dots">Setting it up</span> : said?.text ?? '')}</b>{reel && (!whole || work === 'setPiece') && <span class="small mist num">{gone.length} of {goes}</span>}</div>
+        <div class="row wrap"><button class="btn main" style="min-width:92px" disabled={!reel} onClick={() => { if (over) { st.current.t = 1; setRun(true); } else setRun(!run); }}>{over ? 'Again' : run ? 'Pause' : 'Play'}</button><button class="btn" aria-pressed={fast} onClick={() => setFast(!fast)}>Faster</button>{reel && !over && <button class="btn quiet" onClick={() => { st.current.t = end - 1; beat((b) => b + 1); }}>Skip to the end</button>}{more}</div>
+      </div>
+      <div class="standings">
+        {over && <div class="scroll"><Final s={s} is={is} /></div>}
+        {reel && !whole && table(s, is, reel, t).map((x) => <div key={x.title}><h3>{x.title}</h3><ul>{x.rows.map((r) => <li key={r.id} class="row between small"><Who s={s} id={r.id} /><span class={`num nowrap ${r.n ? '' : 'haze'}`}>{r.n ? `${r.ok} of ${r.n}` : '-'}</span></li>)}</ul></div>)}
+        {reel && whole && !over && <div><h3>So far</h3>{gone.length ? <ul>{gone.slice(-9).reverse().map((q) => <li key={q.t} class="small">{q.text}</li>)}</ul> : <p class="small mist">{work === 'run' ? 'Nobody has stopped yet.' : 'No goals yet.'}</p>}</div>}
+      </div>
+    </div>
   );
 }

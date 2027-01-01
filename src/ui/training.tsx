@@ -7,10 +7,12 @@ import { Info } from './hint.tsx';
 import { Ground, Learns, Partner } from './ground.tsx';
 import { HABIT_ASK } from './team.tsx';
 import { clubOf, squadOf } from '../world/brains.ts';
-import { coachSays, drillFor, handBack, keepWeek, myWeek, setDay, SESSION, STEER, THEMES, toll, UNITS, unitOf, walk, type Day, type Load, type Steer, type Thinking, type Unit, type Walk } from '../world/plan.ts';
+import { coachSays, DRILL, drillFor, goesIn, handBack, keepRecipe, keepWeek, LONGEST, MINS, minutes, myWeek, ORDER, recipeIn, setDay, SESSION, STEER, THEMES, toll, UNITS, unitOf, walk, type Day, type Load, type Recipe, type Steer, type Thinking, type Unit, type Walk } from '../world/plan.ts';
 import { keySkills, type Player } from '../world/player.ts';
 import { dateOf } from '../world/season.ts';
-import { clock, ENOUGH, readings, type Reading, type Test } from '../world/marks.ts';
+import { ENOUGH, FAIR_SEASON, FAIR_WEEK, formAt, gamesOf, JOBS, measure, PLAYED, TIMED, type Form, type Job, type Measure, type Played } from '../world/marks.ts';
+import { Trend } from './hismarks.tsx';
+import type { Work } from '../world/ground.ts';
 import { FAIR, likely, onPens, spotKicks, type Spot } from '../world/pens.ts';
 import { coachOf } from '../world/staff.ts';
 import { DRILL_NAMES } from '../world/week.ts';
@@ -36,7 +38,7 @@ export function Training(): JSX.Element {
 }
 
 function Week({ w, plan }: { w: World; plan: Thinking }): JSX.Element {
-  const g = w.ground!, s = coachOf(w), [open, setOpen] = useState<number | null>(null), f = nextFixture(w), opp = f && clubOf(w, f.home === w.me ? f.away : f.home), from = w.calendar[g.md]!.day, own = g.mine ?? w.standing?.[g.days - 1] ?? [];
+  const g = w.ground!, s = coachOf(w), [open, setOpen] = useState(() => Math.max(0, plan.week.findIndex((d) => d.drill !== 'rest'))), f = nextFixture(w), opp = f && clubOf(w, f.home === w.me ? f.away : f.home), from = w.calendar[g.md]!.day, own = g.mine ?? w.standing?.[g.days - 1] ?? [];
   const date = (i: number): string => DAY.format(dateOf(w.season, from + 1 + i)), changed = own.some(Boolean), steer = w.steer ?? STEER;
   const men = squadOf(w, me()).map((p) => ({ p, x: walk(p, plan.week, plan.sit) }));
   const set = (x: Partial<Steer>): void => act((v) => { v.steer = { ...(v.steer ?? STEER), ...x }; });
@@ -45,12 +47,12 @@ function Week({ w, plan }: { w: World; plan: Thinking }): JSX.Element {
       <section class="panel lit">
         <div class="row top" style="gap:14px"><StaffFace s={s} size={64} /><div class="grow"><h2>{plural(g.days, 'day')} until {opp ? `${opp.name} ${f!.home === w.me ? 'at home' : 'away'}` : 'the next round'}</h2><p class="small mist">{s.first} {s.last}, your coach</p></div></div>
         <div class="says">{coachSays(w, plan).map((x, i) => <p key={i}>{i ? x : <b>{x}</b>}</p>)}</div>
-        <div class="row wrap" style="margin-top:14px"><button class="btn main" onClick={() => void trained().then(() => say('Training is done for this week.'))}>Hold this training</button>{changed && <button class="btn" onClick={() => { act(handBack); setOpen(null); }}>Leave it to {s.first}</button>}<Info about="this week" text={`${s.first} has planned the week, and you can leave it to him. If you go straight to the match, this is what they will do.`} /></div>
+        <div class="row wrap" style="margin-top:14px"><button class="btn main" onClick={() => void trained().then(() => say('Training is done for this week.'))}>Hold this training</button>{changed && <button class="btn" onClick={() => { act(handBack); }}>Leave it to {s.first}</button>}<Info about="this week" text={`${s.first} has planned the week, and you can leave it to him. If you go straight to the match, this is what they will do.`} /></div>
       </section>
-      <section class="panel"><header><h2>Day by day<Info about="changing a day" text={`Choose a day to change it. ${s.first} plans the other days around yours.`} /></h2></header>
-        <ol class="days">{plan.week.map((d, i) => { const here = men.filter((m) => m.x.in[i]).length, split = Object.keys(d.split ?? {}).length; return <li key={i}><button class="day" aria-expanded={open === i} data-off={d.drill === 'rest' && !split ? '' : undefined} onClick={() => setOpen(open === i ? null : i)}><span class="small mist">{date(i)}</span><b>{DRILL_NAMES[d.drill][0]}</b><span class="small">{d.drill === 'rest' && !split ? '' : `${LOADS.find((l) => l[0] === d.load)![1]}, ${here} training`}</span>{split > 0 && <span class="small mist">Split into groups</span>}{own[i] && <span class="tag" style="justify-self:start">Your choice</span>}</button></li>; })}
+      <section class="panel"><header><h2>The week<Info about="changing a day" text={`Choose a day to see its drills and change them. ${s.first} plans the other days around yours.`} /></h2></header>
+        <ol class="days">{plan.week.map((d, i) => { const here = men.filter((m) => m.x.in[i]).length, split = Object.keys(d.split ?? {}).length, off = d.drill === 'rest' && !split; return <li key={i}><button class="day" aria-pressed={open === i} data-off={off ? '' : undefined} onClick={() => setOpen(i)}><span class="small mist">{date(i)}</span><b>{DRILL_NAMES[d.drill][0]}</b><span class="small">{off ? '' : `${LOADS.find((l) => l[0] === d.load)![1]}, ${here} training`}</span>{split > 0 && <span class="small mist">Split into groups</span>}{own[i] && <span class="tag" style="justify-self:start">Your choice</span>}</button></li>; })}
           <li><div class="day match"><span class="small mist">{date(g.days - 1)}</span><b>{opp ? `${opp.name} ${f!.home === w.me ? '(H)' : '(A)'}` : 'No match'}</b><span class="small">{opp ? 'Match day' : ''}</span></div></li></ol>
-        {open !== null && plan.week[open] && <Edit key={open} i={open} d={plan.week[open]!} title={date(open)} mine={!!own[open]} coach={s.first} men={men} />}
+        {plan.week[open] && <Edit key={`${g.season}.${g.md}.${open}`} i={open} d={plan.week[open]!} title={date(open)} mine={!!own[open]} coach={s.first} men={men} />}
         {changed && !w.standing?.[g.days - 1] && <div class="row wrap" style="margin-top:12px"><button class="btn small" onClick={() => { act(keepWeek); say(`Every week with ${g.days} days will go like this.`); }}>Use this plan every time we have {g.days} days</button></div>}
         {w.standing?.[g.days - 1] && <p class="small mist" style="margin-top:12px">You use this plan every time there are {g.days} days between matches.</p>}
       </section>
@@ -68,18 +70,49 @@ function Week({ w, plan }: { w: World; plan: Thinking }): JSX.Element {
   );
 }
 
+const same = (a: Recipe, b: Recipe): boolean => ORDER.every((k) => (a[k] ?? 0) === (b[k] ?? 0));
+/** What it takes out of them, in words. */
+const takes = (v: number): string => (v < 0.005 ? 'Takes almost nothing out of them' : `Takes about ${pct(v)} of their energy`);
+
+/** One day: the session, the drills it is made of, and every way to change them. */
 function Edit({ i, d, title, mine, coach, men }: { i: number; d: Day; title: string; mine: boolean; coach: string; men: Array<{ p: Player; x: Walk }> }): JSX.Element {
-  const put = (x: Partial<Day>): void => act((v) => setDay(v, i, { ...structuredClone(d), ...x })), [parts, setParts] = useState(!!d.split);
-  const cost = (k: Drill): number => { const on = men.filter((m) => m.p.injury <= 0 && m.p.pos[0] !== 'GK'); return on.reduce((s, m) => s + toll(m.p, { drill: k, load: d.load }), 0) / Math.max(1, on.length); };
-  const unit = (u: Unit, k: string): void => { const s = { ...(d.split ?? {}) }; if (k) s[u] = k as Drill; else delete s[u]; const { split: _, ...rest } = structuredClone(d); act((v) => setDay(v, i, Object.keys(s).length ? { ...rest, split: s } : rest)); };
-  const away = men.filter((m) => !m.x.in[i] && drillFor(d, m.p) !== 'rest').map((m) => m.p);
+  const w = W(), [picking, setPicking] = useState(false), [parts, setParts] = useState(!!d.split), [part, setPart] = useState<Unit | 'all'>('all');
+  const u = parts && part !== 'all' ? part : undefined, name = u ? d.split?.[u] : d.drill, recipe = u && !name ? {} : recipeIn(d, u), usual = name ? w.recipes?.[name] ?? SESSION[name] : {}, known = !!name && !!w.recipes?.[name], long = minutes(recipe);
+  const on = men.filter((m) => m.p.injury <= 0 && (u ? unitOf(m.p) === u : unitOf(m.p) !== 'gk')), cost = (r: Recipe): number => on.reduce((s, m) => s + toll(m.p, { drill: 'balanced', load: d.load, drills: r }), 0) / Math.max(1, on.length);
+  const put = (f: (x: Day) => void): void => act((v) => { const x = structuredClone(d); f(x); setDay(v, i, x); });
+  const choose = (k: Drill | null): void => { put((x) => {
+    if (!u) { x.drill = k!; delete x.drills; if (d.drill === 'rest' && k !== 'rest') x.load = 'normal'; return; }
+    const split = { ...x.split }, own = { ...x.parts };
+    delete own[u]; if (k) split[u] = k; else delete split[u];
+    if (Object.keys(split).length) x.split = split; else delete x.split;
+    if (Object.keys(own).length) x.parts = own; else delete x.parts;
+  }); setPicking(false); };
+  const drills = (r: Recipe): void => put((x) => { if (u) x.parts = { ...x.parts, [u]: r }; else x.drills = r; });
+  const change = (k: Work, n: number): void => { const r = { ...recipe }; if (n > 0) r[k] = n; else delete r[k]; drills(r); };
+  // as many as it takes to make a difference: on a light day two more in the plan can be one more each
+  const step = (k: Work, by: 1 | -1): number => { const n = recipe[k] ?? 0; let m = n + by; while (m > 0 && goesIn({ [k]: m }, d.load, k) === goesIn({ [k]: n }, d.load, k)) m += by; return m; };
+  const has = ORDER.filter((k) => recipe[k]), fits = (k: Work): boolean => long + (step(k, 1) - (recipe[k] ?? 0)) * MINS[k] <= LONGEST, more = ORDER.filter((k) => !recipe[k] && fits(k));
+  const away = men.filter((m) => !m.x.in[i] && drillFor(d, m.p) !== 'rest').map((m) => m.p), edited = !!name && !same(recipe, usual);
   return (
     <div class="edit">
-      <div class="row between wrap"><h3>{title}</h3>{mine && <button class="btn quiet small" onClick={() => act((v) => setDay(v, i, null))}>Let {coach} choose</button>}</div>
-      <div class="picks" role="group" aria-label="Session">{DRILLS.map((k) => <button key={k} class="btn" aria-pressed={d.drill === k} onClick={() => put({ drill: k, ...(d.drill === 'rest' ? { load: 'normal' as Load } : {}) })}><b>{DRILL_NAMES[k][0]}</b><span class="small mist">{DRILL_NAMES[k][1]}</span>{k !== 'rest' && <span class="tiny haze">{cost(k) < 0.005 ? 'Takes almost nothing out of them' : `Takes about ${pct(cost(k))} of their energy`}</span>}</button>)}</div>
-      {(d.drill !== 'rest' || d.split) && <div class="row wrap" style="gap:14px"><Seg label="How hard" of={LOADS} value={d.load} onPick={(k) => put({ load: k })} /><Info about="how hard they work" text="Harder means more goes at everything. They learn more, and it takes more out of them." /></div>}
-      <div><button class="btn quiet small" aria-expanded={parts} onClick={() => setParts(!parts)}>{parts ? 'Hide groups' : 'Give a group something different'}</button></div>
-      {parts && <div class="units">{UNITS.map((u) => <label key={u} class="field"><span>{UNIT[u]}, {men.filter((m) => unitOf(m.p) === u && m.p.injury <= 0).length}</span><select value={d.split?.[u] ?? ''} onChange={(e) => unit(u, e.currentTarget.value)}><option value="">With the rest</option>{DRILLS.map((k) => <option key={k} value={k}>{DRILL_NAMES[k][0]}</option>)}</select></label>)}</div>}
+      <div class="row between wrap"><div><div class="small mist">{title}</div><h3 class="big">{name ? DRILL_NAMES[name][0] : 'With the rest'}{edited && <span class="tag" style="margin-left:8px">Changed</span>}</h3></div>
+        <div class="row wrap"><button class="btn" aria-expanded={picking} onClick={() => setPicking(!picking)}>Change session</button>{mine && <button class="btn quiet" onClick={() => { act((v) => setDay(v, i, null)); setPicking(false); }}>Let {coach} choose</button>}</div></div>
+      {parts && <div><Seg label="Who it is for" of={[['all', 'Everyone'], ...UNITS.map((x): [Unit, string] => [x, `${UNIT[x]}${d.split?.[x] ? ' *' : ''}`])]} value={part} onPick={(k) => { setPart(k); setPicking(false); }} /></div>}
+      {picking && <div class="picks" role="group" aria-label="Session">{u && <button class="btn" aria-pressed={!name} onClick={() => choose(null)}><b>With the rest</b><span class="small mist">The same session as everyone else.</span></button>}{DRILLS.map((k) => <button key={k} class="btn" aria-pressed={name === k} onClick={() => choose(k)}><b>{DRILL_NAMES[k][0]}</b><span class="small mist">{DRILL_NAMES[k][1]}</span>{k !== 'rest' && <span class="tiny haze">{takes(cost(w.recipes?.[k] ?? SESSION[k]))}</span>}</button>)}</div>}
+      {!picking && (!name || name === 'rest' ? <p class="small mist">{name ? 'No training. Their legs come back.' : `They do what everyone else does: ${DRILL_NAMES[d.drill][0].toLowerCase()}.`}</p> : <>
+        <ul class="drills">{has.map((k) => { const n = recipe[k]!, at = goesIn(recipe, d.load, k); return <li key={k}>
+          <div class="what"><b>{DRILL[k].name}</b><div class="small mist">{DRILL[k].what}</div></div>
+          <div class="step"><button class="btn small" aria-label={`Less: ${DRILL[k].name}`} disabled={has.length < 2 && step(k, -1) < 1} onClick={() => change(k, step(k, -1))}>-</button><span class="num"><b>{at}</b> <span class="small mist">{DRILL[k].of[at === 1 ? 0 : 1]}</span></span><button class="btn small" aria-label={`More: ${DRILL[k].name}`} disabled={!fits(k)} onClick={() => change(k, step(k, 1))}>+</button></div>
+          <span class="small mist num nowrap cost">{Math.round(n * MINS[k])} min</span>
+          <button class="btn quiet small" aria-label={`Take out ${DRILL[k].name}`} disabled={has.length < 2} onClick={() => change(k, 0)}>Take out</button></li>; })}</ul>
+        <div class="row between wrap" style="gap:12px 24px">
+          <label class="row" style="gap:8px"><span class="small mist nowrap">Add a drill</span><select class="slim" value="" disabled={!more.length} onChange={(e) => { const k = e.currentTarget.value as Work; if (k) change(k, 1); e.currentTarget.value = ''; }}><option value="">{more.length ? 'Choose one' : 'No time for another'}</option>{more.map((k) => <option key={k} value={k}>{DRILL[k].name}</option>)}</select></label>
+          <div class="full"><div class="row between small"><span class="num">{Math.round(long)} of {LONGEST} minutes</span><span class="mist">{takes(cost(recipe))}</span></div><div class="legbar" role="img" aria-label={`${Math.round(long)} of ${LONGEST} minutes used`}><i style={{ width: pct(Math.min(1, long / LONGEST)), background: 'var(--us)' }} /></div></div>
+        </div>
+        {(edited || known) && <div class="row wrap">{edited && <button class="btn small" onClick={() => { act((v) => keepRecipe(v, name, recipe)); say(`${DRILL_NAMES[name][0]} will always be done like this.`); }}>Always do it this way</button>}
+          <button class="btn quiet small" onClick={() => { act((v) => keepRecipe(v, name, null)); drills({ ...SESSION[name] }); }}>Go back to {coach}'s drills</button></div>}
+      </>)}
+      {(d.drill !== 'rest' || d.split) && <div class="row wrap" style="gap:10px 14px"><span class="small mist">How hard</span><Seg label="How hard" of={LOADS} value={d.load} onPick={(k) => put((x) => { x.load = k; })} /><Info about="how hard they work" text="Harder means more goes at everything in the same time. They learn more, and it takes more out of them." /><button class="btn quiet small" aria-expanded={parts} onClick={() => { setParts(!parts); setPart('all'); }}>{parts ? 'Hide groups' : 'Give a group something different'}</button></div>}
       {away.length > 0 && <p class="small mist">Not training: {away.length > 9 ? `${away.slice(0, 8).map((p) => p.last).join(', ')} and ${away.length - 8} more` : list(away.map((p) => p.last))}. They are {away.some((p) => p.injury > 0) ? 'injured or need the rest' : 'tired, or you have told them to rest'}.</p>}
     </div>
   );
@@ -107,44 +140,70 @@ function Done({ w }: { w: World }): JSX.Element {
       <section class="panel lit"><header><div><h2>{w.md ? 'Training is done for this week' : 'Training starts after the first match'}</h2><p class="small mist">{!w.md ? 'The coach will plan each week for you, and you can change anything you like.' : tired.length ? `Still tired: ${list(tired.slice(0, 6).map((p) => p.last))}${tired.length > 6 ? ` and ${tired.length - 6} more` : ''}.` : 'Everybody has the legs for the match.'}</p></div></header>
         {w.md > 0 && <div class="row wrap"><button class="btn" onClick={() => go('team', 'side')}>Pick the team</button><button class="btn" onClick={() => go('training', 'ground')}>Watch training</button></div>}
       </section>
-      {week && from !== undefined && <section class="panel"><header><h2>What they did</h2></header><ol class="days">{week.map((d, i) => <li key={i}><div class="day" data-off={d.drill === 'rest' ? '' : undefined}><span class="small mist">{DAY.format(dateOf(s!.season, from + 1 + i))}</span><b>{DRILL_NAMES[d.drill][0]}</b><span class="small">{d.drill === 'rest' ? '' : LOADS.find((l) => l[0] === d.load)![1]}</span></div></li>)}</ol></section>}
+      {week && from !== undefined && <section class="panel"><header><h2>What they did</h2></header><ol class="days">{week.map((d, i) => <li key={i}><div class="day" data-off={d.drill === 'rest' ? '' : undefined}><span class="small mist">{DAY.format(dateOf(s!.season, from + 1 + i))}</span><b>{DRILL_NAMES[d.drill][0]}</b><span class="small mist">{ORDER.filter((k) => recipeIn(d)[k]).map((k, n) => (n ? DRILL[k].name.toLowerCase() : DRILL[k].name)).join(', ')}</span></div></li>)}</ol></section>}
     </>
   );
 }
 
 const CHOICE = ['First choice', 'Second choice', 'Third choice'];
-type Kind = Test | 'pen';
-/** The figures that have come out of training: times, weights and penalties. */
+type Kind = 'speed' | 'legs' | 'power' | 'duels' | 'shots' | 'passes' | 'keepers' | 'pens' | 'games';
+const KINDS: Array<[Kind, string]> = [['speed', 'Speed'], ['legs', 'Endurance'], ['power', 'Strength'], ['duels', 'One on one'], ['shots', 'Shooting'], ['passes', 'Passing'], ['keepers', 'Keepers'], ['pens', 'Penalties'], ['games', 'Practice games']];
+/** What is under each heading: figures from the watch and the tape by name, or jobs in the drills. */
+const TAPED: Partial<Record<Kind, string[]>> = { speed: ['30 metres', '10 metres', 'Top sprint speed'], legs: ['Long run, kept going', 'Long run, distance'], power: ['Squat', 'Box jump', 'Long throw'], shots: ['Hardest shot'] };
+const DONE: Partial<Record<Kind, Job[]>> = { duels: ['duel0', 'duel1'], shots: ['finish0', 'range0'], passes: ['pass', 'cross0', 'cross1'], keepers: ['finish1', 'range1', 'pen1'] };
+const NOTE: Record<string, string> = {
+  '10 metres': 'From a standing start. Mostly how quickly he gets going.', '30 metres': 'From a standing start. Mostly how fast he is at full tilt.', 'Top sprint speed': 'Over the last twenty of his thirty metres.',
+  'Long run, kept going': 'Everyone sets off at his own pace and keeps it up until he is out of breath. This is the best guide to stamina.', 'Long run, distance': 'How far he got on the long run. It also depends on how fast he is.',
+  Squat: 'The most he has squatted in a session.', 'Box jump': 'How high he can jump. Being tall helps in the air too, and that is not counted here.', 'Long throw': 'How far he can throw the ball in. It goes by strength.', 'Hardest shot': 'From 18 to 30 metres, in training. Mostly how well he strikes a long shot, and partly how strong he is.',
+};
+/** The figures that have come out of training, for the whole squad. The same ones are on each player's own page. */
 function Results({ w, plan }: { w: World; plan: Thinking | null }): JSX.Element {
-  const [k, setK] = useState<Kind>('race');
+  const [k, setK] = useState<Kind>('speed'), [of, setOf] = useState(''), names = [...(DONE[k] ?? []), ...(TAPED[k] ?? [])], now = names.includes(of as Job) ? of : names[0] ?? '';
   return (
     <>
-      <div class="scroll" style="margin-bottom:14px"><Seg label="What to look at" of={[['race', 'Speed'], ['run', 'Endurance'], ['gym', 'Strength'], ['pen', 'Penalties']]} value={k} onPick={setK} /></div>
-      {k === 'pen' ? <Pens w={w} plan={plan} /> : <Measured key={k} w={w} plan={plan} k={k} />}
+      <div class="scroll" style="margin-bottom:14px"><Seg label="What to look at" of={KINDS} value={k} onPick={setK} /></div>
+      {names.length > 1 && <div class="scroll" style="margin-bottom:14px"><Seg label="Which figure" of={names.map((x): [string, string] => [x, JOBS.find(([j]) => j === x)?.[1] ?? x])} value={now} onPick={setOf} /></div>}
+      {k === 'pens' ? <Pens w={w} plan={plan} /> : k === 'games' ? <Games w={w} plan={plan} /> : TAPED[k]?.includes(now) ? <Measured key={now} w={w} plan={plan} name={now} /> : <Rated key={now} w={w} plan={plan} k={now as Job} />}
     </>
   );
 }
-/** Is a session like this already in the week? If not, a way to put one there. */
-function Planned({ w, plan, drill, name }: { w: World; plan: Thinking | null; drill: Drill; name: string }): JSX.Element {
-  const day = plan ? plan.week.findIndex((d) => d.drill === drill || Object.values(d.split ?? {}).includes(drill)) : -1, from = w.ground ? w.calendar[w.ground.md]?.day : undefined;
-  return day >= 0 && from !== undefined ? <span class="small mist">There is a {name} session on {DAY.format(dateOf(w.season, from + 1 + day))}.</span> : plan ? <button class="btn small" onClick={() => go('training', 'week')}>Plan a {name} session</button> : <span class="small mist">You can plan a session after the next match.</span>;
+/** Is this drill already in the week? If not, a way to put it there. */
+function Planned({ w, plan, work }: { w: World; plan: Thinking | null; work: Work }): JSX.Element {
+  const day = plan ? plan.week.findIndex((d) => recipeIn(d)[work] || UNITS.some((u) => recipeIn(d, u)[work])) : -1, from = w.ground ? w.calendar[w.ground.md]?.day : undefined;
+  return <div class="row wrap" style="margin-top:12px">{day >= 0 && from !== undefined ? <span class="small mist">They do this on {DAY.format(dateOf(w.season, from + 1 + day))}.</span> : plan ? <><span class="small mist">It is not in the plan for this week.</span><button class="btn small" onClick={() => go('training', 'week')}>Change the plan</button></> : <span class="small mist">You can plan a session after the next match.</span>}</div>;
 }
+const Name = ({ p }: { p: Player }): JSX.Element => <td><Num p={p} /> <PlayerLink p={p} /> <span class="tiny haze">{p.pos[0]}</span></td>;
 
-interface Figure { label: string; short: string; say: (v: number) => string; /** is a bigger one better? */ up: boolean }
-const sec = (v: number): string => v.toFixed(2);
-const TESTS: Record<Test, { title: string; about: string; none: string; drill: Drill; name: string; of: Figure[] }> = {
-  race: { title: 'Speed', drill: 'fitness', name: 'sprint', about: 'Seconds from a standing start. Ten metres is mostly how quickly he gets going, and thirty is mostly how fast he is at full tilt.', none: 'Nobody has been timed yet. The sprints are timed in every session that has some.', of: [{ label: '10 metres', short: '10 m', say: sec, up: false }, { label: '30 metres', short: '30 m', say: sec, up: false }] },
-  run: { title: 'Endurance', drill: 'running', name: 'long run', about: 'Everyone sets off at his own pace and keeps it up until he is out of breath. How long he lasts is his endurance. The distance also depends on how fast he is.', none: 'Nobody has been on a long run yet.', of: [{ label: 'Kept going', short: 'Kept going', say: clock, up: true }, { label: 'Distance', short: 'Distance', say: (v) => `${Math.round(v)} m`, up: true }] },
-  gym: { title: 'Strength', drill: 'gym', name: 'gym', about: 'The most he has squatted in a session.', none: 'Nobody has been in the gym yet.', of: [{ label: 'Squat', short: 'Squat', say: (v) => `${Math.round(v)} kg`, up: true }] },
-};
-function Measured({ w, plan, k }: { w: World; plan: Thinking | null; k: Test }): JSX.Element {
-  const t = TESTS[k], fig = t.of.map((f, at) => ({ ...f, at })), all = readings(squadOf(w, me()), k), main = k === 'race' ? 1 : 0;
-  const cols: Sorter<Reading>[] = [{ key: 'name', label: 'Player', get: (r) => r.p.last }, ...fig.map((f, i): Sorter<Reading> => ({ key: `f${i}`, label: f.short, r: true, get: (r) => r.usual[f.at]! })), { key: 'last', label: 'Last time', r: true, hide: true, get: (r) => r.last[fig[main]!.at]! }, { key: 'n', label: 'Times', r: true, get: (r) => r.n }], { rows, head } = useSort(all, cols, `f${main}`, fig[main]!.up);
-  const f = fig[main]!, change = (r: Reading): JSX.Element | null => { const c = r.change?.[f.at]; if (c === undefined || k !== 'gym' || Math.abs(c) < 4) return null; return <span class={`tiny ${c > 0 ? 'good' : 'bad'}`}> {c > 0 ? '+' : '-'}{Math.abs(c).toFixed(0)}</span>; };
+/** One figure from the watch, the tape or the bar. */
+function Measured({ w, plan, name }: { w: World; plan: Thinking | null; name: string }): JSX.Element {
+  const { g, show } = TIMED.find((t) => t.name === name)!, all = squadOf(w, me()).flatMap((p) => { const m = measure(p, g); return m ? [{ p, m }] : []; });
+  const cols: Sorter<{ p: Player; m: Measure }>[] = [{ key: 'name', label: 'Player', get: (r) => r.p.last }, { key: 'usual', label: 'Average', r: true, get: (r) => r.m.usual }, { key: 'best', label: 'Season\'s best', r: true, get: (r) => r.m.best }, { key: 'last', label: 'Last effort', r: true, hide: true, get: (r) => r.m.last }, { key: 'n', label: 'Times', r: true, hide: true, get: (r) => r.m.n }], { rows, head } = useSort(all, cols, 'usual', g.up);
   return (
-    <section class="panel short"><header><div><h2>{t.title}{all.length > 0 && <Info about={t.title.toLowerCase()} text={`${t.about}\nThese are averages of his last few. Nobody is at his best every day, so anything from fewer than ${ENOUGH} times is faded.`} />}</h2>{!all.length && <p class="small mist">{t.none}</p>}</div></header>
-      {all.length > 0 && <table><thead><tr>{cols.map(head)}</tr></thead><tbody>{rows.map((r) => <tr key={r.p.id}><td><Num p={r.p} /> <PlayerLink p={r.p} /> <span class="tiny haze">{r.p.pos[0]}</span></td>{fig.map((x, i) => <td key={x.short} class="r num nowrap"><span class={r.n < ENOUGH ? 'haze' : undefined} style={i === main ? 'font-weight:700' : undefined}>{x.say(r.usual[x.at]!)}</span>{i === main && change(r)}</td>)}<td class="r num hide-s">{f.say(r.last[f.at]!)}</td><td class="r num">{r.n}</td></tr>)}</tbody></table>}
-      <div class="row wrap" style={{ marginTop: all.length ? '12px' : '0' }}><Planned w={w} plan={plan} drill={t.drill} name={t.name} /></div>
+    <section class="panel short"><header><div><h2>{name}{all.length > 0 && <Info about={name.toLowerCase()} text={`${NOTE[name] ?? ''}\nThe average is of his last six. Nobody is at his best every day, so one from fewer than ${ENOUGH} is faded.`} />}</h2>{!all.length && <p class="small mist">Nobody has been measured yet.</p>}</div></header>
+      {all.length > 0 && <table class="measures"><thead><tr>{cols.map(head)}<th class="hide-s" style="width:150px">This season</th></tr></thead><tbody>{rows.map(({ p, m }) => <tr key={p.id}><Name p={p} /><td class="r num nowrap"><b class={m.n < ENOUGH ? 'haze' : undefined}>{show(m.usual)}</b></td><td class="r num nowrap">{show(m.best)}</td><td class="r num nowrap hide-s">{show(m.last)}</td><td class="r num hide-s">{m.n}</td><td class="hide-s">{m.all.length > 1 && <Trend m={m} g={g} show={show} />}</td></tr>)}</tbody></table>}
+      <Planned w={w} plan={plan} work={g.k} />
+    </section>
+  );
+}
+/** How often it comes off at one job in the drills. */
+function Rated({ w, plan, k }: { w: World; plan: Thinking | null; k: Job }): JSX.Element {
+  const [, name, about] = JOBS.find(([j]) => j === k)!, all = squadOf(w, me()).flatMap((p) => { const f = formAt(p, k); return f && f.season === w.season ? [{ p, f }] : []; }), rate = (r: number[]): number => r[2]! / r[1]!;
+  const cols: Sorter<{ p: Player; f: Form }>[] = [{ key: 'name', label: 'Player', get: (r) => r.p.last }, { key: 'rate', label: 'Season', r: true, get: (r) => (r.f.n < FAIR_SEASON ? -1 : 0) + r.f.ok / r.f.n }, { key: 'best', label: 'Best week', r: true, hide: true, get: (r) => (r.f.best ? rate(r.f.best) : -1) }, { key: 'last', label: 'Last effort', r: true, get: (r) => rate(r.f.last) }], { rows, head } = useSort(all, cols, 'rate');
+  return (
+    <section class="panel short"><header><div><h2>{name}{all.length > 0 && <Info about={name.toLowerCase()} text={`${about ? `${about}.\n` : ''}A few goes are mostly luck, so a rate from fewer than ${FAIR_SEASON} is faded and comes last, and a best week needs at least ${FAIR_WEEK}. It also depends on who he was up against.`} />}</h2>{!all.length && <p class="small mist">Nobody has done this yet this season.</p>}</div></header>
+      {all.length > 0 && <table class="measures"><thead><tr>{cols.map(head)}</tr></thead><tbody>{rows.map(({ p, f }) => <tr key={p.id}><Name p={p} /><td class="r num nowrap"><b class={f.n < FAIR_SEASON ? 'haze' : undefined}>{pct(f.ok / f.n)}</b> <span class="tiny haze">{f.ok} of {f.n}</span></td><td class="r num nowrap hide-s">{f.best ? `${f.best[2]} of ${f.best[1]}` : <span class="haze">-</span>}</td><td class="r num nowrap">{f.last[2]} of {f.last[1]}</td></tr>)}</tbody></table>}
+      <Planned w={w} plan={plan} work={k.replace(/\d/, '') as Work} />
+    </section>
+  );
+}
+/** Practice matches and small-sided games, added up over the season. */
+function Games({ w, plan }: { w: World; plan: Thinking | null }): JSX.Element {
+  const all = squadOf(w, me()).flatMap((p) => { const g = gamesOf(p, w.season); return g && g.mins ? [{ p, g }] : []; }), of = (key: (typeof PLAYED)[number], label: string, hide = false): Sorter<{ p: Player; g: Played }> => ({ key, label, r: true, hide, get: (r) => r.g[key] });
+  const cols: Sorter<{ p: Player; g: Played }>[] = [{ key: 'name', label: 'Player', get: (r) => r.p.last }, of('mins', 'Minutes'), of('goals', 'Goals'), of('shots', 'Shots', true), { key: 'passes', label: 'Passes found', r: true, get: (r) => r.g.passesOk / Math.max(1, r.g.passes) }, of('tackles', 'Tackles won', true), of('beaten', 'Men beaten', true)], { rows, head } = useSort(all, cols, 'goals');
+  return (
+    <section class="panel short"><header><div><h2>Practice games{all.length > 0 && <Info about="practice games" text="Practice matches and small-sided games this season, added together. A small pitch gives everyone more of the ball and more shots." />}</h2>{!all.length && <p class="small mist">There have been none yet this season.</p>}</div></header>
+      {all.length > 0 && <table class="measures"><thead><tr>{cols.map(head)}</tr></thead><tbody>{rows.map(({ p, g }) => <tr key={p.id}><Name p={p} /><td class="r num">{g.mins}</td><td class="r num">{g.goals}</td><td class="r num hide-s">{g.shots}</td><td class="r num nowrap">{g.passes ? pct(g.passesOk / g.passes) : '-'} <span class="tiny haze">of {g.passes}</span></td><td class="r num hide-s">{g.tackles}</td><td class="r num hide-s">{g.beaten}</td></tr>)}</tbody></table>}
+      <Planned w={w} plan={plan} work={plan?.week.some((d) => recipeIn(d).game) ? 'game' : 'small'} />
     </section>
   );
 }
@@ -163,7 +222,7 @@ function Pens({ w, plan }: { w: World; plan: Thinking | null }): JSX.Element {
       </section>
       <section class="panel short"><header><div><h2>Penalties in training{took.length > 0 && <Info about="these scores" text="Everything they have taken for you so far. With few kicks a lot of it is luck, so look at the likely range: the true figure is inside it about eight times in ten." />}</h2>{!took.length && <p class="small mist">Nobody has taken any yet. Choose a penalty session for one of the days this week, and the scores are kept here.</p>}</div></header>
         {took.length > 0 && <table><thead><tr><th>Player</th><th class="r">Scored</th><th class="r">Rate</th><th class="r">Likely range</th></tr></thead><tbody>{took.map((r) => { const [lo, hi] = likely(r); return <tr key={r.p.id}><td><Num p={r.p} /> <PlayerLink p={r.p} /> <span class="tiny haze">{r.p.pos[0]}</span>{set.includes(r.p.id) && <span class="tag" style="margin-left:6px">{CHOICE[set.indexOf(r.p.id)]}</span>}</td><td class="r num nowrap">{r.ok} of {r.n}</td><td class="r num"><b class={r.n < FAIR ? 'haze' : undefined}>{pct(r.ok / r.n)}</b></td><td class="r num nowrap">{pct(lo)} to {pct(hi)}</td></tr>; })}</tbody></table>}
-        <div class="row wrap" style={{ marginTop: took.length ? '12px' : '0' }}><Planned w={w} plan={plan} drill="penalties" name="penalty" /></div>
+        <Planned w={w} plan={plan} work="pen" />
       </section>
     </>
   );
