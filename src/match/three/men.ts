@@ -204,8 +204,8 @@ function visage(): { m: T.MeshStandardMaterial; u: Feel } {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       uniform vec4 feel; uniform vec2 gaze; uniform vec3 skin, hair, brow, iris, hairy, scalp; uniform vec2 cut; varying vec3 vIs, vRest; float rough, bump, inner; ${BUMP} ${SQ}
       ${GRAIN}
-      // round at the corners, and further back there on some than on others
-      float hairline(float x, float az, float top){ return mix(1.672, top, sqrt(max(0., 1. - sq(1. - clamp((x - .0615) / .058, 0., 1.))))) + cut.x * .016 * exp(-sq((az - .047) / .017)); }
+      // down in front of his ears, up past his temples and round at the corners, which are further back on some than on others
+      float hairline(float x, float az, float top){ return mix(mix(1.648, 1.704, smoothstep(.087, .099, x)), top, sqrt(max(0., 1. - sq(1. - clamp((x - .092) / .038, 0., 1.))))) + cut.x * .016 * exp(-sq((az - .047) / .017)); }
       float spot(vec2 p, vec2 at, vec2 size){ vec2 d = (p - at) / size; return exp(-dot(d, d)); }`)
       .replace('#include <map_fragment>', `
       vec3 r = vRest, c = skin; float az = abs(r.z), sky = max(vIs.x, 0.), fine = smoothstep(.0016, .0004, length(fwidth(r))), front = smoothstep(.07, .11, r.x); vec2 f = vec2(az, r.y); bump = 0.; rough = .58; inner = 0.;
@@ -242,7 +242,7 @@ function visage(): { m: T.MeshStandardMaterial; u: Feel } {
         c = mix(c, brow * .7, grows * clamp(hairy.x * (.35 + .85 * bristle) * mix(.72, 1.1, max(hairy.x * hairy.x, smoothstep(.055, .03, az))), 0., .9)); rough += grows * hairy.x * .25; bump += bristle * grows * hairy.x * .0006 * fine;
         // the hair on his head, for when it is not being drawn strand by strand
         float round_ = atan(r.z, r.y - 1.68501), strand = mix(.5, cloud(mix(on * 500., vec2(r.x * 60., round_ * 75.), hairy.z)), fine) * .6 + .4 * cloud(mix(on * 110., vec2(r.x * 26., round_ * 11.), hairy.z));
-        float line = r.x > .0615 ? hairline(r.x, az, scalp.x) + .006 * (cloud(vec2(r.z * 130., scalp.x * 900.)) - .5) * front : r.x > .02 ? mix(1.66, 1.672, (r.x - .02) / .042) : mix(scalp.y, 1.66, clamp((r.x + .02) / .04, 0., 1.));
+        float line = r.x > .0615 ? hairline(r.x + .005 * (cloud(vec2(r.y * 210., scalp.x * 700.)) - .5), az, scalp.x) + .006 * (cloud(vec2(r.z * 130., scalp.x * 900.)) - .5) * front : r.x > .02 ? mix(1.66, 1.672, (r.x - .02) / .042) : mix(scalp.y, 1.66, clamp((r.x + .02) / .04, 0., 1.));
         float h = smoothstep(-.005, .013, r.y - line + (strand - .5) * .012) * (1. - ear) * mix(.78 - .6 * cut.y, 1., smoothstep(1.645, 1.70 + .03 * cut.y, r.y)) * scalp.z; c = mix(c, hair * (.6 + .6 * strand), h * .96); rough = mix(rough, .85, h); bump *= 1. - h; rough = mix(rough, 1., in_);
       }
       diffuseColor.rgb = c * 1.2 * mix(.5, 1., pow(max(sky, 0.), .7));`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
@@ -266,7 +266,7 @@ function crop(from: T.BufferGeometry, his: Float32Array, look: Look, hair: Style
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.abs(z);
     if (from.attributes.meta!.getW(i) > 20) continue;
     // where hair grows: over the forehead at the front, round the ears, down to the nape
-    const ear = a > 0.0772 && y < 1.715 && y > 1.6 && x > -0.02 && x < 0.075, front = 1.757 + hairline + Math.sin(z * 190 + hairline * 900) * 0.0022, arc = (q: number): number => 1.672 + (front - 1.672) * Math.sqrt(Math.max(0, 1 - (1 - clamp((q - 0.0615) / 0.058, 0, 1)) ** 2)) + hair.temple * 0.016 * Math.exp(-(((a - 0.047) / 0.017) ** 2));
+    const ear = a > 0.0772 && y < 1.715 && y > 1.6 && x > -0.02 && x < 0.075, front = 1.757 + hairline + Math.sin(z * 190 + hairline * 900) * 0.0022, arc = (q: number): number => { const low = 1.648 + 0.056 * soft(0.087, 0.099, q); return low + (front - low) * Math.sqrt(Math.max(0, 1 - (1 - clamp((q - 0.092) / 0.038, 0, 1)) ** 2)) + hair.temple * 0.016 * Math.exp(-(((a - 0.047) / 0.017) ** 2)); };
     const line = x > 0.0615 ? arc(x) : mixed(x, [[-0.02, hair.long ? 1.592 : 1.612], [0.02, 1.66], [0.062, 1.672]]);
     // clipped short at the sides, and longer on top
     const low = hair.long ? soft(1.6, 1.7, y) * 0.5 + soft(1.69, 1.775, y) * 0.5 : soft(1.635 + 0.035 * hair.fade, 1.775, y), m = ear ? 0 : soft(line - 0.004, line + 0.03, y);

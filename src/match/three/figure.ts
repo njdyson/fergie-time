@@ -42,6 +42,7 @@ export function read(b: ArrayBuffer): Figure {
     g.setIndex(new T.BufferAttribute(new Uint16Array(b, o + m.f, m.tris * 3), 1));
     mesh[k] = g;
   }
+  for (const k of ['near', 'mid'] as const) iron(mesh[k]);
   rest(head.joints); for (const g of Object.values(mesh)) twist(g, head.joints);
   const morph = (k: string): Morph => { const m = head.morphs[k]!; return { i: new Uint16Array(b, o + m.i, m.count), d: Float32Array.from(new Int8Array(b, o + m.d, m.count * 3), (v) => (v / 127) * m.top) }; };
   const whole = head.meshes.head.count, like = HEADS.map((k) => new Uint16Array(b, o + head.meshes[k].like!, head.meshes[k].count));
@@ -50,6 +51,32 @@ export function read(b: ArrayBuffer): Figure {
   for (const k of MOVES) spread((all) => on(all, morph(k), 1)).forEach((d, i) => mesh[HEADS[i]!].setAttribute(k, new T.BufferAttribute(d, 3)));
   const ways = new Map(SHAPES.map((k) => [k, morph(k)]));
   return { mesh, shape: (s) => spread((all) => { for (const k of SHAPES) if (s[k]) on(all, ways.get(k)!, s[k]); }).map((d, i) => { const p = mesh[HEADS[i]!].attributes.position!.array; return d.map((v, j) => v + p[j]!); }) };
+}
+
+/** Takes out the pinches where his shirt and shorts are folded back on themselves, which show as dark nicks. Says how many folds are left. */
+export function iron(g: T.BufferGeometry): number {
+  const p = g.attributes.position!, n = g.attributes.normal!, meta = g.attributes.meta!, f = g.index!.array, at = new Map<string, number>(), first: number[] = [], same: number[][] = [], of = new Int32Array(p.count).fill(-1);
+  for (let i = 0; i < p.count; i++) { const k = Math.round(meta.getX(i) / 20); if (k > PART.shorts) continue; const key = [k, ...[p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v * 16000))].join(); let c = at.get(key); if (c === undefined) { c = first.length; at.set(key, c); first.push(i); same.push([]); } of[i] = c; same[c]!.push(i); }
+  const tris: Array<[number, number, number]> = [], edges = new Map<number, number[]>(), near = first.map(() => new Set<number>());
+  for (let i = 0; i < f.length; i += 3) {
+    const t: [number, number, number] = [of[f[i]!]!, of[f[i + 1]!]!, of[f[i + 2]!]!]; if (t[0] < 0) continue; tris.push(t);
+    for (const [a, b] of [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]] as const) { const e = Math.min(a, b) * 65536 + Math.max(a, b), l = edges.get(e); if (l) l.push(tris.length - 1); else edges.set(e, [tris.length - 1]); near[a]!.add(b); near[b]!.add(a); }
+  }
+  const hem = new Set<number>(); for (const [e, l] of edges) if (l.length === 1) { hem.add(Math.floor(e / 65536)); hem.add(e % 65536); }
+  const spot = first.map((i) => new T.Vector3().fromBufferAttribute(p, i)), lie = first.map((i) => new T.Vector3().fromBufferAttribute(n, i)), sky = first.map((i) => meta.getY(i)), moved = new Set<number>(), u = new T.Vector3(), v = new T.Vector3();
+  const faces = tris.map(() => new T.Vector3()); let folds = 0;
+  for (let go = 0; go < 30; go++) {
+    tris.forEach((t, i) => { u.subVectors(spot[t[1]]!, spot[t[0]]!); v.subVectors(spot[t[2]]!, spot[t[0]]!); faces[i]!.crossVectors(u, v).normalize(); });
+    const bad = new Set<number>(); folds = 0;
+    for (const l of edges.values()) if (l.length === 2 && faces[l[0]!]!.dot(faces[l[1]!]!) < 0.25) { folds++; for (const q of l) for (const c of tris[q]!) if (!hem.has(c)) bad.add(c); }
+    if (!bad.size) break;
+    for (const c of bad) { moved.add(c); u.set(0, 0, 0); for (const k of near[c]!) u.add(spot[k]!); spot[c]!.lerp(u.divideScalar(near[c]!.size), 0.6); }
+  }
+  // what is flat now is lit as if it always was
+  for (const c of moved) { lie[c]!.set(0, 0, 0); let s = 0, k = 0; for (const o of near[c]!) if (!moved.has(o)) { s += sky[o]!; k++; } if (k) sky[c] = Math.max(sky[c]!, s / k); }
+  tris.forEach((t, i) => { for (const c of t) if (moved.has(c)) lie[c]!.add(faces[i]!); });
+  for (const c of moved) { const d = lie[c]!.normalize(); for (const i of same[c]!) { p.setXYZ(i, spot[c]!.x, spot[c]!.y, spot[c]!.z); n.setXYZ(i, d.x, d.y, d.z); meta.setY(i, sky[c]!); } }
+  return folds;
 }
 
 /** Shares what each corner of an arm follows between the bones along it. */
@@ -64,6 +91,11 @@ function twist(g: T.BufferGeometry, j: Record<string, [number, number, number]>)
       const u = all[AT.up + q]!, f = all[AT.fore + q]!, h = all[AT.hand + q]!;
       if (h) {
         V3.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(REST[AT.hand + q]!); const thumb = V3.x > 0.0575 && V3.y < 0.125, slant = Math.max(0, -V3.x - 0.02) * 0.45, a = thumb ? 0 : soft(0.1 - slant, 0.122 - slant, V3.y), b = soft(0.138 - slant, 0.158 - slant, V3.y);
+        // he was measured with his fingers spread. At rest they lie nearly side by side, and his thumb closer in
+        if (h > 60) {
+          const x = V3.x, y = V3.y, far = Math.min(1.2, Math.max(0, (y - 0.108) / 0.07)), by = thumb ? 0 : x > 0.022 ? -0.02 : x > -0.007 ? 0 : x > -0.0405 ? 0.013 : 0.026, in_ = soft(0.046, 0.08, x) * (y < 0.125 ? 1 : 0);
+          V3.x += by * far - 0.017 * in_; V3.y += 0.008 * in_; V3.applyMatrix4(HAND.copy(REST[AT.hand + q]!).invert()); p.setXYZ(i, V3.x, V3.y, V3.z);
+        }
         all[AT.hand + q] = h * (1 - a); all[AT.knuckle + q] = h * a * (1 - b); all[AT.finger + q] = h * a * b;
       }
       if (u) { const k = soft(0.2, 0.95, along(i, j[`shoulder${s}`]!, j[`elbow${s}`]!)); all[AT.up + q] = u * k; all[AT.round + q] = u * (1 - k); }

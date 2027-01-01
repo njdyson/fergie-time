@@ -121,6 +121,8 @@ export function pose(mo: Motion, i: number, t: number, tall: number, id: number,
 
   // ── Legs and arms
   const feet: V[] = [at3(AT.feet[0]), at3(AT.feet[1])], toes: number[] = [Rec[AT.toes[0]]!, Rec[AT.toes[1]]!], knees: V[] = [at3(AT.knees[0]), at3(AT.knees[1])], elbows: V[] = [at3(AT.elbows[0]), at3(AT.elbows[1])];
+  // standing about, nobody keeps his feet together
+  const slow = ease((1 - v) / 0.7) * (0.095 + (id % 4) * 0.012); for (const q of [0, 1]) { const o = q ? 1 : -1, z = feet[q]![2] * o; if (z < slow) feet[q]![2] = o * (z + (slow - z) * Math.min(1, (slow - z) / 0.05)); }
   const arms: V[] = [at3(AT.hands[0]), at3(AT.hands[1])].map((h): V => [h[0] * own, h[1], h[2]]), natural: V[] = [arms[0]!, arms[1]!];
   const reach: V[] = [[0, -0.5, 0], [0, -0.5, 0]], grip = [0, 0]; // where a hand has to be, measured from the ground, and how firmly
 const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -1]], flatHand = [0, 0], elbowTo: V[] = [[0, 0, 0], [0, 0, 0]];
@@ -385,7 +387,11 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
       const dx = foot[0] - hip[0], dz = foot[2] - hip[2], dy = foot[1] - hip[1], out_ = Math.hypot(dx, dz) || 1e-3, least = 0.62 * ease((dy + 0.5) / 0.35);
       if (out_ < least) foot = [hip[0] + (dx / out_) * least, foot[1], hip[2] + (dz / out_) * least];
     }
-    const [knee, ankle, cap] = bend(hip, foot, THIGH, SHIN, legsOut ? unit(blend(knees[q]!, [1, 0.1, 0], ease(flat / 0.6))) : flat ? unit([pel[0], mix(0.05, -0.6, m?.kind === 'fall' || mood ? flat : 0), pel[2] + sd * 0.12]) : unit(plus(knees[q]!, [Math.max(0, 0.25 - knees[q]![0]) + high(foot[1]) * up_, high(foot[1]) * up_, 0])));
+    let out_ = legsOut ? unit(blend(knees[q]!, [1, 0.1, 0], ease(flat / 0.6))) : flat ? unit([pel[0], mix(0.05, -0.6, m?.kind === 'fall' || mood ? flat : 0), pel[2] + sd * 0.12]) : unit(plus(knees[q]!, [Math.max(0, 0.25 - knees[q]![0]) + high(foot[1]) * up_, high(foot[1]) * up_, 0]));
+    // a knee asked to point straight along its own leg has to choose: the way it would bend by itself
+    const leg = unit(plus(foot, hip, -1)), on = out_[0] * leg[0] + out_[1] * leg[1] + out_[2] * leg[2], lost = clamp((0.45 - Math.sqrt(Math.max(0, 1 - on * on))) / 0.45, 0, 1), ahead_ = leg[0] * pel[0] + leg[2] * pel[2];
+    if (lost > 0) out_ = plus(out_, [-leg[1] * pel[0], ahead_, -leg[1] * pel[2]], lost * 0.9);
+    const [knee, ankle, cap] = bend(hip, foot, THIGH, SHIN, out_);
     const sh: V = unit([ankle[0] - knee[0], ankle[1] - knee[1], ankle[2] - knee[2]]), tp = toes[q]!, yaw = splay[q]!, px = pel[0] * Math.cos(yaw) - pel[2] * Math.sin(yaw), pz = pel[0] * Math.sin(yaw) + pel[2] * Math.cos(yaw), level: V = [px * Math.cos(tp), Math.sin(tp), pz * Math.cos(tp)], square = unit(plus(cross(cross(sh, [1, 0, 0]), sh), [0, 0, 0])), way = ankled(unit(plus(unit(blend(level, square, legsOut || (flat > 0.3 && !mood) ? flat * 0.8 : 0)), [0, -0.18 * (1 - flat), 0])), sh, cap, mix(0.8, 0.45, ease((ankle[1] - 0.12) / 0.2)));
     world(cap, out.knees[q]!);
     put(J.hip + q, hip); put(J.knee + q, knee); put(J.ankle + q, ankle); put(J.toe + q, plus(ankle, [way[0] * 0.19, way[1] * 0.19, way[2] * 0.19]));
