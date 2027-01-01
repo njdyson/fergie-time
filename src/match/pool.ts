@@ -2,11 +2,11 @@
 import type { Held, Turn } from '../world/ground.ts';
 import type { Reel } from './reel.ts';
 import type { DrillAsk, Try } from '../world/drills.ts';
-import type { MatchSetup, MatchState } from '../engine/types.ts';
+import type { MatchSetup } from '../engine/types.ts';
 import type { Footage } from './scoutfilm.ts';
 import type { Kit } from './pitchview.ts';
 import type { Report } from '../world/report.ts';
-import type { Chunk, Glimpse, Op, Outcome } from './live.ts';
+import type { Chunk, Op, Outcome } from './live.ts';
 import type { Ask, Tell } from './worker.ts';
 
 type Loose<T> = T extends { id: number } ? Omit<T, 'id'> : never;
@@ -51,14 +51,11 @@ class Pool {
   async reel(turn: Turn): Promise<Reel> { return (await this.send({ do: 'reel', turn }, true) as { reel: Reel }).reel; }
   /** A match with a scout in the stand. */
   async film(setup: MatchSetup, men: string[], kits: [Kit, Kit], seed: number): Promise<{ report: Report; footage: Footage[] }> { return await this.send({ do: 'film', setup, men, kits, seed }) as { report: Report; footage: Footage[] }; }
-  /** The same, but it gives way to everything else and survives `clear`. */
+  /** The same, but it gives way to everything else. */
   background(setup: MatchSetup): Promise<Report> { return this.later({ do: 'run', setup }).then((t) => (t as { report: Report }).report); }
   /** A drill, also in the background. */
   drill(ask: DrillAsk): Promise<Try[]> { return this.later({ do: 'drill', ask }).then((t) => (t as { tries: Try[] }).tries); }
   private later(ask: Loose<Ask>): Promise<Tell> { return new Promise((ok, bad) => { this.spare.push({ ask, ok, bad }); this.pump(); }); }
-  async glimpse(from: MatchState | MatchSetup, seed: string, ops: Op[]): Promise<Glimpse> { return (await this.send({ do: 'glimpse', from, seed, ops }) as { glimpse: Glimpse }).glimpse; }
-  /** Forget the imagined matches nobody has started on. Real ones stay in the queue. */
-  clear(): void { const idle = this.queue.filter((j) => j.ask.do === 'glimpse'); this.queue = this.queue.filter((j) => j.ask.do !== 'glimpse'); for (const j of idle) j.bad(new Error('cancelled')); }
 }
 let shared: Pool | null = null;
 export const pool = (): Pool => (shared ??= new Pool());
@@ -67,7 +64,6 @@ export const pool = (): Pool => (shared ??= new Pool());
 export class LiveLink {
   private w = make();
   private id = 1;
-  private waiting = new Map<number, (s: MatchState) => void>();
   private onChunk: (c: Chunk) => void;
   private onDone: (o: Outcome) => void;
   constructor(setup: MatchSetup, onChunk: (c: Chunk) => void, onDone: (o: Outcome) => void, onError: (m: string) => void, first: Op[] = []) {
@@ -76,12 +72,11 @@ export class LiveLink {
       const m = ev.data;
       if ('chunk' in m) this.onChunk(m.chunk);
       else if ('outcome' in m) this.onDone(m.outcome);
-      else if ('state' in m) { this.waiting.get(m.id)?.(m.state); this.waiting.delete(m.id); } else if ('error' in m) onError(m.error);
+      else if ('error' in m) onError(m.error);
     };
     this.w.onerror = (e) => onError(e.message || 'The match engine stopped');
     this.w.postMessage({ do: 'live', id: this.id++, setup, ops: first });
   }
   change(t: number, ops: Op[]): void { this.w.postMessage({ do: 'change', id: this.id++, t, ops }); }
-  state(t: number): Promise<MatchState> { const id = this.id++; return new Promise((ok) => { this.waiting.set(id, ok); this.w.postMessage({ do: 'state', id, t }); }); }
   close(): void { this.w.terminate(); }
 }

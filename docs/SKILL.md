@@ -48,6 +48,8 @@ The skill bands and the price would have to become vaguer too: the price alone a
 
 ## Taking the assistant's advice
 
+This was measured on the old advice button, which tried four fixed ideas by playing the match forward. The button is gone from the game, and you talk to him instead ([TALK.md](TALK.md)). The old code is kept in `lab/advice.ts` so these figures can be repeated. What his advice is worth in a talk has not been measured.
+
 Before the fix (engine as of PR 26), a manager who signed whoever the scouts put first, and then did what the assistant said before every match, played a season at four of the 24 clubs. He earned 9.8 points fewer than one who signed the same way and ignored the assistant, and was behind at all four. Four clubs is a small sample: going by how much such gaps vary over the 24 clubs, give or take about 2.3.
 
 Two causes were found, by trying tactics in fresh matches:

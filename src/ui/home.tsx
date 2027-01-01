@@ -4,12 +4,13 @@ import { coachSays } from './training.tsx';
 import { myWeek } from '../world/plan.ts';
 import { act, go, me, nextFixture, openPlayer, say, theNorms, W } from './store.ts';
 import { ClubLink, Crest, Dialog, Face, list, money, Pips, PlayerLink, Rate, StaffFace, status } from './kit.tsx';
+import { dangerMan, oldScores } from '../world/opponents.ts';
 import { assistantOf, JOB_NAME, coachOf, staffById } from '../world/staff.ts';
 import { clubOf, available, schoolOf, squadOf } from '../world/brains.ts';
 import { compName, place, table } from '../world/season.ts';
 import { answer } from '../world/market.ts';
 import { ordinal } from '../world/week.ts';
-import { opinion, type Player } from '../world/player.ts';
+import type { Player } from '../world/player.ts';
 import { title } from '../world/style.ts';
 import type { Taught } from '../world/learning.ts';
 import type { Report } from '../world/report.ts';
@@ -45,19 +46,10 @@ function LastTime(): JSX.Element | null {
   );
 }
 
-/** Players on both sides who have not forgotten each other. Of mine, only those who could play. */
-export function oldScores(w: World, mine: Club, them: Club): Array<{ p: Player; q: Player; v: number }> {
-  const out: Array<{ p: Player; q: Player; v: number }> = [];
-  for (const p of squadOf(w, mine).filter((x) => available(x) && (mine.xi.includes(x.id) || mine.bench.includes(x.id)))) for (const [id, v] of Object.entries(p.foes ?? {})) { const q = w.players[id]; if (q && them.xi.includes(id) && available(q) && Math.abs(v) > 0.34) out.push({ p, q, v }); }
-  return out.sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
-}
 /** The assistant brings them up before we meet again, which is the only time they matter. */
 export function OldScores({ rows }: { rows: ReturnType<typeof oldScores> }): JSX.Element {
   return <>{rows.map((r) => <p key={r.p.id + r.q.id}>{r.v > 0 ? <><PlayerLink p={r.p} /> had a hard time against <PlayerLink p={r.q} /> last time. Keep an eye on that one.</> : <><PlayerLink p={r.p} /> had the better of <PlayerLink p={r.q} /> last time. I would let him have another go.</>}</p>)}</>;
 }
-export const dangerMan = (w: World, c: Club): Player => c.xi.map((id) => w.players[id]!).filter((p) => p && available(p)).sort((a, b) => threatOf(b) - threatOf(a))[0] ?? squadOf(w, c)[0]!;
-const threatOf = (p: Player): number => opinion(p) + (['ST', 'LW', 'RW', 'AM'].includes(p.pos[0]!) ? 0.05 : p.pos[0] === 'CM' ? 0.02 : -0.04) + (p.form.length ? (p.form.reduce((a, b) => a + b, 0) / p.form.length - 6.7) * 0.03 : 0);
-
 function Next({ f }: { f: Fixture }): JSX.Element {
   const w = W(), c = me(), home = f.home === w.me, o = clubOf(w, home ? f.away : f.home), d = dangerMan(w, o), rows = oldScores(w, c, o).slice(0, 2), nm = theNorms(), aide = assistantOf(w);
   const team = (x: Club): JSX.Element => <div class="col" style="align-items:center;text-align:center;gap:8px;min-width:0"><Crest club={x} size={72} /><h2 style="font-size:1.35rem">{x.id === w.me ? x.name : <ClubLink c={x} />}</h2><span class="small mist">{x.form ? ordinal(place(w, x.id)) : schoolOf(x).name}{x.div !== c.div ? ` in the ${x.div === 0 ? 'First' : 'Second'}` : ''}</span><Pips form={x.form} /></div>;

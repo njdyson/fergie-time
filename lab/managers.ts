@@ -19,7 +19,7 @@ import { NEEDS } from '../src/world/brief.ts';
 import { ABROAD, BELOW } from '../src/world/elsewhere.ts';
 import { cameOff, runDrill } from '../src/world/drills.ts';
 import { runMatch } from '../src/world/run.ts';
-import { headOps, imagine, judge, type Plan, type Scene } from '../src/match/advice.ts';
+import { headOps, imagine, judge, type Plan, type Scene } from './advice.ts';
 import { glimpse } from '../src/match/live.ts';
 
 export type Eye = (w: World) => (p: Player) => number;
@@ -174,7 +174,7 @@ export function staffShop(w: World): Signed {
 }
 const c01 = (v: number): number => Math.min(0.95, Math.max(0.05, Math.round(v * 100) / 100));
 const bend = (t: Tactic, d: Dials, focus?: Tactic['focus']): Tactic => { const o = structuredClone(t); for (const [k, v] of Object.entries(d)) { const q = k as 'mentality'; o[q] = c01(o[q] + v!); } if (focus) o.focus = focus; return o; };
-/** The plans he weighs up before a match, as in src/ui/advice.tsx, which needs a browser. */
+/** The plans the assistant used to weigh up before a match. */
 const before = (t: Tactic): Plan[] => [
   { key: 'now', name: 'Stay as we are', dir: 0, tactic: null },
   { key: 'deep', name: 'Sit in and break', dir: -0.8, tactic: bend(t, { mentality: -0.2, line: -0.25, compact: 0.2, direct: 0.15 }) },

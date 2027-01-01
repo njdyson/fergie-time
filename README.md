@@ -30,12 +30,13 @@ The icon is `public/icon.svg`. `tools/icon/app.svg` is the same picture running 
 |---|---|---|
 | `src/engine` | One match. Knows nothing about seasons, money or screens. | nothing else |
 | `src/world` | The career: clubs, players, staff, market, training, seasons, the cup, the board. | `engine` |
-| `src/match` | Match day: runs the engine in workers, records it, works out the assistant's advice and his comments afterwards, picks highlights, writes commentary, draws the pitch, and shows clips in 3D. | `engine`, `world` |
+| `src/match` | Match day: runs the engine in workers, records it, works out the assistant's comments afterwards, picks highlights, writes commentary, draws the pitch, and shows clips in 3D. | `engine`, `world` |
+| `src/talk` | Talking to the staff: what the assistant is told, what he can look up, what he can suggest, and the one file that knows which AI model answers. | `engine`, `world`, `match` |
 | `src/ui` | Screens (Preact and signals). | all of the above |
 | `server` | Accounts and saved careers. It stores the files and never looks inside a career. | none of the above |
 | `lab` | Plays large numbers of matches and reports what came out. | `engine`, `world`, `match` |
 
-A match is a pure function of its two team sheets and a seed. The same input gives the same match, to the tick. (Tested in Node and Chromium on one machine; other browsers may round some maths differently.) That is what makes rewinding, forecasting and testing possible.
+A match is a pure function of its two team sheets and a seed. The same input gives the same match, to the tick. (Tested in Node and Chromium on one machine; other browsers may round some maths differently.) That is what makes rewinding and testing possible.
 
 ## Read next
 
@@ -44,6 +45,7 @@ A match is a pure function of its two team sheets and a seed. The same input giv
 - [How the coach works](docs/COACHING.md)
 - [How training works](docs/TRAINING.md)
 - [How the analysis room works](docs/ANALYSIS.md)
+- [Talking to the staff](docs/TALK.md)
 - [Does good analysis win?](docs/SKILL.md)
 - [The season before, and everybody's past](docs/PAST.md)
 - [How film is kept](docs/FILM.md)

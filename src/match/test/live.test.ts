@@ -34,13 +34,4 @@ describe('live match', () => {
     expect(second.report.moments.some((m) => m.kind === 'sub' && m.side === 0 && m.t >= t)).toBe(true);
     expect(second.report.goals.filter((g) => g.t < t)).toEqual(first.report.goals.filter((g) => g.t < t));
   });
-
-  it('forecasts from any moment without disturbing the match', () => {
-    const l = new LiveMatch(setup());
-    const a = l.play(() => undefined);
-    const s = l.stateAt(30000);
-    expect(s.tick).toBe(30000);
-    const goals = a.report.goals.filter((g) => g.t <= 30000).length;
-    expect(s.score[0] + s.score[1]).toBe(goals);
-  });
 });
