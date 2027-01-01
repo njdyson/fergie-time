@@ -1,6 +1,7 @@
 /** The pitch under the lights. Draws whatever tick it is told to and knows nothing about the score. */
 import { Act, type Side, type Thought } from '../engine/types.ts';
 import { clamp, H, W } from '../engine/pitch.ts';
+import { COLS, ROWS } from './hisday.ts';
 import { META, POS } from './live.ts';
 import type { Tape } from './tape.ts';
 
@@ -10,6 +11,12 @@ export interface Look {
   names: (i: number) => { num: number; name: string };
   /** show what the man on the ball is thinking */
   minds: boolean;
+  /** just this man's thoughts, by his place among the twenty-two */
+  mind?: number;
+  /** the outline of each side as they stand */
+  shape?: boolean;
+  /** where somebody spent the match, laid on the grass */
+  heat?: Heat | null;
   /** rings show how much is left in the legs */
   legs: ((i: number) => number) | null;
   /** 1 while watching properly, 0 while the clock is running on */
@@ -24,6 +31,8 @@ export interface Look {
   /** too many men for all their names: only the one on the ball has his */
   busy?: boolean;
 }
+/** Seconds in each square, `COLS` by `ROWS`, as if his side always attacked left to right. */
+export interface Heat { where: number[]; side: Side }
 export interface Marked { w: number; h: number; goal: number }
 
 const OUT = 5.2;
@@ -106,6 +115,9 @@ export class PitchView {
   private lastT = -1;
   private shake = 0;
   private cv: HTMLCanvasElement;
+  /** how the last picture was laid out, to tell who is under a finger */
+  private laid = { sc: 1, x: 0, y: 0, men: [] as Array<[number, number, number]> };
+  private warm: { of: Heat; cv: HTMLCanvasElement } | null = null;
   colours: [string, string] = ['#e23b4a', '#ffffff'];
   seed = 7;
   constructor(cv: HTMLCanvasElement) { this.cv = cv; this.g = cv.getContext('2d')!; }
@@ -165,8 +177,10 @@ export class PitchView {
     const own = tape.owner(ti);
     const R = (small ? 1.55 : 1.22) / Math.sqrt(near);
 
-    if (running) this.shape(pt, look);
-    const th = !running && look.minds ? tape.thoughtAt(ti) : null;
+    this.laid = { sc, x: cv.width / 2 - cx * sc, y: cv.height / 2 - cy * sc, men: [] };
+    if (look.heat) this.heat(look.heat, tape.homeRight(ti));
+    if (running || look.shape) this.shape(pt, look);
+    const seen = !running && (look.minds || (look.mind ?? -1) >= 0) ? tape.thoughtAt(ti) : null, th = seen && (look.minds || seen.p === look.mind) ? seen : null;
     if (th && (own === th.p || ti - th.t < 4)) this.mind(th, pt);
 
     // where the ball has just been
@@ -182,10 +196,12 @@ export class PitchView {
     for (let i = 0; i < 22; i++) {
       const [x, y] = pt(i), act = tape.meta[ti * META + i]!;
       if (act === 255 || x < -10) continue;
+      this.laid.men.push([i, x, y]);
       const kit = look.kits[i < 11 ? 0 : 1]!, down = act === Act.DOWN, has = i === own && !running;
       g.fillStyle = 'rgba(2,10,24,0.42)'; g.beginPath(); g.ellipse(x + 0.35, y + 0.5, R, R * 0.8, 0, 0, 7); g.fill();
       if (has) { g.strokeStyle = '#ffffff'; g.lineWidth = 0.22; g.beginPath(); g.arc(x, y, R + 0.55, 0, 7); g.stroke(); }
       if (!running && look.minds && act === Act.RUN) { const [x2, y2] = this.read(tape, Math.min(tape.n, t + 9), i); g.strokeStyle = 'rgba(255,184,77,0.9)'; g.lineWidth = 0.24; g.setLineDash([0.9, 0.6]); g.beginPath(); g.moveTo(x, y); g.lineTo(x + (x2 - x) * 1.5, y + (y2 - y) * 1.5); g.stroke(); g.setLineDash([]); }
+      if (i === look.mind) { g.strokeStyle = '#64f0f4'; g.lineWidth = 0.3; g.beginPath(); g.arc(x, y, R + 0.95, 0, 7); g.stroke(); }
       g.save(); g.translate(x, y); if (down) g.scale(1.25, 0.65);
       g.fillStyle = kit.trim; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill();
       g.fillStyle = kit.body; g.beginPath(); g.arc(0, 0, R * 0.8, 0, 7); g.fill();
@@ -211,6 +227,29 @@ export class PitchView {
 
   cheer(): void { this.shake = 1; }
 
+  /** Who is at this spot on the screen, or -1. Generous, because thumbs are. */
+  manAt(clientX: number, clientY: number): number {
+    const b = this.cv.getBoundingClientRect(), k = this.cv.width / Math.max(1, b.width), { sc, x, y, men } = this.laid, px = ((clientX - b.left) * k - x) / sc, py = ((clientY - b.top) * k - y) / sc;
+    let best = -1, near = Math.max(2, (22 * k) / sc);
+    for (const [i, mx, my] of men) { const d = Math.hypot(mx - px, my - py); if (d < near) { near = d; best = i; } }
+    return best;
+  }
+
+  private heat(h: Heat, homeRight: boolean): void {
+    if (this.warm?.of !== h) {
+      const c = document.createElement('canvas'); c.width = COLS; c.height = ROWS;
+      const q = c.getContext('2d')!, im = q.createImageData(COLS, ROWS), at = (a: number, b: number): number => (a < 0 || b < 0 || a >= COLS || b >= ROWS ? 0 : h.where[a * ROWS + b] ?? 0);
+      const soft = Array.from({ length: COLS * ROWS }, (_, i) => { let v = 0; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) v += at((i % COLS) + a, Math.floor(i / COLS) + b) * Math.exp(-(a * a + b * b) / 2.4); return v; }), top = Math.max(0.1, ...soft);
+      soft.forEach((v, i) => im.data.set([255, 176, 60, Math.round(205 * (v / top) ** 0.8)], i * 4));
+      q.putImageData(im, 0, 0); this.warm = { of: h, cv: c };
+    }
+    const g = this.g;
+    g.save();
+    if ((h.side === 0) !== homeRight) { g.translate(W, H); g.rotate(Math.PI); }
+    g.drawImage(this.warm.cv, 0, 0, W, H);
+    g.restore();
+  }
+
   /** The hull of each side, breathing as the ball moves. */
   private shape(pt: (i: number) => [number, number], look: Look): void {
     const g = this.g;
@@ -219,7 +258,7 @@ export class PitchView {
       for (let i = side * 11 + 1; i < side * 11 + 11; i++) { const p = pt(i); if (p[0] > -10) ps.push(p); }
       const h = hull(ps); if (h.length < 3) continue;
       g.beginPath(); h.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath();
-      g.globalAlpha = 0.16; g.fillStyle = look.kits[side].body; g.fill(); g.globalAlpha = 0.55; g.strokeStyle = look.kits[side].body; g.lineWidth = 0.3; g.stroke(); g.globalAlpha = 1;
+      g.globalAlpha = 0.16; g.fillStyle = look.kits[side].body; g.fill(); if (look.shape) { g.globalAlpha = 0.5; g.strokeStyle = '#ffffff'; g.lineWidth = 0.62; g.stroke(); } g.globalAlpha = look.shape ? 1 : 0.55; g.strokeStyle = look.kits[side].body; g.lineWidth = 0.3; g.stroke(); g.globalAlpha = 1;
     }
   }
 
@@ -230,7 +269,8 @@ export class PitchView {
     const seen: Array<[number, number]> = [];
     th.options.forEach((o, i) => {
       if (o.kind === 'hold' || o.kind === 'clear') return;
-      const tx = o.who >= 0 ? pt(o.who)[0] : o.x, ty = o.who >= 0 ? pt(o.who)[1] : o.y;
+      // on a run, `who` is the man in the way
+      const to = o.who >= 0 && o.kind !== 'carry' && o.kind !== 'takeOn', tx = to ? pt(o.who)[0] : o.x, ty = to ? pt(o.who)[1] : o.y;
       const best = i === 0, shot = o.kind.startsWith('shoot');
       const ex = best && !shot ? o.x : tx, ey = best && !shot ? o.y : ty;
       g.strokeStyle = best ? '#ffe08a' : 'rgba(214,232,255,0.42)'; g.lineWidth = best ? 0.42 : 0.2; if (!best) g.setLineDash([1, 0.8]);
