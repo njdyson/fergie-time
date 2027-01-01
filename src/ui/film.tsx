@@ -1,15 +1,16 @@
 /** Watching it back: a goal, a chance or the whole afternoon, on the same pitch it happened on. */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { signal } from '@preact/signals';
 import { say, W } from './store.ts';
 import { cards, fetchReel, ours } from './cupboard.ts';
-import { Crest, plural, Seg } from './kit.tsx';
+import { Crest, plural, Seg, Tabs } from './kit.tsx';
 import { Info } from './hint.tsx';
 import { clockAt, manAt, scoreAt, type Card, type Occasion, type Passage, type Reel } from '../match/film.ts';
 import type { Side } from '../engine/types.ts';
-import type { Pass } from '../match/hisday.ts';
-import { PitchView } from '../match/pitchview.ts';
+import { trackOf, type Pass } from '../match/hisday.ts';
+import { choicesOf } from '../match/choices.ts';
+import { PitchView, type Heat } from '../match/pitchview.ts';
 import type { Camera, Likeness, Stage } from '../match/three/stage.ts';
 import { portrait } from '../world/faces.ts';
 import { seasonName } from '../world/season.ts';
@@ -51,8 +52,19 @@ export function Film({ s }: { s: Showing }): JSX.Element {
   const [cam, setCam] = useState<Camera | ''>(liked), [ready, setReady] = useState(false), again = useRef<{ from: number; to: number; view: Camera; n: number } | null>(null), stage = useRef<Stage | null>(null);
   // how well the 3D picture is running, for anybody who wants to know
   const [speedo, setSpeedo] = useState(() => localStorage.getItem(SPEEDO) === '1'), swap = useRef<() => void>(() => undefined); swap.current = () => { setSpeedo(!speedo); localStorage.setItem(SPEEDO, speedo ? '' : '1'); };
-  const live = useRef({ cur, playing, pace, minds, man, of, cam });
-  live.current = { cur, playing, pace, minds, man, of, cam };
+  const [shape, setShape] = useState(false), [warm, setWarm] = useState(false), [list, setList] = useState<'clips' | 'mind'>('clips'), view = useRef<PitchView | null>(null);
+  /** follow somebody, and turn to what he was thinking */
+  const follow = (i: number): void => { setMan(i); setList(i < 0 ? 'clips' : 'mind'); };
+  const [, his, him] = man < 0 ? [0, '', ''] : manAt(cur, t.current, man), choices = useMemo(() => (man < 0 ? [] : choicesOf(cur, man)), [cur, man]);
+  // the match in full is the only film long enough to say where a man spent it
+  const heat = useMemo((): Heat | null => {
+    if (!warm || !s.whole) return null;
+    const team: Side = man < 0 ? s.side ?? 0 : man < 11 ? 0 : 1, ids = him ? [him] : [...new Set(s.whole.men.flatMap((m) => m.who.slice(team * 11 + 1, team * 11 + 11).map((x) => x[2])))], where: number[] = [];
+    for (const id of ids) trackOf(s.whole, s.half, id)?.where.forEach((h) => h.forEach((v, i) => { where[i] = (where[i] ?? 0) + v; }));
+    return { where, side: team };
+  }, [warm, s, him, man < 0]);
+  const live = useRef({ cur, playing, pace, minds, man, of, cam, shape, heat });
+  live.current = { cur, playing, pace, minds, man, of, cam, shape, heat };
   const film = (to: Camera | ''): void => { again.current = null; setCam(to); localStorage.setItem(LIKED, to); };
   const shown = s.passages.filter((p) => (whose === 'both' || (p.side === side) === (whose === 'us')) && (noted || pick === 'all' || (pick === 'goals' ? p.goals.length > 0 : isBest(p))));
   // somebody watching a shot that is not on the list goes to whatever came after it
@@ -71,7 +83,7 @@ export function Film({ s }: { s: Showing }): JSX.Element {
   const press = useRef(toggle); press.current = toggle;
 
   useEffect(() => {
-    const v = new PitchView(cv.current!); v.seed = s.seed;
+    const v = new PitchView(cv.current!); v.seed = s.seed; view.current = v;
     let id = 0, was = performance.now(), told = 0;
     const loop = (now: number): void => {
       const dt = Math.min(0.1, (now - was) / 1000), { cur: p, playing: go, pace: x, minds: m, man: f, of: o, cam: c } = live.current, r = again.current, end = r ? r.to : p.b; was = now;
@@ -79,7 +91,7 @@ export function Film({ s }: { s: Showing }): JSX.Element {
       v.colours = o.home.colours;
       const him = f < 0 && p.focus ? p.men[p.men.length - 1]!.who.findIndex((x) => x[2] === p.focus) : f;
       if (c && stage.current) { try { stage.current.draw(p, t.current, dt, again.current?.view ?? c, him); } catch (e) { console.error(e); flat.current(); } }
-      else v.draw(p.tape, t.current, dt, { kits: o.kits, names: (i) => { const [num, name] = manAt(p, t.current, i); return { num, name }; }, minds: m, legs: null, watch: 1, focus: him });
+      else v.draw(p.tape, t.current, dt, { kits: o.kits, names: (i) => { const [num, name] = manAt(p, t.current, i); return { num, name }; }, minds: m, legs: null, watch: 1, focus: him, mind: f, shape: live.current.shape, heat: live.current.heat });
       if (bar.current) bar.current.value = String(t.current);
       if (now - told > 120) { told = now; beat((n) => n + 1); }
       id = requestAnimationFrame(loop);
@@ -126,7 +138,7 @@ export function Film({ s }: { s: Showing }): JSX.Element {
       <div class="arena">
         <div class="main">
           <div class="pitchbox">
-            <canvas ref={cv} aria-label="The match from above" style={{ visibility: wanted && ready ? 'hidden' : 'visible' }} />
+            <canvas ref={cv} aria-label="The match from above" onClick={(e) => follow(view.current!.manAt(e.clientX, e.clientY))} style={{ cursor: 'pointer', visibility: wanted && ready ? 'hidden' : 'visible' }} />
             {wanted && <canvas key={match} ref={solid} class="solid" aria-label="The match in 3D" style={{ visibility: ready ? 'visible' : 'hidden' }} />}
             {speedo && wanted && ready && stage.current && <div class="speedo num">{pictures(stage.current.state)}</div>}
             {wanted && !ready && <div class="shoutout"><span class="dots">Opening the stadium</span></div>}
@@ -149,19 +161,25 @@ export function Film({ s }: { s: Showing }): JSX.Element {
             <Seg label="View" of={[['2d', '2D'], ['3d', '3D']]} value={wanted ? '3d' : '2d'} onPick={(k) => film(k === '3d' ? cam || 'auto' : '')} />
             {wanted && <select class="slim" style="width:auto" aria-label="Camera" value={cam} onChange={(e) => film(e.currentTarget.value as Camera)}>{CAMERAS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
             {!wanted && <button class="btn small quiet" aria-pressed={minds} data-tip="Show what the player on the ball was weighing up" onClick={() => setMinds(!minds)}>Minds</button>}
+            {!wanted && <button class="btn small quiet" aria-pressed={shape} data-tip="Outline each side as they stand, without the goalkeeper" onClick={() => setShape(!shape)}>Shape</button>}
+            {!wanted && s.whole && <button class="btn small quiet" aria-pressed={warm} data-tip={'Where they spent the match while the ball was in play. Brighter is longer.\nYour outfield players together, or whoever you are following.'} onClick={() => setWarm(!warm)}>Heatmap</button>}
           </div>
         </div>
         <aside>
           <div class="row between" style="padding:10px 18px 8px"><b class="small mist">{s.title}</b><button class="btn small" onClick={() => { showing.value = null; }}>Close</button></div>
           {!noted && <div style="padding:0 18px 6px"><Seg label="What to show" of={[...(has.goals ? [['goals', 'Goals'] as [Pick, string]] : []), ['best', 'Best chances'], ...(has.rest ? [['all', 'Every attack'] as [Pick, string]] : [])]} value={pick} onPick={setPick} /></div>}
           <div class="row wrap" style="padding:0 18px 8px">{side !== null && <Seg label="Whose attacks" of={[['both', 'Both sides'], ['us', 'For'], ['them', 'Against']]} value={whose} onPick={setWhose} />}
-            <select class="slim grow" style="width:auto;min-width:130px" aria-label="Follow a player" value={man} onChange={(e) => setMan(Number(e.currentTarget.value))}><option value={-1}>Follow a player</option>{((side === 1 ? [1, 0] : [0, 1]) as Side[]).map((k) => <optgroup key={k} label={k === 0 ? of.home.name : of.away.name}>{Array.from({ length: 11 }, (_, i) => k * 11 + i).map((i) => { const [num, name] = manAt(cur, now, i); return <option key={i} value={i}>{num} {name}</option>; })}</optgroup>)}</select></div>
+            <select class="slim grow" style="width:auto;min-width:130px" aria-label="Follow a player" value={man} onChange={(e) => follow(Number(e.currentTarget.value))}><option value={-1}>Follow a player</option>{((side === 1 ? [1, 0] : [0, 1]) as Side[]).map((k) => <optgroup key={k} label={k === 0 ? of.home.name : of.away.name}>{Array.from({ length: 11 }, (_, i) => k * 11 + i).map((i) => { const [num, name] = manAt(cur, now, i); return <option key={i} value={i}>{num} {name}</option>; })}</optgroup>)}</select></div>
+          {man >= 0 && <div style="padding:0 18px"><Tabs of={[['clips', 'Clips'], ['mind', `${last(his)}'s choices`]]} value={list} onPick={(k) => setList(k as 'clips' | 'mind')} /></div>}
           <div class="body">
-            <ul class="clips">
+            {man >= 0 && list === 'mind' ? <ul class="clips">
+              {choices.map((c, i) => <li key={c.t}><button aria-current={now >= c.t - 1 && now < (choices[i + 1]?.t ?? Infinity) - 1 && now - c.t < 50} onClick={() => { again.current = null; t.current = c.t; setPlaying(false); }}><span class="m">{clockAt(cur, c.t, of.half)}'</span><span class="grow"><b>{c.did[0]!.toUpperCase() + c.did.slice(1)}</b><span class="small mist">{c.over.length ? `Also saw: ${c.over.join(', ')}` : 'Saw nothing else on'}{c.pressed ? '. Under pressure' : ''}</span></span></button></li>)}
+              {!choices.length && <li class="empty">{last(his)} did not have the ball here.</li>}
+            </ul> : <ul class="clips">
               {s.whole && <li><button aria-current={cur === s.whole} onClick={() => start(s.whole!)}><span class="m" /><span><b>The whole match</b><span class="small mist">Slide to any moment</span></span></button></li>}
               {shown.map((p) => { const end = scoreAt(p, Infinity); const at = p.of ?? s; return <li key={`${at.title}${p.a + p.at}`}><button aria-current={cur === p} onClick={() => start(p)}><span class="m">{p.label}'</span><span class="grow"><b>{headline(p)}{p.goals.length > 0 && <span class="num amber"> {end[0]}-{end[1]}</span>}<span class="mist" style="font-weight:500">, {p.side === 0 ? at.home.short : at.away.short}</span></b>{(p.caption ?? p.text) && <span class="small mist">{p.good !== undefined && <span class={`tag ${p.good ? 'good' : 'bad'}`} style="margin-right:6px">{p.good ? 'Good' : 'Bad'}</span>}{p.caption ?? p.text}</span>}</span></button></li>; })}
               {!shown.length && <li class="empty">{pick === 'goals' ? 'No goals to show.' : 'Nobody came close.'}</li>}
-            </ul>
+            </ul>}
           </div>
         </aside>
       </div>
@@ -195,6 +213,11 @@ export async function watchCard(match: string, from?: { part: Card['part']; n: n
     const mid = (first.a + first.b) / 2 + first.at, there = full?.passages.find((p) => p.a <= mid && p.b >= mid);
     showing.value = full && there ? { ...full, first: there } : { ...about(one.c, one.reel), passages, first };
   } catch (e) { say((e as Error).message, true); }
+}
+
+/** Goes beside one of my results wherever it is listed, when there is something to watch. */
+export function WatchIcon({ match }: { match: string }): JSX.Element | null {
+  return ours().some((c) => c.match === match) ? <button class="watchit" aria-label="Watch the highlights" data-tip="Watch the highlights" onClick={() => void watchCard(match)}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M9.8 7.6v8.8l6.8-4.4z" fill="currentColor" /></svg></button> : null;
 }
 
 /** A row of goals to press. */

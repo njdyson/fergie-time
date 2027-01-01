@@ -1,7 +1,7 @@
 /**
  * The assistant on the match just played.
  *
- * Like his advice it comes in two halves, kept apart so that something cleverer
+ * It comes in two halves, kept apart so that something cleverer
  * could do the talking one day. `notice` reads the report and settles what is
  * worth saying: each fact has to clear a bar, and carries the figures it rests
  * on. `put` turns those facts into his words and adds nothing of its own. If

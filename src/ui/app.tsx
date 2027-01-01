@@ -2,7 +2,7 @@ import { useEffect } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { closeSheet, go, hasWorld, me, mode, nextUp, page, quit, sheets, sitOut, toast, trained, W, working, type Page } from './store.ts';
 import { saveState } from './saves.ts';
-import { Crest, DAY } from './kit.tsx';
+import { Crest, DAY, StaffFace } from './kit.tsx';
 import { Hints } from './hint.tsx';
 import { money } from '../world/market.ts';
 import { dateOf, seasonName } from '../world/season.ts';
@@ -18,10 +18,12 @@ import { Market } from './market.tsx';
 import { Office } from './office.tsx';
 import { PlayerSheet } from './player.tsx';
 import { ClubSheet } from './clubsheet.tsx';
-import { Match, Review } from './match.tsx';
+import { Match } from './match.tsx';
 import { Film, showing } from './film.tsx';
 import { Sacked, Summer } from './summer.tsx';
 import { Newer } from './version.tsx';
+import { Drawer, drawer } from './talk.tsx';
+import { assistantOf } from '../world/staff.ts';
 
 const PAGES: Array<[Page, string]> = [['home', 'Home'], ['team', 'Team'], ['training', 'Training'], ['league', 'League'], ['room', 'Analysis'], ['market', 'Market'], ['club', 'Club']];
 
@@ -30,7 +32,8 @@ export function App(): JSX.Element {
   return (
     <>
       {(m === 'title' || m === 'game' || m === 'summer' || m === 'sacked') && <Newer />}
-      {m === 'title' || !hasWorld() ? <Title /> : m === 'start' ? <Start /> : m === 'lobby' ? <Lobby /> : m === 'match' ? <Match /> : m === 'review' ? <Review /> : m === 'summer' ? <Summer /> : m === 'sacked' ? <Sacked /> : <Shell />}
+      {m === 'title' || !hasWorld() ? <Title /> : m === 'start' ? <Start /> : m === 'lobby' ? <Lobby /> : m === 'match' ? <Match /> : m === 'summer' ? <Summer /> : m === 'sacked' ? <Sacked /> : <Shell />}
+      {m !== 'title' && hasWorld() && <Drawer />}
       {m !== 'title' && hasWorld() && <Sheets />}
       {showing.value && hasWorld() && <Film s={showing.value} />}
       {working.value && <div class="busy" role="status"><h2>{working.value.text}</h2><div class="meter" style="width:260px"><i style={{ width: `${(100 * working.value.done) / Math.max(1, working.value.of)}%`, background: 'var(--lamp)', transition: 'width .2s' }} /></div><span class="mist num">{working.value.done} of {working.value.of} {working.value.what ?? 'matches'}</span></div>}
@@ -64,6 +67,7 @@ function Shell(): JSX.Element {
         <span class="grow" />
         <SaveNote />
         <span class="col hide-s" style="gap:0;text-align:right"><b class="num">{money(c.cash)}</b><span class="tiny haze">to spend</span></span>
+        <button class="aide" aria-label={`Talk to ${assistantOf(w).first} ${assistantOf(w).last}, your assistant`} aria-expanded={drawer.value} data-tip={`Talk to ${assistantOf(w).first}`} onClick={() => { drawer.value = !drawer.value; }}><StaffFace s={assistantOf(w)} size={32} plain /></button>
         <button class="btn quiet exit" onClick={quit} data-tip="Save and go to the title screen">Exit</button>
         <button class="btn main" onClick={goOn}>{nextUp(w).label}</button>
       </header>

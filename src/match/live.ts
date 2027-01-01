@@ -115,17 +115,6 @@ export class LiveMatch {
     this.epoch++;
   }
 
-  /** A copy of the world as it stood, for asking what might happen next. */
-  stateAt(t: number): MatchState {
-    if (t >= this.S.tick) return structuredClone(this.S);
-    let k = this.snaps[0]!;
-    for (const x of this.snaps) if (x.t <= t) k = x;
-    const S = structuredClone(k.s);
-    while (S.tick < t) { for (const o of this.ops) if (o.t === S.tick) applyOp(S, o.op); step(S); S.events = []; S.thoughts = []; }
-    for (const o of this.ops) if (o.t === S.tick) applyOp(S, o.op);
-    return S;
-  }
-
   private sample(): Sample {
     const S = this.S, sum = S.teams[0].poss + S.teams[1].poss || 1;
     const men = S.P.map((p): Man => {
