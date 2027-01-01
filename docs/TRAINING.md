@@ -145,4 +145,4 @@ Over two whole seasons the average first division side went from 68.9 to 70.4 an
 
 ## Who he trains against
 
-On the engine after its seventh round (PR 31), 15 attackers from five clubs got past their club's best tackler 65% of the time and its weakest 85%, and learned about 16% more dribbling from six goes against the best one. After the fourth round it was 68%, 81% and about 9%.
+On the engine after PR 36, 15 attackers from five clubs got past their club's best tackler 59% of the time and its weakest 83%, and learned about 15% more dribbling from six goes against the best one. After the fourth round it was 68%, 81% and about 9%.
