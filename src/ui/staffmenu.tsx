@@ -5,7 +5,7 @@ import { W } from './store.ts';
 import { StaffFace } from './kit.tsx';
 import { talkTo } from './talk.tsx';
 import { jobOf } from '../talk/scout.ts';
-import { JOB_NAME } from '../world/staff.ts';
+import { titleOf } from '../world/staff.ts';
 
 const Bubble = (): JSX.Element => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
@@ -27,7 +27,7 @@ export function StaffMenu(): JSX.Element {
       <button ref={button} class="cog" aria-label="Talk to your staff" aria-expanded={open} data-tip={open ? undefined : 'Talk to your staff'} onClick={() => setOpen(!open)}><Bubble /></button>
       {open && <ul aria-label="Your staff">{(W().staff ?? []).map((s) => {
         const job = s.job === 'scout' ? jobOf(W(), (W().staff ?? []).filter((x) => x.job === 'scout').indexOf(s)) : null;
-        return <li key={s.id}><button onClick={() => { setOpen(false); talkTo(s.id); }}><StaffFace s={s} size={64} plain /><span><b>{s.first} {s.last}</b><span class="small mist">{JOB_NAME[s.job]}{job ? `, ${job}` : ''}</span><span class="small does">Talk to him</span></span></button></li>;
+        return <li key={s.id}><button onClick={() => { setOpen(false); talkTo(s.id); }}><StaffFace s={s} size={64} plain /><span><b>{s.first} {s.last}</b><span class="small mist">{titleOf(W(), s)}{job ? `, ${job}` : ''}</span><span class="small does">Talk to him</span></span></button></li>;
       })}</ul>}
     </div>
   );

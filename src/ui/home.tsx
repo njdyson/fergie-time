@@ -5,7 +5,7 @@ import { myWeek } from '../world/plan.ts';
 import { act, go, me, nextFixture, openPlayer, say, theNorms, W } from './store.ts';
 import { ClubLink, Crest, Dialog, Face, list, money, Pips, PlayerLink, Rate, StaffFace, status } from './kit.tsx';
 import { dangerMan, oldScores } from '../world/opponents.ts';
-import { assistantOf, JOB_NAME, coachOf, staffById } from '../world/staff.ts';
+import { assistantOf, coachOf, staffById, titleOf } from '../world/staff.ts';
 import { clubOf, available, schoolOf, squadOf } from '../world/brains.ts';
 import { compName, place, table } from '../world/season.ts';
 import { answer } from '../world/market.ts';
@@ -88,8 +88,8 @@ function Inbox(): JSX.Element {
   );
 }
 function Letter({ m }: { m: Msg }): JSX.Element {
-  const s = staffById(W(), m.from);
-  return s ? <div class="row top"><StaffFace s={s} size={40} /><div><p class="note">{m.body}</p><p class="small haze">{s.first} {s.last}, {JOB_NAME[s.job].toLowerCase()}</p></div></div> : <p class="note">{m.body}</p>;
+  const w = W(), s = staffById(w, m.from);
+  return s ? <div class="row top"><StaffFace s={s} size={40} /><div><p class="note">{m.body}</p><p class="small haze">{s.first} {s.last}, {titleOf(w, s).toLowerCase()}</p></div></div> : <p class="note">{m.body}</p>;
 }
 export function OfferButtons({ id }: { id: number }): JSX.Element | null {
   const w = W(), o = w.offers.find((x) => x.id === id), [sure, setSure] = useState(false);

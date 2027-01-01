@@ -1,6 +1,6 @@
 # Talking to the staff
 
-You can talk to the assistant, the coach and the three scouts in a drawer, opened from the speech bubble in the top bar. During a match only the assistant is there, beside the pitch. An AI model answers, using the player's own key. Without a key there is no chat and no tactical advice, but a scout still takes a typed brief and everything else works. Any screen can open the drawer on a man with `talkTo(staffId)` from `src/ui/talk.tsx`.
+You can talk to the assistant, your coaches and your scouts in a drawer, opened from the speech bubble in the top bar. During a match only the assistant is there, beside the pitch. An AI model answers, using the player's own key. Without a key there is no chat and no tactical advice, but a scout still takes a typed brief and everything else works. Any screen can open the drawer on a man with `talkTo(staffId)` from `src/ui/talk.tsx`.
 
 ## Rules
 

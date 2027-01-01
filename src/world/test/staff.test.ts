@@ -29,8 +29,8 @@ describe('staff', () => {
   });
 
   it('do not follow you to the next club', () => {
-    const w = start('move'), was = assistantOf(w).id;
+    const w = start('move'), was = assistantOf(w).id, faces = w.staff!.map((s) => s.face);
     takeCharge(w, w.clubs[9]!.id); expect(assistantOf(w).id).not.toBe(was);
-    expect(new Set(w.staffFaces).size).toBe(10);
+    expect(w.staff!.some((s) => faces.includes(s.face))).toBe(false);
   });
 });

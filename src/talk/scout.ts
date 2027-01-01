@@ -12,9 +12,9 @@ import { clubOf, squadOf } from '../world/brains.ts';
 import { NATIONS, nationName } from '../world/names.ts';
 import { asking, clubOfPlayer, demand, refuses, windowNote } from '../world/market.ts';
 import type { Player } from '../world/player.ts';
-import { beingWatched, cheapFor, field, GOES, modestFor, ourMen, SCOUTS, verdict, wanted, type Find } from '../world/scouting.ts';
+import { beingWatched, cheapFor, field, GOES, modestFor, ourMen, verdict, wanted, type Find } from '../world/scouting.ts';
 import { LOOKS, rank, TRAITS, traitsFor, type Trait } from '../world/seen.ts';
-import { character, scoutNo, type Staff } from '../world/staff.ts';
+import { character, scoutNo, scoutsOf, type Staff } from '../world/staff.ts';
 import type { Group } from '../world/style.ts';
 import { LEAGUE_NAMES, type World } from '../world/types.ts';
 import { find, man, obj, VOICE } from './assistant.ts';
@@ -156,7 +156,7 @@ export function jobOf(w: World, n: number): string | null {
   const b = w.briefs?.find((x) => x.scout === n), f = w.scouts.find((x, i) => (x.scout ?? i) === n), p = f && w.players[f.player];
   return b ? `looking for ${aMan(b)}` : p ? `watching ${p.last}${clubOfPlayer(w, p.id) ? ` of ${clubOfPlayer(w, p.id)!.name}` : ''}` : null;
 }
-const idle = (w: World): string[] => Array.from({ length: SCOUTS }, (_, i) => i).filter((i) => !jobOf(w, i)).map((i) => `${scoutNo(w, i).first} ${scoutNo(w, i).last}`);
+const idle = (w: World): string[] => scoutsOf(w).map((_, i) => i).filter((i) => !jobOf(w, i)).map((i) => `${scoutNo(w, i).first} ${scoutNo(w, i).last}`);
 /** How things stand with him and the others, in front of every message. */
 export function scoutNow(w: World, n: number): string {
   const job = jobOf(w, n), free = idle(w);
