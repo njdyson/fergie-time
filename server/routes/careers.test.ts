@@ -43,6 +43,20 @@ describe('careers on the server', () => {
     expect((await put(a, 'more', gzipSync('one too many here'))).status).toBe(409);
     expect((await put(a, 'n0', gzipSync('but an old one is fine'))).status).toBe(200);
   });
+  it('never lets a device write over progress it has not seen', async () => {
+    const a = await signed('tcar-g');
+    const send = (savedAt: number, base: number | null | undefined, text: string) => a.put('/api/careers/x').set('Content-Type', 'application/octet-stream').set('X-Career', encodeURIComponent(JSON.stringify({ ...JSON.parse(decodeURIComponent(slot('x', savedAt))) as object, base }))).send(gzipSync(text));
+    const saved = async (): Promise<number> => ((await a.get('/api/careers')).body as { slots: Array<{ savedAt: number }> }).slots[0]!.savedAt;
+    // an old game may replace what an old game left
+    expect((await send(10, undefined, 'an old game saves')).status).toBe(200); expect((await send(11, undefined, 'and again')).status).toBe(200);
+    expect((await send(20, 11, 'the phone carries on')).status).toBe(200);
+    const no = await send(30, 11, 'the desktop never saw that'); expect(no.status).toBe(412); expect(no.body.savedAt).toBe(20);
+    expect((await send(31, null, 'nor did this one')).status).toBe(412); expect((await send(32, undefined, 'nor an old game')).status).toBe(412);
+    expect(await saved()).toBe(20);
+    expect((await send(20, 11, 'the phone sends it twice')).status).toBe(200);
+    expect((await send(40, 20, 'the desktop has caught up')).status).toBe(200); expect(await saved()).toBe(40);
+    const got = await a.get('/api/careers/x'); expect((JSON.parse(decodeURIComponent(got.headers['x-career'] as string)) as { savedAt: number }).savedAt).toBe(40);
+  });
   it('keeps film with its career, hands it back whole, and lets it go when the career goes', async () => {
     const a = await signed('tcar-e'), b = await signed('tcar-f'), film = gzipSync('twenty-two men and a ball');
     const tin = (card: object, data: Buffer): Buffer => { const c = Buffer.from(JSON.stringify(card)), n = Buffer.alloc(4); n.writeUInt32BE(c.length); return Buffer.concat([n, c, data]); };
