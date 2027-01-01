@@ -11,13 +11,13 @@ import type { SeasonLine } from '../world/player.ts';
 import { Archive, WatchIcon } from './film.tsx';
 
 export function League(): JSX.Element {
-  const w = W(), t = tab.value.league ?? 'table', set = (k: string): void => { tab.value = { ...tab.value, league: k }; }, [div, setDiv] = useState<0 | 1>(me().div);
+  const t = tab.value.league ?? 'table', set = (k: string): void => { tab.value = { ...tab.value, league: k }; }, [div, setDiv] = useState<0 | 1>(me().div);
   return (
     <>
-      <h1>{t === 'cup' ? CUP_NAME : t === 'film' ? 'Goals and chances' : LEAGUE_NAMES[div]}</h1>
-      <Tabs of={[['table', 'Table'], ['games', 'Fixtures and results'], ['numbers', 'Leading players'], ['cup', CUP_NAME], ['film', 'Goals and chances']]} value={t} onPick={set} />
-      {t !== 'cup' && t !== 'film' && <Seg label="Division" of={[['0', LEAGUE_NAMES[0]], ['1', LEAGUE_NAMES[1]]]} value={String(div) as '0' | '1'} onPick={(k) => setDiv(Number(k) as 0 | 1)} />}
-      {t === 'table' && (w.past.length > 0 ? <div class="cols two roomy"><Table div={div} /><Past /></div> : <Table div={div} />)}{t === 'games' && <Games div={div} />}{t === 'numbers' && <Numbers div={div} />}{t === 'cup' && <Cup />}{t === 'film' && <Archive />}
+      <h1>{t === 'cup' ? CUP_NAME : t === 'film' ? 'Goals and chances' : t === 'past' ? 'Roll of honour' : LEAGUE_NAMES[div]}</h1>
+      <Tabs of={[['table', 'Table'], ['games', 'Fixtures and results'], ['numbers', 'Leading players'], ['cup', CUP_NAME], ['film', 'Goals and chances'], ['past', 'Roll of honour']]} value={t} onPick={set} />
+      {t !== 'cup' && t !== 'film' && t !== 'past' && <Seg label="Division" of={[['0', LEAGUE_NAMES[0]], ['1', LEAGUE_NAMES[1]]]} value={String(div) as '0' | '1'} onPick={(k) => setDiv(Number(k) as 0 | 1)} />}
+      {t === 'table' && <Table div={div} />}{t === 'games' && <Games div={div} />}{t === 'numbers' && <Numbers div={div} />}{t === 'cup' && <Cup />}{t === 'film' && <Archive />}{t === 'past' && <Past />}
     </>
   );
 }
@@ -75,7 +75,14 @@ function Cup(): JSX.Element {
   return <div class="stack">{rounds.map((x) => <section key={x.r} class="panel"><header><h2>{x.n}</h2></header><div class="cols even" style="gap:4px 24px">{x.fs.map((f) => <Result key={f.id} f={f} />)}</div></section>)}</div>;
 }
 
+/** Who won what, latest season first. */
 function Past(): JSX.Element {
-  const w = W(), n = (id: string): string => w.clubs.find((c) => c.id === id)?.name ?? '';
-  return <section class="panel flush"><header><h2>Roll of honour</h2></header><div class="scroll"><table><thead><tr><th>Season</th><th>Champions</th><th>Second Division</th><th>{CUP_NAME}</th><th>Top scorer</th><th>Best player</th></tr></thead><tbody>{[...w.past].reverse().map((s) => <tr key={s.season}><td>{`${2025 + s.season}/${String(26 + s.season).slice(-2)}`}</td><td>{n(s.champion)}</td><td>{n(s.second)}</td><td>{n(s.cup)}</td><td>{s.scorer[0]}, {s.scorer[2]}</td><td>{s.player[0]}</td></tr>)}</tbody></table></div></section>;
+  const w = W(), won = (id: string): JSX.Element | null => { const c = w.clubs.find((x) => x.id === id); return c ? <span class="row nowrap"><Crest club={c} size={24} /><ClubLink c={c} /></span> : null; };
+  if (!w.past.length) return <section class="panel"><p class="empty">Nothing has been won yet. The first names go up at the end of the season.</p></section>;
+  return (
+    <section class="panel flush"><div class="scroll"><table>
+      <thead><tr><th>Season</th><th>{LEAGUE_NAMES[0]}</th><th>{LEAGUE_NAMES[1]}</th><th>{CUP_NAME}</th><th>Top scorer</th><th>Best player</th></tr></thead>
+      <tbody>{[...w.past].reverse().map((s) => <tr key={s.season}><td class="num">{`${2025 + s.season}/${String(26 + s.season).slice(-2)}`}</td><td>{won(s.champion)}</td><td>{won(s.second)}</td><td>{won(s.cup)}</td><td class="nowrap">{s.scorer[0]}, {s.scorer[2]}</td><td class="nowrap">{s.player[0]}</td></tr>)}</tbody>
+    </table></div></section>
+  );
 }
