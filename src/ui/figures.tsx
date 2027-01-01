@@ -8,7 +8,7 @@ import { useTip } from './charts.tsx';
 import { GN } from './market.tsx';
 import { GROUPS } from '../world/market.ts';
 import { clubOf } from '../world/brains.ts';
-import { cell, FAMILY, figBy, FIGS, FOUR_IN_FIVE, playedAs, settled, swing, tallyOf, TEAM, teamBy, teamValue, valueOf, views, wobble, type Family, type Fig, type Season, type Tally } from '../world/numbers.ts';
+import { cell, FAMILY, figBy, FIGS, FOUR_IN_FIVE, placeOf, playedAs, settled, swing, tallyOf, TEAM, teamBy, teamValue, valueOf, views, wobble, type Family, type Fig, type Season, type Tally } from '../world/numbers.ts';
 import type { Group } from '../world/style.ts';
 import type { Player } from '../world/player.ts';
 import { LEAGUE_NAMES, type Club, type World } from '../world/types.ts';
@@ -33,7 +33,7 @@ function gather(w: World, s: Season, a: Ask): Man[] {
   return out;
 }
 /** What to shade and rank them against: the same men, whatever name, age or club is being asked for. */
-const peers = (w: World, s: Season, a: Ask): Man[] => gather(w, s, { ...a, div: a.div === 'me' ? '' : a.div, age: 0, q: '' });
+export const peers = (w: World, s: Season, a: Ask): Man[] => gather(w, s, { ...a, div: a.div === 'me' ? '' : a.div, age: 0, q: '' });
 const useMen = (s: Season): { a: Ask; men: Man[]; all: Man[] } => {
   const w = W(), a = ask.value, key = `${s.season}.${s.games.length}.${JSON.stringify(a)}.${w.clubs.reduce((n, c) => n + c.squad.length, 0)}.${w.md}`;
   return { a, ...useMemo(() => { const q = a.q.trim().toLowerCase(), men = gather(w, s, a); return { men: q ? men.filter((m) => `${m.p.first} ${m.p.last} ${m.c?.name ?? ''}`.toLowerCase().includes(q)) : men, all: peers(w, s, a) }; }, [key, s]) };
@@ -54,11 +54,11 @@ function Filters({ s }: { s: Season }): JSX.Element {
 
 interface Col_ { f: Fig; pool: number; sorted: number[]; real: number | null }
 /** Where a value falls among the others, 0 to 1, with 1 the best. */
-const placeIn = (c: Col_, v: number): number => { const n = c.sorted.length; let k = 0; for (const x of c.sorted) k += x < v - 1e-9 ? 1 : x <= v + 1e-9 ? 0.5 : 0; const p = n ? k / n : 0.5; return c.f.less ? 1 - p : p; };
-function columnsFor(figs: Fig[], all: Man[]): Col_[] {
+export const placeIn = (c: Col_, v: number): number => placeOf(c.sorted, v, c.f.less);
+export function columnsFor(figs: Fig[], all: Man[]): Col_[] {
   return figs.map((f) => { const pool = swing(f, all.map((m) => m.t)), vs = all.flatMap((m) => { const v = valueOf(f, m.t.n); return v === null ? [] : [{ v, se: wobble(f, m.t, pool) }]; }); return { f, pool, sorted: vs.map((x) => x.v).sort((x, y) => x - y), real: settled(vs) }; });
 }
-const range = (c: Col_, t: Tally): [string, string] | null => { const v = valueOf(c.f, t.n), se = wobble(c.f, t, c.pool); if (v === null || se === null) return null; const d = se * FOUR_IN_FIVE; return [c.f.show(v < 0 || c.f.num === 'threat' || c.f.either ? v - d : Math.max(0, v - d)), c.f.show(c.f.share ? Math.min(1, v + d) : v + d)]; };
+export const range = (c: Col_, t: Tally): [string, string] | null => { const v = valueOf(c.f, t.n), se = wobble(c.f, t, c.pool); if (v === null || se === null) return null; const d = se * FOUR_IN_FIVE; return [c.f.show(v < 0 || c.f.num === 'threat' || c.f.either ? v - d : Math.max(0, v - d)), c.f.show(c.f.share ? Math.min(1, v + d) : v + d)]; };
 
 const picked = signal<string[]>([]);
 export function Players({ s }: { s: Season }): JSX.Element {

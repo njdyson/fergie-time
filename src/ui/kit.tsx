@@ -6,13 +6,14 @@ import type { Club } from '../world/types.ts';
 import type { Player } from '../world/player.ts';
 import { guess } from '../world/player.ts';
 import { clubOfPlayer, money } from '../world/market.ts';
+import { BROAD, scoresOf, type Broad } from '../world/numbers.ts';
 import { ROLES } from '../engine/roles.ts';
 import { inkOn } from '../match/pitchview.ts';
 import { portrait, staffPortrait } from '../world/faces.ts';
 import { character, type Staff } from '../world/staff.ts';
 import { openClub, openPlayer, W } from './store.ts';
 
-export { guess, money };
+export { money };
 
 const hash = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
@@ -76,21 +77,41 @@ export function Dialog({ title, children, onClose, wide }: { title: string; chil
 }
 
 export type Sorter<T> = { key: string; label: string; r?: boolean; hide?: boolean; get: (x: T) => number | string };
+const LONG: Record<string, string> = { pos: 'Position', att: 'Attacking', pas: 'Passing', def: 'Defending', phy: 'Physical' };
 /** Column sorting shared by the big tables. */
-export function useSort<T>(rows: T[], cols: Sorter<T>[], first: string, down = true): { rows: T[]; head: (c: Sorter<T>) => JSX.Element } {
+export function useSort<T>(rows: T[], cols: Sorter<T>[], first: string, down = true): { rows: T[]; head: (c: Sorter<T>) => JSX.Element; by: JSX.Element } {
   const [s, set] = useState({ k: first, down });
   const c = cols.find((x) => x.key === s.k) ?? cols[0]!;
   const out = [...rows].sort((a, b) => { const x = c.get(a), y = c.get(b), v = typeof x === 'string' ? x.localeCompare(y as string) : x - (y as number); return s.down ? -v : v; });
-  return { rows: out, head: (x) => <th key={x.key} class={`${x.r ? 'r' : ''} ${x.hide ? 'hide-s' : ''}`} aria-sort={s.k === x.key ? (s.down ? 'descending' : 'ascending') : undefined}><button onClick={() => set({ k: x.key, down: s.k === x.key ? !s.down : typeof x.get(rows[0] ?? ({} as T)) !== 'string' })}>{x.label}{s.k === x.key ? (s.down ? ' ▾' : ' ▴') : ''}</button></th> };
+  // a phone hides most of the headings, so there it is a list to choose from
+  const by = <label class="field hide-l" style="flex:1 1 150px"><span>Sort by</span><select value={s.k} onChange={(e) => { const k = e.currentTarget.value, x = cols.find((y) => y.key === k)!; set({ k, down: typeof x.get(rows[0] ?? ({} as T)) !== 'string' }); }}>{cols.map((x) => <option key={x.key} value={x.key}>{LONG[x.key] ?? x.label}</option>)}</select></label>;
+  return { rows: out, by, head: (x) => <th key={x.key} class={`${x.r ? 'r' : ''} ${x.hide ? 'hide-s' : ''}`} aria-sort={s.k === x.key ? (s.down ? 'descending' : 'ascending') : undefined}><button onClick={() => set({ k: x.key, down: s.k === x.key ? !s.down : typeof x.get(rows[0] ?? ({} as T)) !== 'string' })}>{x.label}{s.k === x.key ? (s.down ? ' ▾' : ' ▴') : ''}</button></th> };
 }
 
 // ── Knowing a player ────────────────────────────────────────────────────────
 
-export function Level({ p }: { p: Player }): JSX.Element {
-  W(); // redraw when the world changes: the player object itself stays the same
-  const g = guess(p, 'level'), a = Math.round(g.lo * 100), b = Math.round(g.hi * 100);
-  return <span class="num nowrap"><span class={p.known > 0.8 ? '' : 'mist'} title={p.known > 0.8 ? 'As close as anybody can say' : 'It will narrow as we see more of him'}>{a} to {b}</span></span>;
+/** The scores a man is given, in order. A keeper has two. */
+const KINDS: Array<[Broad, string]> = [['att', 'Att'], ['pas', 'Pas'], ['def', 'Def'], ['phy', 'Phy']];
+const broadOf = (p: Player): Array<{ k: string; name: string; v: number | undefined }> => { const s = scoresOf(W(), p.id), gk = p.pos[0] === 'GK'; return KINDS.filter(([k]) => !gk || k === 'pas' || k === 'def').map(([k, short]) => ({ k: gk && k === 'def' ? 'Gk' : short, name: BROAD[gk && k === 'def' ? 'gk' : k].name, v: s?.at[gk && k === 'def' ? 'gk' : k] })); };
+/** His scores small enough for a line in a list, as words and numbers. */
+export function Glance({ p, cls = '' }: { p: Player; cls?: string }): JSX.Element {
+  const b = broadOf(p);
+  return <span class={`tiny num nowrap ${cls}`}>{b.some((x) => x.v !== undefined) ? b.map((x) => <span key={x.k} style="margin-right:7px" title={x.name}><span class="haze">{x.k}</span> <b>{x.v ?? '-'}</b></span>) : <span class="haze">Not seen enough</span>}</span>;
 }
+/** And as four small bars, for where there is no room for numbers. */
+export function Bars({ p }: { p: Player }): JSX.Element {
+  const b = broadOf(p), said = b.every((x) => x.v === undefined) ? 'Not seen enough to say' : b.map((x) => `${x.name} ${x.v ?? 'not known'}`).join(', ');
+  return <span role="img" aria-label={said} title={said} style="display:inline-flex;gap:3px;align-items:flex-end;justify-content:flex-end;height:22px;width:33px;flex:none">{b.map((x) => <i key={x.k} style={`width:6px;height:22px;border-radius:2px;background:linear-gradient(0deg, var(--us) ${x.v ?? 0}%, var(--seat) ${x.v ?? 0}%)`} />)}</span>;
+}
+/** Columns for the big tables. A keeper's goalkeeping goes under Defending. */
+export function broadCols<T>(of: (x: T) => Player): Sorter<T>[] {
+  return KINDS.map(([k, label]) => ({ key: k, label, r: true, hide: true, get: (x: T) => { const p = of(x), at = scoresOf(W(), p.id)?.at; return (k === 'def' ? at?.gk ?? at?.def : at?.[k]) ?? -1; } }));
+}
+export function BroadCells({ p }: { p: Player }): JSX.Element {
+  const at = scoresOf(W(), p.id)?.at;
+  return <>{KINDS.map(([k]) => { const v = k === 'def' ? at?.gk ?? at?.def : at?.[k]; return <td key={k} class="r num hide-s">{v ?? <span class="haze">-</span>}</td>; })}</>;
+}
+export const BROAD_NOTE = 'Att, Pas, Def and Phy are attacking, passing, defending and physical: averages of his match figures beside others in his position, where 50 is ordinary. For a goalkeeper, Def is his goalkeeping.';
 /** How a coach would put his future. */
 export function promise(p: Player): string {
   const g = guess(p, 'ceiling'), now = guess(p, 'level').mid, gap = g.mid - now;

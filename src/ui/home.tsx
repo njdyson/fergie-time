@@ -9,7 +9,7 @@ import { clubOf, available, schoolOf, squadOf } from '../world/brains.ts';
 import { compName, place, table } from '../world/season.ts';
 import { answer } from '../world/market.ts';
 import { ordinal } from '../world/week.ts';
-import { guess, type Player } from '../world/player.ts';
+import { opinion, type Player } from '../world/player.ts';
 import { title } from '../world/style.ts';
 import type { Taught } from '../world/learning.ts';
 import type { Report } from '../world/report.ts';
@@ -51,7 +51,7 @@ export function oldScores(w: World, mine: Club, them: Club): Array<{ p: Player; 
   return out.sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
 }
 export const dangerMan = (w: World, c: Club): Player => c.xi.map((id) => w.players[id]!).filter((p) => p && available(p)).sort((a, b) => threatOf(b) - threatOf(a))[0] ?? squadOf(w, c)[0]!;
-const threatOf = (p: Player): number => guess(p, 'level').mid + (['ST', 'LW', 'RW', 'AM'].includes(p.pos[0]!) ? 0.05 : p.pos[0] === 'CM' ? 0.02 : -0.04) + (p.form.length ? (p.form.reduce((a, b) => a + b, 0) / p.form.length - 6.7) * 0.03 : 0);
+const threatOf = (p: Player): number => opinion(p) + (['ST', 'LW', 'RW', 'AM'].includes(p.pos[0]!) ? 0.05 : p.pos[0] === 'CM' ? 0.02 : -0.04) + (p.form.length ? (p.form.reduce((a, b) => a + b, 0) / p.form.length - 6.7) * 0.03 : 0);
 
 function Next({ f }: { f: Fixture }): JSX.Element {
   const w = W(), c = me(), home = f.home === w.me, o = clubOf(w, home ? f.away : f.home), d = dangerMan(w, o), rows = oldScores(w, c, o).slice(0, 2), nm = theNorms();

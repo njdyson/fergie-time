@@ -2,7 +2,8 @@
 import { chance, gauss, int } from '../engine/rng.ts';
 import type { MatchSetup, MindKey } from '../engine/types.ts';
 import { c01, clamp } from '../engine/pitch.ts';
-import { price, rate, type Player, type SeasonLine } from './player.ts';
+import { rate, type Player, type SeasonLine } from './player.ts';
+import { wordOfMonth } from './repute.ts';
 import type { Report } from './report.ts';
 import { clubOf, levelOf, patchSide, reflect, selectSide, setupFor, squadOf } from './brains.ts';
 import { marketWeek, story, wageBill } from './market.ts';
@@ -222,11 +223,11 @@ export function closeMatchday(w: World, results: Array<{ id: number; report: Rep
   const next = w.calendar[w.md + 1];
   const days = next ? next.day - day.day : 7;
   w.ground = { season: w.season, md: w.md, days };
+  if (w.md % 4 === 0) wordOfMonth(w);
   for (const c of w.clubs) {
     for (const p of squadOf(w, c)) {
       brood(w, c, p, busy.has(c.id), mins.get(p.id) ?? 0);
       heal(w, c, p, days);
-      if (w.md % 4 === 0) price(p);
     }
     rubOff(w, c, days);
     const wages = Math.round((wageBill(w, c) * days) / 7), tv = Math.round(((c.div === 0 ? 330 : 250) + 230 * c.rep) * days / 7);

@@ -70,9 +70,9 @@ What an idea is worth hardly changes from one opponent to the next, so there is 
 
 The same four clubs, with the fix, on the engine as of PR 30 but against the rivals' results from the older one: following him earned 1.3 points fewer than ignoring him, give or take 2.7. So the large loss is gone, and whatever is left is too small for four clubs to show.
 
-## Hiding the ratings (January 2027, a prototype that is not in this repository)
+## Hiding the ratings (January 2027)
 
-Nick's ideas: show no ratings at all, and let prices follow reputation, age and last season's goals, assists and clean sheets. Nothing in the game does this yet.
+Nick's ideas: show no ratings at all, and let prices follow reputation, age and last season's goals, assists and clean sheets. The game now does this (`src/world/repute.ts`). The numbers in this section come from the prototype it was built from, on an older engine.
 
 In the prototype, a price is 80% what people think (the club's reputation, then last season's goals, assists and clean sheets against others in the same kind of position and division) and 20% ability, then shaped by age, position and contract as now. Within a kind of position, agreement with the true level, averaged over four worlds, for players with 900 minutes or more:
 
