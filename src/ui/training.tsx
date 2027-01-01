@@ -7,6 +7,8 @@ import { Info } from './hint.tsx';
 import { Ground, Learns, Partner } from './ground.tsx';
 import { HABIT_ASK } from './team.tsx';
 import { clubOf, squadOf } from '../world/brains.ts';
+import { Words } from './words.tsx';
+import { onSpotKicks, onWeek } from '../talk/words.ts';
 import { coachSays, drillFor, handBack, keepWeek, myWeek, setDay, SESSION, STEER, THEMES, toll, UNITS, unitOf, walk, type Day, type Load, type Steer, type Thinking, type Unit, type Walk } from '../world/plan.ts';
 import { keySkills, type Player } from '../world/player.ts';
 import { dateOf } from '../world/season.ts';
@@ -44,7 +46,7 @@ function Week({ w, plan }: { w: World; plan: Thinking }): JSX.Element {
     <>
       <section class="panel lit">
         <div class="row top" style="gap:14px"><StaffFace s={s} size={64} /><div class="grow"><h2>{plural(g.days, 'day')} until {opp ? `${opp.name} ${f!.home === w.me ? 'at home' : 'away'}` : 'the next round'}</h2><p class="small mist">{s.first} {s.last}, your coach</p></div></div>
-        <div class="says">{coachSays(w, plan).map((x, i) => <p key={i}>{i ? x : <b>{x}</b>}</p>)}</div>
+        <div class="says"><Words s={s} x={onWeek(w, plan, opp?.name ?? null)} plain={coachSays(w, plan).map((x, i) => <p key={i}>{i ? x : <b>{x}</b>}</p>)} /></div>
         <div class="row wrap" style="margin-top:14px"><button class="btn main" onClick={() => void trained().then(() => say('Training is done for this week.'))}>Hold this training</button>{changed && <button class="btn" onClick={() => { act(handBack); setOpen(null); }}>Leave it to {s.first}</button>}<Info about="this week" text={`${s.first} has planned the week, and you can leave it to him. If you go straight to the match, this is what they will do.`} /></div>
       </section>
       <section class="panel"><header><h2>Day by day<Info about="changing a day" text={`Choose a day to change it. ${s.first} plans the other days around yours.`} /></h2></header>
@@ -158,7 +160,7 @@ function Pens({ w, plan }: { w: World; plan: Thinking | null }): JSX.Element {
     <>
       <section class="panel lit">
         <div class="row top" style="gap:14px"><StaffFace s={s} size={64} /><div class="grow"><h2>Who takes our penalties<Info about="penalty takers" text="In a match, the first of your choices who is on the pitch takes it. They go first in a shoot-out too." /></h2><p class="small mist">{s.first} {s.last}, your coach</p></div></div>
-        <div class="says">{onPens(w).map((x, i) => <p key={i}>{i ? x : <b>{x}</b>}</p>)}</div>
+        <div class="says"><Words s={s} x={onSpotKicks(w)} plain={onPens(w).map((x, i) => <p key={i}>{i ? x : <b>{x}</b>}</p>)} /></div>
         <div class="units" style="margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))">{CHOICE.map((label, i) => <label key={label} class="field"><span>{label}</span><select value={set[i] ?? ''} disabled={i > 0 && !set[i - 1]} onChange={(e) => pick(i, e.currentTarget.value)}><option value="">{i ? 'Nobody' : 'Let them sort it out'}</option>{rows.map((r) => <option key={r.p.id} value={r.p.id}>{said(r)}</option>)}</select></label>)}</div>
       </section>
       <section class="panel short"><header><div><h2>Penalties in training{took.length > 0 && <Info about="these scores" text="Everything they have taken for you so far. With few kicks a lot of it is luck, so look at the likely range: the true figure is inside it about eight times in ten." />}</h2>{!took.length && <p class="small mist">Nobody has taken any yet. Choose a penalty session for one of the days this week, and the scores are kept here.</p>}</div></header>

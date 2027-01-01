@@ -29,7 +29,7 @@ Film sits beside the career, not inside it (`src/ui/cupboard.ts`). The career is
 - `src/ui/film.tsx` is the viewer. It plays any list of passages, from one match or several. `WatchIcon` goes beside my results wherever they are listed (`Result` in `src/ui/league.tsx`), when something was kept.
 - `src/match/choices.ts` lists what one man weighed up each time he had the ball, for when you press him in the viewer. The odds he gives each option are drawn on the pitch, by Nick's choice: they are an exception to the rule in `docs/ANALYSIS.md` about what is never shown.
 - `server/routes/film.ts` keeps the server's copy.
-- A reel marked `scouted` is about one player and is never tidied away by the rules above.
+- A reel marked `scouted` is about one player and is never tidied away by the rules above. It shows on his profile only while he is at another club.
 
 ## In 3D
 
@@ -39,9 +39,9 @@ The viewer can show any passage in a 3D stadium (`src/match/three`), including f
 
 **What is made up:** how bodies move, the last half metre to the ball, where the ball goes once it is dead (the tape moves it straight to the restart), and celebrations. None of it is stored or used for anything else, so it can change freely without touching old film.
 
-- `motion.ts` reads the tape for who kicked, headed, trapped, tackled or saved, and works out everybody's path, facing and stride. It needs no screen.
+- `motion.ts` reads the tape for who kicked, headed, trapped, tackled or saved, and works out everybody's path, facing and stride. It needs no screen. The tape can put two men in the same place, so they are moved apart to 60 cm, half each, without a jerk (`spread`).
 - `recorded.ts` has real people walking, running, standing, kicking and jumping, blended by how fast a man is going. `tools/moves` made the recordings fit, and its README has the licence and the credit that goes with them.
-- `body.ts` turns all that into joints, adds what was not recorded (dives, tackles, throws, celebrations), and takes the boot, head or glove to the ball. A foot on the ground goes back exactly as fast as the man goes forward, which is what stops boots sliding.
+- `body.ts` turns all that into joints, adds what was not recorded (dives, tackles, throws, celebrations), and takes the boot, head or glove to the ball. A foot on the ground goes back exactly as fast as the man goes forward, which is what stops boots sliding. Elbows, forearms and hands are kept outside an oval the size of his shirt (`clear`).
 - `figure.ts` loads the one body everybody shares (`player.bin`) and bends it to those joints. The file is made ahead of time by `tools/body`, whose README says where the body came from and how the kit was cut.
 - `men.ts` makes that body into 22 different men: kit, name and number, and a head of his own. The face is modelled, not taken from the portrait: each man's is pushed a little in 28 ways (`SHAPES` in `figure.ts`: jaw, nose, cheekbones and so on), decided by his id, so he always looks the same (`build`). Only his colouring comes from the portrait: skin, hair, eyebrows, how much beard he has, how curly and how big his hair is, and how long his face is (`study`). That works because the portraits are all square on and lined up alike. Eyes, lips, eyebrows and beard are painted by where they are on the head everybody started from (`visage`), so they stay in place whatever shape a face becomes. Players far from the camera are drawn from a simpler copy.
 - `cloth.ts` gives shirts their weave and their creases, which pull one way or the other as a man turns. `hair.ts` stands strands up on the heads of whoever is close. How curly it is comes from the portrait too: straight hair runs one way a patch at a time, and curls run every way at once (`curls`). A face blinks, smiles, shouts and frowns with its own lids, lips, teeth and brows (`MOVES` in `figure.ts`).

@@ -3,6 +3,8 @@ import { useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { act, go, theNorms, W } from './store.ts';
 import { Face, money, PlayerLink, PosTag, StaffFace, Meter } from './kit.tsx';
+import { Words } from './words.tsx';
+import { onFollowed } from '../talk/words.ts';
 import { Info } from './hint.tsx';
 import { FilmButton } from './scoutfilm.tsx';
 import { talkTo } from './talk.tsx';
@@ -54,6 +56,7 @@ function One({ p, by, done, open, flip }: { p: Player; by: string; done: boolean
     <li><button style="width:100%" aria-expanded={open} onClick={flip}><span class="row"><Face p={p} size={52} /><span class="grow"><b>{p.first} {p.last}</b> <PosTag pos={p.pos[0]!} /> {c?.id === w.me ? <span class="tag good">Ours now</span> : done ? <span class="tag good">Report in</span> : <span class="tag">Still watching</span>}
       <div class="small mist">{title(p, theNorms())}, {p.age}{c ? `, ${c.name}` : ', no club'}</div><div class="small" style="margin-top:3px">{inBrief(ms)}</div></span><span class="small mist num nowrap">{c ? money(asking(w, c, p)) : 'Free'}</span></span></button>
       {open && <div class="col" style="padding:12px 0 4px">
+        <div class="note"><Words s={w.staff?.find((s) => s.job === 'scout' && s.last === by)} x={onFollowed(w, p, done)} plain={null} /></div>
         <div class="marks">{ms.map((m) => <div key={m.k} class="row between small"><span>{LOOKS[m.k].name}</span><Grade m={m} k={m.k} /></div>)}</div>
         <Saw p={p} />
         <div class="row wrap"><PlayerLink p={p} full /><FilmButton id={p.id} /><button class="btn small" onClick={() => act((x) => { x.shortlist = listed ? x.shortlist.filter((i) => i !== p.id) : [...x.shortlist, p.id]; })}>{listed ? 'Take off shortlist' : 'Add to shortlist'}</button>
