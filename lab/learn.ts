@@ -34,9 +34,22 @@ export function fit(rows: Row[], feel: boolean): number[] {
   }
   return [...B];
 }
+/** What a promise brings: log of what came of it against log of the promise, leaning on what was thought before when there is little to go on. */
+function believe(D: [promise: number, got: number][], was: readonly [number, number], take: number): [number, number] {
+  const n = D.length, mid = D.reduce((s, d) => s + d[0], 0) / n, mean = D.reduce((s, d) => s + d[1], 0) / n, lump = Math.max(0.02, D.reduce((s, d) => s + (d[1] - mean) ** 2, 0) / n / Math.max(1e-4, mean));
+  const A0 = was[0] + was[1] * mid, b0 = 0.7; let A = A0, b = b0;
+  for (let it = 0; it < 40; it++) {
+    let g0 = -(A - A0) * 3, g1 = -(b - b0) * 12, h00 = 3, h01 = 0, h11 = 12;
+    for (const [x, got] of D) { const m = Math.exp(Math.min(0, A + b * (x - mid))), e = (got - m) / lump, w = m / lump, z = x - mid; g0 += e; g1 += e * z; h00 += w; h01 += w * z; h11 += w * z * z; }
+    const det = h00 * h11 - h01 * h01, da = (h11 * g0 - h01 * g1) / det, db = (h00 * g1 - h01 * g0) / det, cut = Math.min(1, 0.5 / Math.max(Math.abs(da), Math.abs(db), 1e-9)); A += da * cut; b += db * cut;
+  }
+  b = Math.max(0.05, Math.min(1.3, b));
+  const r3 = (v: number): number => Math.round(v * 1000) / 1000;
+  return [r3(was[0] * (1 - take) + (A - b * mid) * take), r3(was[1] * (1 - take) + b * take)];
+}
 if (isMainThread && process.argv[1]?.endsWith('learn.ts')) {
   const N = Number(process.argv[2] ?? 200), take = Number(process.argv[3] ?? 1);
-  const A = await runAll<number, { rows: Row[]; deeds: Deed[] }>(new URL('./worth.ts', import.meta.url).href, 'trying', Array.from({ length: N }, (_, i) => i + Number(process.argv[4] ?? 0))), R = A.flatMap((a) => a.rows), trust = { ...TRUST }, cost = { ...COST }, odds = structuredClone(ODDS) as Record<Sort, [number, number]>;
+  const A = await runAll<number, { rows: Row[]; deeds: Deed[] }>(new URL('./worth.ts', import.meta.url).href, 'trying', Array.from({ length: N }, (_, i) => i + Number(process.argv[4] ?? 0))), R = A.flatMap((a) => a.rows), trust = structuredClone(TRUST) as Record<Sort, [number, number]>, cost = { ...COST }, odds = structuredClone(ODDS) as Record<Sort, [number, number]>;
   const spot = fit(R, false), full = fit(R, true), mix = (was: readonly number[], now: number[]): string => JSON.stringify(now.map((v, i) => Math.round(((was[i] ?? v) * (1 - take) + v * take) * 1000) / 1000));
   const off = spot.map((v, i) => Math.abs(v - SPOT[i]!)).reduce((a, b) => a + b, 0) / CELLS;
   console.log(`${R.length} moments, mean worth ${(R.reduce((s, r) => s + r[7], 0) / R.length).toFixed(4)}, moved by ${off.toFixed(3)} on average (log)`);
@@ -53,8 +66,9 @@ if (isMainThread && process.argv[1]?.endsWith('learn.ts')) {
     if (!shot) for (let it = 0; it < 40; it++) { let g0 = -a * 10, g1 = (1 - b) * 60, h00 = 10, h01 = 0, h11 = 60; for (const d of known) { const x = lg(d[1]), p = 1 / (1 + Math.exp(-a - b * x)), w = p * (1 - p); g0 += d[4] - p; g1 += (d[4] - p) * x; h00 += w; h01 += w * x; h11 += w * x * x; } const det = h00 * h11 - h01 * h01; const da = (h11 * g0 - h01 * g1) / det, db = (h00 * g1 - h01 * g0) / det, cut = Math.min(1, 0.5 / Math.max(Math.abs(da), Math.abs(db), 1e-9)); a += da * cut; b += db * cut; }
     b = Math.max(0.1, b); odds[k] = [r3(ODDS[k][0] * (1 - take) + a * take), r3(ODDS[k][1] * (1 - take) + b * take)];
     const off = (d: Deed): number => 1 / (1 + Math.exp(-a - b * lg(d[1]))), sum = (xs: Deed[], f: (d: Deed) => number): number => xs.reduce((t, d) => t + f(d), 0), lost = shot ? q : known.filter((d) => !d[4]);
-    trust[k] = mix2(TRUST[k], sum(q, (d) => d[5]) / sum(q, (d) => off(d) * d[2]), know); cost[k] = mix2(COST[k], sum(lost, (d) => d[6]) / Math.max(1e-9, sum(lost, (d) => d[3])), lost.length / (lost.length + 100));
-    console.log(k.padEnd(11), (q.length / N).toFixed(1).padStart(7), 'a match | looked', (sum(known, (d) => d[1]) / known.length).toFixed(2), 'came off', (sum(known, (d) => d[4]) / known.length).toFixed(2), '| came to', (sum(q, (d) => d[5]) / q.length).toFixed(4), '| trust', TRUST[k], '->', trust[k], '| cost', COST[k], '->', cost[k], '| odds', odds[k].join(' '));
+trust[k] = believe(q.map((d) => [Math.log(Math.max(1e-5, off(d) * d[2])), d[5]]), TRUST[k], take);
+    cost[k] = mix2(COST[k], sum(lost, (d) => d[6]) / Math.max(1e-9, sum(lost, (d) => d[3])), lost.length / (lost.length + 100));
+    console.log(k.padEnd(11), (q.length / N).toFixed(1).padStart(7), 'a match | looked', (sum(known, (d) => d[1]) / known.length).toFixed(2), 'came off', (sum(known, (d) => d[4]) / known.length).toFixed(2), '| promised', (sum(q, (d) => off(d) * d[2]) / q.length).toFixed(4), 'came to', (sum(q, (d) => d[5]) / q.length).toFixed(4), '| trust', trust[k].join(' '), '| cost', cost[k], '| odds', odds[k].join(' '));
   }
   writeFileSync(new URL('../src/engine/worth.data.ts', import.meta.url), `/** What having the ball is worth, learned by lab/learn.ts from matches the engine played. Do not edit by hand. */
 export const XS = [${XS.join(', ')}] as const, YS = [${YS.join(', ')}] as const;
@@ -63,9 +77,9 @@ export const SPOT: readonly number[] = ${mix(SPOT, spot)};
 /** The same with the company taken out, and what the company adds: room, room near goal, a way through, a way through near goal. */
 export const BARE: readonly number[] = ${mix(BARE, full.slice(0, CELLS))};
 export const FEEL: readonly number[] = ${mix(FEEL, full.slice(CELLS))};
-/** What each sort of idea has proved to be worth, for every goal it promised. */
 export type Sort = ${Object.keys(TRUST).map((k) => `'${k}'`).join(' | ')};
-export const TRUST: Record<Sort, number> = ${JSON.stringify(trust)};
+/** What ideas of each sort bring, from what they promise: [lean, slope] on the log. The flatter the slope, the less a promise has proved to mean. */
+export const TRUST: Record<Sort, readonly [number, number]> = ${JSON.stringify(trust)};
 /** How often ideas of each sort come off, from how likely they look: [lean, slope] on the log odds. */
 export const ODDS: Record<Sort, readonly [number, number]> = ${JSON.stringify(odds)};
 /** What failing has cost, for every goal it was feared to. */

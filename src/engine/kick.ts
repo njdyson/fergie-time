@@ -233,7 +233,9 @@ export function armKeeper(S: MatchState, mode: '' | 'free' | 'pen' = ''): void {
     reach = Math.min(reach, 2.62 + 0.8 * g.jumping + Math.max(0, avail - 0.5) * 2.5 * (0.5 + g.agility));
     reach += 0.85 * (0.5 * g.reflexes + 0.3 * g.agility + 0.2 * g.anticipation - 0.87) - (pen ? 0.12 : 0);
     const need = (bd + high) * (close ? 1.12 - 0.34 * g.oneOnOne : 1) + guess;
-    return sig((reach - need) / 0.24) * (0.9 + 0.1 * g.handling) * (1 - 0.1 * g.frus) * clamp(1.12 - speed * 0.0055, 0.85, 1);
+    // getting there is not holding it, but the longer he has watched it the surer his hands
+    const spill = 1 - (0.9 + 0.1 * g.handling) * (1 - 0.1 * g.frus) * clamp(1.12 - speed * 0.0055, 0.85, 1);
+    return sig((reach - need) / 0.24) * (1 - spill * Math.exp(-0.8 * Math.max(0, avail - 0.5)));
   };
   const him: Hands = { reflexes: ef(k, 'reflexes'), agility: ef(k, 'agility'), jumping: ef(k, 'jumping'), anticipation: ef(k, 'anticipation'), reads: k.sk.anticipation, oneOnOne: ef(k, 'oneOnOne'), handling: ef(k, 'handling'), height: k.height, frus: k.frus };
   b.sp = stops(him, pen ? (rand(S.rng) < 0.52 ? WRONG : RIGHT) : 0);

@@ -33,6 +33,8 @@ export interface Option {
 const pool: Option[] = [];
 let n = 0;
 export const comesOff = (sort: Sort, p: number): number => { const [a, b] = ODDS[sort], q = clamp(p, 0.01, 0.99); return sig(a + b * Math.log(q / (1 - q))); };
+/** And what such a promise has usually been worth. */
+export const brings = (sort: Sort, promise: number): number => Math.min(0.9, Math.exp(TRUST[sort][0] + TRUST[sort][1] * Math.log(Math.max(1e-5, promise))));
 /** How much he minds losing it, while he is making up his mind. */
 let fear = 1;
 /**
@@ -45,7 +47,7 @@ function add(sort: Sort, kind: Option['kind'], who: number, x: number, y: number
   // he knows from experience how his first impression usually turns out
   const odds = comesOff(sort, p);
   o.kind = kind; o.who = who; o.x = x; o.y = y; o.air = air; o.p = odds; o.sort = sort; o.look = p; o.gain = worth; o.risk = cost;
-  o.u = odds * worth * TRUST[sort] * like - (1 - odds) * cost * COST[sort] * fear - wait;
+  o.u = brings(sort, odds * worth) * like - (1 - odds) * cost * COST[sort] * fear - wait;
   n++;
 }
 
