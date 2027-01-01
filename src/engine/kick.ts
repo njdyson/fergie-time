@@ -42,7 +42,7 @@ export function footCost(p: MP, ang: number): number {
   return wrong ? 1 + (1 - p.weak) * 0.55 : 1;
 }
 
-const LONG = Number(process.env.LG ?? 0.02);
+const LONG = Number(process.env.LG ?? 0.05);
 export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty: number, who: number, air: boolean, believed: number, first: boolean, deadBall = false): void {
   const b = S.ball, R = S.rng;
   const press = deadBall ? 0 : Math.min(1.4, pressureOn(S, p));

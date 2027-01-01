@@ -206,6 +206,7 @@ function inOwnBox(S: MatchState, p: MP): boolean {
   return fx(S, p.side, p.x) < 17 && Math.abs(p.y - CY) < 20.5;
 }
 
+const RD = Number(process.env.RD ?? 0.8), RW = Number(process.env.RW ?? 0.8), VR = Number(process.env.VR ?? 0.045);
 /** One man, one ball along the floor or bouncing. Returns true if he changed its course. */
 function meet(S: MatchState, p: MP, d: number, z: number): boolean {
   const b = S.ball, R = S.rng;
@@ -267,7 +268,7 @@ function meet(S: MatchState, p: MP, d: number, z: number): boolean {
     return true;
   }
   // cutting out their pass
-  const read = clamp(0.95 + 0.75 * (0.55 * ef(p, 'anticipation') + 0.45 * ef(p, 'positioning') - 0.5) - 0.036 * Math.max(0, vr - 6) - 0.35 * d, 0.06, 0.95);
+  const read = clamp(RD + 0.75 * (0.55 * ef(p, 'anticipation') + 0.45 * ef(p, 'positioning') - 0.5) - VR * Math.max(0, vr - 6) - RW * d, 0.06, 0.95);
   if (chance(R, read)) {
     if (chance(R, clamp(1.02 - 0.024 * Math.max(0, vr - 7) * (1.3 - p.sk.technique), 0.3, 0.98))) {
       gain(S, p, 'control');
