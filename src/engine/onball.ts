@@ -13,6 +13,7 @@ import {
   CY, H, LX, TPS, W, c01, clamp, from, fx, fy, hyp, lossAt, nearestOpp, offsideLine, pressureOn, reachTime,
   rollLaunch, rollSpeedAt, sig, worthOf, xgFrom,
 } from './pitch.ts';
+import { COST, ODDS, TRUST, type Sort } from './worth.data.ts';
 import { ef, occasion, steadiness, wrongWay } from './mind.ts';
 import { ROLES, flankOf } from './roles.ts';
 import { footCost } from './kick.ts';
@@ -25,14 +26,26 @@ export interface Option {
   /** believed chance of success */
   p: number;
   u: number;
+  /** what was weighed, before taste and experience came into it: which sort of idea, how likely it looked, what it stood to gain and to lose */
+  sort: Sort; look: number; gain: number; risk: number;
 }
 
 const pool: Option[] = [];
 let n = 0;
-function add(kind: Option['kind'], who: number, x: number, y: number, air: boolean, p: number, u: number): void {
+export const comesOff = (sort: Sort, p: number): number => { const [a, b] = ODDS[sort], q = clamp(p, 0.01, 0.99); return sig(a + b * Math.log(q / (1 - q))); };
+/** How much he minds losing it, while he is making up his mind. */
+let fear = 1;
+/**
+ * Every idea is priced the same way: the chance it works x what that is worth x what ideas of this sort have proved to be
+ * worth for every goal they promised x how much he likes them, less the chance it fails x what that costs x how much he minds.
+ */
+function add(sort: Sort, kind: Option['kind'], who: number, x: number, y: number, air: boolean, p: number, worth: number, like: number, cost: number, wait = 0): void {
   let o = pool[n];
-  if (!o) { o = { kind, who, x, y, air, p, u }; pool[n] = o; }
-  o.kind = kind; o.who = who; o.x = x; o.y = y; o.air = air; o.p = p; o.u = u;
+  if (!o) { o = { kind, who, x, y, air, p, u: 0, sort, look: 0, gain: 0, risk: 0 }; pool[n] = o; }
+  // he knows from experience how his first impression usually turns out
+  const odds = comesOff(sort, p);
+  o.kind = kind; o.who = who; o.x = x; o.y = y; o.air = air; o.p = odds; o.sort = sort; o.look = p; o.gain = worth; o.risk = cost;
+  o.u = odds * worth * TRUST[sort] * like - (1 - odds) * cost * COST[sort] * fear - wait;
   n++;
 }
 
@@ -186,13 +199,13 @@ function fancy(S: MatchState, p: MP, h: Habit): number {
   switch (h) {
     case 'short': e += 0.25 * (0.5 - m.directness) - 0.7 * (t.direct - 0.5) * obey; break;
     case 'long': e += 0.7 * (m.directness - 0.5) + 0.3 * (m.risk - 0.5) + 1.5 * (t.direct - 0.5) * obey + r.long * obey; break;
-    case 'through': e += -0.3 + 1.1 * (m.creativity - 0.5) + 0.6 * (m.risk - 0.5) + 0.5 * (t.direct - 0.5) * obey + r.through * obey; break;
+    case 'through': e += 1.1 * (m.creativity - 0.5) + 0.6 * (m.risk - 0.5) + 0.5 * (t.direct - 0.5) * obey + r.through * obey; break;
     case 'switch': e += 0.6 * (m.creativity - 0.5) + 0.7 * (t.width - 0.5) * obey; break;
-    case 'cross': e += -0.75 - 0.8 * wrongWay(p) + r.cross * obey + 0.7 * (t.width - 0.5) * obey + 0.3 * (m.directness - 0.5); break;
+    case 'cross': e += -0.8 * wrongWay(p) + r.cross * obey + 0.7 * (t.width - 0.5) * obey + 0.3 * (m.directness - 0.5); break;
     case 'carry': e += 0.9 * (m.dribble - 0.5) + 0.3 * (m.directness - 0.5) - 0.5 * (t.tempo - 0.5) * obey + r.carry * obey; break;
-    case 'takeOn': e += -1.6 + 1.7 * (m.dribble - 0.5) + 0.7 * (m.risk - 0.5) + r.carry * obey + 0.25 * p.conf; break;
+    case 'takeOn': e += 1.7 * (m.dribble - 0.5) + 0.7 * (m.risk - 0.5) + r.carry * obey + 0.25 * p.conf; break;
     case 'shootBox': e += 0.7 * (m.ego - 0.5) + 0.5 * r.shoot * obey + 0.2 * p.conf; break;
-    case 'shootFar': e += -0.2 + 1.7 * (m.ego - 0.5) + 0.5 * (m.risk - 0.5) + r.shoot * obey + 0.3 * p.conf; break;
+    case 'shootFar': e += 1.7 * (m.ego - 0.5) + 0.5 * (m.risk - 0.5) + r.shoot * obey + 0.3 * p.conf; break;
     case 'hold': e += r.hold * obey - 0.8 * (m.tempo - 0.5) - 0.8 * (t.tempo - 0.5) * obey; break;
     default: break;
   }
@@ -232,10 +245,11 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
   const ment = clamp(tac.mentality + T.push, 0, 1);
   // How much he minds giving it away.
   // A man who has lost his temper stops caring.
-  const lossW = Math.exp(1.5 * (0.5 - m.risk) - 1.2 * p.frus + 0.8 * (0 - ment) * obey + (lead > 0 ? 0.35 : lead < 0 ? -0.3 : 0) * heat * obey + 0.25 * p.conf * -0.6);
-  const gainW = 1.12 + 0.6 * (m.directness - 0.5) + 0.2 * (tac.direct - 0.5) * obey + 0.45 * ment * obey;
+  fear = Math.exp(1.5 * (0.5 - m.risk) - 1.2 * p.frus + 0.8 * (0.5 - ment) * obey + (lead > 0 ? 0.35 : lead < 0 ? -0.3 : 0) * heat * obey + 0.25 * p.conf * -0.6);
+  const gainW = 1.3 + 0.6 * (m.directness - 0.5) + 0.2 * (tac.direct - 0.5) * obey + 0.45 * (ment - 0.5) * obey;
   const here = spotValue(S, side, p.x, p.y);
-  const worth = (v: number): number => (v > here ? here + (v - here) * gainW : v);
+  // how much better it has to be to tempt him forward is a matter of taste
+  const keen = (v: number): number => (v > here ? (here + (v - here) * gainW) / v : 1);
   const hunted = Math.min(1, press) * (1.1 - m.composure);
   // what he sees takes a moment to find, unless he had already looked before it came
   const looked = restart || hands ? 1 : c01((S.tick - p.gotAt) / 14 + 0.7 * sk.anticipation);
@@ -292,9 +306,9 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
       const lateral = Math.abs(ly - by) > 30;
       const kind: KickKind = lateral ? 'switch' : d > 27 ? 'long' : 'short';
       const f = kind === 'switch' ? fSwitch : kind === 'long' ? fLong : fShort;
-      const v = worth(spotValue(S, side, lx, ly, -1, tf) * look) * f;
+      const v = spotValue(S, side, lx, ly, -1, tf) * look;
       const L = lossAt(S, side, bx + (lx - bx) * 0.65, by + (ly - by) * 0.65);
-      add(restart === 'throw' ? 'throw' : kind, i, lx, ly, false, ok, ok * v - (1 - ok) * L * lossW);
+      add(restart === 'throw' ? 'throw' : kind, restart === 'throw' ? 'throw' : kind, i, lx, ly, false, ok, v, keen(v) * f, L);
     }
 
     // through ball into the space he is attacking
@@ -316,8 +330,8 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
         const air = over > lane + 0.06;
         const aim = 1 / (1 + Math.pow((dd * sgm * foot * (air ? 1.5 : 1)) / 2.4, 2));
         const ok = Math.max(lane, over) * aim * 0.95;
-        const v = worth(spotValue(S, side, tx, ty, -1, air ? T : Math.max(rt, dd / (v0 * 0.75))) * look) * fThru;
-        add('through', i, tx, ty, air, ok, ok * v - (1 - ok) * lossAt(S, side, tx, ty) * lossW);
+        const v = spotValue(S, side, tx, ty, -1, air ? T : Math.max(rt, dd / (v0 * 0.75))) * look;
+        add('through', 'through', i, tx, ty, air, ok, v, keen(v) * fThru, lossAt(S, side, tx, ty));
       }
     }
 
@@ -340,9 +354,9 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
         const kind: KickKind = crossing ? 'cross' : Math.abs(ly - by) > 30 ? 'switch' : 'long';
         const f = kind === 'cross' ? fCross : kind === 'switch' ? fSwitch : fLong;
         const v = crossing
-          ? Math.max(spotValue(S, side, lx, ly, -1, Tf) * 0.7, xgFrom(fx(S, side, lx), fy(S, side, ly), 0.6, 1.1, true, 0.1) * (0.7 + 0.6 * q.sk.heading))
-          : worth(spotValue(S, side, lx, ly, -1, Tf) * look) * 0.85;
-        add(kind, i, lx, ly, true, ok, ok * v * (crossing ? look : 1) * f - (1 - ok) * lossAt(S, side, lx, ly) * lossW * 0.8);
+          ? Math.max(spotValue(S, side, lx, ly, -1, Tf), xgFrom(fx(S, side, lx), fy(S, side, ly), 0.6, 1.1, true, 0.1) * (0.7 + 0.6 * q.sk.heading))
+          : spotValue(S, side, lx, ly, -1, Tf);
+        add(kind, kind, i, lx, ly, true, ok, v * look, (crossing ? 1 : keen(v * look)) * f, lossAt(S, side, lx, ly));
       }
     }
     keepBest(n0);
@@ -361,13 +375,13 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     const believed = c01(xg * mine * turn * (first ? 0.85 : 1) * Math.exp(gauss(R) * 0.25 * (1.3 - sk.anticipation)));
     const f = fancy(S, p, box ? 'shootBox' : 'shootFar');
     const urge = 1 + 0.45 * heat * (lead <= 0 ? 1 : 0) * (1 - m.composure);
-    add('shot', -1, gx, CY, true, believed, believed * f * urge * 0.7 - (1 - believed) * 0.018 * lossW);
+    add(box ? 'shot' : 'far', 'shot', -1, gx, CY, true, believed, 1, f * urge, lossAt(S, side, gx, CY));
   }
 
   // or simply bring it under control
   if (first) {
     const v = hyp(S.ball.vx, S.ball.vy), sure = clamp(1.03 - 0.02 * v * (1.35 - sk.technique) - 0.35 * press * (1.25 - sk.technique), 0.2, 0.98);
-    add('hold', -1, p.x, p.y, false, sure, sure * here * 0.8 * fancy(S, p, 'hold') - (1 - sure) * lossAt(S, side, p.x, p.y) * lossW);
+    add('trap', 'hold', -1, p.x, p.y, false, sure, here, fancy(S, p, 'hold'), lossAt(S, side, p.x, p.y));
   }
 
   // keep it: carry, take him on, hold him off
@@ -399,8 +413,8 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
         const e = Math.max(tm - reachTime(q, tx, ty), tm * 0.5 - reachTime(q, mx, my));
         ok *= 1 - 0.62 * sig((e + 0.04) / 0.17);
       }
-      const v = worth(spotValue(S, side, tx, ty)) * fCarry * (lost ? awkward(lost, Math.sin(a)) : 1);
-      add('carry', o.i, tx, ty, false, ok, ok * v * 0.95 - (1 - ok) * lossAt(S, side, tx, ty) * lossW - dwell);
+      const v = spotValue(S, side, tx, ty);
+      add('carry', 'carry', o.i, tx, ty, false, ok, v, keen(v) * fCarry * (lost ? awkward(lost, Math.sin(a)) : 1), lossAt(S, side, tx, ty), dwell);
     }
     keepBest(c0);
     if (opp && o.d < 6 && o.d > 0.8 && opp.busy <= S.tick) {
@@ -408,31 +422,29 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
       if (ox > -0.6) {
         const win = takeOnOdds(p, opp);
         const a = Math.atan2(opp.y - p.y, opp.x - p.x);
-        let best = -1, btx = 0, bty = 0;
+        let best = 0, bway = 1, btx = 0, bty = 0;
         for (const w of [-0.6, 0.6]) {
           const tx = clamp(p.x + Math.cos(a + w) * 7.5, 1, W - 1), ty = clamp(p.y + Math.sin(a + w) * 7.5, 1, H - 1);
-          const v = spotValue(S, side, tx, ty, opp.idx) * (lost ? awkward(lost, ty - p.y) : 1);
-          if (v > best) { best = v; btx = tx; bty = ty; }
+          const v = spotValue(S, side, tx, ty, opp.idx), way = lost ? awkward(lost, ty - p.y) : 1;
+          if (v * way > best * bway) { best = v; bway = way; btx = tx; bty = ty; }
         }
-        add('takeOn', opp.idx, btx, bty, false, win, win * worth(best) * fancy(S, p, 'takeOn') - (1 - win) * lossAt(S, side, p.x, p.y) * lossW);
+        if (best > 0) add('takeOn', 'takeOn', opp.idx, btx, bty, false, win, best, keen(best) * bway * fancy(S, p, 'takeOn'), lossAt(S, side, p.x, p.y));
       }
     }
     const shield = c01(0.97 - Math.min(1.3, press) * (0.42 - 0.24 * ef(p, 'strength') - 0.1 * sk.technique));
-    const patience = 0.93;
     const waste = tac.wasteTime && lead > 0 && heat > 0.3 ? 1.5 : 1;
-    add('hold', -1, p.x, p.y, false, shield, shield * here * patience * waste * fancy(S, p, 'hold') - (1 - shield) * lossAt(S, side, p.x, p.y) * lossW - dwell * 1.4);
+    add('hold', 'hold', -1, p.x, p.y, false, shield, here, waste * fancy(S, p, 'hold'), lossAt(S, side, p.x, p.y), dwell * 1.4);
   }
 
   // get rid
   if ((ax < 40 * LX || restart === 'goalKick') && restart !== 'throw' && restart !== 'kickoff') {
     const cx = clamp(ax + 48 * LX, 0, W - 12 * LX);
-    const L = lossAt(S, side, S.dir[side] > 0 ? cx : W - cx, by);
-    const nervy = 1 + press * (0.9 - m.composure);
-    const u = 0.3 * 0.006 - 0.6 * L * lossW + 0.0012 * (nervy - 1) - (hands ? 0.002 : 0);
-    add('clear', -1, S.dir[side] > 0 ? cx : W - cx, clamp(by + (by < CY ? -9 : 9) + gauss(R) * 6, 7, H - 7), true, 0.3, u);
+    // a cool man only does it when he must
+    const nervy = 1 + 2 * press * (0.9 - m.composure), lx = S.dir[side] > 0 ? cx : W - cx, v = spotValue(S, side, lx, by, -1, 2);
+    add('clear', 'clear', -1, lx, clamp(by + (by < CY ? -9 : 9) + gauss(R) * 6, 7, H - 7), true, 0.3, v, nervy * (hands ? 0.5 : 1), lossAt(S, side, lx, by));
   }
 
-  if (n === 0) add('hold', -1, p.x, p.y, false, 0.5, 0);
+  if (n === 0) add('hold', 'hold', -1, p.x, p.y, false, 0.5, 0, 1, 0);
   return choose(S, p, press);
 }
 
@@ -440,11 +452,12 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
 export function decideHeader(S: MatchState, p: MP): Choice {
   n = 0;
   const side = p.side, b = S.ball, ax = fx(S, side, b.x), ay = fy(S, side, b.y), press = Math.min(1.2, pressureOn(S, p));
-  const head = ef(p, 'heading'), lossW = Math.exp(1.5 * (0.5 - p.md.risk)), flip = S.dir[side] < 0;
+  fear = Math.exp(1.5 * (0.5 - p.md.risk));
+  const head = ef(p, 'heading'), flip = S.dir[side] < 0;
   const gd = hyp(W - ax, ay - CY);
   if (gd < 18 && ax < W - 0.8) {
     const xg = c01(xgFrom(ax, ay, shotBlockers(S, side, b.x, b.y) * 0.5, press, true, keeperOut(S, side, b.x, b.y)) * (0.5 + 0.9 * head));
-    add('header', -1, flip ? 0 : W, CY, true, xg, xg * fancy(S, p, 'shootBox') - (1 - xg) * 0.05);
+    add('header', 'header', -1, flip ? 0 : W, CY, true, xg, 1, fancy(S, p, 'shootBox'), lossAt(S, side, flip ? 0 : W, CY));
   }
   for (let i = from(side), e = i + 11; i < e; i++) {
     const q = S.P[i]!;
@@ -452,16 +465,18 @@ export function decideHeader(S: MatchState, p: MP): Choice {
     const x = clamp(q.x + q.vx * 0.7, 1, W - 1), y = clamp(q.y + q.vy * 0.7, 1, H - 1), d = hyp(x - b.x, y - b.y);
     if (d < 3 || d > 19 || rand(S.rng) > 0.35 + 0.75 * ef(p, 'vision')) continue;
     const T = 0.5 + 0.035 * d, ok = airOdds(S, side, q, x, y, T, reachTime(q, x, y) - 0.1, d) / (1 + Math.pow(d * (0.09 + 0.2 * (1 - head)) / 3, 2));
-    add('headerPass', i, x, y, true, ok, ok * spotValue(S, side, x, y, -1, T) - (1 - ok) * lossAt(S, side, x, y) * lossW);
+    add('headerPass', 'headerPass', i, x, y, true, ok, spotValue(S, side, x, y, -1, T), 1, lossAt(S, side, x, y));
   }
   if (ax < 60 * LX) {
     const cx = clamp(ax + 18 * LX, 0, W), wx = flip ? W - cx : cx;
-    add('clear', -1, wx, clamp(b.y + (b.y < CY ? -10 : 10) * (0.4 + rand(S.rng)), 2, H - 2), true, 0.35, -0.65 * lossAt(S, side, wx, b.y) * lossW * 0.6);
+    add('clear', 'clear', -1, wx, clamp(b.y + (b.y < CY ? -10 : 10) * (0.4 + rand(S.rng)), 2, H - 2), true, 0.3, spotValue(S, side, wx, b.y, -1, 1.2), 1, lossAt(S, side, wx, b.y));
   }
-  if (n === 0) add('headerPass', -1, b.x + S.dir[side] * 8, b.y, true, 0.3, 0);
+  if (n === 0) add('headerPass', 'headerPass', -1, b.x + S.dir[side] * 8, b.y, true, 0.3, 0, 1, 0);
   return choose(S, p, press);
 }
 
+/** What the last man to make up his mind had weighed, for the lab. */
+export const weighed: { sort: Sort; gain: number; risk: number; look: number } = { sort: 'hold', gain: 0, risk: 0, look: 0 };
 /** One of the ideas in his head becomes the thing he does. */
 function choose(S: MatchState, p: MP, press: number): Choice {
   const m = p.md, sk = p.sk, R = S.rng;
@@ -479,6 +494,7 @@ function choose(S: MatchState, p: MP, press: number): Choice {
     if (roll <= 0) { pickI = i; break; }
   }
   const o = pool[pickI]!;
+  weighed.sort = o.sort; weighed.gain = o.gain; weighed.risk = o.risk; weighed.look = o.look;
   record(S, p, press, o);
   return { opt: { ...o }, press };
 }

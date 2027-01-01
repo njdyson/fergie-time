@@ -6,7 +6,7 @@
 import { isMainThread } from 'node:worker_threads';
 import { writeFileSync } from 'node:fs';
 import { createMatch, step } from '../src/engine/match.ts';
-import { feel, spotValue } from '../src/engine/onball.ts';
+import { feel, spotValue, weighed } from '../src/engine/onball.ts';
 import { CY, fx, fy, lossAt } from '../src/engine/pitch.ts';
 import type { MatchState, Side } from '../src/engine/types.ts';
 import { runAll } from './pool.ts';
@@ -14,19 +14,42 @@ import { labMatch, labTeam } from './setup.ts';
 
 /** Where he is (attacking up the pitch), nearest opponent, opponents goal side of him, what they think it is worth, what losing it there would cost, seconds since the side won it, what came of it, for and against in the next possession, and the room and the way through as the players feel them. */
 export type Row = [x: number, y: number, near: number, goalside: number, think: number, loss: number, age: number, got: number, gave: number, open: number, clear: number];
-export function go(i: number): Row[] {
+/** Something he chose to do: the sort of idea, how likely it looked, what it stood to gain and to lose; then whether his side kept it, and what came of it for and against. */
+export type Deed = [sort: string, look: number, gain: number, risk: number, kept: number, got: number, gave: number];
+export const go = (i: number): Row[] => both(i).rows;
+export function both(i: number): { rows: Row[]; deeds: Deed[] } {
+  const deeds: Deed[] = [];
+  let doing: [Deed, number][] = [], undone: Deed[] = [], last: Deed | null = null, by = -1, at = 0, gone = false, told = 0;
   const S: MatchState = createMatch(labMatch('w' + i, labTeam('wa' + i, 0.5 + (i % 5) * 0.05), labTeam('wb' + i, 0.5 + (i % 7) * 0.035))), rows: Row[] = [];
   // xG of the possession under way, rows waiting to hear, rows whose side has just lost it
   let holder = -1, since = 0, xg = 0, n = 0, open: [Row, number][] = [], lost: Row[] = [];
   const turn = (to: number): void => {
     for (const r of lost) r[8] = xg;
     for (const [r, at] of open) r[7] = xg - at;
+    for (const d of undone) d[6] = xg;
+    for (const [d, was] of doing) d[5] = xg - was;
+    undone = doing.map((o) => o[0]); doing = [];
     lost = open.map((o) => o[0]); rows.push(...lost); open = []; xg = 0; holder = to; since = S.tick;
   };
   while (S.phase !== 'end') {
     step(S);
     for (; n < S.events.length; n++) { const e = S.events[n]!; if (e.kind === 'shot' && e.side === holder) xg += e.v; if (e.kind === 'goal' || e.kind === 'penalty' as string) turn(-1); }
     const b = S.ball;
+    // a ball struck is judged by who has it next, a ball kept by whether he still has it when he next makes up his mind, or a second later
+    if (b.own < 0) gone = true;
+    if (S.phase !== 'play') { if (last && last[4] < 0) last[4] = S.restart && S.restart.side === by ? 1 : 0; last = null; }
+    else if (last && b.own >= 0 && (gone || S.tick > at + 10 || S.P[b.own]!.side !== by)) { if (gone || S.P[b.own]!.side !== by || ['hold', 'carry', 'trap'].includes(last[0])) { last[4] = S.P[b.own]!.side === by ? 1 : 0; last = null; } }
+    // headers and clearances are struck by men who never have it under control
+    if (S.thoughts.length > told) {
+      told = S.thoughts.length; const q = S.P[S.thoughts[told - 1]!.p]!;
+      if (last && last[4] < 0) last[4] = q.side === by ? 1 : 0;
+      last = null;
+      if (q.pos !== 'GK') {
+        if (q.side !== holder) turn(q.side);
+        const e = S.events[n - 1]; last = [weighed.sort, weighed.look, weighed.gain, weighed.risk, -1, 0, 0]; by = q.side; at = S.tick; gone = false;
+        deeds.push(last); doing.push([last, xg - (e && e.kind === 'shot' && e.t === S.tick && e.id === q.id ? e.v : 0)]);
+      }
+    }
     if (S.phase !== 'play' || b.own < 0) continue;
     const p = S.P[b.own]!, s = p.side as Side;
     if (s !== holder) turn(s);
@@ -36,7 +59,7 @@ export function go(i: number): Row[] {
     const think = spotValue(S, s, p.x, p.y);
     open.push([[x, Math.abs(y - CY), near, gs, think, lossAt(S, s, p.x, p.y), (S.tick - since) / 10, 0, 0, feel.open, feel.clear], xg]);
   }
-  return rows;
+  return { rows, deeds };
 }
 if (isMainThread && process.argv[1]?.endsWith('worth.ts')) {
   const R = (await runAll<number, Row[]>(import.meta.url, 'go', Array.from({ length: Number(process.argv[2] ?? 200) }, (_, i) => i))).flat();
