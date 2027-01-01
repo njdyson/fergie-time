@@ -3,8 +3,7 @@ import type { JSX } from 'preact';
 import { begin, hasWorld, mode, preseason, takeJob, W, say } from './store.ts';
 import { Crest, money } from './kit.tsx';
 import { target } from '../world/world.ts';
-import { levelOf, schoolOf, squadOf } from '../world/brains.ts';
-import { guess } from '../world/player.ts';
+import { schoolOf, squadOf } from '../world/brains.ts';
 import { title } from '../world/style.ts';
 import { onFresh } from './title.tsx';
 import type { Club } from '../world/types.ts';
@@ -31,7 +30,7 @@ export function Start(): JSX.Element {
       <p class="note">Every world is new: different players, different managers, different stories. Second division clubs are the best place to learn. The money and the expectations are smaller.</p>
       <div class="cols two">
         <section class="panel flush"><header><h2>{LEAGUE_NAMES[div]}</h2><div class="seg" role="group" aria-label="Division"><button aria-pressed={div === 1} onClick={() => setDiv(1)}>Second</button><button aria-pressed={div === 0} onClick={() => setDiv(0)}>First</button></div></header>
-          <div class="scroll"><table><thead><tr><th>Club</th><th class="hide-s">The board want</th><th class="r">Squad</th><th class="r">Money</th></tr></thead><tbody>{clubs.map((x) => <tr key={x.id} class="press" style={x.id === pick ? 'background:var(--steel);box-shadow:inset 3px 0 0 var(--lamp)' : ''} onClick={() => { setPick(x.id); if (innerWidth < 960) setTimeout(() => document.getElementById('offer')?.scrollIntoView({ behavior: 'smooth' }), 40); }}><td><button class="row" aria-pressed={x.id === pick}><Crest club={x} size={28} /><b>{x.name}</b></button></td><td class="hide-s mist">{target(w, x).text}</td><td class="r">{Math.round(levelOf(w, x) * 100)}</td><td class="r">{money(x.cash)}</td></tr>)}</tbody></table></div>
+          <div class="scroll"><table><thead><tr><th>Club</th><th class="hide-s">The board want</th><th class="r">Squad worth</th><th class="r">Money</th></tr></thead><tbody>{clubs.map((x) => <tr key={x.id} class="press" style={x.id === pick ? 'background:var(--steel);box-shadow:inset 3px 0 0 var(--lamp)' : ''} onClick={() => { setPick(x.id); if (innerWidth < 960) setTimeout(() => document.getElementById('offer')?.scrollIntoView({ behavior: 'smooth' }), 40); }}><td><button class="row" aria-pressed={x.id === pick}><Crest club={x} size={28} /><b>{x.name}</b></button></td><td class="hide-s mist">{target(w, x).text}</td><td class="r">{money(squadOf(w, x).reduce((a, p) => a + p.value, 0))}</td><td class="r">{money(x.cash)}</td></tr>)}</tbody></table></div>
         </section>
         <section id="offer" class="panel lit col" style="position:sticky;top:20px">
           {c ? <Pitch c={c} /> : <p class="empty">Pick a club to see what you would be walking into.</p>}
@@ -49,13 +48,13 @@ export function Start(): JSX.Element {
 }
 
 function Pitch({ c }: { c: Club }): JSX.Element {
-  const w = W(), sq = squadOf(w, c).sort((a, b) => guess(b, 'level').mid - guess(a, 'level').mid), star = sq[0]!, kid = sq.filter((p) => p.age < 21).sort((a, b) => guess(b, 'ceiling').mid - guess(a, 'ceiling').mid)[0];
+  const w = W(), sq = squadOf(w, c).sort((a, b) => b.value - a.value), star = sq[0]!, kid = sq.find((p) => p.age < 21);
   return (
     <div class="col">
       <div class="row"><Crest club={c} size={56} /><div><h2>{c.name}</h2><div class="mist small">{c.nick}, {c.ground}, {c.seats.toLocaleString('en-GB')} seats</div></div></div>
       <ul class="list">
         <li><b>{target(w, c).text}</b><div class="mist small">is what the board will judge you on.</div></li>
-        <li><b>{star.first} {star.last}</b><div class="mist small">{title(star, null)}, {star.age}. The best player at the club.</div></li>
+        <li><b>{star.first} {star.last}</b><div class="mist small">{title(star, null)}, {star.age}. The one everybody would like to sign.</div></li>
         {kid && <li><b>{kid.first} {kid.last}</b><div class="mist small">{title(kid, null)}, {kid.age}. The one the academy talks about.</div></li>}
         <li><b>{schoolOf(c).name}</b><div class="mist small">was the last man's way: a side that {schoolOf(c).say}.</div></li>
       </ul>

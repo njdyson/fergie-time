@@ -8,8 +8,9 @@ import { clamp } from '../src/engine/pitch.ts';
 import { clubOf, squadOf } from '../src/world/brains.ts';
 import type { asking, bid, sign } from '../src/world/market.ts';
 import * as market from '../src/world/market.ts';
+import { readFileSync } from 'node:fs';
 import { asSeen, guess, rate, type Player } from '../src/world/player.ts';
-import { cell, figBy, settled, swing, tallyOf, teamBy, teamValue, valueOf, views, wobble, type Season } from '../src/world/numbers.ts';
+import { cell, FIGS, figBy, scoresOf, settled, swing, tallyOf, type Broad, teamBy, teamValue, valueOf, views, wobble, type Season } from '../src/world/numbers.ts';
 import { groupOf, type Group } from '../src/world/style.ts';
 import type { Club, World } from '../src/world/types.ts';
 import { assistantOf } from '../src/world/staff.ts';
@@ -21,7 +22,7 @@ import { headOps, imagine, judge, type Plan, type Scene } from '../src/match/adv
 import { glimpse } from '../src/match/live.ts';
 
 export type Eye = (w: World) => (p: Player) => number;
-export interface Manager { /** how he judges a man to buy; without it he buys nobody */ buy?: Eye; /** added to "Pick for me" when he picks his side */ pick?: Eye; tactic?: (w: World, c: Club) => void; /** signs who his scouts put forward */ scouts?: boolean; /** takes his assistant's plan before every match */ assistant?: boolean }
+export interface Manager { /** how he judges a man to buy; without it he buys nobody */ buy?: Eye; /** added to "Assistant Picks" when he picks his side */ pick?: Eye; tactic?: (w: World, c: Club) => void; /** signs who his scouts put forward */ scouts?: boolean; /** takes his assistant's plan before every match */ assistant?: boolean }
 
 // ── Judging players ─────────────────────────────────────────────────────────
 
@@ -71,7 +72,7 @@ const sumWorth = Object.values(WORTH).reduce((a, b) => a + b, 0);
 const engine = (p: Player): number => (p.pos[0] === 'GK' ? rate(p) : Object.entries(WORTH).reduce((a, [k, v]) => a + v * p.skills[k as SkillKey], 0) / sumWorth);
 const trueWorth: Eye = () => engine;
 
-/** As a nudge to "Pick for me", which already goes by the bands, legs and form. */
+/** As a nudge to "Assistant Picks", which already goes by the bands, legs and form. */
 const nudge = (e: Eye): Eye => (w) => { const f = e(w); return (p) => f(w.players[p.id]!) - rate(p); };
 
 // ── Setting up ──────────────────────────────────────────────────────────────
@@ -93,7 +94,7 @@ function read(w: World, c: Club): void {
 
 export const MANAGERS: Record<string, Manager> = {
   same: {},
-  /** "Pick for me" before every match, and nothing else */
+  /** "Assistant Picks" before every match, and nothing else */
   auto: {},
   /** the same, with one slider pushed up and left there */
   press: { tactic: always({ press: 0.95 }) },
@@ -173,7 +174,7 @@ export function staffShop(w: World): Signed {
 const c01 = (v: number): number => Math.min(0.95, Math.max(0.05, Math.round(v * 100) / 100));
 const bend = (t: Tactic, d: Dials, focus?: Tactic['focus']): Tactic => { const o = structuredClone(t); for (const [k, v] of Object.entries(d)) { const q = k as 'mentality'; o[q] = c01(o[q] + v!); } if (focus) o.focus = focus; return o; };
 /** The plans he weighs up before a match, as in src/ui/advice.tsx, which needs a browser. */
-export const before = (t: Tactic): Plan[] => [
+const before = (t: Tactic): Plan[] => [
   { key: 'now', name: 'Stay as we are', dir: 0, tactic: null },
   { key: 'deep', name: 'Sit in and break', dir: -0.8, tactic: bend(t, { mentality: -0.2, line: -0.25, compact: 0.2, direct: 0.15 }) },
   { key: 'press', name: 'Go and hunt them', dir: 0.8, tactic: bend(t, { press: 0.3, line: 0.2, counterPress: 0.3, mentality: 0.08 }) },
@@ -185,3 +186,70 @@ export async function staffAdvice(w: World, su: MatchSetup, side: Side, t: Tacti
   const plans = before(t), s = assistantOf(w), seen = await imagine(plans, async (seed, x) => glimpse(su, seed, headOps(side, x)), scene, s);
   return plans[judge(plans, seen, scene, s).pick]!.tactic ?? t;
 }
+
+// ── A proper study ──────────────────────────────────────────────────────────
+
+function ridge(X: number[][], y: number[], r: number): number[] {
+  const n = X[0]!.length, A = Array.from({ length: n }, (_, i) => [...Array.from({ length: n }, (_, j) => X.reduce((a, q) => a + q[i]! * q[j]!, 0) + (i === j ? r : 0)), X.reduce((a, q, k) => a + q[i]! * y[k]!, 0)]);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (j !== i) { const f = A[j]![i]! / A[i]![i]!; for (let k = i; k <= n; k++) A[j]![k]! -= f * A[i]![k]!; }
+  return A.map((q, i) => q[n]! / q[i]!);
+}
+/**
+ * What last season's figures and the strength of his club say about a man, learned from everybody's bands
+ * and never from the truth, then weighed against his own band by how vague that is.
+ */
+const studyOf = (told: (p: Player) => number, error: (p: Player) => number, unknown: (p: Player) => number): Eye => (w) => {
+  const s = w.numbers!.last!, out = new Map<string, number>(), home = new Map(w.clubs.flatMap((c) => c.squad.map((id) => [id, c.id] as const)));
+  const club = new Map(w.clubs.map((c) => [c.id, mean(squadOf(w, c).map(told))]));
+  for (const g of Object.keys(WANT) as Group[]) {
+    const men = Object.values(w.players).filter((p) => groupOf(p.pos[0]!) === g && home.has(p.id) && cell(tallyOf(s, p.id, g)?.n ?? [], 'mins') >= 900);
+    if (men.length < 20) continue;
+    const figs = FIGS.filter((f) => (g === 'GK' ? f.fam === 'keep' || f.fam === 'all' : f.fam !== 'keep')), raw = men.map((p) => [...figs.map((f) => valueOf(f, tallyOf(s, p.id, g)!.n) ?? NaN), club.get(home.get(p.id)!)!]);
+    const norm = raw[0]!.map((_, j) => { const c = raw.map((q) => q[j]!).filter((x) => !Number.isNaN(x)), m = c.length ? mean(c) : 0; return [m, Math.sqrt(mean(c.map((x) => (x - m) ** 2))) || 1] as const; });
+    const X = raw.map((r) => r.map((v, j) => (Number.isNaN(v) ? 0 : (v - norm[j]![0]) / norm[j]![1]))), y = men.map(told), my = mean(y);
+    const from = men.map((_, i) => { const b = ridge(X.filter((_, j) => j !== i), y.filter((_, j) => j !== i).map((v) => v - my), 25); return my + X[i]!.reduce((a, v, j) => a + v * b[j]!, 0); });
+    const vague = men.map((p) => { return error(p) ** 2; }), miss = Math.max(1.5e-4, mean(from.map((v, i) => (v - y[i]!) ** 2)) - mean(vague));
+    men.forEach((p, i) => { const k = vague[i]! / (vague[i]! + miss); out.set(p.id, (1 - k) * y[i]! + k * from[i]!); });
+  }
+  // a man without figures is an unknown, and marked down for it
+  return (p) => out.get(p.id) ?? told(p) - unknown(p);
+};
+const wide = (p: Player): number => guess(p, 'level').hi - guess(p, 'level').lo;
+const study = studyOf((p) => guess(p, 'level').mid, (p) => wide(p) * 0.14, (p) => wide(p) * 0.15);
+// ── With no ratings at all ──────────────────────────────────────────────────
+/** The dearest man he can get, in the units of a level. */
+const dear: Eye = () => (p) => 0.45 + Math.log(Math.max(1, p.value) / 1250) / 13.5;
+/** What he must be rated by others to cost that at his age, in his position and with that contract. All of it is on his page. */
+const cost = (p: Player): number => 0.45 + Math.log(Math.max(1, p.value) / (1250 * (p.age <= 21 ? 1.1 : p.age <= 27 ? 1.15 : p.age <= 29 ? 0.9 : p.age <= 31 ? 0.55 : p.age <= 33 ? 0.28 : 0.12) * (p.pos[0] === 'GK' ? 0.7 : p.pos[0] === 'ST' ? 1.15 : 1) * (0.6 + 0.15 * Math.min(4, p.contract)))) / 13.5 - (p.age < 24 ? 0.03 : 0);
+/** Last season's average match rating, as a table would sort it. */
+const marks: Eye = (w) => (p) => { const t = tallyOf(w.numbers!.last!, p.id, ''); return t && cell(t.n, 'apps') >= 10 ? 0.6 + 0.12 * (cell(t.n, 'rating') / cell(t.n, 'apps') - 6.7) : 0.52; };
+/** Without ratings: how strong his club is, how he did beside men at clubs like it, and a little of what people think. */
+const blindFigures: Eye = (w) => { const st = standing(w), home = new Map(w.clubs.flatMap((c) => c.squad.map((id) => [id, c.id] as const))), club = new Map(w.clubs.map((c) => [c.id, mean(squadOf(w, c).map(cost).sort((a, b) => b - a).slice(0, 14))])); return (p) => 0.35 * cost(p) + 0.65 * ((club.get(home.get(p.id) ?? '') ?? 0.5) + 0.03 * (st.get(p.id) ?? -1)); };
+const talkError = 0.289 * 0.08;
+const blind = studyOf(cost, () => Math.hypot(talkError, 0.01), () => 0.01);
+Object.assign(MANAGERS, { dear: { buy: dear, pick: nudge(dear) }, cost: { buy: () => cost, pick: nudge(() => cost) }, marks: { buy: marks, pick: nudge(marks) }, blindFig: { buy: blindFigures, pick: nudge(blindFigures) }, blind: { buy: blind, pick: nudge(blind) } });
+Object.assign(MANAGERS, { study: { buy: study }, studyPress: { buy: study, tactic: always({ press: 0.95 }) } });
+
+/** Somebody who has learned, over other careers, which figures go with good players. His weights come from worlds other than this one. */
+const expert: Eye = (w) => {
+  const s = w.numbers!.last!, B = JSON.parse(readFileSync(process.env.WEIGHTS!, 'utf8'))[w.seed] as Record<string, number[]>, out = new Map<string, number>(), all = w.clubs.flatMap((c) => { const q = squadOf(w, c), k = mean(q.map(cost)); return q.map((p) => ({ p, k })); });
+  for (const g of Object.keys(B) as Group[]) {
+    const men = all.filter((a) => groupOf(a.p.pos[0]!) === g && cell(tallyOf(s, a.p.id, '')?.n ?? [], 'mins') >= 900), raw = men.map(({ p, k }) => [...FIGS.map((f) => valueOf(f, tallyOf(s, p.id, '')!.n) ?? NaN), cost(p), k]);
+    const z = raw[0]!.map((_, j) => { const c = raw.map((r) => r[j]!).filter((v) => !Number.isNaN(v)), m = c.length ? mean(c) : 0; return [m, Math.sqrt(mean(c.map((v) => (v - m) ** 2))) || 1] as const; }), mid = mean(men.map((a) => cost(a.p)));
+    men.forEach((a, i) => out.set(a.p.id, mid + raw[i]!.reduce((t, v, j) => t + (Number.isNaN(v) ? 0 : ((v - z[j]![0]) / z[j]![1]) * B[g]![j]!), 0)));
+  }
+  return (p) => out.get(p.id) ?? cost(p) - 0.02;
+};
+Object.assign(MANAGERS, { expert: { buy: expert, pick: nudge(expert) } });
+
+// ── Nick's overall scores: the plain average of his places on the figures of each kind, among men in his position ──
+type ScoreKey = Broad;
+const JOBS: Record<Group, ScoreKey[]> = { GK: ['gk'], CB: ['def'], FB: ['def', 'phy'], DM: ['def', 'pas'], CM: ['pas', 'def'], AM: ['att', 'pas'], W: ['att', 'phy'], ST: ['att'] };
+const byScores = (keys: (g: Group) => ScoreKey[] | null, price = 0): Eye => (w) => { return (p) => { const q = scoresOf(w, p.id)?.at, ks = q && (keys(groupOf(p.pos[0]!)) ?? (Object.keys(q) as ScoreKey[])), v = q && ks ? 0.55 + 0.25 * (mean(ks.map((k) => (q[k] ?? 40) / 100)) - 0.5) : 0.52; return (1 - price) * v + price * cost(p); }; };
+/** Adds the scores together, and nothing else. */
+const scoreAll = byScores(() => null);
+/** Looks only at the score for his job. */
+const scoreJob = byScores((g) => JOBS[g]);
+/** The same, and what people think of him. */
+const scorePrice = byScores((g) => JOBS[g], 0.5), scoreAllPrice = byScores(() => null, 0.5);
+Object.assign(MANAGERS, { scoreAll: { buy: scoreAll, pick: nudge(scoreAll) }, scoreJob: { buy: scoreJob, pick: nudge(scoreJob) }, scorePrice: { buy: scorePrice, pick: nudge(scorePrice) }, scoreAllPrice: { buy: scoreAllPrice, pick: nudge(scoreAllPrice) } });

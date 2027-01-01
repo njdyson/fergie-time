@@ -2,7 +2,7 @@
 import { chance, pick, rand } from '../engine/rng.ts';
 import type { Pos } from '../engine/types.ts';
 import { clamp } from '../engine/pitch.ts';
-import { price, rate, wageFor, type Player } from './player.ts';
+import { opinion, price, rate, wageFor, type Player } from './player.ts';
 import { clubOf, levelOf, squadOf, useIn } from './brains.ts';
 import { levelFor, shirt } from './clubs.ts';
 import { groupOf, type Group } from './style.ts';
@@ -28,7 +28,7 @@ export const wageBill = (w: World, c: Club): number => squadOf(w, c).reduce((s, 
 
 /** What a club would want for him, in thousands. */
 export function asking(w: World, c: Club, p: Player): number {
-  const rank = squadOf(w, c).filter((q) => rate(q) > rate(p)).length;
+  const rank = squadOf(w, c).filter((q) => q.value > p.value).length;
   const need = rank < 6 ? 1.55 : rank < 12 ? 1.25 : 0.95;
   const depth = squadOf(w, c).filter((q) => groupOf(q.pos[0]!) === groupOf(p.pos[0]!)).length;
   const k = need * (depth <= 2 ? 1.25 : 1) * (p.listed ? 0.78 : 1) * (p.unhappy ? 0.85 : 1) * (p.contract <= 1 ? 0.75 : 1);
@@ -44,10 +44,10 @@ export function demand(w: World, p: Player, to: Club): number {
 export function refuses(w: World, p: Player, to: Club): string | null {
   const from = clubOfPlayer(w, p.id);
   // without a club he can afford to wait, until the weeks start to go by
-  if (!from) return rate(p) - levelFor(to.rep) > 0.07 + 0.004 * w.md ? 'is waiting for a bigger club than yours' : null;
+  if (!from) return opinion(p) - levelFor(to.rep) > 0.07 + 0.004 * w.md ? 'is waiting for a bigger club than yours' : null;
   const drop = from.rep - to.rep;
   if (drop > 0.22 + 0.25 * (0.5 - p.mind.ego) + (p.unhappy ? 0.2 : 0) + (p.age > 30 ? 0.15 : 0)) return 'does not want to drop down to your level';
-  if (to.rep - from.rep < 0.15 && rate(p) - levelFor(to.rep) > 0.14 + 0.1 * (0.5 - p.mind.ego) && p.age < 32) return 'is waiting for a bigger club than yours';
+  if (to.rep - from.rep < 0.15 && opinion(p) - levelFor(to.rep) > 0.14 + 0.1 * (0.5 - p.mind.ego) && p.age < 32) return 'is waiting for a bigger club than yours';
   if (p.joined === w.season && w.md < 20 && from.id !== w.me) return `has only just joined ${from.name}`;
   return null;
 }
@@ -111,11 +111,12 @@ export function marketWeek(w: World): void {
       if (o.id === c.id || o.squad.length < 20) continue;
       const p = w.players[pick(R, o.squad)]!;
       if (groupOf(p.pos[0]!) !== groupOf(pos) || p.injury > 3 || refuses(w, p, c)) continue;
-      const q = rate(p, pos);
+      // they believe half of what they see and half of what they hear
+      const q = rate(p, pos) + 0.5 * (opinion(p) - rate(p));
       if (q < L - 0.01) continue;
       const ask = asking(w, o, p);
       if (ask > budget) continue;
-      const v = (q - L + 0.04) * 10 + (p.ceiling - q) * 4 * (0.3 + c.boss.trustsYouth) - (p.age > 29 ? (p.age - 29) * 0.09 : 0) - (ask / budget) * 0.25 + (c.boss.school === 'route' && p.height > 1.87 ? 0.06 : 0);
+      const v = (q - L + 0.04) * 10 + (p.ceiling - rate(p, pos)) * 4 * (0.3 + c.boss.trustsYouth) - (p.age > 29 ? (p.age - 29) * 0.09 : 0) - (ask / budget) * 0.25 + (c.boss.school === 'route' && p.height > 1.87 ? 0.06 : 0);
       if (v > bv) { bv = v; best = p; }
     }
     if (!best) continue;

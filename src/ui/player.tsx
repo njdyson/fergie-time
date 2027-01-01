@@ -1,13 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren, JSX } from 'preact';
 import { act, me, say, tab, theNorms, W } from './store.ts';
-import { ClubLink, Dialog, Face, guess, Level, money, PlayerLink, plural, PosTag, promise, Rate, SKILL_NAME, status, Tabs } from './kit.tsx';
+import { ClubLink, Dialog, Face, money, PlayerLink, plural, PosTag, promise, Rate, SKILL_NAME, status, Tabs } from './kit.tsx';
 import { Fingerprint, HeatMap } from './charts.tsx';
 import { HABIT_ASK, habitAsk } from './team.tsx';
 import { OfferButtons } from './home.tsx';
 import { CoachView } from './coach.tsx';
 import { HisWeek, Partner } from './ground.tsx';
 import { HisGoals } from './film.tsx';
+import { Evidence, Scores } from './evidence.tsx';
+import { standsOut } from '../world/repute.ts';
 import { ScoutFilm } from './scoutfilm.tsx';
 import { agree, asking, bid, clubOfPlayer, demand, refuses, release, renew, sign, windowNote, windowOpen } from '../world/market.ts';
 import { fingerprint, lessons, nature, natureSeen, readings, title } from '../world/style.ts';
@@ -16,18 +18,12 @@ import { busyScouts, follow, SCOUTS } from '../world/scouting.ts';
 import { seasonName } from '../world/season.ts';
 import { nationName } from '../world/names.ts';
 import { keySkills, type Player } from '../world/player.ts';
-import type { SkillKey } from '../engine/types.ts';
-
-const GROUP: Array<[string, SkillKey[]]> = [
-  ['With the ball', ['passing', 'technique', 'dribbling', 'vision', 'crossing']], ['In front of goal', ['finishing', 'longShots', 'heading']], ['Without it', ['tackling', 'marking', 'positioning', 'anticipation', 'concentration']], ['Body', ['pace', 'accel', 'agility', 'strength', 'stamina', 'jumping']],
-];
-const KEEP: Array<[string, SkillKey[]]> = [['Goalkeeping', ['reflexes', 'handling', 'oneOnOne', 'command', 'kicking']], ['With the ball', ['passing', 'technique']], ['Mind and body', ['anticipation', 'concentration', 'positioning', 'agility', 'jumping', 'pace']]];
 
 export function PlayerSheet({ id }: { id: string }): JSX.Element {
   const w = W(), p = w.players[id];
   if (!p) return <p class="empty">He has left the game.</p>;
-  const c = clubOfPlayer(w, id), mine = c?.id === w.me, nm = theNorms(), seen = natureSeen(p), nat = nature(p), rd = p.known > 0.3 || mine ? readings(p, nm) : [], le = lessons(p).filter(() => p.known > 0.5), st = status(p), key = new Set(keySkills(p.pos[0]!).slice(0, 6));
-  const bonds = Object.entries(p.bonds).filter(([q, v]) => v > 0.25 && w.players[q] && c?.squad.includes(q)).sort((a, b) => b[1] - a[1]).slice(0, 4), foes = Object.entries(p.foes ?? {}).filter(([q, v]) => Math.abs(v) > 0.3 && w.players[q]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3), offer = w.offers.find((o) => o.player === id);
+  const c = clubOfPlayer(w, id), mine = c?.id === w.me, nm = theNorms(), seen = natureSeen(p), nat = nature(p), rd = p.known > 0.3 || mine ? readings(p, nm) : [], le = lessons(p).filter(() => p.known > 0.5), st = status(p);
+  const bonds = Object.entries(p.bonds).filter(([q, v]) => v > 0.25 && w.players[q] && c?.squad.includes(q)).sort((a, b) => b[1] - a[1]).slice(0, 4), foes = Object.entries(p.foes ?? {}).filter(([q, v]) => Math.abs(v) > 0.3 && w.players[q]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3), offer = w.offers.find((o) => o.player === id), word = standsOut(p);
   const t = mine || tab.value.player !== 'work' ? tab.value.player ?? 'look' : 'look';
   return (
     <div class="stack">
@@ -38,11 +34,12 @@ export function PlayerSheet({ id }: { id: string }): JSX.Element {
           <p class="small mist" style="margin-top:8px">{p.age} years old, {nationName(p.nation)}, {p.height.toFixed(2)}m, {p.foot > 0 ? 'right' : 'left'} footed{p.weakFoot > 0.6 ? ' but good with both' : ''}. {c ? mine ? 'Yours.' : <>Plays for <ClubLink c={c} />.</> : 'Without a club.'}</p></div>
       </div>
       {offer && <section class="panel lit row between wrap"><span><b>{w.clubs.find((x) => x.id === offer.from)?.name}</b> <span class="mist">have bid {money(offer.fee)}.</span></span><div class="row"><OfferButtons id={offer.id} /></div></section>}
-      <div class="row wrap" style="gap:12px 26px"><Fact l="Level" v={<Level p={p} />} /><Fact l="Value" v={money(p.value)} /><Fact l="Form" v={p.form.length ? <span class="row" style="gap:3px">{p.form.map((x, i) => <Rate key={i} v={x} />)}</span> : 'None yet'} /></div>
-      <Panes at={t} of={[['look', 'Overview'], ['skills', 'Skills'], ...(mine ? [['work', 'Training'] as [string, string]] : []), ['deal', 'Contract'], ['record', 'Record']]}>
+      <div class="row wrap" style="gap:12px 26px"><Fact l="Last season" v={lastLine(p)} /><Fact l="Value" v={money(p.value)} /><Fact l="Form" v={p.form.length ? <span class="row" style="gap:3px">{p.form.map((x, i) => <Rate key={i} v={x} />)}</span> : 'None yet'} /></div>
+      <Panes at={t} of={[['look', 'Overview'], ['skills', 'Figures'], ...(mine ? [['work', 'Training'] as [string, string]] : []), ['deal', 'Contract'], ['record', 'Record']]}>
         {t === 'look' && <>
-          <p class="note"><b>{promise(p)}.</b> {p.known < 0.45 ? 'We are guessing. A scout would tell you more.' : ''}{mine && p.unhappy ? ' He wants to leave.' : mine && p.content < 0.3 ? ' He feels he should be playing more.' : ''}</p>
+          <p class="note">{mine ? <b>{promise(p)}.</b> : word.good.length ? <><b>He stands out for {word.good.map((k) => SKILL_NAME[k].toLowerCase()).join(' and ')}.</b>{word.poor.length ? ` ${SKILL_NAME[word.poor[0]!]} lets him down.` : ''} That is from our scouts.</> : p.known >= 0.5 ? 'Our scouts say nothing stands out about him for his position.' : 'We hardly know him. Look at his figures, or send a scout.'}{mine && p.unhappy ? ' He wants to leave.' : mine && p.content < 0.3 ? ' He feels he should be playing more.' : ''}</p>
           {!mine && <Scout p={p} />}
+          <Scores p={p} />
           {mine && <CoachView p={p} />}
           <section class="panel"><header><h2>What he is like</h2></header>
             {seen === 0 && !rd.length ? <p class="empty">We have barely seen him. Send a scout, or play against him.</p> : <ul class="list">
@@ -55,7 +52,7 @@ export function PlayerSheet({ id }: { id: string }): JSX.Element {
           {(bonds.length > 0 || foes.length > 0) && <section class="panel"><header><h2>People</h2></header><ul class="list">{bonds.map(([q, v]) => <li key={q}><span class="mist">{v > 0.65 ? 'Could find him blindfolded:' : v > 0.45 ? 'On the same wavelength:' : 'Getting to know his game:'}</span> <PlayerLink p={w.players[q]!} full /></li>)}{foes.map(([q, v]) => <li key={q}><span class="mist">{v > 0 ? 'Given a hard time by' : 'Has had the better of'}</span> <PlayerLink p={w.players[q]!} full /></li>)}</ul></section>}
         </>}
         {t === 'skills' && <>
-          <section class="panel"><header><h2>Skills</h2></header><div class="cols even" style="gap:18px 28px">{(p.pos[0] === 'GK' ? KEEP : GROUP).map(([n, ks]) => <div key={n}><h3 class="mist" style="margin-bottom:7px">{n}</h3>{ks.map((k) => <Skill key={k} p={p} k={k} main={key.has(k)} />)}</div>)}</div><p class="tiny haze" style="margin-top:12px">He is somewhere inside each bar, and not always in the middle. {p.known < 0.9 ? 'The more you see of him, the narrower it gets, but nobody' : 'We know him as well as we ever will. Nobody'} can give you the exact number. The rest is in his figures.</p></section>
+          <Evidence p={p} />
           <section class="panel"><header><h2>What he does with it</h2><span class="tiny haze">{Math.round(p.trace.n)} recent actions</span></header>{p.trace.n < 40 ? <p class="empty">He has not played enough for a pattern to show.</p> : <Fingerprint of={fingerprint(p, nm).filter((x) => p.pos[0] !== 'GK' || ['short', 'long', 'through', 'switch', 'carry'].includes(x.key))} />}</section>
           {mine && p.heat && p.heat.some((x) => x > 0) && <section class="panel"><header><h2>Where he gets it</h2><span class="tiny haze">Attacking left to right</span></header><HeatMap heat={p.heat} /></section>}
         </>}
@@ -87,12 +84,7 @@ function Panes({ of, at, children }: { of: Array<[string, string]>; at: string; 
 }
 const Terms = ({ p }: { p: Player }): JSX.Element => <div class="row wrap" style="gap:12px 26px"><Fact l="Wage" v={`${money(p.wage)} a week`} /><Fact l="Contract" v={!clubOfPlayer(W(), p.id) ? 'None' : p.contract <= 1 ? 'Ends this summer' : `${p.contract} years left`} /></div>;
 const Fact = ({ l, v }: { l: string; v: JSX.Element | string }): JSX.Element => <div><div class="tiny haze">{l}</div><b class="num">{v}</b></div>;
-function Skill({ p, k, main }: { p: Player; k: SkillKey; main: boolean }): JSX.Element {
-  W();
-  const g = guess(p, k), up = p.known > 0.6 ? p.growth[k] ?? 0 : 0, lo = Math.round(g.lo * 100), hi = Math.round(g.hi * 100);
-  return <div style="display:grid;grid-template-columns:118px 1fr 58px;gap:10px;align-items:center;padding:3px 0" title={`Somewhere from ${lo} to ${hi}`}><span class={`small ${main ? '' : 'mist'}`} style={main ? 'font-weight:650' : ''}>{SKILL_NAME[k]}</span><div style="position:relative;height:6px;border-radius:3px;background:var(--seat)"><i style={{ position: 'absolute', top: 0, bottom: 0, borderRadius: '3px', left: `${g.lo * 100}%`, width: `${(g.hi - g.lo) * 100}%`, background: `color-mix(in oklab, var(--us) ${Math.round(45 + 55 * p.known)}%, var(--seat))` }} /></div><span class="num small nowrap mist" style="text-align:right">{lo}-{hi}{Math.abs(up) > 0.008 && <span class={up > 0 ? 'good' : 'bad'} style="font-size:.7rem"> {up > 0 ? '▴' : '▾'}</span>}</span></div>;
-}
-
+const lastLine = (p: Player): string => { const l = [...p.lines].reverse().find((x) => x.season < W().season && x.apps > 0); return !l ? 'None yet' : p.pos[0] === 'GK' || p.pos[0] === 'CB' ? `${plural(l.cleanSheets, 'clean sheet')} in ${l.apps}` : `${plural(l.goals, 'goal')}, ${plural(l.assists, 'assist')} in ${l.apps}`; };
 function Seasons({ p, tot }: { p: Player; tot: ReturnType<typeof seasonTotal> }): JSX.Element {
   const w = W(), name = (id: string): string => w.clubs.find((c) => c.id === id)?.name ?? 'Abroad', gk = p.pos[0] === 'GK';
   return (

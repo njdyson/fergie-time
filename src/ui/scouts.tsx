@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { act, say, scoutsAt, theNorms, W, workScouts } from './store.ts';
-import { Face, Level, list, Meter, money, PlayerLink, plural, PosTag, StaffFace } from './kit.tsx';
+import { Bars, Face, list, Meter, money, PlayerLink, plural, PosTag, StaffFace } from './kit.tsx';
 import { character, scoutNo } from '../world/staff.ts';
 import { asking, GROUPS } from '../world/market.ts';
 import { readBrief, type Limits, type Reading } from '../world/brief.ts';
@@ -84,7 +84,7 @@ function Man({ b, f, first, ours, open, flip }: { b: Brief; f: Find; first: bool
   const c = w.clubs.find((x) => x.squad.includes(p.id)), tried = !!b.trials[p.id], mine = c?.id === w.me, listed = w.shortlist.includes(p.id);
   const own = ourMan(w, b, p), him = own && ours.find((o) => o.player === own.id);
   return (
-    <li><button style="width:100%" aria-expanded={open} onClick={flip}><span class="row"><Face p={p} size={52} /><span class="grow"><b>{p.first} {p.last}</b> <PosTag pos={p.pos[0]!} /> {first && <span class="tag good">First choice</span>}{!tried && <span class="tag">Watched only</span>}{mine && <span class="tag good">Ours now</span>}<div class="small mist">{title(p, nm)}, {p.age}{c ? `, ${c.name}` : ', no club'}</div></span><span class="col" style="gap:1px;text-align:right"><Level p={p} /><span class="small mist num nowrap">{c ? money(asking(w, c, p)) : 'Free'}</span></span></span></button>
+    <li><button style="width:100%" aria-expanded={open} onClick={flip}><span class="row"><Face p={p} size={52} /><span class="grow"><b>{p.first} {p.last}</b> <PosTag pos={p.pos[0]!} /> {first && <span class="tag good">First choice</span>}{!tried && <span class="tag">Watched only</span>}{mine && <span class="tag good">Ours now</span>}<div class="small mist">{title(p, nm)}, {p.age}{c ? `, ${c.name}` : ', no club'}</div></span><span class="col" style="gap:1px;text-align:right"><Bars p={p} /><span class="small mist num nowrap">{c ? money(asking(w, c, p)) : 'Free'}</span></span></span></button>
       {open && <div class="col" style="padding:10px 0 4px">
         <p class="note">{tried ? verdict(w, b, f) : 'I have only watched him for his own club. I will picture him in our side after the next round.'}</p>
         <div class="col" style="gap:9px">{f.marks.map((m) => { const o = him?.marks.find((x) => x.k === m.k); return <div key={m.k}><div class="row between small"><b>{LOOKS[m.k].name}</b><span class="mist" style="text-align:right">{rank(m.z, m.k)}{m.sure < 0.5 ? ', but I have not seen enough of him yet' : ''}</span></div>

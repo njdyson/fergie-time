@@ -25,6 +25,7 @@
     "lab:coach": "node --import tsx lab/coach.ts",
     "lab:numbers": "node --import tsx lab/numbers.ts",
     "lab:skill-world": "node --import tsx lab/skill-world.ts",
+    "lab:skill-weights": "node --import tsx lab/skill-weights.ts",
     "lab:skill": "node --import tsx lab/skill.ts",
     "lab:bands": "node --import tsx lab/bands.ts"
   },
