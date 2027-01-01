@@ -46,6 +46,16 @@ If the band were vaguer, figures would matter. `lab/bands.ts`, average of four w
 
 The skill bands and the price would have to become vaguer too: the price alone agrees at about 0.92 over all positions (one world).
 
+## Taking the assistant's advice
+
+A manager who signs whoever the scouts put first, and then does what the assistant says before every match, played a season at four of the 24 clubs. He earned 9.8 points fewer than one who signs the same way and ignores the assistant (give or take 0.7, behind at all four), and 6.0 fewer than "Pick for me".
+
+To see why, four clubs followed ten weeks of advice. Each week's plan was tried in 16 fresh matches against the one it replaced:
+
+- He suggested a change 15 times in 39 weeks. On average it was worth 0.01 points a match, which is nothing. He picks the best of four ideas after a few imagined matches, so what he likes is mostly luck.
+- Each change is made on top of the last and nothing takes it back, so the tactic drifts. One side went from a width of 0.44 to 0.05 and from a mentality of 0.62 to 0.95 in nine weeks.
+- Over those ten weeks the drift cost about 0.05 points a match. That is less than the seasons lost (about 0.3 a match), so more drift later in the season, or something not found yet, accounts for the rest. Four clubs is a small sample.
+
 ## Hiding the ratings (January 2027, a prototype that is not in this repository)
 
 Nick's ideas: show no ratings at all, and let prices follow reputation, age and last season's goals, assists and clean sheets. Nothing in the game does this yet.
