@@ -88,7 +88,12 @@ export const DRILL: Record<Work, { name: string; of: [one: string, many: string]
 };
 export const ORDER = Object.keys(DRILL) as Work[];
 /** The drills in a session, in order, in words. */
-export const inWords = (r: Recipe, load: Load = 'normal'): string => ORDER.filter((k) => r[k]).map((k) => { const n = goesIn(r, load, k); return `${DRILL[k].name.toLowerCase()} ${n} ${DRILL[k].of[n === 1 ? 0 : 1]}`; }).join(', ');
+/** How much of a drill there is. Games go by the time set aside, because the coach keeps stopping them. */
+export function amount(r: Recipe, load: Load, k: Work): [n: number, of: string] {
+  const n = k === 'small' || k === 'game' ? (r[k] ?? 0) * MINS[k] : goesIn(r, load, k);
+  return [n, DRILL[k].of[n === 1 ? 0 : 1]];
+}
+export const inWords = (r: Recipe, load: Load = 'normal'): string => ORDER.filter((k) => r[k]).map((k) => `${DRILL[k].name.toLowerCase()} ${amount(r, load, k).join(' ')}`).join(', ');
 export const minutes = (r: Recipe): number => (Object.keys(r) as Work[]).reduce((s, k) => s + MINS[k] * (r[k] ?? 0), 0);
 /** Only whole goes at drills there are, and no more than there is time for. */
 export function tidy(r: Recipe): Recipe {

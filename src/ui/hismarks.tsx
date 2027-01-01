@@ -49,7 +49,7 @@ export function HisMarks({ p }: { p: Player }): JSX.Element {
           return <tr key={k}><td>{name}{about && <div class="tiny haze">{about}</div>}</td><td class="r num"><b class={few ? 'haze' : undefined}>{pct(f.ok, f.n)}</b><div class="tiny haze nowrap">{f.ok} of {f.n}</div></td><td class="r num nowrap">{f.best ? `${f.best[2]} of ${f.best[1]}` : <span class="haze">-</span>}</td><td class="r num nowrap">{f.last[2]} of {f.last[1]}</td><td class="r num nowrap">{at ? `${ordinal(at.at)} of ${at.of}` : <span class="haze">-</span>}</td></tr>;
         })}</tbody></table>
           : <p class="empty">Nothing yet. What he does in the drills is kept here after every week of training.</p>}
-        {played && played.mins > 0 && <p class="small" style="margin-top:10px"><b>In practice games this season:</b> {plural(played.goals, 'goal')} from {plural(played.shots, 'shot')}, {played.passesOk} of {plural(played.passes, 'pass', 'passes')} found, {plural(played.tackles, 'tackle')} won and {played.beaten} men beaten in {plural(played.mins, 'minute')}.</p>}
+        {played && played.mins > 0 && <p class="small" style="margin-top:10px"><b>In practice games this season:</b> {plural(played.goals, 'goal')} from {plural(played.shots, 'shot')}, {played.passesOk} of {plural(played.passes, 'pass', 'passes')} found, {plural(played.tackles, 'tackle')} won and {played.beaten} men beaten in {plural(played.mins, 'minute')} of play.</p>}
         <div style="margin-top:12px"><button class="link small" onClick={() => go('training', 'men')}>Change what he works on</button></div>
       </section>
     </>

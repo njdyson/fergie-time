@@ -7,7 +7,7 @@ import { Info } from './hint.tsx';
 import { Ground, Learns, Partner } from './ground.tsx';
 import { HABIT_ASK } from './team.tsx';
 import { clubOf, squadOf } from '../world/brains.ts';
-import { coachSays, DRILL, drillFor, goesIn, handBack, keepRecipe, keepWeek, LONGEST, MINS, minutes, myWeek, ORDER, recipeIn, setDay, SESSION, STEER, THEMES, toll, UNITS, unitOf, walk, type Day, type Load, type Recipe, type Steer, type Thinking, type Unit, type Walk } from '../world/plan.ts';
+import { amount, coachSays, DRILL, drillFor, goesIn, handBack, keepRecipe, keepWeek, LONGEST, MINS, minutes, myWeek, ORDER, recipeIn, setDay, SESSION, STEER, THEMES, toll, UNITS, unitOf, walk, type Day, type Load, type Recipe, type Steer, type Thinking, type Unit, type Walk } from '../world/plan.ts';
 import { Words } from './words.tsx';
 import { onSpotKicks, onWeek } from '../talk/words.ts';
 import { keySkills, type Player } from '../world/player.ts';
@@ -102,10 +102,10 @@ function Edit({ i, d, title, mine, coach, men }: { i: number; d: Day; title: str
       {parts && <div><Seg label="Who it is for" of={[['all', 'Everyone'], ...UNITS.map((x): [Unit, string] => [x, `${UNIT[x]}${d.split?.[x] ? ' *' : ''}`])]} value={part} onPick={(k) => { setPart(k); setPicking(false); }} /></div>}
       {picking && <div class="picks" role="group" aria-label="Session">{u && <button class="btn" aria-pressed={!name} onClick={() => choose(null)}><b>With the rest</b><span class="small mist">The same session as everyone else.</span></button>}{DRILLS.map((k) => <button key={k} class="btn" aria-pressed={name === k} onClick={() => choose(k)}><b>{DRILL_NAMES[k][0]}</b><span class="small mist">{DRILL_NAMES[k][1]}</span>{k !== 'rest' && <span class="tiny haze">{takes(cost(w.recipes?.[k] ?? SESSION[k]))}</span>}</button>)}</div>}
       {!picking && (!name || name === 'rest' ? <p class="small mist">{name ? 'No training. Their legs come back.' : `They do what everyone else does: ${DRILL_NAMES[d.drill][0].toLowerCase()}.`}</p> : <>
-        <ul class="drills">{has.map((k) => { const n = recipe[k]!, at = goesIn(recipe, d.load, k); return <li key={k}>
+        <ul class="drills">{has.map((k) => { const n = recipe[k]!, [at, of] = amount(recipe, d.load, k); return <li key={k}>
           <div class="what"><b>{DRILL[k].name}</b><div class="small mist">{DRILL[k].what}</div></div>
-          <div class="step"><button class="btn small" aria-label={`Less: ${DRILL[k].name}`} disabled={has.length < 2 && step(k, -1) < 1} onClick={() => change(k, step(k, -1))}>-</button><span class="num"><b>{at}</b> <span class="small mist">{DRILL[k].of[at === 1 ? 0 : 1]}</span></span><button class="btn small" aria-label={`More: ${DRILL[k].name}`} disabled={!fits(k)} onClick={() => change(k, step(k, 1))}>+</button></div>
-          <span class="small mist num nowrap cost">{Math.round(n * MINS[k])} min</span>
+          <div class="step"><button class="btn small" aria-label={`Less: ${DRILL[k].name}`} disabled={has.length < 2 && step(k, -1) < 1} onClick={() => change(k, step(k, -1))}>-</button><span class="num"><b>{at}</b> <span class="small mist">{of}</span></span><button class="btn small" aria-label={`More: ${DRILL[k].name}`} disabled={!fits(k)} onClick={() => change(k, step(k, 1))}>+</button></div>
+          <span class="small mist num nowrap cost">{k === 'small' || k === 'game' ? '' : `${Math.round(n * MINS[k])} min`}</span>
           <button class="btn quiet small" aria-label={`Take out ${DRILL[k].name}`} disabled={has.length < 2} onClick={() => change(k, 0)}>Take out</button></li>; })}</ul>
         <div class="row between wrap" style="gap:12px 24px">
           <label class="row" style="gap:8px"><span class="small mist nowrap">Add a drill</span><select class="slim" value="" disabled={!more.length} onChange={(e) => { const k = e.currentTarget.value as Work; if (k) change(k, 1); e.currentTarget.value = ''; }}><option value="">{more.length ? 'Choose one' : 'No time for another'}</option>{more.map((k) => <option key={k} value={k}>{DRILL[k].name}</option>)}</select></label>
@@ -201,9 +201,9 @@ function Rated({ w, plan, k }: { w: World; plan: Thinking | null; k: Job }): JSX
 /** Practice matches and small-sided games, added up over the season. */
 function Games({ w, plan }: { w: World; plan: Thinking | null }): JSX.Element {
   const all = squadOf(w, me()).flatMap((p) => { const g = gamesOf(p, w.season); return g && g.mins ? [{ p, g }] : []; }), of = (key: (typeof PLAYED)[number], label: string, hide = false): Sorter<{ p: Player; g: Played }> => ({ key, label, r: true, hide, get: (r) => r.g[key] });
-  const cols: Sorter<{ p: Player; g: Played }>[] = [{ key: 'name', label: 'Player', get: (r) => r.p.last }, of('mins', 'Minutes'), of('goals', 'Goals'), of('shots', 'Shots', true), { key: 'passes', label: 'Passes found', r: true, get: (r) => r.g.passesOk / Math.max(1, r.g.passes) }, of('tackles', 'Tackles won', true), of('beaten', 'Men beaten', true)], { rows, head } = useSort(all, cols, 'goals');
+  const cols: Sorter<{ p: Player; g: Played }>[] = [{ key: 'name', label: 'Player', get: (r) => r.p.last }, of('mins', 'Minutes of play'), of('goals', 'Goals'), of('shots', 'Shots', true), { key: 'passes', label: 'Passes found', r: true, get: (r) => r.g.passesOk / Math.max(1, r.g.passes) }, of('tackles', 'Tackles won', true), of('beaten', 'Men beaten', true)], { rows, head } = useSort(all, cols, 'goals');
   return (
-    <section class="panel short"><header><div><h2>Practice games{all.length > 0 && <Info about="practice games" text="Practice matches and small-sided games this season, added together. A small pitch gives everyone more of the ball and more shots." />}</h2>{!all.length && <p class="small mist">There have been none yet this season.</p>}</div></header>
+    <section class="panel short"><header><div><h2>Practice games{all.length > 0 && <Info about="practice games" text={'Practice matches and small-sided games this season, added together. A small pitch gives everyone more of the ball and more shots.\nThe coach stops them a lot to talk, so there are fewer minutes of play than the time set aside.'} />}</h2>{!all.length && <p class="small mist">There have been none yet this season.</p>}</div></header>
       {all.length > 0 && <table class="measures"><thead><tr>{cols.map(head)}</tr></thead><tbody>{rows.map(({ p, g }) => <tr key={p.id}><Name p={p} /><td class="r num">{g.mins}</td><td class="r num">{g.goals}</td><td class="r num hide-s">{g.shots}</td><td class="r num nowrap">{g.passes ? pct(g.passesOk / g.passes) : '-'} <span class="tiny haze">of {g.passes}</span></td><td class="r num hide-s">{g.tackles}</td><td class="r num hide-s">{g.beaten}</td></tr>)}</tbody></table>}
       <Planned w={w} plan={plan} work={plan?.week.some((d) => recipeIn(d).game) ? 'game' : 'small'} />
     </section>
