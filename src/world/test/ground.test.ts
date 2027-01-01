@@ -93,6 +93,19 @@ describe('the training ground', () => {
     expect(r.said).toHaveLength(s.times); expect(corners.lessons.some((l) => (l.reps.crossing?.[0] ?? 0) > 0)).toBe(true); expect(corners.lessons.some((l) => (l.reps.heading?.[0] ?? 0) > 0)).toBe(true);
   });
 
+  it('shows a whole drill, everyone in turn, with the same results as when it was held', () => {
+    const w = copy(), all = setTraining(w, 'defending').filter((t) => t.day === 1);
+    for (const work of ['duel', 'pass', 'race', 'cross'] as const) {
+      const ts = all.filter((t) => t.work === work), r = reelOf(ts), held = ts.map((t) => hold(t)); expect(ts.length).toBeGreaterThan(1);
+      expect(r.said).toHaveLength(ts.reduce((s, t) => s + t.times, 0)); expect(r.legs).toHaveLength(r.said.length); expect(r.said.at(-1)!.t).toBeLessThanOrEqual(r.chunk.n);
+      // one each before anyone goes again
+      expect(new Set(r.legs.slice(0, ts.length).map((l) => l.turn)).size).toBe(ts.length);
+      held.forEach((h, k) => { const end = r.said.filter((x) => x.turn === k).at(-1)!.score!; for (const l of h.lessons) expect(end[l.at]).toEqual([l.n, l.ok]); });
+      // nobody is in two places, and everyone named is on the pitch
+      for (const l of r.legs) { expect(new Set(l.who.map((x) => x[1])).size).toBe(l.who.length); expect(new Set(l.who.map((x) => x[0])).size).toBe(l.who.length); for (const [d] of l.who) expect(r.chunk.meta[l.from * 24 + d]).not.toBe(255); }
+    }
+  });
+
   it('teaches what is practised', () => {
     const after = (drill: Drill): World => { const w = copy(); for (let k = 0; k < 4; k++) { const t = setTraining(w, drill); w.md++; landGround(w, t.map((x) => hold(x)), t); } return w; };
     const a = after('finishing'), b = after('fitness'), gain = (w: World, k: 'finishing' | 'pace'): number => mine(w).filter((p) => p.age < 26 && p.pos[0] !== 'GK').reduce((s, p) => s + p.skills[k] - base.players[p.id]!.skills[k], 0);

@@ -9,7 +9,7 @@ import { clubOf, squadOf } from '../world/brains.ts';
 import { aloud, cannotLook, reportOn, standing } from '../world/coaching.ts';
 import { ENOUGH, FAIR_SEASON, FAIR_WEEK, formAt, JOBS, measure, placeOf, TIMED } from '../world/marks.ts';
 import { aJob } from '../world/places.ts';
-import { coachSays, myWeek, SAID, setDay, STEER, THEMES, walk, type Day, type Load, type Steer } from '../world/plan.ts';
+import { coachSays, inWords, myWeek, recipeIn, SAID, setDay, STEER, THEMES, walk, type Day, type Load, type Steer, type Unit } from '../world/plan.ts';
 import { keySkills, SKILL_NAME, type Player } from '../world/player.ts';
 import { dateOf } from '../world/season.ts';
 import { character, coachOf, titleOf } from '../world/staff.ts';
@@ -67,7 +67,7 @@ export const COACH_TOOLS: Tool[] = [
 const DATE = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 /** The date of a day in the week after a matchday, counted from 0. */
 const dayName = (w: World, season: number, md: number, i: number): string => { const from = w.calendar[md]?.day; return from === undefined ? `Day ${i + 1}` : DATE.format(dateOf(season, from + 1 + i)); };
-const session = (d: Day): string => `${DRILL_NAMES[d.drill][0]}${d.drill === 'rest' ? '' : `, ${d.load}`}${d.split ? ` (${Object.entries(d.split).map(([u, k]) => `${{ gk: 'keepers', def: 'defenders', mid: 'midfielders', att: 'attackers' }[u]}: ${DRILL_NAMES[k][0]}`).join(', ')})` : ''}`;
+const session = (d: Day): string => `${DRILL_NAMES[d.drill][0]}${d.drill === 'rest' ? '' : `, ${d.load} (${inWords(recipeIn(d), d.load)})`}${d.split ? `. Instead, ${(Object.entries(d.split) as Array<[Unit, Drill]>).map(([u, k]) => `${{ gk: 'keepers', def: 'defenders', mid: 'midfielders', att: 'attackers' }[u]}: ${DRILL_NAMES[k][0]}${k === 'rest' ? '' : ` (${inWords(recipeIn(d, u), d.load)})`}`).join('; ')}` : ''}`;
 const hurt = (p: Player): string => (p.injury > 0 ? `injured for ${Math.ceil(p.injury)} more weeks` : '');
 const extra = (p: Player): string => (p.focus === 'rest' ? 'told to rest, not training' : p.focus ? `extra work on ${SKILL_NAME[p.focus].toLowerCase()}` : '');
 
@@ -160,7 +160,7 @@ export function readTraining(w: World, input: unknown): Training {
 /** What the button will do, in words. */
 export function trainingTerms(w: World, o: Training): string[] {
   return [
-    ...[...o.days].sort((a, b) => a.i - b.i).map(({ i, d }) => `${w.ground ? dayName(w, w.ground.season, w.ground.md, i) : `Day ${i + 1}`}: ${session(d)}`),
+    ...[...o.days].sort((a, b) => a.i - b.i).map(({ i, d }) => `${w.ground ? dayName(w, w.ground.season, w.ground.md, i) : `Day ${i + 1}`}: ${DRILL_NAMES[d.drill][0]}${d.drill === 'rest' ? '' : `, ${d.load}`}`),
     ...(o.aim ? [`Every week, most work on ${SAID[o.aim]}`] : []), ...(o.push ? [`Every week, ${PUSH[o.push] === 'normal' ? 'train at a normal level' : PUSH[o.push]}`] : []),
     ...o.focus.map((f) => `${w.players[f.who]!.last}: ${f.on === 'rest' ? 'rest instead of training' : f.on ? `extra work on ${SKILL_NAME[f.on].toLowerCase()}` : 'no extra work'}`),
   ];

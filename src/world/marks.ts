@@ -7,8 +7,9 @@
 import type { Work } from './ground.ts';
 import type { Player } from './player.ts';
 
-/** race: seconds for 10 and for 30 metres. run: seconds he kept his pace up for, and metres covered. gym: kilos. */
-export type Test = 'race' | 'run' | 'gym';
+/** race: seconds for 10 and for 30 metres. run: seconds he kept his pace up for, and metres covered. gym: kilos squatted. jump: centimetres. throw: metres. range: his hardest shot, in kilometres an hour. */
+export type Test = 'race' | 'run' | 'gym' | 'jump' | 'throw' | 'range';
+const TESTS: readonly Work[] = ['race', 'run', 'gym', 'jump', 'throw', 'range'] satisfies Test[];
 /** Each reading starts with when it was: a hundred times the season, plus the matchday. */
 export type Marks = Partial<Record<Test, number[][]>>;
 /** Readings kept for each man: a whole season, so that his best of it is never lost. */
@@ -21,8 +22,8 @@ export const LATEST = 6;
 export const ENOUGH = 3;
 
 export function keepMarks(p: Player, work: Work, when: number, marks: number[]): void {
-  if (work !== 'race' && work !== 'run' && work !== 'gym') return;
-  const all = ((p.marks ??= {})[work] ??= []);
+  if (!TESTS.includes(work)) return;
+  const all = ((p.marks ??= {})[work as Test] ??= []);
   all.push([when, ...marks]);
   if (all.length > KEEP) all.splice(0, all.length - KEEP);
 }
@@ -56,6 +57,22 @@ export function keepGoes(p: Player, work: Work, at: number, when: number, n: num
   if (all.length > KEEP) all.splice(0, all.length - KEEP);
 }
 
+// ── How he does in the practice games ───────────────────────────────────────
+
+/** What is put down from practice matches and small-sided games, in this order after when it was. One row for each week. */
+export const PLAYED = ['mins', 'goals', 'shots', 'passes', 'passesOk', 'tackles', 'beaten'] as const;
+export type Played = Record<(typeof PLAYED)[number], number>;
+export function keepGames(p: Player, when: number, play: number[]): void {
+  const all = (p.games ??= []), row = all.at(-1);
+  if (row && row[0] === when) play.forEach((v, i) => { row[i + 1]! += v; }); else all.push([when, ...play]);
+  if (all.length > KEEP) all.splice(0, all.length - KEEP);
+}
+/** Everything from his latest season of them, or from one week. Null if there is nothing. */
+export function gamesOf(p: Player, season: number, when?: number): Played | null {
+  const rows = (p.games ?? []).filter((r) => (when === undefined ? seasonOf(r) === season : r[0] === when));
+  return rows.length ? Object.fromEntries(PLAYED.map((k, i) => [k, rows.reduce((s, r) => s + r[i + 1]!, 0)])) as Played : null;
+}
+
 const seasonOf = (row: number[]): number => Math.floor(row[0]! / 100);
 /** Goes in a week before it can be his best of the season. Two out of two is nothing to boast about. */
 export const FAIR_WEEK = 5;
@@ -81,6 +98,9 @@ export const GAUGES = {
   lasts: { k: 'run', of: (r) => r[1]!, up: true },
   far: { k: 'run', of: (r) => r[2]!, up: true },
   squat: { k: 'gym', of: (r) => r[1]!, up: true },
+  jump: { k: 'jump', of: (r) => r[1]!, up: true },
+  throw: { k: 'throw', of: (r) => r[1]!, up: true },
+  shot: { k: 'range', of: (r) => r[1]!, up: true },
 } satisfies Record<string, Gauge>;
 export interface Measure { season: number; best: number; last: number; when: number; /** average of his latest few */ usual: number; n: number; /** every one of that season, oldest first */ all: Array<{ when: number; v: number }> }
 /** His season on one of them. Null if he has never been measured at it. */
@@ -104,6 +124,7 @@ const sec = (v: number): string => `${v.toFixed(2)} s`;
 export const TIMED: Array<{ name: string; g: Gauge; show: (v: number) => string }> = [
   { name: 'Top sprint speed', g: GAUGES.top, show: (v) => `${v.toFixed(1)} km/h` }, { name: '10 metres', g: GAUGES.ten, show: sec }, { name: '30 metres', g: GAUGES.thirty, show: sec },
   { name: 'Long run, kept going', g: GAUGES.lasts, show: clock }, { name: 'Long run, distance', g: GAUGES.far, show: (v) => `${Math.round(v).toLocaleString('en-GB')} m` }, { name: 'Squat', g: GAUGES.squat, show: (v) => `${Math.round(v)} kg` },
+  { name: 'Box jump', g: GAUGES.jump, show: (v) => `${Math.round(v)} cm` }, { name: 'Long throw', g: GAUGES.throw, show: (v) => `${Math.round(v)} m` }, { name: 'Hardest shot', g: GAUGES.shot, show: (v) => `${Math.round(v)} km/h` },
 ];
 export const JOBS: Array<[Job, string, string]> = [
   ['finish1', 'Shots saved, close in', 'On target, one on one'], ['range1', 'Long shots saved', 'On target, 18 to 30 metres'], ['pen1', 'Penalties saved', 'On target'],
