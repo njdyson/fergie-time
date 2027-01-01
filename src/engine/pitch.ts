@@ -1,9 +1,17 @@
 import type { MatchState, MP, Side } from './types.ts';
 
-export const W = 105;
-export const H = 68;
-export const CY = 34;
-export const GOAL_HALF = 3.66;
+/** A full-size pitch. Everything the players know about shape was measured on one. */
+export const FULL_W = 105;
+export const FULL_H = 68;
+/** The pitch being played on. Only `onPitch` changes it. */
+export let W = FULL_W;
+export let H = FULL_H;
+export let CY = FULL_H / 2;
+/** How long and wide it is next to a full-size one: 1 and 1 in every match. */
+export let LX = 1;
+export let LY = 1;
+/** Half the width of the goals. */
+export let GOAL_HALF = 3.66;
 export const BAR = 2.44;
 /** Seconds per tick. The renderer interpolates between ticks. */
 export const DT = 0.1;
@@ -36,18 +44,31 @@ function goalAngle(d: number, lateral: number): number {
   return Math.atan2(2 * GOAL_HALF * d, d * d + lateral * lateral - GOAL_HALF * GOAL_HALF);
 }
 
-const GRID = new Float64Array((W + 1) * (H + 1));
-for (let x = 0; x <= W; x++) {
-  for (let y = 0; y <= H; y++) {
+let GRID = new Float64Array(0);
+function survey(): void {
+  GRID = new Float64Array((W + 1) * (H + 1));
+  for (let x = 0; x <= W; x++) for (let y = 0; y <= H; y++) {
     const dx = W - x;
     const dy = Math.abs(y - CY);
     const d = Math.sqrt(dx * dx + dy * dy);
     const ang = goalAngle(Math.max(dx, 0.4), dy);
     const angle = c01((ang < 0 ? ang + Math.PI : ang) / 0.5);
     GRID[x * (H + 1) + y] =
-      0.0035 + 0.0105 * (x / W) + 0.013 / (1 + Math.exp((78 - x) / 6)) * (0.75 + 0.25 * angle) + 0.05 * Math.exp(-Math.max(0, d - 7) / 12.5) * (0.55 + 0.45 * angle) +
+      0.0035 + 0.0105 * (x / W) + 0.013 / (1 + Math.exp((78 * LX - x) / (6 * LX))) * (0.75 + 0.25 * angle) + 0.05 * Math.exp(-Math.max(0, d - 7) / 12.5) * (0.55 + 0.45 * angle) +
       0.19 * Math.exp(-(d * d) / 150) * angle;
   }
+}
+survey();
+
+/**
+ * Play something on a smaller pitch, in whole metres, with goals to suit. The ball
+ * and the men stay the size they are. Everything is put back afterwards.
+ */
+export function onPitch<T>(w: number, h: number, goal: number, play: () => T): T {
+  const lay = (a: number, b: number, g: number): void => { GOAL_HALF = g; W = a; H = b; CY = b / 2; LX = a / FULL_W; LY = b / FULL_H; survey(); };
+  const was = [W, H, GOAL_HALF] as const;
+  lay(w, h, goal / 2);
+  try { return play(); } finally { lay(...was); }
 }
 
 /** Threat in the attacking frame. */
@@ -159,5 +180,6 @@ export function offsideLine(S: MatchState, attack: Side): number {
     if (ax > a) { b = a; a = ax; } else if (ax > b) b = ax;
   }
   const ball = d > 0 ? S.ball.x : W - S.ball.x;
-  return Math.max(b, ball, W / 2);
+  // nobody bothers with offside in a small game
+  return LX < 0.7 ? W : Math.max(b, ball, W / 2);
 }

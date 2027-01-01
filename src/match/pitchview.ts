@@ -19,13 +19,18 @@ export interface Look {
   at?: [number, number];
   /** a drill, not a match: how much closer to stand, with everyone's name showing */
   near?: number;
+  /** a small pitch marked out in the middle of the big one */
+  small?: Marked;
+  /** too many men for all their names: only the one on the ball has his */
+  busy?: boolean;
 }
+export interface Marked { w: number; h: number; goal: number }
 
 const OUT = 5.2;
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 
 /** Where the grass, the lines and the crowd are painted once. */
-function backdrop(scale: number, colours: [string, string], seed: number, crowd: boolean): HTMLCanvasElement {
+function backdrop(scale: number, colours: [string, string], seed: number, crowd: boolean, small?: Marked): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = Math.ceil((W + OUT * 2) * scale); c.height = Math.ceil((H + OUT * 2) * scale);
   const g = c.getContext('2d')!;
@@ -66,15 +71,25 @@ function backdrop(scale: number, colours: [string, string], seed: number, crowd:
     }
     g.beginPath(); g.arc(W / 2, H / 2, 0.25, 0, 7); g.fill();
   };
-  g.strokeStyle = 'rgba(140,255,170,0.22)'; g.fillStyle = 'rgba(240,255,235,0.9)'; g.lineWidth = 0.62; lines();
-  g.strokeStyle = 'rgba(240,255,235,0.88)'; g.lineWidth = 0.16; lines();
+  if (small) {
+    // the big pitch fades, and cones and tape mark out the little one
+    g.strokeStyle = 'rgba(240,255,235,0.2)'; g.fillStyle = 'rgba(240,255,235,0.2)'; g.lineWidth = 0.14; lines();
+    const x = (W - small.w) / 2, y = (H - small.h) / 2;
+    g.fillStyle = 'rgba(160,240,120,0.13)'; g.fillRect(x, y, small.w, small.h);
+    g.strokeStyle = 'rgba(255,240,160,0.95)'; g.lineWidth = 0.18; g.strokeRect(x, y, small.w, small.h);
+    g.beginPath(); g.moveTo(W / 2, y); g.lineTo(W / 2, y + small.h); g.stroke();
+    g.fillStyle = '#ff9f1c'; for (let i = 0; i <= 8; i++) for (const q of [y, y + small.h]) { g.beginPath(); g.arc(x + (i * small.w) / 8, q, 0.32, 0, 7); g.fill(); }
+  } else {
+    g.strokeStyle = 'rgba(140,255,170,0.22)'; g.fillStyle = 'rgba(240,255,235,0.9)'; g.lineWidth = 0.62; lines();
+    g.strokeStyle = 'rgba(240,255,235,0.88)'; g.lineWidth = 0.16; lines();
+  }
   // goals
   for (const e of [0, 1]) {
-    const x = e ? W : -2;
-    g.fillStyle = 'rgba(120,240,255,0.14)'; g.fillRect(x, H / 2 - 3.66, 2, 7.32);
+    const wide = small?.goal ?? 7.32, half = wide / 2, off = small ? (W - small.w) / 2 : 0, x = e ? W - off : off - 2;
+    g.fillStyle = 'rgba(120,240,255,0.14)'; g.fillRect(x, H / 2 - half, 2, wide);
     g.strokeStyle = 'rgba(150,245,255,0.45)'; g.lineWidth = 0.05;
-    for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(x, H / 2 - 3.66 + (i * 7.32) / 8); g.lineTo(x + 2, H / 2 - 3.66 + (i * 7.32) / 8); g.stroke(); }
-    g.strokeStyle = '#b8f8ff'; g.lineWidth = 0.2; g.strokeRect(x, H / 2 - 3.66, 2, 7.32);
+    for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(x, H / 2 - half + (i * wide) / 8); g.lineTo(x + 2, H / 2 - half + (i * wide) / 8); g.stroke(); }
+    g.strokeStyle = '#b8f8ff'; g.lineWidth = 0.2; g.strokeRect(x, H / 2 - half, 2, wide);
   }
   return c;
 }
@@ -109,8 +124,8 @@ export class PitchView {
     if (cw === 0 || ch === 0) return;
     if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
     const fit = Math.min(cv.width / (W + OUT * 2), cv.height / (H + OUT * 2));
-    const near = look.near ?? 1, key = `${Math.round(fit * 10)}|${this.colours.join()}|${near}`;
-    if (key !== this.backKey) { this.back = backdrop(fit * (cw < 700 ? 2 : 1.35) * Math.min(1.6, near), this.colours, this.seed, !look.near); this.backKey = key; }
+    const near = look.near ?? 1, key = `${Math.round(fit * 10)}|${this.colours.join()}|${near}|${look.small?.w ?? ''}`;
+    if (key !== this.backKey) { this.back = backdrop(fit * (cw < 700 ? 2 : 1.35) * Math.min(1.6, near), this.colours, this.seed, !look.near, look.small); this.backKey = key; }
     if (tape.n < 2) { g.fillStyle = '#0a0f26'; g.fillRect(0, 0, cv.width, cv.height); return; }
     const ti = clamp(Math.floor(t), 1, tape.n), jumped = Math.abs(t - this.lastT) > 30 && look.watch > 0;
     this.lastT = t;
@@ -179,7 +194,7 @@ export class PitchView {
       if (look.legs) { g.strokeStyle = l > 0.62 ? '#5fe08a' : l > 0.42 ? '#ffb84d' : '#ff5a7a'; g.lineWidth = 0.3; g.beginPath(); g.arc(x, y, R + 0.3, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * l); g.stroke(); }
       const info = look.names(i);
       g.fillStyle = kit.ink; g.font = `700 ${R * 1.02}px "Archivo Variable", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(info.num), x, y + R * 0.07);
-      if (has || i === look.focus || (look.near && info.name)) {
+      if (has || i === look.focus || (look.near && info.name && !look.busy)) {
         const fs = (small ? 2 : 1.6) / Math.sqrt(near); g.font = `650 ${fs}px "Archivo Variable", sans-serif`;
         const w = g.measureText(info.name).width + 1;
         const top = look.near && i > 10 ? y - R - 0.6 - fs * 1.3 : y + R + 0.6; // close up, the two sides' names must not cover each other

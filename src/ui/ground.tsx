@@ -5,7 +5,7 @@ import { act, groundAt, me, W } from './store.ts';
 import { DAY, Dialog, PlayerLink, plural, Seg } from './kit.tsx';
 import { squadOf } from '../world/brains.ts';
 import { turnAgain, type Copied, type Session } from '../world/growing.ts';
-import { STAND_IN, WORKS, type Work } from '../world/ground.ts';
+import { SMALL, STAND_IN, WORKS, type Work } from '../world/ground.ts';
 import type { Player } from '../world/player.ts';
 import { dateOf } from '../world/season.ts';
 import { pool } from '../match/pool.ts';
@@ -14,8 +14,8 @@ import { Tape } from '../match/tape.ts';
 import { META, POS } from '../match/live.ts';
 import type { Reel } from '../match/reel.ts';
 
-const NAME: Record<Work, string> = { duel: 'One on one', finish: 'Finishing', pass: 'Passing', cross: 'Crossing', race: 'Sprints', game: 'Practice match' };
-const COPIED: Record<Work, [string, string?]> = { duel: ['going past people', 'defending one on one'], finish: ['finishing', 'stopping shots'], pass: ['passing'], cross: ['crossing', 'meeting crosses'], race: ['sprinting'], game: ['playing'] };
+const NAME: Record<Work, string> = { duel: 'One on one', finish: 'Finishing', pass: 'Passing', cross: 'Crossing', race: 'Sprints', game: 'Practice match', range: 'Long shots', small: 'Small-sided', setPiece: 'Corners and free kicks', pen: 'Penalties' };
+const COPIED: Record<Work, [string, string?]> = { duel: ['going past people', 'defending one on one'], finish: ['finishing', 'stopping shots'], pass: ['passing'], cross: ['crossing', 'meeting crosses'], race: ['sprinting'], game: ['playing'], range: ['shooting from distance', 'stopping long shots'], small: ['playing'], setPiece: ['set pieces'], pen: ['penalties', 'saving penalties'] };
 const at = (c: Copied): string => COPIED[c.work][c.other ? 1 : 0] ?? COPIED[c.work][0];
 
 function what(s: Session, i: number): { title: string; how: string } {
@@ -23,11 +23,14 @@ function what(s: Session, i: number): { title: string; how: string } {
   const x = of(0), y = of(1);
   switch (t.work) {
     case 'duel': return { title: `${a} against ${b}`, how: x ? `Got past ${x.ok} of ${x.n}` : y ? `Stopped ${y.ok} of ${y.n}` : '' };
-    case 'finish': return { title: `${a} against ${b}`, how: x ? `Scored ${x.ok} of ${x.n}` : y ? `Kept out ${y.ok} of ${y.n}` : '' };
-    case 'pass': return { title: `${a} and ${b}`, how: [x && `${a} ${x.ok} of ${x.n}`, y && `${b} ${y.ok} of ${y.n}`].filter(Boolean).join(', ') };
+    case 'range': return { title: `${a} against ${b}`, how: x ? `On target ${x.ok} of ${x.n}` : y ? `Kept out ${y.ok} of ${y.n}` : '' };
+    case 'finish': case 'pen': return { title: `${a} against ${b}`, how: x ? `Scored ${x.ok} of ${x.n}` : y ? `Kept out ${y.ok} of ${y.n}` : '' };
+    case 'pass': return { title: `${a} and ${b}`, how: [x?.n && `${a} ${x.ok} of ${x.n}`, y?.n && `${b} ${y.ok} of ${y.n}`].filter(Boolean).join(', ') };
     case 'cross': return { title: `${a} to ${b}`, how: x ? `On the spot ${x.ok} of ${x.n}` : '' };
     case 'race': return { title: t.men.map(name).join(', '), how: tally.map((r) => `${s.men[r.id]!.name} won ${r.ok}`).join(', ') };
     case 'game': return { title: 'Shirts against bibs', how: plural(t.times, 'minute') };
+    case 'small': return { title: `Seven a side, with ${t.men.filter((id) => !id.startsWith(STAND_IN)).slice(-2).map(name).join(' and ')}`, how: plural(t.times, 'minute') };
+    case 'setPiece': return { title: 'Shirts against bibs', how: `${t.times} set pieces, taking turns to attack` };
   }
 }
 
@@ -76,20 +79,20 @@ export function Partner({ p, slim }: { p: Player; slim?: boolean }): JSX.Element
 }
 
 /** How much closer to stand than for a match. */
-const CLOSE: Partial<Record<Work, number>> = { duel: 2, finish: 1.9, pass: 1.6, cross: 1.5, race: 1.15 };
+const CLOSE: Partial<Record<Work, number>> = { duel: 2, finish: 1.9, pass: 1.6, cross: 1.5, race: 1.15, range: 1.5, pen: 2, small: 1.45, setPiece: 1.35 };
 const SHIRTS: [Kit, Kit] = [{ body: '#f4f7ff', trim: '#0b1026', ink: '#0b1026' }, { body: '#ff9f1c', trim: '#0b1026', ink: '#0b1026' }];
 
 function Watch({ s, i, onClose }: { s: Session; i: number; onClose: () => void }): JSX.Element {
   const cv = useRef<HTMLCanvasElement>(null), [reel, setReel] = useState<Reel | null>(null), [bad, setBad] = useState(''), [run, setRun] = useState(true), [fast, setFast] = useState(false), [, beat] = useState(0), st = useRef({ t: 1, run: true, fast: false });
   st.current.run = run; st.current.fast = fast;
-  const x = what(s, i), turn = s.turns[i]!, end = reel ? reel.chunk.n : 1, over = st.current.t >= end - 1, said = reel ? [...reel.said].reverse().find((q) => q.t <= st.current.t && (turn.work !== 'game' || st.current.t - q.t < 60)) : undefined, gone = reel ? reel.said.filter((q) => q.t <= st.current.t).length : 0;
+  const x = what(s, i), turn = s.turns[i]!, match = turn.work === 'game' || turn.work === 'small', end = reel ? reel.chunk.n : 1, over = st.current.t >= end - 1, said = reel ? [...reel.said].reverse().find((q) => q.t <= st.current.t && (!match || st.current.t - q.t < 60)) : undefined, gone = reel ? reel.said.filter((q) => q.t <= st.current.t).length : 0;
   useEffect(() => { let on = true; pool().reel(turnAgain(s, i)).then((r) => { if (on) setReel(r); }, (e: Error) => { if (on) setBad(e.message); }); return () => { on = false; }; }, []);
   useEffect(() => {
     if (!reel || !cv.current) return undefined;
     const v = new PitchView(cv.current), tape = new Tape(), men = turn.men.map((id) => s.men[id]!), club = me();
     v.colours = club.colours; tape.add(reel.chunk);
     // which man each dot is: the drills put them in set places
-    const spot = turn.work === 'game' || turn.work === 'race' ? men.map((_, k) => k) : { duel: [9, 13], finish: [9, 11], pass: [6, 7], cross: [9, 10] }[turn.work];
+    const spot = { duel: [9, 13], finish: [9, 11], range: [9, 11], pen: [9, 11], pass: [6, 7], cross: [9, 10], small: men.map((_, k) => (k < SMALL.side ? k : k - SMALL.side + 11)), game: men.map((_, k) => k), race: men.map((_, k) => k), setPiece: men.map((_, k) => k) }[turn.work];
     const who = (d: number): { num: number; name: string } => { const k = turn.work === 'pass' ? -1 : spot.indexOf(d), m = men[k]; return m ? { num: m.num, name: m.name } : turn.work === 'pass' ? passer(d) : { num: 1, name: '' }; };
     const passer = (d: number): { num: number; name: string } => { const go = reel.said.filter((q) => q.t < st.current.t - 8).length; return men[(d === 6 ? 0 : 1) ^ (go % 2)]!; };
     let id = 0, last = performance.now(), told = 0;
@@ -99,7 +102,7 @@ function Watch({ s, i, onClose }: { s: Session; i: number; onClose: () => void }
       const k = Math.floor(st.current.t);
       let mx = 0, my = 0, n = 0;
       if (turn.work === 'race') for (let d = 0; d < 22; d++) if (tape.meta[k * META + d] !== 255) { mx += tape.pos[k * POS + 3 + d * 2]! / 100; my += tape.pos[k * POS + 4 + d * 2]! / 100; n++; }
-      v.draw(tape, st.current.t, dt, { kits: SHIRTS, names: who, minds: false, legs: null, watch: 1, focus: -1, ...(CLOSE[turn.work] ? { near: CLOSE[turn.work]! } : {}), ...(n ? { at: [mx / n, my / n] as [number, number] } : {}) });
+      v.draw(tape, st.current.t, dt, { kits: SHIRTS, names: who, minds: false, legs: null, watch: 1, focus: -1, busy: men.length > 6 && turn.work !== 'game', ...(turn.work === 'small' ? { small: SMALL } : {}), ...(CLOSE[turn.work] ? { near: CLOSE[turn.work]! } : {}), ...(n ? { at: [mx / n, my / n] as [number, number] } : {}) });
       if (now - told > 120) { told = now; beat((b) => b + 1); }
       id = requestAnimationFrame(loop);
     };
@@ -109,7 +112,7 @@ function Watch({ s, i, onClose }: { s: Session; i: number; onClose: () => void }
   return (
     <Dialog wide title={`${NAME[turn.work]}: ${x.title}`} onClose={onClose}>
       <div class="pitchbox" style="height:min(52vh,430px);flex:none"><canvas ref={cv} role="img" aria-label={`${x.title}. ${x.how}`} /></div>
-      <div class="row between wrap" style="min-height:28px"><b aria-live="polite">{bad || (!reel ? <span class="dots">Setting it up</span> : said?.text ?? '')}</b>{reel && turn.work !== 'game' && <span class="small mist num">{Math.min(gone, turn.times)} of {turn.times}</span>}</div>
+      <div class="row between wrap" style="min-height:28px"><b aria-live="polite">{bad || (!reel ? <span class="dots">Setting it up</span> : said?.text ?? '')}</b>{reel && !match && <span class="small mist num">{Math.min(gone, turn.times)} of {turn.times}</span>}</div>
       <div class="row wrap"><button class="btn main" style="min-width:92px" disabled={!reel} onClick={() => { if (over) { st.current.t = 1; setRun(true); } else setRun(!run); }}>{over ? 'Again' : run ? 'Pause' : 'Play'}</button><button class="btn" aria-pressed={fast} onClick={() => setFast(!fast)}>Faster</button><button class="btn quiet" onClick={onClose}>Close</button></div>
     </Dialog>
   );

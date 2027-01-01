@@ -10,7 +10,7 @@ import {
   Act, HABIT_INDEX, type Habit, type KickKind, type MatchState, type MP, type Side, type Thought,
 } from './types.ts';
 import {
-  CY, H, TPS, W, c01, clamp, from, fx, fy, hyp, lossAt, nearestOpp, offsideLine, pressureOn, reachTime,
+  CY, H, LX, TPS, W, c01, clamp, from, fx, fy, hyp, lossAt, nearestOpp, offsideLine, pressureOn, reachTime,
   rollLaunch, rollSpeedAt, sig, threatF, xgFrom,
 } from './pitch.ts';
 import { ef, occasion, steadiness } from './mind.ts';
@@ -65,7 +65,7 @@ export function spotValue(S: MatchState, side: Side, x: number, y: number, skip 
   }
   const open = 1 - Math.exp(-Math.sqrt(nd) / 3.4);
   const clear = Math.exp(-gs * 1.05);
-  return threatF(ax, ay) * (0.3 + 0.8 * open) * (1 + 1.3 * clear) + 0.05 * clear * c01((ax - 48) / 32);
+  return threatF(ax, ay) * (0.3 + 0.8 * open) * (1 + 1.3 * clear) + 0.05 * clear * c01((ax / LX - 48) / 32);
 }
 
 const T5 = new Float64Array(6);
@@ -227,7 +227,10 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
   const gainW = 1.12 + 0.6 * (m.directness - 0.5) + 0.2 * (tac.direct - 0.5) * obey + 0.45 * ment * obey;
   const here = spotValue(S, side, p.x, p.y);
   const worth = (v: number): number => (v > here ? here + (v - here) * gainW : v);
-  const vis = ef(p, 'vision') * (1 - 0.35 * Math.min(1, press) * (1.1 - m.composure));
+  const hunted = Math.min(1, press) * (1.1 - m.composure);
+  // what he sees takes a moment to find, unless he had already looked before it came
+  const looked = restart || hands ? 1 : c01((S.tick - p.gotAt) / 14 + 0.7 * sk.anticipation);
+  const vis = ef(p, 'vision') * (1 - 0.7 * hunted) * (0.72 + 0.28 * looked);
   const fdx = Math.cos(p.face), fdy = Math.sin(p.face);
   const offX = offsideLine(S, side);
   const noOffside = restart === 'throw' || restart === 'corner' || restart === 'goalKick';
@@ -253,7 +256,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     const bond = p.bonds[q.id] ?? 0.2;
     // Does he even see it?
     let see = 0.1 + 1.25 * vis + 0.13 * facing + 0.25 * (bond - 0.2) - Math.max(0, d - 16) * 0.012;
-    if (d < 13) see += 0.35;
+    if (d < 13) see += 0.35 * (1 - hunted);
     if (restart) see += 0.4;
     if (q.act === Act.RUN) see += 0.12 + 0.3 * (vis - 0.4);
     const seen = rand(R) < see;
@@ -412,8 +415,8 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
   }
 
   // get rid
-  if ((ax < 40 || restart === 'goalKick') && restart !== 'throw' && restart !== 'kickoff') {
-    const cx = clamp(ax + 48, 0, W - 12);
+  if ((ax < 40 * LX || restart === 'goalKick') && restart !== 'throw' && restart !== 'kickoff') {
+    const cx = clamp(ax + 48 * LX, 0, W - 12 * LX);
     const L = lossAt(S, side, S.dir[side] > 0 ? cx : W - cx, by);
     const nervy = 1 + press * (0.9 - m.composure);
     const u = 0.3 * 0.006 - 0.6 * L * lossW + 0.0012 * (nervy - 1) - (hands ? 0.002 : 0);
@@ -442,8 +445,8 @@ export function decideHeader(S: MatchState, p: MP): Choice {
     const T = 0.5 + 0.035 * d, ok = airOdds(S, side, q, x, y, T, reachTime(q, x, y) - 0.1, d) / (1 + Math.pow(d * (0.09 + 0.2 * (1 - head)) / 3, 2));
     add('headerPass', i, x, y, true, ok, ok * spotValue(S, side, x, y, -1, T) - (1 - ok) * lossAt(S, side, x, y) * lossW);
   }
-  if (ax < 60) {
-    const cx = clamp(ax + 18, 0, W), wx = flip ? W - cx : cx;
+  if (ax < 60 * LX) {
+    const cx = clamp(ax + 18 * LX, 0, W), wx = flip ? W - cx : cx;
     add('clear', -1, wx, clamp(b.y + (b.y < CY ? -10 : 10) * (0.4 + rand(S.rng)), 2, H - 2), true, 0.35, -0.65 * lossAt(S, side, wx, b.y) * lossW * 0.6);
   }
   if (n === 0) add('headerPass', -1, b.x + S.dir[side] * 8, b.y, true, 0.3, 0);

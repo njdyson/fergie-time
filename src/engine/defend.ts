@@ -1,7 +1,7 @@
 /** Defending: a unit that shares one ball, one goal and eleven opinions. */
 import { chance, gauss, rand } from './rng.ts';
 import { Act, type MatchState, type MP, type Side } from './types.ts';
-import { CY, DT, H, W, c01, clamp, dist, from, fx, fy, hyp, pressureOn, reachTime, sig, threat, xgFrom } from './pitch.ts';
+import { CY, DT, H, LX, W, c01, clamp, dist, from, fx, fy, hyp, pressureOn, reachTime, sig, threat, xgFrom } from './pitch.ts';
 import { ROLES } from './roles.ts';
 import { BACK, homeSpot, put } from './offball.ts';
 
@@ -11,7 +11,7 @@ import { BACK, homeSpot, put } from './offball.ts';
  * each other, and a man playing everyone onside appears when one of them does not.
  */
 export function holdBack(S: MatchState, side: Side): void {
-  const T = S.teams[side], t = T.tactic, b = S.ball, bx = fx(S, side, b.x), att = (1 - side) as Side;
+  const T = S.teams[side], t = T.tactic, b = S.ball, bx = fx(S, side, b.x) / LX, att = (1 - side) as Side;
   const lever = 0.75 * (t.line - 0.5) + 0.25 * (clamp(t.mentality + T.push, 0, 1) - 0.5);
   // a man on the ball with his head up can put it behind you; one with somebody on his toes cannot
   const c = b.own >= 0 && S.P[b.own]!.side === att ? S.P[b.own]! : null;
@@ -24,7 +24,7 @@ export function holdBack(S: MatchState, side: Side): void {
     let fear = 0, near = 0, w = 0;
     for (let j = from(att), f = j + 11; j < f; j++) {
       const q = S.P[j]!;
-      if (q.off || q.pos === 'GK' || Math.abs(q.y - p.y) > 14 || fx(S, side, q.x) > p.line + 16) continue;
+      if (q.off || q.pos === 'GK' || Math.abs(q.y - p.y) > 14 || fx(S, side, q.x) / LX > p.line + 16) continue;
       fear = Math.max(fear, clamp(q.vmax - p.vmax + 0.35 * p.respect[q.idx % 11]!, -0.8, 1.2) + 0.8);
     }
     for (let j = from(side), f = j + 11; j < f; j++) {
@@ -115,7 +115,7 @@ export function thinkDefend(S: MatchState, p: MP): void {
     const near = Math.exp(-Math.max(0, reachTime(p, cx, cy) - 0.5) / 1.5);
     const fresh = c01(1 - (S.tick - S.turnover) / 60);
     // however patient the plan, nobody stands off a man in front of their own goal
-    const go = t.press + (Math.max(t.press, 0.7) - t.press) * c01((44 - fx(S, side, b.x)) / 18);
+    const go = t.press + (Math.max(t.press, 0.7) - t.press) * c01((44 - fx(S, side, b.x) / LX) / 18);
     const told = Math.exp((1.4 * (go + 0.45) + 1.4 * (t.counterPress + 0.05) * fresh + 2 * ROLES[slot.role].press) * obey);
     const keen = Math.exp(1.1 * (m.aggression - 0.5) + 0.5 * (m.workRate - 0.5) - 0.8 * Math.max(0, p.respect[carrier.idx % 11]!) - (p.yellow ? 0.25 : 0));
     // stop them there, and have it ourselves this close to their goal
@@ -176,30 +176,30 @@ export function steer(S: MatchState, p: MP): void {
     if (p.act === Act.PRESS) {
       // a man who has been beaten gives him a yard, and so does a man on a booking
       const wary = 0.6 + 1.3 * Math.max(0, p.respect[q.idx % 11]!) + 0.7 * (0.5 - p.md.aggression) + (p.yellow ? 0.4 : 0);
-      const bite = clamp(0.34 + 0.24 * t.press + 0.35 * (p.md.aggression - 0.5) + c01((60 - bx) / 20) * 0.7, 0, 1);
+      const bite = clamp(0.34 + 0.24 * t.press + 0.35 * (p.md.aggression - 0.5) + c01((60 - bx / LX) / 20) * 0.7, 0, 1);
       const away = dist(p, q), stand = clamp(away > 7 ? 2.2 : 0.3 + 0.5 * read + wary * 0.35 + 2.4 * (1 - bite) * (1 - 0.6 * deepness(S, p)), 0.3, 3.6);
       p.tx = cx + ux * stand; p.ty = cy + uy * stand;
       // the last few yards are taken under control, by men who know how
       const inFront = (p.x - q.x) * ux + (p.y - q.y) * uy > 0;
-      p.urg = clamp(0.8 + 0.1 * t.press + 0.24 * (p.md.workRate - 0.5) + 0.22 * deepness(S, p), 0.45, 1) * (0.7 + 0.3 * p.wind) * (inFront ? 1 - 0.55 * read * c01((5 - away) / 3) : 1);
+      p.urg = clamp(0.64 + 0.42 * t.press + 0.24 * (p.md.workRate - 0.5) + 0.22 * deepness(S, p), 0.45, 1) * (0.7 + 0.3 * p.wind) * (inFront ? 1 - 0.55 * read * c01((5 - away) / 3) : 1);
     } else {
       const back = 6.2 - 2.4 * Math.max(t.press, deepness(S, p));
       p.tx = cx + ux * back + (p.x - cx) * 0.12; p.ty = cy + uy * back + (p.y - cy) * 0.12;
-      p.urg = clamp(0.62 + 0.25 * t.press + 0.15 * deepness(S, p), 0, 1);
+      p.urg = clamp(0.5 + 0.5 * t.press + 0.15 * deepness(S, p), 0, 1);
     }
     return;
   }
   if (live && p.act === Act.MARK) {
-    const near = c01((46 - fx(S, side, q.x)) / 26);
+    const near = c01((46 - fx(S, side, q.x) / LX) / 26);
     const d = Math.max(1, hyp(goal - q.x, CY - q.y));
     const tight = clamp(0.35 + 0.55 * near + 0.5 * (t.marking - 0.5), 0.1, 1);
     const gap = clamp(3 - 2.1 * tight - 3.4 * (p.sk.marking - 0.5), 0.45, 3.8);
     const mx = q.x + q.vx * 0.35 + ((goal - q.x) / d) * gap + (b.x - q.x) * 0.045, my = q.y + q.vy * 0.35 + ((CY - q.y) / d) * gap + (b.y - q.y) * 0.06;
     let tx = fx(S, side, mx);
     const ty = fy(S, side, my), back = t.slots[p.slot]!.ox < BACK;
-    if (back && t.offsideTrap && q.act === Act.RUN && bx > 26 && p.sk.concentration > 0.35) tx = Math.max(tx, p.line + 1.6);
-    else if (back && bx > 30) tx = Math.min(tx, p.line + 7);
-    put(S, p, clamp(tx, 1, 90), clamp(ty, 1, H - 1), chaseUrg(S, p, tx, ty, q.act === Act.RUN ? 1 : 0.62 + 0.3 * near), Act.MARK);
+    if (back && t.offsideTrap && q.act === Act.RUN && bx > 26 * LX && p.sk.concentration > 0.35) tx = Math.max(tx, p.line * LX + 1.6);
+    else if (back && bx > 30 * LX) tx = Math.min(tx, p.line * LX + 7);
+    put(S, p, clamp(tx, 1, W - 15 * LX), clamp(ty, 1, H - 1), chaseUrg(S, p, tx, ty, q.act === Act.RUN ? 1 : 0.44 + 0.36 * t.marking + 0.3 * near), Act.MARK);
     return;
   }
   // the undisciplined wander; the naive stand in the wrong place; tired minds do both
@@ -210,12 +210,12 @@ export function steer(S: MatchState, p: MP): void {
 }
 
 /** How badly he is needed back. */
-function deepness(S: MatchState, p: MP): number { return c01((62 - fx(S, p.side, S.ball.x)) / 30); }
+function deepness(S: MatchState, p: MP): number { return c01((62 - fx(S, p.side, S.ball.x) / LX) / 30); }
 
 function chaseUrg(S: MatchState, p: MP, x: number, y: number, floor: number): number {
   const gap = hyp(x - fx(S, p.side, p.x), y - fy(S, p.side, p.y));
   const recover = fx(S, p.side, p.x) > x + 6 ? 0.1 : 0;
-  return clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.5 + gap * (0.03 + 0.03 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy), 0.16, 0.68 + 0.2 * deepness(S, p) * c01((gap - 4) / 12));
+  return clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.5 + gap * (0.03 + 0.03 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy) * (0.87 + 0.26 * S.teams[p.side].tactic.press), 0.16, 0.68 + 0.2 * deepness(S, p) * c01((gap - 4) / 12));
 }
 
 /** When the ball is loose, the men who can get there first go. */

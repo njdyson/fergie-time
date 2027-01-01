@@ -2,7 +2,7 @@
 import { chance, gauss, rand } from './rng.ts';
 import { Act, type BallState, type MatchState, type MP, type Side } from './types.ts';
 import { CY, W, c01, clamp, dist, from, fx, fy, hyp, nearestOpp, pressureOn, sig, threat, H } from './pitch.ts';
-import { annoy, ef, learn, learnDuel, lift, steadiness } from './mind.ts';
+import { digging, annoy, ef, learn, learnDuel, lift, steadiness } from './mind.ts';
 import { loft, predict } from './ball.ts';
 import { keeperOf, decide, decideHeader } from './onball.ts';
 import { HABIT_OF, armKeeper, isPass, strikeClear, strikePass, strikeShot } from './kick.ts';
@@ -260,7 +260,7 @@ function meet(S: MatchState, p: MP, d: number, z: number): boolean {
   }
   if (mine || b.kind === '' || b.kind === 'clear') {
     const tech = ef(p, 'technique');
-    const pc = clamp(1.035 - 0.021 * Math.max(0, vr - 6) * (1.35 - tech) - 0.24 * press * (1.25 - tech) - (z > 0.35 ? 0.08 * (1.3 - tech) : 0), 0.25, 0.995);
+    const pc = clamp(1.035 - 0.021 * Math.max(0, vr - 6) * (1.35 - tech) - 0.45 * press * (1 - tech) - (z > 0.35 ? 0.08 * (1.3 - tech) : 0), 0.25, 0.995);
     if (chance(R, pc)) { gain(S, p, 'control'); return true; }
     spill(S, p, 0.28, 0.8, z > 0.3 ? 1.6 : 0.4);
     lift(p, -0.03);
@@ -523,7 +523,7 @@ export function duels(S: MatchState): void {
     if (inOwnBox(S, d)) rate *= 0.8;
     // No need to dive in while he is in front of you. Once he is going past, it is now or never, unless a mate is behind you.
     const going = c01((fx(S, c.side, c.x + c.vx * 0.4) - fx(S, c.side, d.x) + 1.2) / 1.6);
-    rate *= 0.12 + 3.3 * going * (1 - 0.6 * covered(S, d, c));
+    rate *= 0.12 + 3.3 * going * (1 - 0.6 * covered(S, d, c)) + (digging(S, c) ? 0.6 : 0);
     if (chance(R, rate) && challenge(S, d, c, false)) return;
   }
 }

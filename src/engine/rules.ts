@@ -1,7 +1,7 @@
 /** The referee, the dead ball, and the clock. */
 import { chance, gauss, pickWeighted, rand } from './rng.ts';
 import { Act, type MatchState, type MP, type RestartKind, type Side } from './types.ts';
-import { BOX_HALF, CY, H, TPS, W, c01, clamp, dist, from, fx, fy, hyp, offsideLine } from './pitch.ts';
+import { BOX_HALF, CY, GOAL_HALF, H, LX, TPS, W, c01, clamp, dist, from, fx, fy, hyp, offsideLine } from './pitch.ts';
 import { annoy, ef, lift, occasion, teamLift } from './mind.ts';
 import { homeSpot, put } from './offball.ts';
 import { decide } from './onball.ts';
@@ -23,6 +23,8 @@ export function setRestart(S: MatchState, kind: RestartKind, side: Side, x: numb
   const T = S.teams[side];
   let wait = secs * (0.85 + 0.3 * rand(R)) * (1.15 - 0.3 * T.tactic.tempo);
   const heat = occasion(S);
+  // on the training ground there is always another ball
+  if (LX < 1) wait *= 0.15;
   if (lead < 0) wait *= 1 - 0.42 * heat;
   if (T.tactic.wasteTime && lead > 0 && S.half === 2) {
     wait *= 1.6;
@@ -65,7 +67,7 @@ function arrange(S: MatchState): void {
   const r = S.restart!;
   const att = r.side, def = (1 - att) as Side;
   const rx = fx(S, att, r.x), ry = fy(S, att, r.y);
-  const setPiece = r.kind === 'corner' || (r.kind === 'freeKick' && rx > 68);
+  const setPiece = r.kind === 'corner' || (r.kind === 'freeKick' && rx > 68 * LX);
   for (const side of [0, 1] as const) {
     for (let i = from(side), e = i + 11; i < e; i++) {
       const p = S.P[i]!;
@@ -74,7 +76,7 @@ function arrange(S: MatchState): void {
       const inPoss = side === att;
       const h = homeSpot(S, p, inPoss);
       let x = h.x, y = h.y;
-      if (r.kind === 'kickoff') { x = Math.min(p.pos === 'GK' ? 5 : homeSpot(S, p, false).x + 6, W / 2 - (inPoss ? 0.6 : 9.6)); y = homeSpot(S, p, false).y; }
+      if (r.kind === 'kickoff') { x = Math.min(p.pos === 'GK' ? 5 : homeSpot(S, p, false).x + 6 * LX, W / 2 - (inPoss ? 0.6 : 9.6 * LX)); y = homeSpot(S, p, false).y; }
       put(S, p, x, y, 0.5, Act.SETUP);
     }
   }
@@ -94,11 +96,11 @@ function arrange(S: MatchState): void {
       const p = S.P[i]!;
       if (p.off || p.pos === 'GK') continue;
       const dx = p.tx - r.x, dy = p.ty - r.y, d = hyp(dx, dy) || 1;
-      if (d < 9.3) { p.tx = r.x + (dx / d) * 9.3; p.ty = clamp(r.y + (dy / d) * 9.3, 0.5, H - 0.5); }
+      if (d < 9.3 * LX) { p.tx = r.x + (dx / d) * 9.3 * LX; p.ty = clamp(r.y + (dy / d) * 9.3 * LX, 0.5, H - 0.5); }
     }
   }
   if (r.kind === 'goalKick') {
-    for (let i = from(def), e = i + 11; i < e; i++) { const p = S.P[i]!; if (fx(S, att, p.tx) < 18) p.tx = S.dir[att] > 0 ? 18.5 : W - 18.5; }
+    for (let i = from(def), e = i + 11; i < e; i++) { const p = S.P[i]!; if (fx(S, att, p.tx) < 18 * LX) p.tx = S.dir[att] > 0 ? 18.5 * LX : W - 18.5 * LX; }
   }
   const taker = r.taker >= 0 ? S.P[r.taker]! : null;
   if (taker) {
@@ -142,7 +144,7 @@ function arrangeBox(S: MatchState, att: Side, rx: number, ry: number, corner: bo
     if (k < nBox) { const s = spots[k]!; x = W - s[0] - deep - rand(R) * 1.5; y = CY + s[1] + (rand(R) - 0.5) * 2; }
     else if (k === nBox) { x = Math.min(W - 6, rx - 5); y = ry + (CY - ry) * 0.28; }
     else if (k <= nBox + (ment > 0.4 ? 2 : 1)) { x = W - 21 - rand(R) * 3; y = CY + (k % 2 ? 9 : -9); }
-    else { x = 50 + rand(R) * 6; y = CY + (k % 2 ? 7 : -7); }
+    else { x = (50 + rand(R) * 6) * LX; y = CY + (k % 2 ? 7 : -7); }
     put(S, p, x, clamp(y, 1, H - 1), 0.6, Act.SETUP);
   });
   const theirs = S.P.slice(from(def), from(def) + 11).filter((p) => !p.off && p.pos !== 'GK');
@@ -158,7 +160,7 @@ function arrangeBox(S: MatchState, att: Side, rx: number, ry: number, corner: bo
       const qx = fx(S, def, q.tx), qy = fy(S, def, q.ty);
       x = Math.max(1.5, qx - 1.3); y = qy + (CY - qy) * 0.12;
     } else if (k === inside.length) { x = 4.5; y = CY - near * 3.4 * (S.dir[att] === S.dir[def] ? 1 : 1); }
-    else if (k >= theirs.length - upField) { x = 46; y = CY + (k % 2 ? 9 : -9); }
+    else if (k >= theirs.length - upField) { x = 46 * LX; y = CY + (k % 2 ? 9 : -9); }
     else { x = 13 + (k % 3) * 3; y = CY + ((k % 3) - 1) * 9; }
     put(S, p, x, clamp(y, 1, H - 1), 0.62, Act.SETUP);
   });
@@ -256,7 +258,7 @@ export function foul(S: MatchState, d: MP, c: MP, nasty: number): void {
     emit(S, 'penalty', c, d);
     S.stoppage += 40;
     setRestart(S, 'penalty', free, S.dir[free] > 0 ? W - 11 : 11, CY, 55);
-  } else setRestart(S, 'freeKick', free, x, y, cAx > 68 ? 42 : 24, true);
+  } else setRestart(S, 'freeKick', free, x, y, cAx > 68 * LX ? 42 : 24, true);
 }
 
 export function card(S: MatchState, p: MP, why: string, red: boolean): void {
@@ -344,12 +346,12 @@ export function checkOut(S: MatchState, px: number, py: number, pz: number): boo
       const lat = Math.abs(cy - CY);
       const sh = S.shotFrom;
       const shooter = sh ? S.P[sh.shooter]! : null;
-      if (lat < 3.6 && cz < 2.38) {
+      if (lat < GOAL_HALF - 0.06 && cz < 2.38) {
         if (shooter && shooter.side === attacking) learnGoal(S, shooter);
         goal(S, attacking);
         return true;
       }
-      if (lat < 3.78 && cz < 2.56 && shooter) {
+      if (lat < GOAL_HALF + 0.12 && cz < 2.56 && shooter) {
         // woodwork
         emit(S, 'post', shooter, null, sh!.xg, cz > 2.3 ? 'bar' : 'post');
         b.x = gx === 0 ? 0.3 : W - 0.3; b.y = cy; b.z = Math.min(cz, 2.4);
