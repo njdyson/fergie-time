@@ -181,7 +181,7 @@ const others = (w: World): Player[] => { const mine = new Set(clubOf(w, w.me).sq
 /** The men the scouts are on come first, so that a common surname finds the right one. */
 const theirs = (w: World, name: unknown): Player => { const on = beingWatched(w).map((id) => w.players[id]!); try { return find([on, others(w)], name); } catch (e) { throw e instanceof Error && e.message.startsWith('Nobody') ? new Error('Nobody of that name at another club. Ask the manager for his full name or his club.') : e; } };
 /** What a scout makes of him from his matches, as the scouting page has it. */
-function judgement(w: World, p: Player): string {
+export function judgement(w: World, p: Player): string {
   // the same line that inBrief draws, so that he never doubts what he has just said
   const ms = judged(w, p), seen = ms.filter((m) => m.sure >= 0.4), not = ms.filter((m) => m.sure < 0.4).map((m) => LOOKS[m.k].noun);
   return `What you make of him from his matches: ${inBrief(ms)}${seen.length ? ` ${seen.map((m) => `${LOOKS[m.k].name}: ${rank(m.z, m.k)}${m.sure < 0.5 ? ', not sure yet' : ''}`).join('; ')}.` : ''}${seen.length && not.length ? ` You have not seen enough to judge ${not.join(', ')}.` : ''}`;
