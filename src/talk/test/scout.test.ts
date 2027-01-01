@@ -77,6 +77,8 @@ describe('telling a scout', () => {
     const full = `${p.first} ${p.last}`, went: string[] = [];
     expect(at(1).use('findings', {})).toContain(full);
     const said = at(1).use('other_player', { name: full }); expect(said).toContain(p.last); expect(said).not.toMatch(/undefined|NaN/);
+    expect(said).toMatch(/not seen enough/);
+    x.dossiers = [{ player: p.id, by: 'Smith' }]; expect(at(1).use('findings', {})).toContain(`Smith has finished a report on ${full}`);
     at(1, (id) => went.push(id)).use('watch_him', { name: full }); expect(went).toEqual([p.id]);
     expect(() => at(1).use('other_player', { name: 'Nobody Atall' })).toThrow(/Nobody of that name/);
   });
