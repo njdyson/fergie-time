@@ -214,7 +214,7 @@ function visage(): { m: T.MeshStandardMaterial; u: Feel } {
       if (vIs.z > .5 && vIs.z < 1.5) {
         vec2 l = (vec2(r.z - sign(r.z) * .0305, r.y - 1.6874)) / .0165 - gaze; float d = length(l), soft_ = max(fwidth(d), .02);
         vec3 ring = iris * (.55 + .8 * smoothstep(.12, .33, d)) * (.8 + .4 * cloud(vec2(atan(l.y, l.x + 1e-5) * 9., d * 3.)) * fine);
-        c = mix(ring, vec3(.55, .51, .48) * mix(vec3(1.), vec3(1., .82, .78), smoothstep(.5, .95, d)), smoothstep(.37 - soft_, .37 + soft_, d)); c *= mix(1., .35, smoothstep(.09, .0, abs(d - .37)) * .8); c = mix(vec3(.006), c, smoothstep(.155 - soft_, .155 + soft_, d));
+        c = mix(ring, vec3(.56, .47, .42) * mix(vec3(1.), vec3(.74, .5, .45), smoothstep(.55, 1.05, d)) * (1. - .1 * smoothstep(.5, .75, cloud(vec2(atan(l.y, l.x + 1e-5) * 5., d * 2.))) * fine), smoothstep(.37 - soft_, .37 + soft_, d)); c *= mix(1., .35, smoothstep(.09, .0, abs(d - .37)) * .8); c = mix(vec3(.006), c, smoothstep(.155 - soft_, .155 + soft_, d));
         // his upper lid shades it
         c *= mix(1., .45, smoothstep(.02, .45, l.y + gaze.y)) * .9; rough = .12; sky = 1.;
         // wet: the floodlights are in them, and there is a line of water along the lower lid
@@ -225,12 +225,14 @@ function visage(): { m: T.MeshStandardMaterial; u: Feel } {
         vec2 on = vec2(az - .8 * r.x, r.y); float blotch = cloud(on * 48.) * .6 + cloud(on * 130.) * .4, ear = step(.0765, az) * step(1.6, r.y) * step(r.y, 1.722);
         float warm = .8 * spot(f, vec2(.044, 1.648), vec2(.017, .016)) * front + .7 * spot(f, vec2(0., 1.647), vec2(.014, .011)) * front + .6 * ear;
         c *= .92 + .16 * blotch; c *= mix(vec3(1.), vec3(1.05, .86, .82), warm * .7); c *= mix(vec3(1.), vec3(.80, .74, .76), .6 * front * spot(f, vec2(.029, 1.684), vec2(.021, .013)));
-        bump = cloud(on * 480.) * .0002 * fine;
+        // pores, the grain between them, and lines across his forehead and out from his eyes
+        float pore = cloud(on * 900.), grit = cloud(on * 310.), lines = cloud(vec2(az * 30., r.y * 230.)) * spot(f, vec2(0., 1.738), vec2(.05, .018)) + cloud(vec2(az * 160., (r.y - 1.686) * 420. / (1. + 30. * max(0., az - .045)))) * spot(f, vec2(.058, 1.686), vec2(.012, .014));
+        bump = (pore * .00016 + grit * .00022 + lines * .0005 * front) * fine; c *= 1. + fine * ((grit - .5) * .11 + (pore - .5) * .07); c *= mix(vec3(1.), vec3(1.06, .9, .88), fine * smoothstep(.62, .8, cloud(on * 150.)) * .5);
         float oil = front * (.16 * spot(f, vec2(0., 1.75), vec2(.045, .025)) + .2 * spot(f, vec2(0., 1.66), vec2(.009, .03)) + .1 * spot(f, vec2(.045, 1.665), vec2(.014, .01)));
         // lips, with a darker line where they meet and little creases down them
-        float u_ = min(az / .0262, 1.), half_ = sqrt(max(0., 1. - u_ * u_)), lip = smoothstep(-.0012, .0012, min(1.6138 + .0094 * mix(half_, 1. - u_, .45) + .0014 * spot(f, vec2(.0055, 1.622), vec2(.004, .02)) - r.y, r.y - 1.6132 + .0128 * half_)) * smoothstep(1., .9, u_) * front; c = mix(c, c * vec3(.88, .64, .64) * (.94 + .12 * cloud(vec2(r.z * 900., r.y * 60.))), lip * .85); oil += lip * .16; rough = .6 - oil;
-        float seam = exp(-sq((r.y - 1.6133) / .0014)) * smoothstep(.029, .024, az) * front; c *= 1. - .7 * seam; inner = .95 * seam;
-        c *= mix(1., mix(.72, .28, smoothstep(1.683, 1.689, r.y)), vIs.y * front);
+        float u_ = min(az / .0262, 1.), half_ = sqrt(max(0., 1. - u_ * u_)), lip = smoothstep(-.0012, .0012, min(1.6138 + .0094 * mix(half_, 1. - u_, .45) + .0014 * spot(f, vec2(.0055, 1.622), vec2(.004, .02)) - r.y, r.y - 1.6132 + .0128 * half_)) * smoothstep(1., .9, u_) * front; c = mix(c, c * vec3(.88, .64, .64) * (.94 + .12 * cloud(vec2(r.z * 900., r.y * 60.))), lip * .85); oil += lip * .16; rough = .6 - oil * (.55 + .9 * mix(.5, grit, fine)) + (pore - .5) * .14 * fine;
+        float seam = exp(-sq((r.y - 1.6133) / .0014)) * smoothstep(.029, .024, az) * front; c *= 1. - .6 * seam; inner = .6 * seam;
+        c *= mix(1., mix(.72, .1, smoothstep(1.685, 1.688, r.y)), smoothstep(.15, .85, vIs.y) * front);
         // inside his mouth
         float in_ = smoothstep(.2, .05, sky) * step(1.555, r.y) * step(r.y, 1.645) * step(az, .05) * step(.03, r.x); c = mix(c, vec3(.13, .022, .022), in_); inner = max(inner, in_);
         // eyebrows: thick by his nose, arched, and thin at the end
@@ -243,12 +245,14 @@ function visage(): { m: T.MeshStandardMaterial; u: Feel } {
         // the hair on his head, for when it is not being drawn strand by strand
         float round_ = atan(r.z, r.y - 1.68501), strand = mix(.5, cloud(mix(on * 500., vec2(r.x * 60., round_ * 75.), hairy.z)), fine) * .6 + .4 * cloud(mix(on * 110., vec2(r.x * 26., round_ * 11.), hairy.z));
         float line = r.x > .0615 ? hairline(r.x + .005 * (cloud(vec2(r.y * 210., scalp.x * 700.)) - .5), az, scalp.x) + .006 * (cloud(vec2(r.z * 130., scalp.x * 900.)) - .5) * front : r.x > .02 ? mix(1.66, 1.672, (r.x - .02) / .042) : mix(scalp.y, 1.66, clamp((r.x + .02) / .04, 0., 1.));
-        float h = smoothstep(-.005, .013, r.y - line + (strand - .5) * .012) * (1. - ear) * mix(.78 - .6 * cut.y, 1., smoothstep(1.645, 1.70 + .03 * cut.y, r.y)) * scalp.z; c = mix(c, hair * (.6 + .6 * strand), h * .96); rough = mix(rough, .85, h); bump *= 1. - h; rough = mix(rough, 1., in_);
+        float h = smoothstep(-.005, .013, r.y - line + (strand - .5) * .012) * (1. - ear) * mix(.78 - .6 * cut.y, 1., smoothstep(1.645, 1.70 + .03 * cut.y, r.y)) * scalp.z; h *= mix(1., mix(.72, .3 + .95 * smoothstep(.2, .7, cloud(vec2((r.x + r.y * .25) * 1500., r.y * 260.))), fine), smoothstep(.062, .084, r.x) * smoothstep(1.75, 1.735, r.y)); c = mix(c, hair * (.6 + .6 * strand), h * .96); rough = mix(rough, .85, h); bump *= 1. - h; rough = mix(rough, 1., in_);
       }
       diffuseColor.rgb = c * 1.2 * mix(.5, 1., pow(max(sky, 0.), .7));`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (fine > 0.) normal = tipped(-vViewPosition, normal, vec2(dFdx(bump), dFdy(bump)));')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// light goes a little way into skin and comes back red\nif (vIs.z < .5) totalEmissiveRadiance += diffuseColor.rgb * vec3(.085, .028, .018);');
     rim(s);
+    // an eye sits back in his head, where the light round his edge does not reach. Nor does it pick out his brow and eyelids when he looks down, like a pair of glasses
+    s.fragmentShader = s.fragmentShader.replace('* edge * edge * edge', '* (vIs.z > .5 ? 0. : 1. - vIs.y) * (1. - .85 * smoothstep(.02, .06, vRest.x) * smoothstep(1.57, 1.6, vRest.y)) * edge * edge * edge');
     // no light gets in behind his lips
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight *= 1. - .85 * inner;\n#include <opaque_fragment>');
   };

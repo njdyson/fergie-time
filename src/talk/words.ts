@@ -13,6 +13,7 @@ import { aJob } from '../world/places.ts';
 import { onPens, spotKicks } from '../world/pens.ts';
 import { coachSays, SAID, type Thinking } from '../world/plan.ts';
 import type { Player } from '../world/player.ts';
+import { factOf, onMind, saysOf } from '../world/aides.ts';
 import { onHisMind, traitsOf } from '../world/character.ts';
 import { moodOf } from '../world/mood.ts';
 import { fact, outlook } from '../world/voice.ts';
@@ -26,7 +27,7 @@ import type { Side } from '../engine/types.ts';
 import { VOICE } from './assistant.ts';
 import { Trouble, type Model, type Turn } from './model.ts';
 import { judgement } from './scout.ts';
-import { believes, HEARD, shape, TONGUE, viewOf } from './view.ts';
+import { believes, HEARD, lifeOf, shape, TONGUE, viewOf } from './view.ts';
 
 export interface Piece {
   /** what sort of thing it is, so that he does not repeat himself from one to the next */
@@ -120,12 +121,19 @@ export const onLife = (w: World, p: Player): Piece => {
   };
 };
 
+/** One of the staff, on how things are going for him. */
+export const onWork = (w: World, s: Staff): Piece => ({
+  kind: 'work', task: 'How things are going for you in your job here, said to the manager, who has just asked. One to three short sentences.', plain: saysOf(s, w),
+  more: onMind(s, w).slice(0, 4).map((m) => `${factOf(m)}: ${m.v <= -0.4 ? 'this hurt' : m.v < 0 ? 'this bothered you' : m.v < 0.4 ? 'this pleased you' : 'this meant a great deal to you'}`),
+});
+
 // ── Putting it in his words ─────────────────────────────────────────────────
 
 const JOB: Record<Staff['job'], string> = { assistant: 'assistant manager', coach: 'coach', scout: 'scout' };
 export const whoWrites = (w: World, s: Staff): string => `You are ${s.first} ${s.last}, ${JOB[s.job]} at ${clubOf(w, w.me).name}, a football club. You are writing to ${w.manager}, the manager.
 
 Your character: ${character(s)} ${VOICE[s.manner]}
+${lifeOf(w, s)}
 How you talk: ${TONGUE[s.manner]} Somebody who knows you would recognise it from one line.
 You on other days, to show how you sound. Never use these lines or their wording:
 ${HEARD[s.manner].map((x) => `"${x}"`).join('\n')}

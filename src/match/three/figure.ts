@@ -43,10 +43,12 @@ export function read(b: ArrayBuffer): Figure {
     mesh[k] = g;
   }
   for (const k of ['near', 'mid'] as const) iron(mesh[k]);
+  for (const k of HEADS) even(mesh[k]);
   rest(head.joints); for (const g of Object.values(mesh)) twist(g, head.joints);
   const morph = (k: string): Morph => { const m = head.morphs[k]!; return { i: new Uint16Array(b, o + m.i, m.count), d: Float32Array.from(new Int8Array(b, o + m.d, m.count * 3), (v) => (v / 127) * m.top) }; };
-  const whole = head.meshes.head.count, like = HEADS.map((k) => new Uint16Array(b, o + head.meshes[k].like!, head.meshes[k].count));
-  const spread = (add: (all: Float32Array) => void): Float32Array[] => { const all = new Float32Array(whole * 3); add(all); return like.map((l) => { const out = new Float32Array(l.length * 3); l.forEach((v, i) => { for (let c = 0; c < 3; c++) out[i * 3 + c] = all[v * 3 + c]!; }); return out; }); };
+  const whole = head.meshes.head.count, like: ArrayLike<number>[] = HEADS.map((k) => Array.from(new Uint16Array(b, o + head.meshes[k].like!, head.meshes[k].count)));
+  const ball = balls(mesh.head); for (const q of [0, 1]) round(mesh[HEADS[q]!], like[q] as number[], ball);
+  const spread = (add: (all: Float32Array) => void): Float32Array[] => { const all = new Float32Array(whole * 3); add(all); return like.map((l) => { const out = new Float32Array(l.length * 3); for (let i = 0; i < l.length; i++) for (let c = 0; c < 3; c++) out[i * 3 + c] = all[l[i]! * 3 + c]!; return out; }); };
   const on = (all: Float32Array, m: Morph, k: number): void => { m.i.forEach((v, i) => { for (let c = 0; c < 3; c++) all[v * 3 + c] = all[v * 3 + c]! + m.d[i * 3 + c]! * k; }); };
   for (const k of MOVES) spread((all) => on(all, morph(k), 1)).forEach((d, i) => mesh[HEADS[i]!].setAttribute(k, new T.BufferAttribute(d, 3)));
   const ways = new Map(SHAPES.map((k) => [k, morph(k)]));
@@ -77,6 +79,49 @@ export function iron(g: T.BufferGeometry): number {
   tris.forEach((t, i) => { for (const c of t) if (moved.has(c)) lie[c]!.add(faces[i]!); });
   for (const c of moved) { const d = lie[c]!.normalize(); for (const i of same[c]!) { p.setXYZ(i, spot[c]!.x, spot[c]!.y, spot[c]!.z); n.setXYZ(i, d.x, d.y, d.z); meta.setY(i, sky[c]!); } }
   return folds;
+}
+
+const isEye = (g: T.BufferGeometry, i: number): boolean => { const w = g.attributes.meta!.getW(i); return w > 20 && w < 100; };
+/** Where the middle of each eyeball is, left and right, and how big it is: the ball that best fits what there is of it. */
+function balls(g: T.BufferGeometry): Array<{ at: T.Vector3; size: number }> {
+  return [-1, 1].map((side) => {
+    const pts: T.Vector3[] = []; for (let i = 0; i < g.attributes.position!.count; i++) if (isEye(g, i) && g.attributes.position!.getZ(i) * side > 0) pts.push(new T.Vector3().fromBufferAttribute(g.attributes.position!, i));
+    const at = pts.reduce((a, v) => a.add(v), new T.Vector3()).divideScalar(pts.length || 1); at.x -= 0.01; let size = 0.0125;
+    for (let n = 0; n < 400; n++) { size = pts.reduce((a, v) => a + v.distanceTo(at), 0) / (pts.length || 1); const go = new T.Vector3(); for (const v of pts) { const d = v.clone().sub(at), l = d.length() || 1; go.addScaledVector(d, (l - size) / l); } at.addScaledVector(go, 1.2 / (pts.length || 1)); }
+    return { at, size };
+  });
+}
+/** Only the very front of each eye is in the file, and at the corners you could see past it, right through his head. This carries it on round, out of sight behind his eyelids. */
+function round(g: T.BufferGeometry, like: number[], ball: Array<{ at: T.Vector3; size: number }>): void {
+  const f = Array.from(g.index!.array), p = g.attributes.position!, key = (i: number): string => [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v * 16000)).join(), edges = new Map<string, [number, number]>();
+  for (let i = 0; i < f.length; i += 3) { if (!isEye(g, f[i]!)) continue; for (let e = 0; e < 3; e++) { const a = f[i + e]!, c = f[i + ((e + 1) % 3)]!; if (!edges.delete(`${key(c)}|${key(a)}`)) edges.set(`${key(a)}|${key(c)}`, [a, c]); } }
+  const from: number[] = [], at: T.Vector3[] = [], n0 = p.count, made = new Map<string, number>();
+  const ring = (i: number, k: number): number => {
+    if (!k) return i; const id = `${key(i)}|${k}`; let c = made.get(id); if (c !== undefined) return c;
+    // further round the ball, away from the way he looks
+    const b = ball[p.getZ(i) > 0 ? 1 : 0]!, d = new T.Vector3().fromBufferAttribute(p, i).sub(b.at).normalize(), a = Math.acos(Math.min(1, d.x)) + k * 0.5, out = Math.hypot(d.y, d.z) || 1;
+    c = n0 + from.length; made.set(id, c); from.push(i); at.push(new T.Vector3(Math.cos(a), (Math.sin(a) * d.y) / out, (Math.sin(a) * d.z) / out).multiplyScalar(b.size).add(b.at)); return c;
+  };
+  for (const [a, c] of edges.values()) for (const k of [0, 1]) f.push(ring(c, k), ring(a, k), ring(a, k + 1), ring(c, k), ring(a, k + 1), ring(c, k + 1));
+  for (const [k, v] of Object.entries(g.attributes) as Array<[string, T.BufferAttribute]>) {
+    const size = v.itemSize, more = new (v.array.constructor as new (n: number) => Float32Array)((n0 + from.length) * size); more.set(v.array);
+    from.forEach((i, j) => { for (let c = 0; c < size; c++) more[(n0 + j) * size + c] = v.array[i * size + c]!; }); g.setAttribute(k, new T.BufferAttribute(more, size, v.normalized));
+  }
+  // the edge of an eyelid is whatever skin lies right against the eye: that is where his lashes are
+  const meta = g.attributes.meta!; for (let i = 0; i < n0; i++) { if (meta.getW(i) > 20) continue; const b = ball[p.getZ(i) > 0 ? 1 : 0]!, gap = Math.hypot(p.getX(i) - b.at.x, p.getY(i) - b.at.y, p.getZ(i) - b.at.z) - b.size; meta.setZ(i, p.getX(i) > b.at.x + 0.004 ? Math.round(255 * Math.min(1, Math.max(0, (0.0024 - gap) / 0.0013))) : 0); }
+  at.forEach((v, j) => { const b = ball[v.z > 0 ? 1 : 0]!; g.attributes.position!.setXYZ(n0 + j, v.x, v.y, v.z); g.attributes.normal!.setXYZ(n0 + j, (v.x - b.at.x) / b.size, (v.y - b.at.y) / b.size, (v.z - b.at.z) / b.size); });
+  g.setIndex(f); like.push(...from.map((i) => like[i]!));
+}
+/** His neck was shaded a corner at a time, which came out as finger marks. This spreads it. */
+function even(g: T.BufferGeometry): void {
+  const p = g.attributes.position!, meta = g.attributes.meta!, f = g.index!.array, at = new Map<string, number>(), of = new Int32Array(p.count), sky: number[] = [], high: number[] = [];
+  for (let i = 0; i < p.count; i++) { const key = [p.getX(i), p.getY(i), p.getZ(i), meta.getW(i) > 20 ? 1 : 0].map((v) => Math.round(v * 16000)).join(); let c = at.get(key); if (c === undefined) { c = sky.length; at.set(key, c); sky.push(meta.getY(i)); high.push(p.getY(i)); } of[i] = c; }
+  for (let go = 0; go < 10; go++) {
+    const sum = sky.map((v) => v), n = sky.map(() => 1);
+    for (let i = 0; i < f.length; i += 3) for (let e = 0; e < 3; e++) { const a = of[f[i + e]!]!, b = of[f[i + ((e + 1) % 3)]!]!; sum[a]! += sky[b]!; n[a]!++; sum[b]! += sky[a]!; n[b]!++; }
+    for (let c = 0; c < sky.length; c++) { const k = Math.min(1, Math.max(0, (1.585 - high[c]!) / 0.02)); sky[c] = sky[c]! * (1 - k) + (sum[c]! / n[c]!) * k; }
+  }
+  for (let i = 0; i < p.count; i++) if (high[of[i]!]! < 1.585) meta.setY(i, Math.round(sky[of[i]!]!));
 }
 
 /** Shares what each corner of an arm follows between the bones along it. */
