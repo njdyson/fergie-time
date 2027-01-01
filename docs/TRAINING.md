@@ -16,12 +16,25 @@ The code is in `src/world/ground.ts` (the drills) and `src/world/growing.ts` (wh
 | Crossing | From wide, for a team-mate to meet |
 | Sprints | Thirty metres, in fours, timed at ten and thirty |
 | Long run | Laps of the pitch, each man at his own pace, until he is out of breath |
-| Gym | Squats, going up five kilos at a time until he cannot |
+| Squats, box jumps, long throws | Going up a step at a time until he cannot: five kilos, two centimetres, a metre |
 | Small-sided | Seven a side with keepers on 55 by 36 metres, goals five metres wide |
 | Corners and free kicks | Eleven against eleven, the sides taking turns to attack |
 | Practice match | Eleven against eleven on a full pitch |
 
-`SESSION` in `src/world/plan.ts` says how much of each is in a session.
+### Sessions are made of drills
+
+`SESSION` in `src/world/plan.ts` holds the coach's own drills for each session (a `Recipe`: goes at each). I can change them on the Training page for one day, for one part of the squad (`drills` and `parts` on a `Day`), or for good (`recipes` on the world, which the coach then uses whenever he picks that session). `recipeIn` says what a day really holds. Groups with the same drills train together, whatever their session is called.
+
+`MINS` says how long one go takes and `LONGEST` that there are 90 minutes. The coach's own sessions nearly fill it, apart from the long run, sprints and penalties. That matters: when his left a third of the time free, filling it with cheap drills gave a young squad 25 to 30% more growth for no more energy. Now, over eight weeks of training alone:
+
+| Every session | Growth, under 26 | Energy on match day |
+|---|---|---|
+| The coach's own | +0.31 | 92% |
+| The coach's, filled to 90 minutes | +0.32 | 92% |
+| One mixture of eight drills, always | +0.32 | 93% |
+| Nothing but passing | +0.14 | 93% |
+
+So changing the drills is about what they learn, not how much.
 
 ### Measuring speed, endurance and strength
 
@@ -32,9 +45,14 @@ Sprints, the long run and the gym each leave a figure for every man (`src/world/
 | Ten metres | 2.07, 1.92, 1.81 seconds | Acceleration | 0.90, 0.90, 0.90 (pace 0.77) |
 | Thirty metres | 4.86, 4.45, 4.22 seconds | Pace | 0.96, 0.97, 0.97 |
 | Kept going | 3:18, 4:14, 5:18 | Stamina | 0.80, 0.92, 0.95 |
-| Squat | 50, 103, 139 kilos | Strength | 0.96, 0.98, 0.99 |
+| Squat | 51, 102, 140 kilos | Strength | 0.96, 0.99, 0.99 |
+| Box jump | 31, 44, 58 centimetres | Jumping | 0.96, 0.99, 0.99 |
+| Long throw | 14, 20, 25 metres | Strength | 0.91, 0.97, 0.98 |
+| Hardest shot | 91, 102, 113 km/h | Long shots | 0.50, 0.67, 0.76 (strength 0.48) |
 
-The sprints and the long run are the engine's own legs, lungs and tiredness (`move` in `move.ts`). A time over a fixed distance was tried first and dropped: it agreed with pace at 0.97 and with stamina at only 0.33. The gym is the one drill the engine does not play out, because there is nothing to lift in it: what a man can squat is worked out from his strength and how he feels that day.
+The sprints and the long run are the engine's own legs, lungs and tiredness (`move` in `move.ts`). A time over a fixed distance was tried first and dropped: it agreed with pace at 0.97 and with stamina at only 0.33. The hardest shot is the speed of the ball in the long shots drill. The gym is the one place the engine does not play out, because there is nothing to lift in it: what a man can squat is worked out from his strength and how he feels that day. His box jump is how high the engine lets him get in the air, and his long throw how far it lets him throw the ball in (`BARS` in `ground.ts`). A shuttle run with turns was tried as a test of agility and left out: it agreed with acceleration at 0.93 and with agility at 0.35, so it said nothing that ten metres does not.
+
+Practice matches and small-sided games are kept too (`games` on the player, `PLAYED` in `marks.ts`): minutes, goals, shots, passes, tackles and men beaten.
 
 Six sessions of each, for men under 24, out of 100: sprints put 0.4 on pace and 0.3 on acceleration, long runs 0.6 on stamina, and the gym 0.6 on strength. A long run takes about 14% of a man's energy, more than any other session. Every club's coach plans long runs when the squad is short of stamina, and the gym when it is short of strength. Each comes to about 6% of days.
 
@@ -121,7 +139,7 @@ Until my squad has trained, `energy` holds what each player should have on the d
 
 `closeMatchday` sets `world.ground`. The other 31 squads train in the background straight after the matches (`landGround` with `them`). Mine trains when I press the button on the Training page, or when I go to the match (`us`). If nobody has done it, `openMatchday` does it on the spot. Tests and labs that use dice for matches call `landGround(w, [])`, so nobody trains.
 
-Our own last session is kept in the save as the squad was that day, so any drill can be watched again exactly as it went (`src/match/reel.ts`).
+Our own last session is kept in the save as the squad was that day, so any drill can be watched again exactly as it went. `reelOf` in `src/match/reel.ts` takes every turn at a drill that day and cuts them together, one go each before anyone goes again, and stands the others in line. The line is only for show: nobody in it was there when the go was played.
 
 ## How fast it goes
 
@@ -150,6 +168,8 @@ Long runs and the gym then joined what every coach can choose, which left fewer 
 | 33 and over | -0.67 | -0.66 |
 
 For men under 25, stamina went from +0.68 to +0.80, strength from +0.79 to +0.81 and pace from +0.74 to +0.69. Nothing else moved by more than 0.05. The likely eleven still had 88% of their energy on the day of the match.
+
+When box jumps and long throws joined the gym and sessions were fitted to 90 minutes, jumping was made to come a little less readily (`USUAL`). Ten matchdays before and after agreed to within 0.01 at every age, and to within 0.03 for every skill.
 
 With small-sided games, long shots and set pieces added, and the passing drill put right (every receiver past halfway had been given offside), ten matchdays gave the same growth to within 0.03 at every age.
 

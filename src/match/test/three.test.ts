@@ -135,6 +135,13 @@ describe('the match in 3D', () => {
     expect(poses).toBeGreaterThan(1000); expect(through / poses).toBeLessThan(0.01); expect(shared / pictures).toBeLessThan(0.05);
   });
 
+  it('works each stretch of a match out once, even where two of them meet', () => {
+    const x = wholeMatch(p), mo = new Motion(x), b = makeBody(); let n = 0; const way = mo as unknown as { build: (a: number, b: number) => unknown }, build = way.build.bind(mo); way.build = (q, w) => { n++; return build(q, w); };
+    // the ball leaves a trail behind it, so a picture asks about a moment ago as well as now
+    for (let t = x.a + 590; t < x.a + 610; t += 0.2) { pose(mo, 5, t, TALL, 1, b); for (let k = 0; k < 8; k++) mo.ball(t - k * 0.3); }
+    expect(n).toBeLessThan(4);
+  });
+
   it('runs through a whole match without a stumble', () => {
     const x = wholeMatch(p), mo = new Motion(x), b = makeBody(), c = makeBody();
     for (let t = 595; t < 7000; t += 600) for (const i of [3, 9, 15, 20]) {
@@ -200,6 +207,8 @@ describe('the match in 3D', () => {
     }
     // a chip that slows itself down when it has little to do still says it is busy
     const dozing = new Pace(5); for (let i = 0; i < 1500; i++) dozing.tick(0.0167, 12.4, 0.86); expect(STEPS[dozing.step]!.frills).toBe(true);
+    // and one that slows down until thirty a second is just what it can do gets out of it again
+    { const p = new Pace(6); let clock = 0.35, last = 0; for (let n = 0, s = 0; n < 4000; n++) { const d = STEPS[p.step]!, work = (4 + Math.min(1.98, d.dots) * 3.2 * (d.frills ? 1.2 : 1) * (d.fine ? 1.15 : 1)), busy = work / clock, ms = Math.ceil(busy / 16.7) * 16.7; clock += (Math.max(0.35, Math.min(1, clock * (busy / ms) / 0.66)) - clock) * 0.05; p.tick(ms / 1000, busy, 1.98); s += ms; last = ms; } expect(last).toBeLessThan(17); expect(STEPS[p.step]!.fine).toBe(true); }
     const crawling = new Pace(0); for (let i = 0; i < 400; i++) crawling.tick(0.1, null, 3.4); expect(crawling.step).toBe(STEPS.length - 1);
     // one hitch is not a slow device
     const p = new Pace(0); for (let i = 0; i < 400; i++) p.tick(i % 50 ? 0.0167 : 0.08, null, 3.4); expect(p.step).toBe(0);

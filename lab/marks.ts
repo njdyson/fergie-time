@@ -1,4 +1,4 @@
-/** node --import tsx lab/marks.ts: how well do the timed sprints, the long run and the gym find the fast, fit and strong men of a squad, and what do they teach? A few seconds. */
+/** node --import tsx lab/marks.ts: how well do the timed sprints, the long run, the gym and the hardest shot find the fast, fit and strong men of a squad, and what do they teach? A few seconds. */
 import { clubOf, squadOf } from '../src/world/brains.ts';
 import { hold } from '../src/world/ground.ts';
 import { allTurns, landGround } from '../src/world/growing.ts';
@@ -9,8 +9,8 @@ import type { SkillKey } from '../src/engine/types.ts';
 
 const mean = (x: number[]): number => x.reduce((s, v) => s + v, 0) / x.length;
 const corr = (a: number[], b: number[]): number => { const A = mean(a), B = mean(b); let x = 0, y = 0, z = 0; a.forEach((v, i) => { x += (v - A) * (b[i]! - B); y += (v - A) ** 2; z += (b[i]! - B) ** 2; }); return x / Math.sqrt(y * z || 1); };
-const SQUADS = 5, AT = [1, 3, 6], KEYS: SkillKey[] = ['pace', 'accel', 'stamina', 'strength'];
-for (const [drill, k, names] of [['fitness', 'race', ['10 m', '30 m']], ['running', 'run', ['kept going', 'metres']], ['gym', 'gym', ['squat']]] as Array<[Drill, Test, string[]]>) {
+const SQUADS = 5, AT = [1, 3, 6], KEYS: SkillKey[] = ['pace', 'accel', 'stamina', 'strength', 'jumping', 'longShots'];
+for (const [drill, k, names] of [['fitness', 'race', ['10 m', '30 m']], ['running', 'run', ['kept going', 'metres']], ['gym', 'gym', ['squat']], ['gym', 'jump', ['box jump']], ['gym', 'throw', ['long throw']], ['finishing', 'range', ['hardest shot']]] as Array<[Drill, Test, string[]]>) {
   const got = new Map<string, number[]>(), up = new Map<string, number[]>(), spent: number[] = [], range: number[][] = names.map(() => []);
   for (let c = 0; c < SQUADS; c++) {
     const w = createWorld(`marks${c}`, 'Lab'); landFriendlies(w, []); takeCharge(w, w.clubs[20]!.id);

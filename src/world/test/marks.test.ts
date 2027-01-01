@@ -3,7 +3,7 @@ import type { SkillKey } from '../../engine/types.ts';
 import { clubOf, squadOf } from '../brains.ts';
 import { hold } from '../ground.ts';
 import { allTurns, firstGoes, landGround } from '../growing.ts';
-import { formAt, GAUGES, keepGoes, keepMarks, measure, placeOf, readings, type Test } from '../marks.ts';
+import { formAt, gamesOf, GAUGES, keepGoes, keepMarks, measure, placeOf, readings, type Test } from '../marks.ts';
 import type { Player } from '../player.ts';
 import type { Drill, World } from '../types.ts';
 import { createWorld, landFriendlies, takeCharge } from '../world.ts';
@@ -14,11 +14,16 @@ const sessions = (w: World, drill: Drill, n: number): void => { for (let k = 0; 
 
 describe('the stopwatch and the bar', () => {
   it('finds the quick, the fit and the strong', () => {
-    for (const [drill, k, fig, skill, up] of [['fitness', 'race', 1, 'pace', false], ['running', 'run', 0, 'stamina', true], ['gym', 'gym', 0, 'strength', true]] as Array<[Drill, Test, number, SkillKey, boolean]>) {
+    for (const [drill, k, fig, skill, up] of [['fitness', 'race', 1, 'pace', false], ['running', 'run', 0, 'stamina', true], ['gym', 'gym', 0, 'strength', true], ['gym', 'jump', 0, 'jumping', true], ['gym', 'throw', 0, 'strength', true]] as Array<[Drill, Test, number, SkillKey, boolean]>) {
       const w = fresh(), was = new Map(mine(w).map((p) => [p.id, p.skills[skill]])); sessions(w, drill, 3);
       const r = readings(mine(w), k).sort((a, b) => (up ? 1 : -1) * (b.usual[fig]! - a.usual[fig]!)), mean = (xs: typeof r): number => xs.reduce((s, x) => s + was.get(x.p.id)!, 0) / xs.length;
       expect(r.length).toBeGreaterThan(15); expect(mean(r.slice(0, 5)) - mean(r.slice(-5))).toBeGreaterThan(0.12);
     }
+  });
+  it('keeps what they do in practice games, added up week by week', () => {
+    const w = fresh(); sessions(w, 'smallSided', 2);
+    const all = mine(w).flatMap((p) => { const g = gamesOf(p, w.season); return g ? [g] : []; }); expect(all.length).toBeGreaterThan(15);
+    expect(all.reduce((s, g) => s + g.goals, 0)).toBeGreaterThan(0); for (const g of all) { expect(g.mins).toBeGreaterThan(0); expect(g.passesOk).toBeLessThanOrEqual(g.passes); expect(g.goals).toBeLessThanOrEqual(g.shots); }
   });
   it('makes a young squad stronger in the gym', () => {
     const w = fresh(), lads = mine(w).filter((p) => p.age < 25), was = lads.reduce((s, p) => s + p.skills.strength, 0); sessions(w, 'gym', 6);
