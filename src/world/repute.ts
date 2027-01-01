@@ -40,7 +40,7 @@ const wordOn = (p: Player, c: Club, z: number): number => 0.018 + 0.2 * (rate(p)
 
 /** Everybody gets a name for himself on the day a career begins, or when one from before this was kept is opened. */
 export function firstWord(w: World, wages = false): void {
-  const last = w.season > 1 ? seasonsOf(w, w.season - 1, 10) : null;
+  const last = w.past.length ? seasonsOf(w, w.season - 1, 10) : null;
   for (const c of w.clubs) for (const id of c.squad) { const p = w.players[id]; if (!p) continue; p.fame = wordOn(p, c, last ? last.get(id) ?? -0.7 : before(p, c)); price(p); if (wages) p.wage = wageFor(p); }
 }
 /** The summer: the season just gone is most of what anybody talks about. Call it before the ages go up. */
@@ -50,7 +50,7 @@ export function wordOfSeason(w: World, season: number): void {
 }
 /** Now and then during a season, as this one takes over from the last. */
 export function wordOfMonth(w: World): void {
-  const k = clamp(w.md / 28, 0, 1), now = seasonsOf(w, w.season, Math.max(2, 0.3 * w.md)), last = w.season > 1 ? seasonsOf(w, w.season - 1, 10) : null;
+  const k = clamp(w.md / 28, 0, 1), now = seasonsOf(w, w.season, Math.max(2, 0.3 * w.md)), last = w.past.length ? seasonsOf(w, w.season - 1, 10) : null;
   for (const c of w.clubs) for (const id of c.squad) {
     const p = w.players[id]; if (!p) continue;
     const z = k * (now.get(id) ?? -0.7) + (1 - k) * (last ? last.get(id) ?? -0.7 : before(p, c));

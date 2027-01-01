@@ -1,0 +1,56 @@
+# The season before, and everybody's past
+
+A new career starts with something to read. The season before you arrive is played in full, and every player has a record going back to his late teens.
+
+## The season before (`src/world/prologue.ts`)
+
+Season 0 is an ordinary season with nobody in your chair. Every match is played by the engine, transfers and sackings happen, and at the end three clubs go up and three go down. Its figures become "last season" everywhere: the analysis room, the overall scores, the prices. This replaces the three friendlies a career used to begin with. `friendlies` is still there for the lab and the tests.
+
+Two things are not the same as in a season of your own:
+
+- Training is not acted out, because it would make the wait half as long again. Everyone gets an ordinary week's worth of practice at the skills of his position instead. Over a matchday that comes to about the same growth as real drills.
+- No film or match by match figures of your own men are kept.
+
+It plays in the background, all the while you choose a club, meet your staff and talk to the board (`src/ui/lobby.tsx`, `src/world/welcome.ts`). Nothing is saved until you start work, so closing the page in the lobby loses the world. In a browser on a four core machine it took 2 minutes 17 seconds, and at the pace of two cores it would take about four and a half. It has not been timed on a real phone. What the staff say uses only figures anybody could look up.
+
+What you promise the board changes the first season only: aim one step higher and there is a quarter more to spend, one step lower and there is a fifth less. The money put aside goes on transfers, or adds 0.08 to the club's coaching, academy or scouting.
+
+## The years before that (`src/world/past.ts`)
+
+Worked backwards from the man he is now, in well under a second for everybody:
+
+1. **How good he was.** His skills at each earlier age, undoing what the years do. Some grew up quickly and some slowly.
+2. **Where he was.** At his present club since the day he joined it. Before that, a club whose level suited him then, for one to five seasons. Men from abroad usually start at home. Clubs abroad and below the two divisions are only names (`elsewhere.ts`).
+3. **How much he played.** More the better he was than his team-mates, less as a boy, and now and then a season spoiled by injury.
+4. **What he did.** Drawn from what the engine gives men like him, moved a little by how his played season went beyond what was expected, with as much luck as a real season has.
+
+It is evidence, like any season's figures, and not a rating in disguise. A record has lucky and poor years in it.
+
+Past league tables, champions and matches do not exist. If you add up everybody's goals at one club in 2019, they need not make a real team.
+
+## What the engine gives men like him (`src/world/past.data.ts`)
+
+Learned from played seasons by `lab/past.ts`, from skills, character, height and the club's level. **Do it again after a change to the engine that moves the figures in `docs/ENGINE.md`**:
+
+```bash
+mkdir /tmp/y
+node --import tsx lab/year.ts /tmp/y ya yb yc yd t t:2      # four minutes each on four cores
+node --import tsx lab/past.ts /tmp/y ya,yb,yc,yd t,t-2 write
+node --import tsx lab/careers.ts /tmp/y/t.year              # the careers that come out, beside the played season
+```
+
+How true it is, measured 2027-01-01 on a world it had not learned from, among men who played 1,200 minutes. 1 is perfect agreement with the season he really played. The first column is that same season played a second time, so it is the most anything could score.
+
+| Figure | Played again | Made up |
+|---|---|---|
+| Goals | 0.67 | 0.54 |
+| Shots | 0.82 | 0.75 |
+| Chances made | 0.65 | 0.58 |
+| Passes | 0.87 | 0.83 |
+| Tackles | 0.72 | 0.66 |
+| Dribbles | 0.84 | 0.69 |
+| Match rating | 0.76 | 0.60 |
+| Assists | 0.27 | 0.15 |
+| Clean sheets | 0.59 | 0.33 |
+
+Known to be off: strikers score about a sixth too often in made up seasons (0.42 a match against 0.36), and keepers make too few saves (2.9 against 4.3). Assists are mostly luck in the engine, so they say little in either.

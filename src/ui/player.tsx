@@ -15,6 +15,7 @@ import { agree, asking, bid, clubOfPlayer, demand, refuses, release, renew, sign
 import { fingerprint, lessons, nature, natureSeen, readings, title } from '../world/style.ts';
 import { seasonTotal } from '../world/week.ts';
 import { busyScouts, follow, SCOUTS } from '../world/scouting.ts';
+import { clubName } from '../world/elsewhere.ts';
 import { seasonName } from '../world/season.ts';
 import { nationName } from '../world/names.ts';
 import { keySkills, type Player } from '../world/player.ts';
@@ -86,11 +87,11 @@ const Terms = ({ p }: { p: Player }): JSX.Element => <div class="row wrap" style
 const Fact = ({ l, v }: { l: string; v: JSX.Element | string }): JSX.Element => <div><div class="tiny haze">{l}</div><b class="num">{v}</b></div>;
 const lastLine = (p: Player): string => { const l = [...p.lines].reverse().find((x) => x.season < W().season && x.apps > 0); return !l ? 'None yet' : p.pos[0] === 'GK' || p.pos[0] === 'CB' ? `${plural(l.cleanSheets, 'clean sheet')} in ${l.apps}` : `${plural(l.goals, 'goal')}, ${plural(l.assists, 'assist')} in ${l.apps}`; };
 function Seasons({ p, tot }: { p: Player; tot: ReturnType<typeof seasonTotal> }): JSX.Element {
-  const w = W(), name = (id: string): string => w.clubs.find((c) => c.id === id)?.name ?? 'Abroad', gk = p.pos[0] === 'GK';
+  const w = W(), gk = p.pos[0] === 'GK', sum = (k: 'apps' | 'goals' | 'assists' | 'cleanSheets' | 'saves'): number => p.lines.reduce((a, l) => a + l[k], 0);
   return (
     <section class="panel flush"><header><h2>Record</h2></header>
       {tot.apps > 0 && <p class="small mist" style="padding:0 20px 8px">This season: {plural(tot.apps, 'match', 'matches')}, {gk ? `${tot.saves} saves, ${plural(tot.cleanSheets, 'clean sheet')}` : `${plural(tot.goals, 'goal')} from ${tot.xg.toFixed(1)} expected, ${plural(tot.assists, 'assist')}, ${Math.round((100 * tot.passesOk) / Math.max(1, tot.passes))}% of passes found, ${tot.takeOnsOk} of ${tot.takeOns} men beaten`}, {plural(tot.yellows, 'booking')}{tot.reds ? `, ${plural(tot.reds, 'red card')}` : ''}.</p>}
-      <div class="scroll"><table><thead><tr><th>Season</th><th>Club</th><th class="r">Apps</th><th class="r">{gk ? 'Clean sheets' : 'Goals'}</th><th class="r">{gk ? 'Saves' : 'Assists'}</th><th class="r">Rating</th></tr></thead><tbody>{[...p.lines].reverse().map((l, i) => <tr key={i}><td>{seasonName(l.season)}</td><td class="mist">{name(l.club)}</td><td class="r">{l.apps}</td><td class="r">{gk ? l.cleanSheets : l.goals}</td><td class="r">{gk ? l.saves : l.assists}</td><td class="r"><Rate v={l.rating} /></td></tr>)}{!p.lines.length && <tr><td colSpan={6} class="empty">No matches on record yet.</td></tr>}</tbody></table></div></section>
+      <div class="scroll"><table><thead><tr><th>Season</th><th>Club</th><th class="r">Apps</th><th class="r">{gk ? 'Clean sheets' : 'Goals'}</th><th class="r">{gk ? 'Saves' : 'Assists'}</th><th class="r">Rating</th></tr></thead><tbody>{[...p.lines].reverse().map((l, i) => <tr key={i}><td>{seasonName(l.season)}</td><td class="mist">{clubName(w, l.club)}</td><td class="r">{l.apps}</td><td class="r">{gk ? l.cleanSheets : l.goals}</td><td class="r">{gk ? l.saves : l.assists}</td><td class="r"><Rate v={l.rating} /></td></tr>)}{!p.lines.length && <tr><td colSpan={6} class="empty">No matches on record yet.</td></tr>}</tbody>{p.lines.length > 1 && <tfoot><tr><td><b>Career</b></td><td class="mist">{plural(new Set(p.lines.map((l) => l.club)).size, 'club')}</td><td class="r"><b>{sum('apps')}</b></td><td class="r"><b>{sum(gk ? 'cleanSheets' : 'goals')}</b></td><td class="r"><b>{sum(gk ? 'saves' : 'assists')}</b></td><td class="r"><Rate v={p.lines.reduce((a, l) => a + l.rating * l.apps, 0) / Math.max(1, sum('apps'))} /></td></tr></tfoot>}</table></div></section>
   );
 }
 
