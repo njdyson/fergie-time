@@ -97,6 +97,27 @@ describe('the match in 3D', () => {
     expect(n).toBeGreaterThan(5);
   });
 
+  it('has a man on the run push the ball on and catch it up, and never lose it', () => {
+    const mo = new Motion(wholeMatch(p)), w = where(), all: number[] = [];
+    for (let t = 200; t < 12000; t++) {
+      const i = p.tape.owner(t); if (i < 0 || !p.tape.playing(t) || [-6, -3, 3, 6].some((d) => p.tape.owner(t + d) !== i) || mo.moves(i, t).some((m) => Math.abs(m.t - t) < 7)) continue;
+      mo.man(i, t, w); const b = mo.ball(t); if (w.v > 5.5 && b[2] < 0.05) all.push(Math.hypot(b[0] - w.x, b[1] - w.y));
+    }
+    all.sort((x, y) => x - y); const at = (k: number): number => all[Math.floor(all.length * k)]!;
+    expect(all.length).toBeGreaterThan(60); expect(at(0.9) - at(0.1)).toBeGreaterThan(0.15); expect(at(0.02)).toBeGreaterThan(0.35); expect(at(0.98)).toBeLessThan(1.3);
+  });
+
+  it('slides into a tackle only at a run, and only if he has time to get up', () => {
+    const mo = new Motion(wholeMatch(p)), w = where(), b = makeBody(); let slid = 0, stood = 0;
+    for (let a = 1; a < p.ticks; a += 600) for (let i = 0; i < 22; i++) for (const m of [...mo.moves(i, a)]) {
+      if (m.kind !== 'lunge' || m.t < a || m.t >= a + 600) continue;
+      if (!m.fast) { stood++; continue; }
+      slid++; mo.man(i, m.t - 4, w); expect(w.v).toBeGreaterThan(3); expect(mo.moves(i, a).some((n) => n.t > m.t && n.t < m.t + 10)).toBe(false);
+      pose(mo, i, m.t + 1, TALL, i, b); expect(b.at[J.hips * 3 + 1]!).toBeLessThan(0.5); pose(mo, i, m.t + 14, TALL, i, b); expect(b.at[J.hips * 3 + 1]!).toBeGreaterThan(0.75);
+    }
+    expect(slid).toBeGreaterThan(0); expect(stood).toBeGreaterThan(slid);
+  });
+
   it('moves every limb smoothly from one moment to the next', () => {
     const quick: number[] = [];
     for (const x of film.slice(0, 8)) {

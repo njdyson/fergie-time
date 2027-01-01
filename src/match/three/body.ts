@@ -147,6 +147,15 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
     case 'trap': { const q = m.side > 0 ? 1 : 0, k = ease(1 - Math.abs(tau) / 0.25) * sure; feet[q] = blend(feet[q]!, [met[0] - 0.12, clamp(met[1], 0.12, 0.75), met[2]], k); toes[q] = mix(toes[q]!, 0.25, k); up -= 0.04 * k; for (const z of [0, 1]) arms[z] = blend(arms[z]!, [0.05, -0.28, (z ? 1 : -1) * 0.36], k * 0.7); break; }
     case 'chest': { const k = ease(1 - Math.abs(tau) / 0.33) * sure; lean -= 0.38 * k; up -= 0.07 * k; for (const z of [0, 1]) arms[z] = blend(arms[z]!, [-0.12, -0.16, (z ? 1 : -1) * 0.46], k); break; }
     case 'lunge': {
+      if (m.fast) {
+        // on the ground on one hip, one leg out at the ball and the other folded under him, a hand down behind
+        const q = m.side > 0 ? 1 : 0, o = 1 - q, k = ease((tau + 0.34) / 0.3) * ease((1.2 - tau) / 0.65) * sure, out = ease((tau + 0.24) / 0.2) * ease((0.7 - tau) / 0.45), sd = m.side;
+        up = mix(up, 0.23, k); lean = mix(lean, -0.62 + 0.3 * ease((tau - 0.3) / 0.5), k); tip = mix(tip, -sd * 0.3, k); twist *= 1 - k; sit[0] *= 1 - k; sit[2] *= 1 - k;
+        feet[q] = blend(feet[q]!, blend([0.5, 0.12, sd * 0.1], [Math.min(0.85, met[0] - 0.02), 0.13, met[2]], out), k); toes[q] = mix(toes[q]!, 0.75, k); knees[q] = blend(knees[q]!, [0.2, 1, 0], k);
+        feet[o] = blend(feet[o]!, [0.1, 0.1, -sd * 0.02], k); toes[o] = mix(toes[o]!, -0.9, k); knees[o] = blend(knees[o]!, [0.9, 0.12, -sd * 0.9], k);
+        reach[o] = [-0.42, 0.06, -sd * 0.36]; grip[o] = k; fingers[o] = [-0.7, -0.1, -sd * 0.7]; palms[o] = [0, -1, 0]; flatHand[o] = k; arms[q] = blend(arms[q]!, [0.16, 0.02, sd * 0.5], k);
+        break;
+      }
       const q = m.side > 0 ? 1 : 0, k = ease((tau + 0.25) / 0.2) * ease((0.45 - tau) / 0.3) * sure;
       feet[q] = blend(feet[q]!, [Math.min(0.95, met[0] - 0.05), 0.1, met[2]], k); toes[q] = mix(toes[q]!, 0.3, k); feet[1 - q] = blend(feet[1 - q]!, [-0.42, 0.12, -m.side * 0.12], k);
       up -= 0.27 * k; lean += 0.16 * k; for (const z of [0, 1]) arms[z] = blend(arms[z]!, [-0.1, -0.12, (z ? 1 : -1) * 0.5], k); break;
@@ -182,6 +191,14 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
       break;
     }
     case 'fall': {
+      if (!m.fast) {
+        // caught on the leg: down on his side, knees up, both hands round his shin, and then up again in his own time
+        const go = ease((tau + 0.05) / 0.5), rise = ease((tau - 2.1) / 1.05), d = go * (1 - rise), sd = m.side, rock = 0.05 * Math.sin(tau * 5) * ease((tau - 0.5) / 0.4);
+        roll = 1.42 * ease((tau - 0.02) / 0.5) * (1 - ease((tau - 2) / 0.8)); up = mix(up, 0.19, d); lean = mix(lean, 0.35 + rock, d); tip *= 1 - d; twist *= 1 - d; sit[0] *= 1 - d; sit[2] *= 1 - d;
+        // his legs go the other way from his head along the grass
+        for (const q of [0, 1]) { const low = (q ? 1 : -1) === sd, hurt = !low; feet[q] = blend(feet[q]!, [hurt ? 0.3 : 0.06, hurt ? 0.3 : 0.1, -sd * (hurt ? 0.5 : 0.62)], d); toes[q] = mix(toes[q]!, -0.5, d); knees[q] = blend(knees[q]!, [1, hurt ? 0.5 : 0.1, sd * 0.3], d); const c = ease((tau - 0.35) / 0.35) * (1 - ease((tau - 1.9) / 0.5)); reach[q] = [0.38, hurt ? 0.34 : 0.22, -sd * 0.3]; grip[q] = c; }
+        break;
+      }
       const go = ease((tau + 0.1) / 0.45), rise = ease((tau - 2.2) / 1); roll = 0; flat = go * (1 - rise); up = mix(up, 0.24, flat); lean = mix(lean, 1.32, flat); legsOut = 0;
       for (const q of [0, 1]) { feet[q] = blend(feet[q]!, [-0.72 - q * 0.08, 0.1 + 0.28 * q * Math.max(0, 1 - tau), (q ? 1 : -1) * 0.14], flat); toes[q] = mix(toes[q]!, -1.3, flat); reach[q] = [0.72, 0.07, (q ? 1 : -1) * 0.3]; grip[q] = flat; }
       break;

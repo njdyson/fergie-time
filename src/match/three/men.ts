@@ -42,15 +42,15 @@ const SQ = 'float sq(float v){ return v * v; }';
 /** Cloth, leather and skin in one go: the shader knows which part it is on. */
 function outfit(map: T.Texture): { m: T.MeshStandardMaterial; u: Record<string, T.IUniform> } {
   const m = new T.MeshStandardMaterial({ roughness: 0.8, side: T.DoubleSide, alphaToCoverage: true });
-  const u = { shirt: { value: map }, pal: { value: Array.from({ length: 6 }, () => new T.Color('#888')) }, trim: { value: new T.Color('#fff') }, ink: { value: new T.Color('#fff') }, keeper: { value: 0 }, sway: { value: new T.Vector3() }, flap: { value: new T.Vector2() }, build: { value: 0 }, crease: { value: cloth().crease }, weave: { value: cloth().weave }, pull: { value: new T.Vector3() } };
+  const u = { shirt: { value: map }, pal: { value: Array.from({ length: 6 }, () => new T.Color('#888')) }, trim: { value: new T.Color('#fff') }, ink: { value: new T.Color('#fff') }, keeper: { value: 0 }, sway: { value: new T.Vector3() }, flap: { value: new T.Vector2() }, /** how much thicker than most: his chest and shoulders, his waist, his arms and his legs */ bulk: { value: new T.Vector4() }, crease: { value: cloth().crease }, weave: { value: cloth().weave }, pull: { value: new T.Vector3() } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec4 meta; uniform vec3 sway; uniform vec2 flap; uniform float keeper, build; varying vec3 vRest, vFlat; varying vec4 vMeta;`)
+      attribute vec4 meta; uniform vec3 sway; uniform vec2 flap; uniform float keeper; uniform vec4 bulk; varying vec3 vRest, vFlat; varying vec4 vMeta;`)
       .replace('#include <begin_vertex>', `vec3 transformed = position; vRest = position; vFlat = normal; vMeta = vec4(meta.x / 20., meta.y / 255., meta.z / 255., meta.w / 255. * .12 - .02);
       float hand = step(4.5, vMeta.x), thigh = step(3.5, vMeta.x) * (1. - hand) * smoothstep(.60, .66, position.y) * step(position.y, .85), sleeve = step(3.5, vMeta.x) * step(.85, position.y);
       // his arm keeps well inside his sleeve, and his leg inside his shorts
-      transformed += normal * (-.022 * thigh + .0045 * sleeve * (1. - hand) * smoothstep(.335, .375, abs(position.z)) * smoothstep(.50, .42, abs(position.z)) - .02 * sleeve * (1. - hand) * smoothstep(.33, .26, abs(position.z)) + build * (1. - hand) * smoothstep(.1, .5, position.y) + keeper * (hand * .007 + (sleeve - hand * sleeve) * .008));`)
+      transformed += normal * (-.022 * thigh + (.0045 + bulk.z) * sleeve * (1. - hand) * smoothstep(.335, .375, abs(position.z)) * smoothstep(.50, .42, abs(position.z)) - .02 * sleeve * (1. - hand) * smoothstep(.345, .28, abs(position.z)) + (vMeta.x < .5 ? mix(bulk.y, bulk.x, smoothstep(1.02, 1.3, position.y)) : vMeta.x < 1.5 ? mix(bulk.w, bulk.y, smoothstep(.72, .95, position.y)) : position.y < .85 ? bulk.w * smoothstep(.08, .3, position.y) : 0.) + keeper * (hand * .007 + (sleeve - hand * sleeve) * .008));`)
       .replace('#include <project_vertex>', `#include <project_vertex>
       // a shirt hangs outside the shorts, however high he lifts his knee
       if (vMeta.x < .5) { vec4 q = projectionMatrix * (mvPosition + vec4(0., 0., .05 * smoothstep(1.08, .98, position.y), 0.)); gl_Position.z = q.z / q.w * gl_Position.w; }`)
@@ -165,14 +165,16 @@ function outline(px: Uint8ClampedArray): Float32Array {
   for (let n = 0; n < 2; n++) { const was = edge.slice(); for (let k = 0; k < WAYS; k++) edge[k] = (was[(k + WAYS - 1) % WAYS]! + was[k]! * 2 + was[(k + 1) % WAYS]!) / 4; }
   return edge;
 }
-interface Style { /** how much bigger his head is with his hair on, over the top and at the sides */ top: number; side: number; long: boolean }
-const style = (look: Look, px: Uint8ClampedArray | null): Style => {
-  if (look.cut === 'none') return { top: 1, side: 1, long: false };
-  if (!px) return { top: 1.05, side: 1.04, long: false };
+interface Style { /** how much bigger his head is with his hair on, over the top and at the sides */ top: number; side: number; long: boolean; /** how far back it goes at the temples, and how short it is at the sides, 0 to 1 */ temple: number; fade: number; /** brushed forwards (1) or back (-1), and to one side */ comb: number; part: number }
+const style = (look: Look, px: Uint8ClampedArray | null, seed: number): Style => {
+  // what a portrait cannot say is his own all the same
+  const one = (n: number): number => ((Math.imul(seed ^ (n * 0x9e3779b9), 0x2c1b3c6d) >>> 8) % 1000) / 1000, own = { temple: Math.max(0, one(1) * 1.5 - 0.6), fade: one(2) < 0.3 ? 0.1 : one(3), comb: one(4) < 0.55 ? 0.4 + one(5) * 0.6 : -0.3 - one(5) * 0.7, part: one(6) < 0.45 ? (one(7) < 0.5 ? -1 : 1) * (0.5 + one(8) * 0.5) : 0 };
+  if (look.cut === 'none') return { top: 1, side: 1, long: false, ...own, fade: 0.2 };
+  if (!px) return { top: 1.05, side: 1.04, long: false, ...own };
   const edge = outline(px), over = (from: number, to: number): number => { let s = 0, n = 0; for (let k = 0; k < WAYS; k++) { const a = (k / WAYS) * Math.PI * 2, up = Math.sin(a); if (up < from || up > to) continue; s += edge[k]! / (1 / Math.hypot(Math.cos(a) / 58, up / 86)); n++; } return clamp(s / n, 1.02, 1.5); };
   // wider than his ears, level with his mouth: it is down past his collar
   const long = [0.93, 0.57].every((q) => { const k = Math.round(WAYS * q), a = (k / WAYS) * Math.PI * 2; return edge[k]! > 82 && hairy(px, look, 100 + Math.cos(a) * (edge[k]! - 9), 97 - Math.sin(a) * (edge[k]! - 9)); });
-  return { top: over(0.75, 1), side: over(0.2, 0.7), long };
+  return { top: over(0.75, 1), side: over(0.2, 0.7), long, ...own, ...(long ? { fade: 0, comb: -1 } : look.cut === 'big' ? { fade: own.fade * 0.5 } : {}) };
 };
 /** His own face, for good: the same man always gets the same one. */
 export function build(seed: number, look: Look): Shape {
@@ -182,13 +184,13 @@ export function build(seed: number, look: Look): Shape {
   s.long = s.long! * 0.3 + look.long * 0.45; s.older = 0.15 + roll() * 0.45; s.wide! *= 0.6; s.deep! *= 0.5; s.neckwide! *= 0.4; s.full = s.full! * 0.5 - 0.35; s.cheek! -= 0.2; s.cheekbone! += 0.25; s.jaw! += 0.15; s.brow! += 0.35; s.nosewide = s.nosewide! * 0.7 - 0.15; s.square = roll() ** 2 * 0.7; s.oval = roll() ** 2 * 0.6; s.eyesize = s.eyesize! * 0.5 + 0.2; s.browhigh = s.browhigh! * 0.6 + 0.1; s.eyeslant! *= 0.7; s.forehead! *= 0.6; s.earsize! *= 0.6;
   return s;
 }
-interface Feel { /** smile (or the other thing), mouth open, eyes shut, frown */ feel: T.IUniform<T.Vector4>; /** where his eyes are turned */ gaze: T.IUniform<T.Vector2>; skin: T.IUniform<T.Color>; hair: T.IUniform<T.Color>; brow: T.IUniform<T.Color>; iris: T.IUniform<T.Color>; /** beard, thickness of his eyebrows, how straight his hair is */ hairy: T.IUniform<T.Vector3>; /** how high his hairline is, how low it goes at the back, and how much is there */ scalp: T.IUniform<T.Vector3>; grain: T.IUniform<T.Texture> }
+interface Feel { /** smile (or the other thing), mouth open, eyes shut, frown */ feel: T.IUniform<T.Vector4>; /** where his eyes are turned */ gaze: T.IUniform<T.Vector2>; skin: T.IUniform<T.Color>; hair: T.IUniform<T.Color>; brow: T.IUniform<T.Color>; iris: T.IUniform<T.Color>; /** beard, thickness of his eyebrows, how straight his hair is */ hairy: T.IUniform<T.Vector3>; /** how high his hairline is, how low it goes at the back, and how much is there */ scalp: T.IUniform<T.Vector3>; /** how far back his hair goes at the temples, and how short it fades at the sides */ cut: T.IUniform<T.Vector2>; grain: T.IUniform<T.Texture> }
 /**
  * Everything on a face is painted by where it is on the head everybody started
  * from, so it stays in place whatever shape his own has become.
  */
 function visage(): { m: T.MeshStandardMaterial; u: Feel } {
-  const m = new T.MeshStandardMaterial({ roughness: 0.6 }), tone = (): T.IUniform<T.Color> => ({ value: new T.Color('#a87') }), u: Feel = { feel: { value: new T.Vector4() }, gaze: { value: new T.Vector2() }, skin: tone(), hair: tone(), brow: tone(), iris: tone(), hairy: { value: new T.Vector3(0, 1, 1) }, scalp: { value: new T.Vector3(1.757, 1.612, 1) }, grain: { value: grain() } };
+  const m = new T.MeshStandardMaterial({ roughness: 0.6 }), tone = (): T.IUniform<T.Color> => ({ value: new T.Color('#a87') }), u: Feel = { feel: { value: new T.Vector4() }, gaze: { value: new T.Vector2() }, skin: tone(), hair: tone(), brow: tone(), iris: tone(), hairy: { value: new T.Vector3(0, 1, 1) }, scalp: { value: new T.Vector3(1.757, 1.612, 1) }, cut: { value: new T.Vector2() }, grain: { value: grain() } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 meta; attribute vec3 rest, blink, smile, open, frown; uniform vec4 feel; varying vec3 vIs, vRest;')
@@ -197,8 +199,10 @@ function visage(): { m: T.MeshStandardMaterial; u: Feel } {
       vIs = vec3(meta.y / 255., meta.z / 255., meta.w / 255. * 4.); vRest = rest;
       transformed += smile * feel.x + open * feel.y + blink * feel.z + frown * feel.w + normal * .0012 * sin(feel.z * 3.14159) * step(1.668, rest.y) * step(rest.y, 1.71) * step(vIs.z, .5) * step(.13, rest.x);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform vec4 feel; uniform vec2 gaze; uniform vec3 skin, hair, brow, iris, hairy, scalp; varying vec3 vIs, vRest; float rough, bump, inner; ${BUMP} ${SQ}
+      uniform vec4 feel; uniform vec2 gaze; uniform vec3 skin, hair, brow, iris, hairy, scalp; uniform vec2 cut; varying vec3 vIs, vRest; float rough, bump, inner; ${BUMP} ${SQ}
       ${GRAIN}
+      // round at the corners, and further back there on some than on others
+      float hairline(float x, float az, float top){ return mix(1.672, top, sqrt(max(0., 1. - sq(1. - clamp((x - .0615) / .058, 0., 1.))))) + cut.x * .016 * exp(-sq((az - .047) / .017)); }
       float spot(vec2 p, vec2 at, vec2 size){ vec2 d = (p - at) / size; return exp(-dot(d, d)); }`)
       .replace('#include <map_fragment>', `
       vec3 r = vRest, c = skin; float az = abs(r.z), sky = max(vIs.x, 0.), fine = smoothstep(.0016, .0004, length(fwidth(r))), front = smoothstep(.07, .11, r.x); vec2 f = vec2(az, r.y); bump = 0.; rough = .58; inner = 0.;
@@ -207,10 +211,10 @@ function visage(): { m: T.MeshStandardMaterial; u: Feel } {
       if (vIs.z > .5 && vIs.z < 1.5) {
         vec2 l = (vec2(r.z - sign(r.z) * .0305, r.y - 1.6874)) / .0165 - gaze; float d = length(l), soft_ = max(fwidth(d), .02);
         vec3 ring = iris * (.55 + .8 * smoothstep(.12, .33, d)) * (.8 + .4 * cloud(vec2(atan(l.y, l.x + 1e-5) * 9., d * 3.)) * fine);
-        c = mix(ring, vec3(.64, .59, .55) * mix(vec3(1.), vec3(1., .82, .78), smoothstep(.5, .95, d)), smoothstep(.37 - soft_, .37 + soft_, d)); c *= mix(1., .35, smoothstep(.09, .0, abs(d - .37)) * .8); c = mix(vec3(.006), c, smoothstep(.155 - soft_, .155 + soft_, d));
+        c = mix(ring, vec3(.55, .51, .48) * mix(vec3(1.), vec3(1., .82, .78), smoothstep(.5, .95, d)), smoothstep(.37 - soft_, .37 + soft_, d)); c *= mix(1., .35, smoothstep(.09, .0, abs(d - .37)) * .8); c = mix(vec3(.006), c, smoothstep(.155 - soft_, .155 + soft_, d));
         // his upper lid shades it
         c *= mix(1., .45, smoothstep(.02, .45, l.y + gaze.y)) * .9; rough = .12; sky = 1.;
-      } else if (vIs.z > 1.5) { c = vec3(.66, .58, .46) * smoothstep(.05, .3, feel.y + feel.x * .15) * smoothstep(.036, .016, az); sky = .7; rough = .6; inner = .45; }
+      } else if (vIs.z > 1.5) { c = vec3(.66, .58, .46) * smoothstep(.05, .3, feel.y + feel.x * .15) * smoothstep(.036, .016, az); sky = .7; rough = .6; inner = 1.17 - .64 * smoothstep(.06, .3, feel.y + feel.x * .15); }
       else {
         // skin is never all one colour: blood near the surface, thin and dark round the eyes, rough all over
         vec2 on = vec2(az - .8 * r.x, r.y); float blotch = cloud(on * 48.) * .6 + cloud(on * 130.) * .4, ear = step(.0765, az) * step(1.6, r.y) * step(r.y, 1.722);
@@ -220,11 +224,12 @@ function visage(): { m: T.MeshStandardMaterial; u: Feel } {
         float oil = front * (.16 * spot(f, vec2(0., 1.75), vec2(.045, .025)) + .2 * spot(f, vec2(0., 1.66), vec2(.009, .03)) + .1 * spot(f, vec2(.045, 1.665), vec2(.014, .01)));
         // lips, with a darker line where they meet and little creases down them
         float u_ = min(az / .0262, 1.), half_ = sqrt(max(0., 1. - u_ * u_)), lip = smoothstep(-.0012, .0012, min(1.6138 + .0094 * mix(half_, 1. - u_, .45) + .0014 * spot(f, vec2(.0055, 1.622), vec2(.004, .02)) - r.y, r.y - 1.6132 + .0128 * half_)) * smoothstep(1., .9, u_) * front; c = mix(c, c * vec3(.88, .64, .64) * (.94 + .12 * cloud(vec2(r.z * 900., r.y * 60.))), lip * .85); oil += lip * .16; rough = .6 - oil;
+        float seam = exp(-sq((r.y - 1.6133) / .0014)) * smoothstep(.029, .024, az) * front; c *= 1. - .7 * seam; inner = .95 * seam;
         c *= mix(1., mix(.72, .28, smoothstep(1.683, 1.689, r.y)), vIs.y * front);
         // inside his mouth
-        float in_ = smoothstep(.2, .05, sky) * step(1.583, r.y) * step(r.y, 1.645) * step(az, .045) * step(.03, r.x); c = mix(c, vec3(.035, .006, .006), in_); inner = in_;
+        float in_ = smoothstep(.2, .05, sky) * step(1.583, r.y) * step(r.y, 1.645) * step(az, .045) * step(.03, r.x); c = mix(c, vec3(.035, .006, .006), in_); inner = max(inner, in_);
         // eyebrows: thick by his nose, arched, and thin at the end
-        float t = (az - .0115) / .0365, arch = 1.7045 + .0062 * sin(clamp(t, 0., 1.15) * 2.2), thick = .0060 * hairy.y * (1. - .5 * clamp(t * t, 0., 1.)) , hairs = mix(.72, smoothstep(.1, .7, cloud(vec2((r.y - az * .5) * 1500., (az + r.y * .5) * 190.))), fine);
+        float t = (az - .0115) / .0365, arch = 1.7062 + .0042 * sin(clamp(t, 0., 1.15) * 2.5) - .002 * t, thick = .0066 * hairy.y * (1. - .55 * clamp(t * t, 0., 1.)) , hairs = mix(.72, smoothstep(.1, .7, cloud(vec2((r.y - az * .5) * 1500., (az + r.y * .5) * 190.))), fine);
         float b = smoothstep(1.1, .2, abs(r.y - arch) / thick) * smoothstep(-.06, .10, t) * smoothstep(1.12, .8, t) * front; c = mix(c, brow * .62, clamp(b * (.35 + .8 * hairs), 0., .94));
         // beard: along his jaw, over his chin and round his mouth
         float cheek = mix(1.606, 1.668, smoothstep(.030, .074, az)) - .002 + .010 * (cloud(on * 90.) - .3), under = mix(1.552, 1.592, smoothstep(.02, .085, .125 - r.x)), chin = smoothstep(cheek + .011, cheek - .015, r.y) * smoothstep(under - .008, under + .008, r.y) * smoothstep(.018, .046, r.x);
@@ -232,8 +237,8 @@ function visage(): { m: T.MeshStandardMaterial; u: Feel } {
         c = mix(c, brow * .7, grows * clamp(hairy.x * (.35 + .85 * bristle) * mix(.72, 1.1, max(hairy.x * hairy.x, smoothstep(.055, .03, az))), 0., .9)); rough += grows * hairy.x * .25; bump += bristle * grows * hairy.x * .0006 * fine;
         // the hair on his head, for when it is not being drawn strand by strand
         float round_ = atan(r.z, r.y - 1.68501), strand = mix(.5, cloud(mix(on * 500., vec2(r.x * 60., round_ * 75.), hairy.z)), fine) * .6 + .4 * cloud(mix(on * 110., vec2(r.x * 26., round_ * 11.), hairy.z));
-        float line = r.x > .08 ? mix(1.738, scalp.x + .006 * (cloud(vec2(r.z * 130., scalp.x * 900.)) - .5), smoothstep(.08, .115, r.x)) : r.x > .062 ? mix(1.672, 1.738, (r.x - .062) / .018) : r.x > .02 ? mix(1.66, 1.672, (r.x - .02) / .042) : mix(scalp.y, 1.66, clamp((r.x + .02) / .04, 0., 1.));
-        float h = smoothstep(-.005, .013, r.y - line + (strand - .5) * .012) * (1. - ear) * mix(.72, 1., smoothstep(1.66, 1.72, r.y)) * scalp.z; c = mix(c, hair * (.6 + .6 * strand), h * .96); rough = mix(rough, .85, h); bump *= 1. - h; rough = mix(rough, 1., in_);
+        float line = r.x > .0615 ? hairline(r.x, az, scalp.x) + .006 * (cloud(vec2(r.z * 130., scalp.x * 900.)) - .5) * front : r.x > .02 ? mix(1.66, 1.672, (r.x - .02) / .042) : mix(scalp.y, 1.66, clamp((r.x + .02) / .04, 0., 1.));
+        float h = smoothstep(-.005, .013, r.y - line + (strand - .5) * .012) * (1. - ear) * mix(.78 - .6 * cut.y, 1., smoothstep(1.645, 1.70 + .03 * cut.y, r.y)) * scalp.z; c = mix(c, hair * (.6 + .6 * strand), h * .96); rough = mix(rough, .85, h); bump *= 1. - h; rough = mix(rough, 1., in_);
       }
       diffuseColor.rgb = c * 1.2 * mix(.5, 1., pow(max(sky, 0.), .7));`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (fine > 0.) normal = tipped(-vViewPosition, normal, vec2(dFdx(bump), dFdy(bump)));')
@@ -256,14 +261,14 @@ function crop(from: T.BufferGeometry, his: Float32Array, look: Look, hair: Style
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.abs(z);
     if (from.attributes.meta!.getW(i) > 20) continue;
     // where hair grows: over the forehead at the front, round the ears, down to the nape
-    const ear = a > 0.0772 && y < 1.715 && y > 1.6 && x > -0.02 && x < 0.075, front = 1.757 + hairline + Math.sin(z * 190 + hairline * 900) * 0.0022;
-    const line = mixed(x, hair.long ? [[-0.02, 1.592], [0.02, 1.66], [0.062, 1.672], [0.08, 1.738], [0.115, front], [0.2, front]] : [[-0.02, 1.612], [0.02, 1.66], [0.062, 1.672], [0.08, 1.738], [0.115, front], [0.2, front]]);
+    const ear = a > 0.0772 && y < 1.715 && y > 1.6 && x > -0.02 && x < 0.075, front = 1.757 + hairline + Math.sin(z * 190 + hairline * 900) * 0.0022, arc = (q: number): number => 1.672 + (front - 1.672) * Math.sqrt(Math.max(0, 1 - (1 - clamp((q - 0.0615) / 0.058, 0, 1)) ** 2)) + hair.temple * 0.016 * Math.exp(-(((a - 0.047) / 0.017) ** 2));
+    const line = x > 0.0615 ? arc(x) : mixed(x, [[-0.02, hair.long ? 1.592 : 1.612], [0.02, 1.66], [0.062, 1.672]]);
     // clipped short at the sides, and longer on top
-    const low = hair.long ? soft(1.6, 1.7, y) * 0.5 + soft(1.69, 1.775, y) * 0.5 : soft(1.635, 1.775, y), m = ear ? 0 : soft(line - 0.004, line + 0.03, y);
+    const low = hair.long ? soft(1.6, 1.7, y) * 0.5 + soft(1.69, 1.775, y) * 0.5 : soft(1.635 + 0.035 * hair.fade, 1.775, y), m = ear ? 0 : soft(line - 0.004, line + 0.03, y);
     if (m <= 0) continue;
-    const up = soft(0.25, 0.8, (y - EYES.y) / Math.hypot(z, y - EYES.y, 1e-6)), lump = look.cut === 'big' ? (Math.sin(x * 210 + z * 90) * Math.sin(y * 190 + x * 60) + Math.sin(z * 230 + y * 110)) * 0.016 * look.curl : 0, k = (hair.side + (hair.top - hair.side) * up - 1 + lump) * m * low, o = i * 3;
+    const up = soft(0.25, 0.8, (y - EYES.y) / Math.hypot(z, y - EYES.y, 1e-6)), lump = look.cut === 'big' ? (Math.sin(x * 210 + z * 90) * Math.sin(y * 190 + x * 60) + Math.sin(z * 230 + y * 110)) * 0.016 * look.curl : 0, k = (hair.side + (hair.top - hair.side) * up - 1 + lump) * m * low * (look.cut === 'big' || hair.long ? 1 : 0.7), o = i * 3;
     his[o] = EYES.x + (his[o]! - EYES.x) * (1 + k * (x > EYES.x ? 0.75 : 0.9)); his[o + 1] = EYES.y + (his[o + 1]! - EYES.y) * (1 + k); his[o + 2] = his[o + 2]! * (1 + k);
-    grow[i] = m * (0.34 + 0.66 * low) * (look.cut === 'none' ? 0.45 : 1);
+    grow[i] = m * (0.34 * (1 - hair.fade) + (0.66 + 0.34 * hair.fade) * low) * (look.cut === 'none' ? 0.45 : 1);
   }
   g.setAttribute('position', new T.BufferAttribute(his, 3)); g.setAttribute('grow', new T.BufferAttribute(grow, 1)); g.computeVertexNormals();
   return g;
@@ -304,16 +309,17 @@ export class Men {
     const k = this.kits[i]!, keeper = i % 11 === 0, hash = [...l.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), u = man.worn.u, pal = u.pal!.value as T.Color[];
     paintShirt(man.shirt[0], k, l.num, l.name); man.shirt[1].needsUpdate = true;
     pal[PART.shirt]!.set(k.body); pal[PART.shorts]!.set(k.trim); pal[PART.sock]!.set(k.body); pal[PART.boot]!.set(BOOTS[hash % BOOTS.length]!); (u.trim!.value as T.Color).set(k.trim); (u.ink!.value as T.Color).set(k.ink); u.keeper!.value = keeper ? 1 : 0;
-    u.build!.value = ((hash >>> 5) % 100) / 100 * 0.007 - 0.002;
+    // tall men tend to be leaner; after that it is how he was made
+    const big = ((hash >>> 5) % 100) / 100 - (l.tall - 1.8) * 1.5, odd = (n: number): number => ((Math.imul(hash, 0x2c1b3c6d) >>> n) % 100) / 100 - 0.5; (u.bulk!.value as T.Vector4).set(-0.004 + big * 0.013 + odd(3) * 0.006, -0.003 + big * 0.008 + odd(9) * 0.01, -0.002 + big * 0.006 + odd(15) * 0.004, -0.002 + big * 0.007 + odd(21) * 0.008);
     const wear = (look: Look, px: Uint8ClampedArray | null): void => {
       if (man.who !== key) return;
-      const skin = css(look.skin, 1.02), cut = style(look, px), f = man.feel, pale = bright(look.skin) > 150 && bright(look.brow) > 45;
+      const skin = css(look.skin, 1.02), cut = style(look, px, hash), f = man.feel, pale = bright(look.skin) > 150 && bright(look.brow) > 45;
       pal[PART.bare]!.set(keeper ? k.body : skin); pal[PART.hand]!.set(keeper ? GLOVES[i % 3]! : skin);
       f.skin.value.set(skin); f.hair.value.set(css(look.hair)); f.brow.value.set(css(look.brow)); f.iris.value.set(IRIS[(hash >>> 4) % (pale ? IRIS.length : 3)]!); f.hairy.value.set(look.beard, 0.8 + ((hash >>> 9) % 100) / 180, 1 - look.curl);
       for (const g of man.heads) g.dispose(); this.fresh++;
-      const own = this.fig.shape(build(hash, look)), line = ((hash >>> 13) % 100) / 100 * 0.012 - 0.005; f.scalp.value.set(1.757 + line, cut.long ? 1.592 : 1.612, look.cut === 'none' ? 0.5 : 1);
+      const own = this.fig.shape(build(hash, look)), line = ((hash >>> 13) % 100) / 100 * 0.012 - 0.005; f.scalp.value.set(1.757 + line, cut.long ? 1.592 : 1.612, look.cut === 'none' ? 0.5 : 1); f.cut.value.set(cut.temple, cut.fade);
       man.heads = HEADS.map((h, q) => crop(this.fig.mesh[h], own[q]!, look, cut, line)); man.head.geometry = man.heads[0]!;
-      man.hair.wear(man.heads[1]!, css(look.hair, 1.3), look.cut === 'big', look.curl); if (look.cut === 'none') man.hair.any = false;
+      man.hair.wear(man.heads[1]!, css(look.hair, 1.3), look.cut === 'big', look.curl, cut.comb, cut.part); if (look.cut === 'none') man.hair.any = false;
     };
     wear(PLAIN[hash % PLAIN.length]!, null);
     if (l.face) { const img = new Image(); img.decoding = 'async'; img.onload = () => { if (man.who !== key) return; const [, g] = sheet(200, 240); g.drawImage(img, 0, 0, 200, 240); const px = g.getImageData(0, 0, 200, 240).data; wear(study(px, 200), px); }; img.src = l.face; }
@@ -335,7 +341,7 @@ export class Men {
     const turn = b.chest[0] * b.pelvis[2] - b.chest[2] * b.pelvis[0], bent = Math.hypot(b.at[3]! - x, b.at[5]! - z) / size; (u.pull!.value as T.Vector3).set(clamp(turn * 1.3, -0.45, 0.45), Math.sin(time * 1.3 + i) * 0.004 + turn * 0.05, clamp(Math.abs(turn) * 0.9 + bent * 1.1, 0, 0.9));
     // what his face is doing
     const f = m.feel.feel.value, e = dt > 0 ? 1 - Math.exp(-dt * 7) : 1, shout = 0.5 + 0.5 * Math.sin(time * 2.1 + i * 1.7), wink = (time * 0.27 + i * 0.381) % 1;
-    f.x += ((mood === 1 ? 0.9 : mood === 2 ? -0.5 : 0.08) - f.x) * e; f.y += ((mood === 1 ? 0.2 + 0.4 * shout : mood === 2 ? 0.03 : clamp((v - 5.5) / 18, 0, 0.12)) - f.y) * e; f.w += ((mood === 1 ? 0 : mood === 2 ? 0.8 : clamp(v / 20, 0, 0.3)) - f.w) * e; f.z = wink < 0.035 ? Math.sin((wink / 0.035) * Math.PI) : 0;
+    f.x += ((mood === 1 ? 0.9 : mood === 2 ? -0.5 : 0.08) - f.x) * e; f.y += ((mood === 1 ? 0.2 + 0.4 * shout : mood === 2 ? 0.03 : clamp((v - 5.5) / 18, 0, 0.12)) - f.y) * e; f.w += ((mood === 1 ? 0 : mood === 2 ? 0.8 : clamp(v / 40, 0, 0.18)) - f.w) * e; f.z = wink < 0.035 ? Math.sin((wink / 0.035) * Math.PI) : 0;
     // eyes never rest: they jump, and then hold
     const look = Math.floor(time * 0.7 + i * 0.37), dart = (k: number): number => { const q = Math.sin(look * k + i * 7.3) * 43758.5453; return q - Math.floor(q) - 0.5; }; m.feel.gaze.value.set(dart(12.9) * 0.3, dart(78.2) * 0.1);
   }
