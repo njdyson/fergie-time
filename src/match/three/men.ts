@@ -50,7 +50,7 @@ function outfit(map: T.Texture): { m: T.MeshStandardMaterial; u: Record<string, 
       .replace('#include <begin_vertex>', `vec3 transformed = position; vRest = position; vFlat = normal; vMeta = vec4(meta.x / 20., meta.y / 255., meta.z / 255., meta.w / 255. * .12 - .02);
       float hand = step(4.5, vMeta.x), thigh = step(3.5, vMeta.x) * (1. - hand) * smoothstep(.60, .66, position.y) * step(position.y, .85), sleeve = step(3.5, vMeta.x) * step(.85, position.y);
       // his arm keeps well inside his sleeve, and his leg inside his shorts
-      transformed += normal * (-.014 * thigh - .02 * sleeve * (1. - hand) * smoothstep(.33, .26, abs(position.z)) + build * (1. - hand) * smoothstep(.1, .5, position.y) + keeper * (hand * .007 + (sleeve - hand * sleeve) * .008));`)
+      transformed += normal * (-.022 * thigh + .0045 * sleeve * (1. - hand) * smoothstep(.335, .375, abs(position.z)) * smoothstep(.50, .42, abs(position.z)) - .02 * sleeve * (1. - hand) * smoothstep(.33, .26, abs(position.z)) + build * (1. - hand) * smoothstep(.1, .5, position.y) + keeper * (hand * .007 + (sleeve - hand * sleeve) * .008));`)
       .replace('#include <project_vertex>', `#include <project_vertex>
       // a shirt hangs outside the shorts, however high he lifts his knee
       if (vMeta.x < .5) { vec4 q = projectionMatrix * (mvPosition + vec4(0., 0., .05 * smoothstep(1.08, .98, position.y), 0.)); gl_Position.z = q.z / q.w * gl_Position.w; }`)
@@ -320,8 +320,9 @@ export class Men {
   }
 
   /** Stand him where the body says. `blind` leaves his head off, for looking out of it; `big` is how tall he is on screen, in dots. */
-  stand(i: number, b: Body, size: number, blind: boolean, big: number, dt: number, time: number, mood: Mood): void {
-    const m = this.men[i]!; m.kit.visible = b.here; m.head.visible = b.here && !blind; m.hair.mesh.visible = m.head.visible && this.strands && m.hair.any && big > 260;
+  /** `show` is all of him, all but his head when we look out through his eyes, or none of him when he is in the way. */
+  stand(i: number, b: Body, size: number, show: 'all' | 'eyes' | 'out', big: number, dt: number, time: number, mood: Mood): void {
+    const m = this.men[i]!; m.kit.visible = b.here && show !== 'out'; m.head.visible = b.here && show === 'all'; m.hair.mesh.visible = m.head.visible && this.strands && m.hair.any && big > 260;
     if (!b.here) return;
     m.bones.bendTo(b, size);
     const { near, mid, far } = this.fig.mesh, was = m.kit.geometry; m.kit.geometry = big > (was === near ? 300 : 330) ? near : big > (was === far ? 125 : 110) ? mid : far; m.head.geometry = m.heads[big > (m.head.geometry === m.heads[0] ? 560 : 620) ? 0 : big > (m.head.geometry === m.heads[2] ? 190 : 170) ? 1 : 2]!;

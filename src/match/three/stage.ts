@@ -103,11 +103,11 @@ export class Stage {
     this.clock += dt; this.dress(t);
 
     const star = this.star(t, focus), eyes = view === 'eyes', party = m.party(t), cut = Math.abs(t - this.lastT) > 12 || this.lastT < 0;
-    for (let i = 0; i < N; i++) { const l = this.likes[i]!; pose(m, i, t, l.tall, hash(l.id), this.bodies[i]!); const a = this.bodies[i]!.at, far = Math.hypot(a[0]! - this.cam.position.x, a[1]! - this.cam.position.y, a[2]! - this.cam.position.z); this.men.stand(i, this.bodies[i]!, l.tall / 1.8, (eyes && i === star) || this.near(i, far), (ch * dpr * scale * 1.8) / (far * 2 * Math.tan((this.cam.fov * Math.PI) / 360)), cut ? 0 : dt, this.clock, m.mood(i, t)); this.shade.lay(i, this.bodies[i]!, l.tall / 1.8); }
+    for (let i = 0; i < N; i++) { const l = this.likes[i]!; pose(m, i, t, l.tall, hash(l.id), this.bodies[i]!); const a = this.bodies[i]!.at, far = Math.hypot(a[0]! - this.cam.position.x, a[1]! - this.cam.position.y, a[2]! - this.cam.position.z); this.men.stand(i, this.bodies[i]!, l.tall / 1.8, this.near(i, far) ? 'out' : eyes && i === star ? 'eyes' : 'all', (ch * dpr * scale * 1.8) / (far * 2 * Math.tan((this.cam.fov * Math.PI) / 360)), cut ? 0 : dt, this.clock, m.mood(i, t)); this.shade.lay(i, this.bodies[i]!, l.tall / 1.8); }
 
     // the ball: in somebody's hands, or where the tape has it
     const b = m.ball(t, BALL), h = this.holding(t);
-    if (h) { const a = this.bodies[h.i]!.at, q = J.hand * 3; for (const [c, j] of [[0, 0], [2, 1], [1, 2]] as const) b[c] += ((a[q + j]! + a[q + 3 + j]!) / 2 + (j === 1 ? 0.03 : 0) - b[c]!) * h.k; }
+    if (h) { const a = this.bodies[h.i]!.held; b[0] += (a[0] - b[0]) * h.k; b[1] += (a[2] - b[1]) * h.k; b[2] += (a[1] - 0.125 - b[2]) * h.k; }
     const was = m.ball(Math.max(p.a, t - 0.4), PAST), dx = b[0] - was[0], dy = b[1] - was[1], gone = Math.hypot(dx, dy);
     this.ball.position.set(b[0], b[2] + 0.125, b[1]);
     if (!cut && gone > 0.002 && gone < 2) { const roll = Math.hypot(b[0] - this.at.x, b[1] - this.at.z) / 0.125; this.ball.rotateOnWorldAxis(AXIS.set(dy / gone, 0, -dx / gone), Math.min(roll, 1.1)); }
@@ -145,7 +145,7 @@ export class Stage {
   }
   private holding(t: number): { i: number; k: number } | null {
     const m = this.motion!, i = m.hands(t); if (i >= 0) return { i, k: 1 };
-    for (let j = 0; j < N; j++) { const v = m.move(j, t); if (v?.kind === 'throw' && t <= v.t) return { i: j, k: clamp((t - v.t + 16) / 3, 0, 1) }; }
+    for (let j = 0; j < N; j++) { const v = m.move(j, t); if (v?.kind === 'throw' && t <= v.t) return { i: j, k: clamp((t - Math.max(v.from + 4, v.t - 149)) / 3, 0, 1) }; }
     return null;
   }
   /** A goal goes into the net, and the net feels it. */
@@ -200,7 +200,7 @@ export class Stage {
       case 'beaten': { this.subject = (1 - party!.side) * 11; const h = m.man((1 - party!.side) * 11, t, HIM); E.set(h.x - d * (3.9 - (since - 31) * 0.04), 0.95, h.y + (h.y < CY ? 1.7 : -1.7)); A.set(h.x, 0.72, h.y); fov = 36 * tall; break; }
       case 'team': { this.subject = party!.hero;
         // from in front of him, or a huddle with the crowd behind it
-        let x = 0, y = 0, n = 0; for (const i of [party!.hero, ...party!.mates.slice(0, CLOSE[party!.rite])]) { const h = m.man(i, t, HIM), k = i === party!.hero ? 3 : 1; x += h.x * k; y += h.y * k; n += k; } x /= n; y /= n;
+        const c = m.man(party!.hero, t, HIM), cx = c.x, cy = c.y; let x = 0, y = 0, n = 0; for (const i of [party!.hero, ...party!.mates.slice(0, CLOSE[party!.rite])]) { const h = m.man(i, t, HIM), k = i === party!.hero ? 3 : clamp((5 - Math.hypot(h.x - cx, h.y - cy)) / 2.5, 0, 1); /* whoever has got there */ x += h.x * k; y += h.y * k; n += k; } x /= n; y /= n;
         const out = y < CY ? -1 : 1, a = party!.rite === 'huddle' ? -out * Math.PI / 2 : m.man(party!.hero, t, HIM).face, v = a + 0.5 - (since - 41) * 0.022, far = party!.rite === 'line' ? 5 : 5.3; E.set(x + Math.cos(v) * far, 1.35, y + Math.sin(v) * far); A.set(x, 1.1, y); fov = 38 * tall; break;
       }
       case 'reverse': {

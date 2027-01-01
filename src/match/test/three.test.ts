@@ -72,6 +72,31 @@ describe('the match in 3D', () => {
     expect(slid[slid.length >> 1]!).toBeLessThan(0.15);
   });
 
+  it('has whoever takes a dead ball stand back from it, looking where it will go', () => {
+    const whole = wholeMatch(p), mo = new Motion(whole), w = where(), gap: number[] = [], off: number[] = [], on: number[] = [];
+    for (let a = 1; a < 20000; a += 600) for (let i = 0; i < 22; i++) for (const m of mo.moves(i, a)) {
+      if (m.kind !== 'kick' || m.t < a || m.t >= a + 600 || m.t - m.from < 60) continue;
+      mo.man(i, m.t - 20, w); gap.push(Math.hypot(w.x - m.x, w.y - m.y)); off.push(Math.abs(Math.atan2(Math.sin(w.face - m.face), Math.cos(w.face - m.face))));
+      mo.man(i, m.t, w); on.push(Math.hypot(w.x - m.x, w.y - m.y));
+    }
+    expect(gap.length).toBeGreaterThan(8);
+    expect(Math.min(...gap)).toBeGreaterThan(0.7); expect(Math.max(...off)).toBeLessThan(0.3); expect(Math.max(...on)).toBeLessThan(0.6);
+  });
+
+  it('takes a throw with a hand on each side of the ball, from behind his head', () => {
+    const whole = wholeMatch(p), mo = new Motion(whole), b = makeBody(), w = where(); let n = 0;
+    for (let a = 1; a < 20000; a += 600) for (let i = 0; i < 22; i++) for (const m of mo.moves(i, a)) {
+      if (m.kind !== 'throw' || m.t < a || m.t >= a + 600 || m.t - m.from < 40) continue;
+      n++;
+      for (const t of [m.t - 25, m.t - 8, m.t - 3.6, m.t]) { pose(mo, i, t, TALL, i, b); for (const q of [0, 1]) { const d = Math.hypot(...[0, 1, 2].map((c) => b.at[(J.hand + q) * 3 + c]! - b.held[c]!)); expect(d).toBeGreaterThan(0.12); expect(d).toBeLessThan(0.24); } }
+      pose(mo, i, m.t - 3.6, TALL, i, b); mo.man(i, m.t - 3.6, w);
+      expect((b.held[0] - b.at[J.head * 3]!) * Math.cos(w.face) + (b.held[2] - b.at[J.head * 3 + 2]!) * Math.sin(w.face)).toBeLessThan(-0.05);
+      // and it leaves his hands where the tape picks it up
+      const ball = mo.ball(m.t); pose(mo, i, m.t, TALL, i, b); expect(Math.hypot(b.held[0] - ball[0], b.held[1] - 0.125 - ball[2], b.held[2] - ball[1])).toBeLessThan(0.25);
+    }
+    expect(n).toBeGreaterThan(5);
+  });
+
   it('moves every limb smoothly from one moment to the next', () => {
     const quick: number[] = [];
     for (const x of film.slice(0, 8)) {
