@@ -29,6 +29,12 @@ function paintShirt(g: CanvasRenderingContext2D, k: Kit, num: number, name: stri
   g.beginPath(); g.moveTo(x - 22, y - 30); g.lineTo(x + 22, y - 30); g.lineTo(x + 22, y + 2); g.quadraticCurveTo(x + 18, y + 22, x, y + 32); g.quadraticCurveTo(x - 18, y + 22, x - 22, y + 2); g.closePath(); g.fill(); g.fillStyle = k.trim; g.fillRect(x - 11, y - 22, 22, 26);
 }
 
+/**
+ * At the edge of a triangle a value can come out a little past either end of
+ * what its corners say, so what should run from 0 to 1 can be just below 0.
+ * Many graphics chips have no answer to pow() of that, and leave a black dot.
+ */
+const SQ = 'float sq(float v){ return v * v; }';
 /** Cloth, leather and skin in one go: the shader knows which part it is on. */
 function outfit(map: T.Texture): { m: T.MeshStandardMaterial; u: Record<string, T.IUniform> } {
   const m = new T.MeshStandardMaterial({ roughness: 0.8, side: T.DoubleSide, alphaToCoverage: true });
@@ -47,7 +53,7 @@ function outfit(map: T.Texture): { m: T.MeshStandardMaterial; u: Record<string, 
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
       transformed += vMeta.z * (sway + vec3(0., .25, 0.) * length(sway) + objectNormal * flap.y * sin(flap.x + position.y * 34. + position.z * 21. + position.x * 17.));`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D shirt; uniform vec3 pal[6]; uniform vec3 trim, ink; uniform float keeper; uniform sampler2D folds, leans; uniform vec3 pull; varying vec3 vRest, vFlat; varying vec4 vMeta; float rough; ${BUMP}
+      uniform sampler2D shirt; uniform vec3 pal[6]; uniform vec3 trim, ink; uniform float keeper; uniform sampler2D folds, leans; uniform vec3 pull; varying vec3 vRest, vFlat; varying vec4 vMeta; float rough; ${BUMP} ${SQ}
       float creases(vec2 p){ float l = texture2D(folds, mat2(.88, .47, -.47, .88) * p * 1.7 + pull.y).r, r = texture2D(folds, mat2(.88, -.47, .47, .88) * p * 1.7 + .37 - pull.y).r; return mix(l, r, .5 + pull.x); }
       // the same, but which way it leans, per metre
       vec2 lean_(vec2 p){ mat2 a = mat2(.88, .47, -.47, .88), b = mat2(.88, -.47, .47, .88); vec2 l = texture2D(leans, a * p * 1.7 + pull.y).rg - .498, r = texture2D(leans, b * p * 1.7 + .37 - pull.y).rg - .498; return mix(l * a, r * b, .5 + pull.x) * 72.5; }
@@ -72,11 +78,11 @@ function outfit(map: T.Texture): { m: T.MeshStandardMaterial; u: Record<string, 
         float sole = step(vRest.y, .014); c = mix(c, c * .22 + .02, sole); float lace = step(.045, vRest.x) * step(vRest.x, .115) * step(.55, fl.y); c = mix(c, mix(vec3(.9), c * .5, step(.5, fract(vRest.x * 90.))), lace); rough = .34;
       } else {
         rough = mix(.56, .8, keeper);
-        if (keeper < .5) { float knee = exp(-pow((vRest.y - .525) / .035, 2.)) * step(.02, vRest.x) * step(vRest.y, .7); c *= mix(vec3(1.), vec3(1.02, .86, .82), max(knee, float(part == ${PART.hand}) * .55)); }
+        if (keeper < .5) { float knee = exp(-sq((vRest.y - .525) / .035)) * step(.02, vRest.x) * step(vRest.y, .7); c *= mix(vec3(1.), vec3(1.02, .86, .82), max(knee, float(part == ${PART.hand}) * .55)); }
         else if (part == ${PART.hand}) c = mix(c, ink, step(.5, fract(vRest.y * 24.)) * .25);
       }
       float cloth = float(part <= ${PART.sock}); c *= mix(1., .84 + .24 * crease, cloth * step(float(part), 1.5)) * mix(1., .9 + .2 * thread, cloth);
-      diffuseColor = vec4(c * mix(.34, 1., pow(vMeta.y, .8)), cut);`)
+      diffuseColor = vec4(c * mix(.34, 1., pow(max(vMeta.y, 0.), .8)), cut);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       if (part <= ${PART.sock}) { float deep = part == ${PART.sock} ? .0006 : .026 * (.5 + pull.z); vec2 g = lean_(lie) * deep + (texture2D(leans, lie * 13.).ba - .498) * 1664.0 * .0015 * fine; if (part == ${PART.sock}) g *= 0.; normal = tipped(-vViewPosition, normal, vec2(dot(g, dFdx(lie)), dot(g, dFdy(lie)))); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;');
@@ -177,7 +183,7 @@ function visage(map: T.Texture): { m: T.MeshStandardMaterial; u: Feel } {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 meta, where; varying vec4 vWhere; varying vec2 vSee; varying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWhere = where; vRest = position; vSee = vec2(meta.y / 255., position.y);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 feel, skin; uniform vec2 rows; varying vec4 vWhere; varying vec2 vSee; varying vec3 vRest; float shine;').replace('#include <map_fragment>', `
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 feel, skin; uniform vec2 rows; varying vec4 vWhere; varying vec2 vSee; varying vec3 vRest; float shine; ' + SQ).replace('#include <map_fragment>', `
       float round = atan(vWhere.w, -vWhere.z) / 6.2831853 + .5; vec2 a = vec2(.5 + clamp(round, .004, .996) * .5, 1. - (1.83 - vSee.y) / .36);
       // the seam at the front is never seen, but its blur would be
       vec2 ax = vec2(0., dFdx(a.y)), ay = vec2(0., dFdy(a.y));
@@ -185,7 +191,7 @@ function visage(map: T.Texture): { m: T.MeshStandardMaterial; u: Feel } {
       // a smile takes the corners of his mouth up and out, and his cheeks with them
       vec2 d = (p - vec2(100., 151.)) / vec2(30., 20.); float w = exp(-dot(d, d)); q.y += feel.x * 5.5 * (d.x * d.x * 2. - .45) * w; q.x -= feel.x * (p.x - 100.) * .16 * w;
       // open, his lips part and his chin goes down
-      float half_ = 14. + 4. * max(0., feel.x), gap = feel.y * 6.2 * sqrt(max(0., 1. - pow((p.x - 100.) / half_, 2.))), low = 151. + gap * 1.5, high = 151. - gap * .5;
+      float half_ = 14. + 4. * max(0., feel.x), gap = feel.y * 6.2 * sqrt(max(0., 1. - sq((p.x - 100.) / half_))), low = 151. + gap * 1.5, high = 151. - gap * .5;
       float near = smoothstep(34., 20., abs(p.x - 100.)); q.y += p.y > 151. ? -gap * 1.5 * smoothstep(42., 0., p.y - low) * near : gap * .5 * smoothstep(16., 0., high - p.y) * near;
       // his own eyes and mouth go where the head has room for them
       q.y = q.y < 97. ? q.y + (rows.x - 97.) * smoothstep(15., 97., q.y) : q.y < 151. ? mix(rows.x, rows.y, (q.y - 97.) / 54.) : q.y + (rows.y - 151.) * smoothstep(205., 151., q.y);
@@ -197,8 +203,8 @@ function visage(map: T.Texture): { m: T.MeshStandardMaterial; u: Feel } {
       if (vRest.y < 1.545 && length(vec2((vRest.x - .024) / .082, vRest.z / .086)) > 1.02) discard;
       float k = smoothstep(.040, .095, vWhere.z) * smoothstep(1.532, 1.562, vSee.y);
       // forehead, nose and wet eyes catch the light
-      shine = k * (.22 * exp(-pow((p.x - 100.) / 13., 2.)) * smoothstep(150., 120., p.y) + .12 * smoothstep(34., 22., abs(p.x - 100.)) * smoothstep(80., 68., p.y) + .16 * eye * (1. - feel.z));
-      diffuseColor.rgb = mix(back, front, k) * 1.28 * mix(.45, 1., pow(vSee.x, .7));`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = .68 - shine;')
+      shine = k * (.22 * exp(-sq((p.x - 100.) / 13.)) * smoothstep(150., 120., p.y) + .12 * smoothstep(34., 22., abs(p.x - 100.)) * smoothstep(80., 68., p.y) + .16 * eye * (1. - feel.z));
+      diffuseColor.rgb = mix(back, front, k) * 1.28 * mix(.45, 1., pow(max(vSee.x, 0.), .7));`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = .68 - shine;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n// light goes a little way into skin and comes back red\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(.085, .028, .018);');
     rim(s);
   };

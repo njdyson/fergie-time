@@ -39,12 +39,15 @@ export class Lens {
     this.pick = pass({ ...src(), ...eye() }, `uniform sampler2D src; uniform vec2 px; ${SAFE} ${coc} void main(){ vec4 s = vec4(0.); for (int i = 0; i < 4; i++) { vec2 at = uv_ + px * vec2(i % 2 == 0 ? -1. : 1., i < 2 ? -1. : 1.); float k = coc(at) + 1e-4; s += vec4(safe(texture2D(src, at).rgb, 1.3), 1.) * k; } gl_FragColor = s * .25; }`);
     this.soften = pass({ ...src(), turn: { value: 0 } }, `uniform sampler2D src; uniform vec2 px; uniform float turn; void main(){ vec4 s = texture2D(src, uv_); float n = 1., mid = s.a; for (int i = 0; i < 12; i++) { float a = float(i) * 2.39996 + turn, r = sqrt((float(i) + .5) / 12.) * mix(.4, 2.6, clamp(mid, 0., 1.)); s += texture2D(src, uv_ + px * r * vec2(cos(a), sin(a))); n += 1.; } gl_FragColor = s / n; }`);
     this.out = pass({ src: { value: this.main.texture }, glow: { value: this.down[0]!.texture }, blur: { value: this.far[1].texture }, ...eye(), time: { value: 0 }, sharp: { value: 0 } }, `uniform sampler2D src, glow, blur; uniform float time, sharp; ${SAFE} ${coc}
+      // one bad dot spoils the four round it once the picture is enlarged: use the good ones nearby instead
+      vec3 mend(vec2 at){ ivec2 n = textureSize(src, 0), m = ivec2(floor(at * vec2(n) - .5)); vec4 s = vec4(0.); for (int j = -1; j <= 2; j++) for (int i = -1; i <= 2; i++) { vec3 c = texelFetch(src, clamp(m + ivec2(i, j), ivec2(0), n - 1), 0).rgb; if (c.r >= 0. && c.g >= 0. && c.b >= 0. && c.r + c.g + c.b < 1e5) s += vec4(min(c, vec3(60.)), 1.); } return s.rgb / max(s.a, 1.); }
       vec3 tame(vec3 c){ return c / (1. + max(c.r, max(c.g, c.b))); }
+      vec3 beside(vec2 at, vec3 m){ vec3 c = texture2D(src, at).rgb; return c.r >= 0. && c.g >= 0. && c.b >= 0. ? tame(min(c, vec3(60.))) : m; }
       void main(){
-        vec3 raw = texture2D(src, uv_).rgb, c = safe(raw, 60.); if (!(raw.r + raw.g + raw.b >= 0.)) { vec2 o = 1.5 / vec2(textureSize(src, 0)); c = max(safe(texture2D(src, uv_ + o).rgb, 60.), safe(texture2D(src, uv_ - o).rgb, 60.)); }
+        vec3 raw = texture2D(src, uv_).rgb, c = safe(raw, 60.); if (!(raw.r + raw.g + raw.b >= 0.)) c = mend(uv_);
         if (sharp > 0.) {
           // what enlarging it took off the edges, put back, without going past what is either side
-          vec2 o = 1. / vec2(textureSize(src, 0)); vec3 m = tame(c), l = tame(safe(texture2D(src, uv_ - vec2(o.x, 0.)).rgb, 60.)), r = tame(safe(texture2D(src, uv_ + vec2(o.x, 0.)).rgb, 60.)), u = tame(safe(texture2D(src, uv_ + vec2(0., o.y)).rgb, 60.)), d = tame(safe(texture2D(src, uv_ - vec2(0., o.y)).rgb, 60.));
+          vec2 o = 1. / vec2(textureSize(src, 0)); vec3 m = tame(c), l = beside(uv_ - vec2(o.x, 0.), m), r = beside(uv_ + vec2(o.x, 0.), m), u = beside(uv_ + vec2(0., o.y), m), d = beside(uv_ - vec2(0., o.y), m);
           m = clamp(m + (m - (l + r + u + d) * .25) * sharp, min(m, min(min(l, r), min(u, d))), max(m, max(max(l, r), max(u, d)))); c = m / max(1e-3, 1. - max(m.r, max(m.g, m.b)));
         }
         if (lens.w > 0.) { vec4 b = texture2D(blur, uv_); float k = smoothstep(0., .3, coc(uv_)); if (b.a > 1e-3) c = mix(c, b.rgb / b.a, k); }
