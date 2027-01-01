@@ -1,0 +1,90 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { labMatch, labTeam } from '../../../lab/setup.ts';
+import { LiveMatch } from '../live.ts';
+import { Tape } from '../tape.ts';
+import { commentate } from '../words.ts';
+import { openReel, packReel, passages, wholeMatch, type Passage, type Played } from '../film.ts';
+import { J, makeBody, pose } from '../three/body.ts';
+import { Motion, type Move, type Where } from '../three/motion.ts';
+
+const where = (): Where => ({ here: false, x: 0, y: 0, face: 0, phase: 0, v: 0, vx: 0, vy: 0, af: 0, ar: 0 });
+const TALL = 1.8;
+
+describe('the match in 3D', () => {
+  let p: Played, film: Passage[];
+  beforeAll(() => {
+    const m = labMatch('f1', labTeam('fa', 0.7, '4-3-3'), labTeam('fb', 0.55, '4-4-2')), tape = new Tape(), out = new LiveMatch(m).play((c) => tape.add(c));
+    p = { tape, words: commentate(tape.events, m, out.half, out.report.flow, out.report), half: out.half, ticks: out.ticks };
+    // off the shelf, where there is nothing to go on but positions
+    film = openReel(packReel({ half: p.half, kits: [{ body: '#f00', trim: '#fff', ink: '#fff' }, { body: '#00f', trim: '#fff', ink: '#fff' }], seed: 1, passages: passages(p, 'extended') })).passages;
+  });
+  const every = (f: (mo: Motion, i: number, m: Move, x: Passage) => void): void => { for (const x of film) { const mo = new Motion(x); for (let i = 0; i < 22; i++) for (const m of mo.moves(i, x.a)) if (m.t >= x.a && m.t <= x.b) f(mo, i, m, x); } };
+
+  it('finds who struck every shot, from the positions alone', () => {
+    let n = 0, found = 0;
+    for (const x of film) {
+      const mo = new Motion(x);
+      for (const e of p.tape.events) {
+        const t = e.t - x.at;
+        if (e.kind !== 'shot' || t < x.a || t > x.b) continue;
+        const i = p.tape.sampleAt(e.t)!.men.findIndex((q) => q.id === e.id); if (i < 0) continue;
+        n++; if (mo.moves(i, t).some((m) => Math.abs(m.t - t) <= 1 && (m.kind === 'kick' || m.kind === 'head'))) found++;
+      }
+    }
+    expect(n).toBeGreaterThan(15);
+    // two men going up together can be told apart by nobody
+    expect(found / n).toBeGreaterThan(0.9);
+  });
+
+  it('puts a boot, a head or a glove where the ball is', () => {
+    const off: Record<string, number[]> = {}, b = makeBody();
+    every((mo, i, m) => {
+      if (!m.got || !['kick', 'head', 'dive'].includes(m.kind)) return;
+      pose(mo, i, m.t, TALL, 1, b);
+      const at = (j: number): number => Math.hypot(b.at[j * 3]! - m.x, b.at[j * 3 + 1]! - m.z, b.at[j * 3 + 2]! - m.y);
+      (off[m.kind] ??= []).push(m.kind === 'head' ? at(J.head) : m.kind === 'dive' ? Math.min(at(J.hand), at(J.hand + 1)) : Math.min(at(J.toe), at(J.toe + 1), at(J.ankle), at(J.ankle + 1)));
+    });
+    const typical = (xs: number[]): number => xs.sort((x, y) => x - y)[Math.floor(xs.length * 0.8)]!;
+    expect(typical(off.kick!)).toBeLessThan(0.3);
+    expect(typical(off.head!)).toBeLessThan(0.45);
+    expect(typical(off.dive!)).toBeLessThan(0.45);
+  });
+
+  it('keeps boots still on the grass while a man runs', () => {
+    const b = makeBody(), c = makeBody(), w = where(), slid: number[] = [];
+    for (const x of film.slice(0, 8)) {
+      const mo = new Motion(x);
+      for (let t = x.a + 5; t < x.b - 5; t += 3.3) for (let i = 1; i < 22; i++) {
+        if (i === 11 || mo.move(i, t) || mo.mood(i, t) || !mo.man(i, t, w).here || w.v < 2.5 || Math.hypot(w.af, w.ar) > 2) continue;
+        pose(mo, i, t, TALL, 1, b); pose(mo, i, t + 0.2, TALL, 1, c);
+        for (const j of [J.ankle, J.ankle + 1]) if (b.at[j * 3 + 1]! < 0.085 && c.at[j * 3 + 1]! < 0.085) slid.push(Math.hypot(c.at[j * 3]! - b.at[j * 3]!, c.at[j * 3 + 2]! - b.at[j * 3 + 2]!) / 0.02 / w.v);
+      }
+    }
+    slid.sort((x, y) => x - y);
+    expect(slid.length).toBeGreaterThan(100);
+    // as a share of how fast he is going
+    expect(slid[slid.length >> 1]!).toBeLessThan(0.15);
+  });
+
+  it('leaves everybody close to where he really was until a goal is scored', () => {
+    const w = where(); let far = 0, n = 0;
+    for (const x of film) { const mo = new Motion(x), end = x.goals[0]?.t ?? x.b; for (let t = x.a; t < end; t += 5) for (let i = 0; i < 22; i++) { if (!mo.man(i, t, w).here) continue; n++; if (Math.hypot(w.x - x.tape.pos[t * 47 + 3 + i * 2]! / 100, w.y - x.tape.pos[t * 47 + 4 + i * 2]! / 100) > 1.6) far++; } }
+    expect(far / n).toBeLessThan(0.01);
+  });
+
+  it('puts a goal in the net and keeps it there', () => {
+    let n = 0;
+    for (const x of film) for (const g of x.goals) { const mo = new Motion(x), [bx, by, bz] = mo.ball(Math.min(x.b, g.t + 20)); n++; expect(bx < 0 || bx > 105).toBe(true); expect(Math.abs(by - 34)).toBeLessThan(3.7); expect(bz).toBeLessThan(2.44); }
+    expect(n).toBeGreaterThan(2);
+  });
+
+  it('runs through a whole match without a stumble', () => {
+    const x = wholeMatch(p), mo = new Motion(x), b = makeBody(), c = makeBody();
+    for (let t = 595; t < 7000; t += 600) for (const i of [3, 9, 15, 20]) {
+      // either side of where one stretch is swapped for the next
+      for (let k = t; k < t + 12; k += 0.5) { pose(mo, i, k, TALL, 1, b); if (b.here) for (const v of b.at) expect(Number.isFinite(v)).toBe(true); }
+      pose(mo, i, t + 5.98, TALL, 1, b); pose(mo, i, t + 6.02, TALL, 1, c);
+      if (b.here && c.here) expect(Math.hypot(...[J.ankle * 3, J.ankle * 3 + 1, J.ankle * 3 + 2].map((q) => b.at[q]! - c.at[q]!))).toBeLessThan(0.35);
+    }
+  });
+});

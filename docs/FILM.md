@@ -29,3 +29,18 @@ Film sits beside the career, not inside it (`src/ui/cupboard.ts`). The career is
 - `src/ui/film.tsx` is the viewer. It plays any list of passages, from one match or several.
 - `server/routes/film.ts` keeps the server's copy.
 - A reel marked `scouted` is about one player and is never tidied away by the rules above.
+
+## In 3D
+
+The viewer can show any passage in a 3D stadium (`src/match/three`), including film kept before this existed, because it needs nothing that is not already on the tape. It uses three.js, which is a separate file fetched only when a 3D view is opened.
+
+**What is real:** where every player and the ball are, and when the ball is struck. Until a goal is scored nobody is drawn more than about a metre and a half from where the tape has him, apart from a man taking a free kick, corner or penalty, who runs up to the ball.
+
+**What is made up:** how bodies move, the last half metre to the ball, where the ball goes once it is dead (the tape moves it straight to the restart), and celebrations. None of it is stored or used for anything else, so it can change freely without touching old film.
+
+- `motion.ts` reads the tape for who kicked, headed, trapped, tackled or saved, and works out everybody's path, facing and stride. It needs no screen.
+- `body.ts` turns that into joints. A foot on the ground goes back exactly as fast as the man goes forward, which is what stops boots sliding.
+- `men.ts` draws the players. Skin, hair and face are read from each man's portrait, which works because the portraits are all square on and lined up alike.
+- `ground.ts` is the stadium. `stage.ts` has the cameras, and lowers the resolution and then drops shadows if a device cannot keep up.
+
+The tape does not say who was fouled, which man of two won a header, or how a goalkeeper dived, so those are guesses from who was nearest and where the ball went.
