@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Answer, Ask, Model } from '../model.ts';
-import { askFor, onFollowed, onLife, onMessage, onSpotKicks, tidy, whoSpeaks, whoWrites, write, type Piece } from '../words.ts';
+import { askFor, onFollowed, onLife, onMessage, onPlayer, onSpotKicks, tidy, whoSpeaks, whoWrites, write, type Piece } from '../words.ts';
 import { clubOf, squadOf } from '../../world/brains.ts';
 import { remember } from '../../world/minds.ts';
+import { askCoach, reportOn } from '../../world/coaching.ts';
 import { news } from '../../world/news.ts';
 import { SKILL_KEYS } from '../../world/player.ts';
 import { coachOf } from '../../world/staff.ts';
@@ -33,6 +34,19 @@ describe('what the staff write', () => {
     const p = squadOf(w, clubOf(w, w.me))[3]!; remember(w, p, 'first', { x: 'Somebody Town' });
     const x = onLife(w, p), told = askFor(x, []) + whoSpeaks(w, p);
     expect(x.plain.join(' ')).toContain('first goal'); expect(x.more!.join(' ')).toContain('against Somebody Town'); expect(told).toContain(`You are ${p.first} ${p.last}`); expect(told).not.toMatch(/undefined|0\.\d/);
+  });
+  it('gives the coach facts and one point to make, never the built-in lines, and not the same point for everybody', () => {
+    const men = squadOf(w, clubOf(w, w.me)).filter((p) => p.pos[0] !== 'GK'), c = coachOf(w);
+    askCoach(w, men[0]!.id);
+    w.training!.due = []; for (const [i, p] of men.entries()) { w.training!.asked[p.id] = w.md; w.training!.men[p.id] = { rounds: 1, t: Object.fromEntries(['quick', 'lasts', 'pass', 'cross', 'shoot', 'beat', 'tackle'].map((k, j) => [k, { n: 200, ok: 90, v: 0.5 + 0.3 * Math.sin(i * (j + 2)) }])) }; }
+    const xs = men.map((p) => onPlayer(w, p, reportOn(w, p)!));
+    for (const x of xs) { const t = askFor(x, [], 'I like him.'); expect(x.facts!.length).toBeGreaterThan(5); expect(t).toContain('last time'); expect(t).not.toMatch(/undefined|NaN/); for (const l of x.plain) expect(t).not.toContain(l); }
+    expect(new Set(xs.map((x) => x.lead)).size).toBeGreaterThan(5); expect(new Set(xs.map((x) => x.shape)).size).toBeGreaterThan(3);
+    expect(onPlayer(w, men[0]!, reportOn(w, men[0]!)!)).toEqual(xs[0]); expect(whoWrites(w, c)).toContain('What you believe');
+  });
+  it('will not let him open the same way twice', async () => {
+    const m = model('Smith is quick and strong.', 'Play Smith.');
+    expect(await write(m, 's', x, ['Smith is quick, for a start.'])).toEqual(['Play Smith.']); expect(m.asked).toHaveLength(2);
   });
   it('is never given a true rating', () => {
     const p = w.players[w.clubs.find((c) => c.id !== w.me)!.squad[3]!]!, all = (): string => [whoWrites(w, coachOf(w)), askFor(onFollowed(w, p, true), []), askFor(onSpotKicks(w), [])].join('\n'), before = all();

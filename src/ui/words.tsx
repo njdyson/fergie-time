@@ -15,7 +15,7 @@ import type { Player } from '../world/player.ts';
 import type { Staff } from '../world/staff.ts';
 
 /** `by` is who wrote it and what sort of thing it is */
-interface Kept { id: string; by: string; text: string[] }
+interface Kept { id: string; by: string; of?: string; text: string[] }
 const PLACE = 'fergie-words', KEEP = 150;
 const read = (): Kept[] => { try { const x: unknown = JSON.parse(localStorage.getItem(PLACE) ?? '[]'); return Array.isArray(x) ? x.filter((k): k is Kept => typeof k?.id === 'string' && Array.isArray(k.text)) : []; } catch { return []; } };
 /** the newest last */
@@ -24,7 +24,7 @@ const keep = (k: Kept): void => { kept.value = [...kept.peek().filter((x) => x.i
 
 /** Two different sums over the same text, which is plenty to tell a hundred or so apart. */
 function idOf(s: Staff | Player, x: Piece): string {
-  const t = JSON.stringify([s.id, s.last, x]);
+  const t = JSON.stringify([s.id, s.last, x.once ? [x.kind, x.once, x.plain] : x]);
   let a = 5381, b = 52711;
   for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a, 33) ^ c; b = Math.imul(b, 31) + c | 0; }
   return `${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
@@ -47,7 +47,8 @@ function want(id: string, s: Staff | Player, x: Piece): void {
     const stop = new AbortController(), clock = setTimeout(() => stop.abort(), SLOW), k = key.peek();
     try {
       if (!able()) throw new Trouble('stopped');
-      keep({ id, by, text: await write(await MODEL.open(k), system, x, kept.peek().filter((y) => y.by === by).slice(-4).map((y) => y.text.join(' ')), stop.signal) });
+      const his = kept.peek().filter((y) => y.by === by), last = x.of ? his.filter((y) => y.of === x.of).pop() : undefined;
+      keep({ id, by, ...(x.of ? { of: x.of } : {}), text: await write(await MODEL.open(k), system, x, his.filter((y) => y !== last).slice(-5).map((y) => y.text.join(' ')), stop.signal, last?.text.join(' ')) });
     } catch (e) {
       const why = e instanceof Trouble ? e.why : 'other';
       if (why === 'key') bad = k; else if (why !== 'other' && able()) rest = Date.now() + (why === 'money' ? 300_000 : 60_000);
