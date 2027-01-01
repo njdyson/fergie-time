@@ -34,12 +34,14 @@ const WHAT: Record<Passage['kind'], string> = { goal: 'Goal', chance: 'Chance', 
 const headline = (p: Passage): string => (p.goals.length ? p.goals.map((g) => `${last(g.name)}${g.own ? ' (og)' : ''}`).join(', ') : WHAT[p.kind]);
 
 const CAMERAS: Array<[Camera, string]> = [['auto', 'Highlights'], ['tv', 'TV'], ['goal', 'Behind the goal'], ['close', 'Close up'], ['eyes', 'Player\'s eyes']];
-const LIKED = 'fergie-3d', liked = (): Camera | '' => { const v = localStorage.getItem(LIKED); return CAMERAS.find(([k]) => k === v)?.[0] ?? ''; };
+const SPEEDO = 'fergie-3d-speed', LIKED = 'fergie-3d', liked = (): Camera | '' => { const v = localStorage.getItem(LIKED); return CAMERAS.find(([k]) => k === v)?.[0] ?? ''; };
 /** What we know of a man's looks. Somebody long retired gets an ordinary build and a plain face. */
 function likeness(id: string, num: number, name: string): Likeness {
   const p = W().players[id];
   return { id, num, name, face: p ? portrait(p) : null, tall: p?.height ?? 1.81, foot: p?.foot ?? 1 };
 }
+
+const pictures = (s: Stage['state']): string => `${s.resting ? 'Still' : s.ms ? `${Math.round(1000 / s.ms)} a second` : 'Timing'}${s.chip ? `, chip ${s.chip.toFixed(1)} ms` : ''}, ${s.dots[0]} x ${s.dots[1]}, detail ${s.detail} of 10`;
 
 export function Film({ s }: { s: Showing }): JSX.Element {
   const [cur, setCur] = useState<Passage>(s.first), [playing, setPlaying] = useState(true), [pace, setPace] = useState(1), [minds, setMinds] = useState(false), [on, setOn] = useState(false), [whose, setWhose] = useState<Whose>('both'), [man, setMan] = useState(-1), of: Occasion = cur.of ?? s, side = s.side, noted = s.passages.some((p) => p.good !== undefined), [, beat] = useState(0);
@@ -48,6 +50,8 @@ export function Film({ s }: { s: Showing }): JSX.Element {
   const cv = useRef<HTMLCanvasElement>(null), bar = useRef<HTMLInputElement>(null), box = useRef<HTMLDivElement>(null), t = useRef(cur.a), solid = useRef<HTMLCanvasElement>(null);
   // '' is the view from above; anything else is a camera in the stadium
   const [cam, setCam] = useState<Camera | ''>(liked), [ready, setReady] = useState(false), again = useRef<{ from: number; to: number; view: Camera; n: number } | null>(null), stage = useRef<Stage | null>(null);
+  // how well the 3D picture is running, for anybody who wants to know
+  const [speedo, setSpeedo] = useState(() => localStorage.getItem(SPEEDO) === '1'), swap = useRef<() => void>(() => undefined); swap.current = () => { setSpeedo(!speedo); localStorage.setItem(SPEEDO, speedo ? '' : '1'); };
   const [shape, setShape] = useState(false), [warm, setWarm] = useState(false), [list, setList] = useState<'clips' | 'mind'>('clips'), view = useRef<PitchView | null>(null);
   /** follow somebody, and turn to what he was thinking */
   const follow = (i: number): void => { setMan(i); setList(i < 0 ? 'clips' : 'mind'); };
@@ -97,6 +101,8 @@ export function Film({ s }: { s: Showing }): JSX.Element {
     document.body.style.overflow = 'hidden'; box.current?.focus();
     const key = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') { e.stopPropagation(); showing.value = null; }
+      // some browsers keep Alt + D for themselves
+      else if (e.code === 'KeyD' && (e.altKey || e.shiftKey) && !e.ctrlKey && !e.metaKey && !e.repeat) { e.preventDefault(); e.stopPropagation(); swap.current(); }
       else if (e.code === 'Space' && !(e.target as HTMLElement).closest('input,select,button')) { e.preventDefault(); e.stopPropagation(); press.current(); }
     };
     window.addEventListener('keydown', key, true);
@@ -134,6 +140,7 @@ export function Film({ s }: { s: Showing }): JSX.Element {
           <div class="pitchbox">
             <canvas ref={cv} aria-label="The match from above" onClick={(e) => follow(view.current!.manAt(e.clientX, e.clientY))} style={{ cursor: 'pointer', visibility: wanted && ready ? 'hidden' : 'visible' }} />
             {wanted && <canvas key={match} ref={solid} class="solid" aria-label="The match in 3D" style={{ visibility: ready ? 'visible' : 'hidden' }} />}
+            {speedo && wanted && ready && stage.current && <div class="speedo num">{pictures(stage.current.state)}</div>}
             {wanted && !ready && <div class="shoutout"><span class="dots">Opening the stadium</span></div>}
             {again.current && <><div key={again.current.n} class="sweep" aria-hidden="true" style={{ background: of.kits[cur.goals[cur.goals.length - 1]!.side].body }} /><div class="again">Replay</div></>}
             {g && !again.current && <div key={g.t} class={`goalflash ${wanted ? 'low' : ''}`} style={{ '--glow': of.kits[g.side].body }}><b>{g.own ? 'Own goal' : 'Goal'}</b><span>{g.name}, {g.side === 0 ? of.home.name : of.away.name}</span></div>}

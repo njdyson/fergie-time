@@ -12,7 +12,7 @@ It takes about half a minute and does this:
 1. Mixes an athletic man (`MIX` in `human.py`), 1.8 m tall, standing with his arms out. Players are scaled from there.
 2. Cuts a shirt and shorts from the space around him and drops them on to him as cloth, which is where the creases come from. Socks and boots are skins a few millimetres out.
 3. Works out how much open sky each corner sees, for soft shading, and which bones it follows.
-4. Writes two copies, one detailed and one simple for players far away.
+4. Writes three copies: one detailed, one for players a little way off, and a simple one for those far away.
 
 Cloth is left 3 cm too long, and each corner knows how far inside the hem it is. The game trims it there, which gives clean edges whatever the triangles do.
 
