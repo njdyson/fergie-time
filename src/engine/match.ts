@@ -2,7 +2,7 @@
 import { chance, gauss, makeRng, rand } from './rng.ts';
 import { Act, type MatchSetup, type MatchState, type MP, type Side, type Tactic, type TeamSheet, type TeamState } from './types.ts';
 import { CY, DT, H, W, active, c01, clamp, from, fx, hyp, nearestOpp, pressureOn, threat } from './pitch.ts';
-import { learn, settle } from './mind.ts';
+import { digging, learn, settle } from './mind.ts';
 import { integrate, newBall, predict } from './ball.ts';
 import { decide, type Option } from './onball.ts';
 import { strikeClear, strikePass, strikeShot } from './kick.ts';
@@ -130,8 +130,9 @@ function onBall(S: MatchState, p: MP): void {
     }
   }
   const n = nearestOpp(S, p);
-  const startled = n.d < 1.9 && S.tick - p.kickAt >= 4 && p.act !== Act.TAKE_ON && !b.hands;
-  if (S.tick >= p.think || startled) {
+  const ready = !digging(S, p);
+  const startled = ready && n.d < 1.9 && S.tick - p.kickAt >= 4 && p.act !== Act.TAKE_ON && !b.hands;
+  if ((S.tick >= p.think && ready) || startled) {
     const c = decide(S, p, false);
     act(S, p, c.opt, c.press, false);
   }

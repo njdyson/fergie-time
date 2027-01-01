@@ -227,7 +227,10 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
   const gainW = 1.12 + 0.6 * (m.directness - 0.5) + 0.2 * (tac.direct - 0.5) * obey + 0.45 * ment * obey;
   const here = spotValue(S, side, p.x, p.y);
   const worth = (v: number): number => (v > here ? here + (v - here) * gainW : v);
-  const vis = ef(p, 'vision') * (1 - 0.35 * Math.min(1, press) * (1.1 - m.composure));
+  const hunted = Math.min(1, press) * (1.1 - m.composure);
+  // what he sees takes a moment to find, unless he had already looked before it came
+  const looked = restart || hands ? 1 : c01((S.tick - p.gotAt) / 14 + 0.7 * sk.anticipation);
+  const vis = ef(p, 'vision') * (1 - 0.7 * hunted) * (0.72 + 0.28 * looked);
   const fdx = Math.cos(p.face), fdy = Math.sin(p.face);
   const offX = offsideLine(S, side);
   const noOffside = restart === 'throw' || restart === 'corner' || restart === 'goalKick';
@@ -253,7 +256,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     const bond = p.bonds[q.id] ?? 0.2;
     // Does he even see it?
     let see = 0.1 + 1.25 * vis + 0.13 * facing + 0.25 * (bond - 0.2) - Math.max(0, d - 16) * 0.012;
-    if (d < 13) see += 0.35;
+    if (d < 13) see += 0.35 * (1 - hunted);
     if (restart) see += 0.4;
     if (q.act === Act.RUN) see += 0.12 + 0.3 * (vis - 0.4);
     const seen = rand(R) < see;
