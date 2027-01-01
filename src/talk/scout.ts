@@ -15,8 +15,9 @@ import type { Player } from '../world/player.ts';
 import { beingWatched, cheapFor, field, GOES, inBrief, judged, modestFor, ourMen, verdict, wanted, type Find } from '../world/scouting.ts';
 import { LOOKS, rank, TRAITS, traitsFor, type Trait } from '../world/seen.ts';
 import { character, scoutNo, scoutsOf, type Staff } from '../world/staff.ts';
+import { onProspect, prospects } from '../world/talent.ts';
 import type { Group } from '../world/style.ts';
-import { LEAGUE_NAMES, type World } from '../world/types.ts';
+import { LEAGUE_NAMES, type Fixture, type World } from '../world/types.ts';
 import { find, man, obj, scouted, VOICE } from './assistant.ts';
 import type { Desk } from './converse.ts';
 import { lifeOf } from './view.ts';
@@ -52,8 +53,8 @@ What the scouts have found
 - Use findings for who has been found or is being watched, and other_player for one man at another club. Look before you answer, and never make up a figure, a name or something that happened.
 - Your judgement of a man comes with the look up. Give it in your own words, and where it says you have not seen enough, say that instead of guessing.
 - Say how sure you are. If a player has hardly been watched, say so, and offer to go and watch him. Once the manager agrees, or if they ask you to, call watch_him. It takes weeks, so say you will send a report, and do not guess what it will say.
-- You can do one job at a time. What you are on now is in the note before each message. While you are busy you cannot take a brief or watch somebody else, so say what you are on, and who is free if anybody is.
-- You cannot tell how good a player will become. What a club asks for is only what you expect, until somebody makes an offer.
+- You can do one job at a time. What you are on now is in the note before each message. While you are on an assignment, or on the sides we play next, you cannot take a brief or watch somebody else, so say what you are on, and who is free if anybody is. A scout on talent looks for good young players until he is given an assignment, and goes back to it afterwards.
+- You cannot tell how good a player will become. If you have a hunch about a young one, it is in findings. Give it as a hunch, and have none about anybody else. What a club asks for is only what you expect, until somebody makes an offer.
 
 How you talk
 - One to three short sentences of plain spoken English, as a real scout would on the phone. Say what you will look for in your own words, so the manager can put you right.
@@ -86,7 +87,7 @@ export const SCOUT_TOOLS: Tool[] = [
     },
   },
   { name: 'set_off', about: 'Go and look for the player you have written down. Only when the manager has told you to go.', takes: { type: 'object', properties: {} } },
-  { name: 'findings', about: 'What all the scouts are on, and everything they have found so far: for each brief the names in order with what was made of them, every player being followed, and the finished reports on single players.', takes: { type: 'object', properties: {} } },
+  { name: 'findings', about: 'What all the scouts are on, and everything they have found so far: for each brief the names in order with what was made of them, every player being followed, the finished reports on single players, and the young players the scouts on talent have noticed.', takes: { type: 'object', properties: {} } },
   { name: 'other_player', about: 'What is known about one player who is not ours: his club, age, scores, season in figures, what he might cost, how well we know him, what you make of each side of his game, and what a scout has said about him.', takes: { type: 'object', properties: { name: txt('His surname, or his full name.') }, required: ['name'] } },
   { name: 'watch_him', about: 'Go and watch one player at another club for some weeks, and report when you know him. Only when the manager has asked for it or agreed to it.', takes: { type: 'object', properties: { name: txt('His surname, or his full name.') }, required: ['name'] } },
   { name: 'next_opponent', about: 'The report on the side we play next: how they play, who to watch and where they can be hurt, with the figures.', takes: { type: 'object', properties: {} } },
@@ -156,8 +157,10 @@ export function scoutKnows(w: World, r: Reading | null): string {
 const aMan = (b: Wish): string => { const x = wanted(b); return `${/^[aeiou]/.test(x) ? 'an' : 'a'} ${x}`; };
 /** As near as the page puts it. */
 const guess = (k: number): number => Math.round(k / 100) * 100;
-/** What scout `n` is on, as he would put it. Null if he has nothing to do. */
+const nextUp = (w: World): Fixture | undefined => w.fixtures.find((x) => x.md === w.md && !x.score && (x.home === w.me || x.away === w.me));
+/** What scout `n` is on, as he would put it. Null if he can take an assignment: until he has one he looks for young players. */
 export function jobOf(w: World, n: number): string | null {
+  if (!w.scouts.some((x, i) => (x.scout ?? i) === n) && !w.briefs?.some((x) => x.scout === n) && scoutNo(w, n)?.duty === 'rivals') { const o = nextUp(w); return o ? `watching ${clubOf(w, o.home === w.me ? o.away : o.home).name}, who we play next` : 'watching the sides we play next'; }
   const b = w.briefs?.find((x) => x.scout === n), f = w.scouts.find((x, i) => (x.scout ?? i) === n), p = f && w.players[f.player];
   return b ? `looking for ${aMan(b)}` : p ? `watching ${p.last}${clubOfPlayer(w, p.id) ? ` of ${clubOfPlayer(w, p.id)!.name}` : ''}` : null;
 }
@@ -165,7 +168,7 @@ const idle = (w: World): string[] => scoutsOf(w).map((_, i) => i).filter((i) => 
 /** How things stand with him and the others, in front of every message. */
 export function scoutNow(w: World, n: number): string {
   const job = jobOf(w, n), free = idle(w);
-  return job ? `You are ${job} at the moment. ${free.length ? `Free: ${free.join(' and ')}.` : 'All the scouts are busy. The manager can call one of you off in the scouting office.'}` : 'You are free at the moment.';
+  return job ? `You are ${job} at the moment. ${free.length ? `Free: ${free.join(' and ')}.` : 'All the scouts are busy. The manager can call one of you off, or move one off the sides we play next, in the scouting office.'}` : 'You are looking for good young players at the moment, and free to take an assignment.';
 }
 
 const known = (p: Player): string => (p.known >= 0.85 ? 'fully scouted' : p.known > 0.5 ? 'we know him fairly well' : p.known > 0.3 ? 'we know a little about him' : 'we hardly know him');
@@ -179,7 +182,8 @@ function findings(w: World): string {
   });
   const followed = w.scouts.flatMap((f, i) => { const p = w.players[f.player], s = scoutNo(w, f.scout ?? i); return p ? [`${s.first} ${s.last} is watching ${p.first} ${p.last}, ${p.pos.join('/')}, ${p.age}, of ${clubOfPlayer(w, p.id)?.name ?? 'no club'}: ${f.weeks} weeks so far, ${known(p)}.`] : []; });
   const filed = [...(w.dossiers ?? [])].reverse().flatMap((d) => { const p = w.players[d.player]; return p ? [`${d.by} has finished a report on ${p.first} ${p.last}, ${p.pos.join('/')}, ${p.age}, of ${clubOfPlayer(w, p.id)?.name ?? 'no club'}. ${inBrief(judged(w, p))}`] : []; });
-  return [...out, ...followed, ...filed].join('\n\n') || 'Nobody is out looking, and nothing has been found.';
+  const young = prospects(w).map((x) => { const c = clubOfPlayer(w, x.p.id); return `${x.p.first} ${x.p.last}, ${x.p.pos.join('/')}, ${x.p.age}, ${c ? `${c.name}, about ${pounds(guess(asking(w, c, x.p)))}` : 'no club'}. ${x.by.last} says: ${onProspect(w, x).join(' ')}`; });
+  return [...out, ...followed, ...filed, ...(young.length ? [`Young players we have noticed, the best first:\n${young.join('\n')}`] : [])].join('\n\n') || 'Nobody is out on an assignment, and nothing has been found.';
 }
 const others = (w: World): Player[] => { const mine = new Set(clubOf(w, w.me).squad); return Object.values(w.players).filter((p) => !mine.has(p.id)); };
 /** The men the scouts are on come first, so that a common surname finds the right one. */
@@ -222,7 +226,7 @@ export function scoutDesk(w: World, s: Staff, text: string, on: { r: Reading | n
         if (!field(w, r).length) throw new Error('There is nobody to go and see. Say so, and say what you would loosen.');
         sent = true; on.off(); return 'You are on your way.';
       }
-      if (name === 'next_opponent') { const f = w.fixtures.find((x) => x.md === w.md && !x.score && (x.home === w.me || x.away === w.me)); return f ? `${clubOf(w, f.home === w.me ? f.away : f.home).name}. ${scouted(w, f)}` : 'We have no match on the next matchday.'; }
+      if (name === 'next_opponent') { const f = nextUp(w); return f ? `${clubOf(w, f.home === w.me ? f.away : f.home).name}. ${scouted(w, f)}` : 'We have no match on the next matchday.'; }
       if (name === 'our_player') return man({ w, f: null, live: null }, obj(input).name);
       throw new Error('There is nothing like that to look at.');
     },

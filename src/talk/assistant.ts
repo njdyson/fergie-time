@@ -177,7 +177,7 @@ const pages = (w: World): Array<{ s: Season; when: string }> => { const x = w.nu
 /** The scout's report, with the figures it rests on. */
 export function scouted(w: World, f: Fixture): string {
   const r = rivalReport(w, f);
-  if (!r?.seen) return r ? 'Our scout has not seen them play yet.' : 'We have no scout to watch them.';
+  if (!r?.seen) return r ? 'Our scout has not seen them play yet.' : 'We have no scout watching them.';
   const part = PARTS.flatMap(([k, name]) => { const xs = r.found.filter((x) => x.part === k); return xs.length ? [`${name}: ${xs.map((x) => `${inWords(w, x)} (${x.figs.map((g) => `${g.name.toLowerCase()} ${g.them}, usually ${g.usual}`).join('; ')})${x.meets ? ` Likely to meet our ${w.players[x.meets]!.last}.` : ''}`).join(' ')}`] : []; });
   return `Report by our scout ${r.scout.first} ${r.scout.last}, from ${r.seen} matches of theirs:\n${part.join('\n') || 'Nothing about them stands out.'}`;
 }

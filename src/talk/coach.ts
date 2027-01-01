@@ -8,11 +8,13 @@ import type { SkillKey } from '../engine/types.ts';
 import { clubOf, squadOf } from '../world/brains.ts';
 import { aloud, cannotLook, reportOn, standing } from '../world/coaching.ts';
 import { ENOUGH, FAIR_SEASON, FAIR_WEEK, formAt, JOBS, measure, placeOf, TIMED } from '../world/marks.ts';
-import { aJob } from '../world/places.ts';
+import { aJob, jobName } from '../world/places.ts';
 import { coachSays, inWords, myWeek, recipeIn, SAID, setDay, STEER, THEMES, walk, type Day, type Load, type Steer, type Unit } from '../world/plan.ts';
 import { keySkills, SKILL_NAME, type Player } from '../world/player.ts';
 import { dateOf } from '../world/season.ts';
-import { character, coachOf, titleOf } from '../world/staff.ts';
+import { coachOnLad, potAt } from '../world/academy.ts';
+import { ALL_POS } from '../engine/roles.ts';
+import { character, coachOf, titleOf, youthCoachOf } from '../world/staff.ts';
 import type { Drill, World } from '../world/types.ts';
 import { DRILL_NAMES, ordinal } from '../world/week.ts';
 import { arr, find, man, MANNERS, none, obj, pc, VOICE } from './assistant.ts';
@@ -22,7 +24,7 @@ import type { Tool } from './model.ts';
 
 export function coachBrief(w: World, s = coachOf(w)): string {
   const c = clubOf(w, w.me), boss = coachOf(w), help = s !== boss;
-  return `You are ${s.first} ${s.last}, ${titleOf(w, s).toLowerCase()} of ${c.name}, a football club. You are talking to ${w.manager}, the manager. ${help ? `${boss.first} ${boss.last} runs the training and you help him with it` : 'You run the training'}. The manager has the last word on it.
+  return `You are ${s.first} ${s.last}, ${titleOf(w, s).toLowerCase()} of ${c.name}, a football club. You are talking to ${w.manager}, the manager. ${s.duty === 'youth' ? `You look after the academy and the young players, and ${boss.first} ${boss.last} runs the training` : help ? `${boss.first} ${boss.last} runs the training and you help him with it` : 'You run the training'}. The manager has the last word on it.
 
 Your character: ${character(s)} ${VOICE[s.manner]}
 ${lifeOf(w, s)}
@@ -35,7 +37,7 @@ What you know
 - Everything you say about players or training must come from what you look up or what you have been told here. Look before you answer. Never make up a figure, a name or something that happened.
 - A few goes in one week say little, because luck comes into it. A season of them says more. Say so when it matters.
 - If you are asked how good a player is at something and the record does not show it, offer to have a proper look at him. Once the manager agrees, or if they ask you to look, call look_at_him. It takes a session, so tell them ${help ? `${boss.first} will send a report` : 'you will send a report'}, and do not guess what it will say.
-- You cannot tell how good a player will become, and nobody can promise it.
+- You cannot tell how good a player will become, and nobody can promise it. ${youthCoachOf(w) === s ? 'You do have a hunch about each lad in the academy. Look them up with academy, and give it as a hunch.' : `The lads in the academy are for ${youthCoachOf(w).first} ${youthCoachOf(w).last}, the youth coach.`}
 - If you do not know something, say so. Tactics and who to pick against the next opponents are for the assistant. Players at other clubs are for the scouts.
 
 Changes
@@ -51,6 +53,7 @@ export const COACH_TOOLS: Tool[] = [
   { name: 'this_week', about: 'The training for this week, planned or already done, day by day. Also what the manager has asked of you, and for every player his energy, any extra work and whether he is hurt.', takes: none },
   { name: 'how_training_went', about: 'The last week of training for the whole squad: who did best and worst in each drill, who has the best times and weights, and who learned from whom.', takes: none },
   { name: 'player', about: 'Everything on record about one of our players: his latest week in training, his season in the drills with his place in the squad, times and weights, what you have said about him, and his matches and mood.', takes: { type: 'object', properties: { name: surname }, required: ['name'] } },
+  { name: 'academy', about: 'The lads of 16 to 18 in the academy whom the manager has asked to see this season, and what was made of each. Any others are shown on the Academy tab of the Team page, once the manager names a position there.', takes: none },
   { name: 'look_at_him', about: 'Put one of our players through the drills to judge him properly. You write to the manager about him afterwards. Use it when they ask for it or agree to it.', takes: { type: 'object', properties: { name: surname }, required: ['name'] } },
   {
     name: 'suggest_training', about: 'Put a change to the training in front of the manager as a button they can press. Nothing happens unless they do. Leave out whatever stays the same.',
@@ -125,6 +128,11 @@ function his(w: World, name: unknown): string {
   ].join('\n\n');
 }
 
+function lads(w: World): string {
+  const all = ALL_POS.flatMap((pos) => { const pot = potAt(w, pos); return pot && !pot.due && pot.lads.length ? [`${jobName(pos)}: ${pot.lads.map((l) => `${l.p.first} ${l.p.last}, ${l.p.age}. ${coachOnLad(w, pos, l).join(' ')}`).join(' ')}`] : []; });
+  return all.join('\n') || 'The manager has not asked to see any of the lads this season. They can name a position on the Academy tab of the Team page.';
+}
+
 // ── What he suggests ────────────────────────────────────────────────────────
 
 export interface Training { name: string; /** counted from 0 */ days: Array<{ i: number; d: Day }>; aim?: Drill; push?: Steer['push']; focus: Array<{ who: string; on: SkillKey | 'rest' | null }> }
@@ -182,6 +190,7 @@ export function coachDesk(w: World, system: string, on: { offer: (o: Training) =
         case 'this_week': return week(w);
         case 'how_training_went': return squadWeek(w);
         case 'player': return his(w, obj(input).name);
+        case 'academy': return lads(w);
         case 'look_at_him': {
           const p = ours(w, obj(input).name), no = cannotLook(w, p);
           if (no) throw new Error(`Not now. ${no}.`);

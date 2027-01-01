@@ -67,7 +67,7 @@ describe('telling a scout', () => {
   });
 
   it('says what the scouts are on and what they found, and nobody does two jobs at once', () => {
-    const x = createWorld('two', 'Tester'); takeCharge(x, x.clubs[4]!.id);
+    const x = createWorld('two', 'Tester'); takeCharge(x, x.clubs[4]!.id); scoutNo(x, 1).duty = 'talent';
     const at = (n: number, watch: (id: string) => void = () => undefined) => scoutDesk(x, scoutNo(x, n), 'text', { r: null, heard: () => undefined, off: () => undefined, watch });
     expect(at(0).use('findings', {})).toMatch(/Nobody is out/); expect(scoutNow(x, 0)).toMatch(/free/);
     const b = giveBrief(x, noteDown('', { position: 'attacking midfielder' }))!;
@@ -80,6 +80,8 @@ describe('telling a scout', () => {
     expect(said).toMatch(/not seen enough/);
     x.dossiers = [{ player: p.id, by: 'Smith' }]; expect(at(1).use('findings', {})).toContain(`Smith has finished a report on ${full}`);
     at(1, (id) => went.push(id)).use('watch_him', { name: full }); expect(went).toEqual([p.id]);
+    // one who is on the next opponent takes nothing else on, and says so
+    scoutNo(x, 1).duty = 'rivals'; expect(jobOf(x, 1)).toMatch(/^watching .*, who we play next$/); expect(() => at(1).use('set_off', {})).toThrow(/who we play next/); expect(scoutNow(x, 1)).toMatch(/move one off/);
     expect(() => at(1).use('other_player', { name: 'Nobody Atall' })).toThrow(/Nobody of that name/);
   });
 

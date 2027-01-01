@@ -37,6 +37,7 @@
     "lab:learning": "node --import tsx lab/learning.ts",
     "lab:odd": "node --import tsx lab/odd.ts",
     "lab:places": "node --import tsx lab/places.ts",
+    "lab:talent": "node --import tsx lab/talent.ts",
     "lab:academy": "node --import tsx lab/academy.ts",
     "lab:bands": "node --import tsx lab/bands.ts"
   },

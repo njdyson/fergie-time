@@ -1,6 +1,6 @@
 /**
  * The academy. There is no youth team to run and nothing happens in the
- * background: I name a position, and the coach shows me the lads we have there.
+ * background: I name a position, and the youth coach shows me the lads we have there.
  * They are thought up the first time I ask and then kept, so asking again brings
  * back the same ones, less any I have signed and a little further on. Each new
  * season brings one or two more, and a lad nobody has signed by nineteen leaves.
@@ -24,7 +24,7 @@ import { story } from './market.ts';
 import { fullName, settleName } from './names.ts';
 import { lot, makePlayer, price, rate, resetSerial, serialNow, wageFor, type Player } from './player.ts';
 import { asJudged } from './repute.ts';
-import { coachOf } from './staff.ts';
+import { youthCoachOf } from './staff.ts';
 import { groupOf, nature } from './style.ts';
 import type { Club, World } from './types.ts';
 
@@ -86,7 +86,7 @@ function bringOn(w: World, c: Club, l: Lad, season: number, from: number, to: nu
   const p = l.p, week = ordinaryWeek(p.pos[0]!, YOUTH_WEEK);
   for (let md = from; md < to; md++) grow(makeRng(`${w.seed}|lad|${p.id}|${season}|${md}`), w, c, p, 7, week);
 }
-/** Ask the coach who there is. Each time after another match he has a fresh look at them. False if he has nothing to add. */
+/** Ask the youth coach who there is. Each time after another match he has a fresh look at them. False if he has nothing to add. */
 export function askAcademy(w: World, pos: Pos): boolean {
   const c = clubOf(w, w.me), a = w.academy?.club === w.me ? w.academy : (w.academy = { club: w.me, pots: {} }), old = a.pots[pos];
   if (old && old.season === w.season && old.md === w.md) return false;
@@ -169,7 +169,7 @@ function fromTrial(w: World, pot: Pot, l: Lad, pos: Pos): string {
 }
 /** How far he thinks the lad will go, beside the side we have now. A coach with a good eye is seldom far out. */
 function hunch(w: World, p: Player): string {
-  const s = coachOf(w), d = p.ceiling + (lot(p, `hunch${s.id}`) - 0.5) * (0.05 + 0.2 * (1 - s.eye)) - levelOf(w, clubOf(w, w.me));
+  const s = youthCoachOf(w), d = p.ceiling + (lot(p, `hunch${s.id}`) - 0.5) * (0.05 + 0.2 * (1 - s.eye)) - levelOf(w, clubOf(w, w.me));
   if (d > 0.09) return 'I think he could be something special.';
   if (d > 0.03) return 'I can see him in our side in a few years.';
   if (d > -0.03) return 'He has a chance of making it here if he works at it.';

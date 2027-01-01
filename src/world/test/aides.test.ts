@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bent, factOf, feelsOn, goesWith, HEART, knownOf, MEANT, marks, natureOf, onMind, saysOf, showsIt, signedOn, spirits, staffAfterMatch, suggests, takesIt, weekWas, type Event } from '../aides.ts';
 import { backroomSummer, declines, hire, letGo, openBackroom, putInCharge } from '../backroom.ts';
 import { clubOf, squadOf } from '../brains.ts';
-import { assistantOf, coachOf, effort, scoutNo, scoutsOf, type Staff } from '../staff.ts';
+import { assistantOf, coachOf, effort, scoutNo, scoutsOf, youthCoachOf, type Staff } from '../staff.ts';
 import { sorted } from '../news.ts';
 import type { Report } from '../report.ts';
 import type { World } from '../types.ts';
@@ -43,7 +43,7 @@ describe('the minds of the staff', () => {
     expect(s.inner!.mem.map((m) => m.k)).toEqual(['signed', 'signed', 'proved', 'misfit']); expect(scoutNo(w, 0).inner?.mem ?? []).toEqual([]);
   });
   it('warns before he leaves, leaves in the summer, and would not come back', () => {
-    const w = start(), s = scoutsOf(w)[2]!, n = w.staff!.length, hard = (): void => { s.inner!.mem = [{ k: 'passed', s: w.season, md: w.md, v: -1, x: 'Hill' }, { k: 'misfit', s: w.season, md: w.md, v: -0.9, x: 'Hill' }]; };
+    const w = start(), s = scoutsOf(w)[1]!, n = w.staff!.length, hard = (): void => { s.inner!.mem = [{ k: 'passed', s: w.season, md: w.md, v: -1, x: 'Hill' }, { k: 'misfit', s: w.season, md: w.md, v: -0.9, x: 'Hill' }]; };
     match(w, 1, 1); const eye = effort(s); hard(); match(w, 1, 1);
     expect(s.inner!.warned).toBe(true); expect(w.inbox[0]).toMatchObject({ from: s.id, title: `${s.first} ${s.last} is thinking of leaving` }); expect(effort(s)).toBeLessThan(eye); expect(eye - effort(s)).toBeLessThan(HEART);
     expect(sorted(w).now.map((m) => m.from)).toContain(s.id);
@@ -54,8 +54,8 @@ describe('the minds of the staff', () => {
   });
   it('always leaves somebody to take training, and everybody notices who comes and goes', () => {
     const w = start(), was = coachOf(w), k = w.hands!.find((s) => s.job === 'coach' && !declines(w, s))!; clubOf(w, w.me).cash = 99_999;
-    expect(hire(w, k.id).ok).toBe(true); putInCharge(w, k.id); expect(onMind(was, w).map((m) => m.k)).toContain('passed'); expect(spirits(was, w)).toBeLessThan(0); expect(spirits(k, w)).toBeGreaterThan(0);
+    letGo(w, youthCoachOf(w).id); expect(hire(w, k.id).ok).toBe(true); putInCharge(w, k.id); expect(onMind(was, w).map((m) => m.k)).toContain('passed'); expect(spirits(was, w)).toBeLessThan(0); expect(spirits(k, w)).toBeGreaterThan(0);
     letGo(w, k.id); expect(was.inner!.mem.some((m) => m.k === 'gone' && m.x === k.last)).toBe(true);
-    was.inner = { shown: {}, warned: true, mem: [{ k: 'passed', s: w.season, md: w.md, v: -1, x: 'Hill' }] }; backroomSummer(w); expect(coachOf(w).standIn).toBe(true); expect(feelsOn(coachOf(w), w)).toEqual({ boss: 0, work: 0, club: 0 });
+    was.inner = { shown: {}, warned: true, mem: [{ k: 'passed', s: w.season, md: w.md, v: -1, x: 'Hill' }] }; backroomSummer(w); expect(w.staff).not.toContain(was); expect(coachOf(w).standIn).toBe(true); expect(feelsOn(coachOf(w), w)).toEqual({ boss: 0, work: 0, club: 0 });
   });
 });

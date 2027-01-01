@@ -107,7 +107,7 @@ export function suggests(w: World, s: Staff, name: string, lead = 0): void { con
 export function goesWith(w: World, s: Staff, name: string, lead = 0): void { within(s).said = { name, s: w.season, md: w.md, taken: true, lead }; }
 /** A player arrives. Whoever found him is pleased, and will be judged by him. */
 export function signedOn(w: World, p: Player): void {
-  const b = (w.briefs ?? []).find((y) => y.finds.some((f) => f.player === p.id)), d = (w.dossiers ?? []).find((y) => y.player === p.id), s = b ? scoutsOf(w)[b.scout] : scoutsOf(w).find((y) => y.last === d?.by);
+  const b = (w.briefs ?? []).find((y) => y.finds.some((f) => f.player === p.id)), d = (w.dossiers ?? []).find((y) => y.player === p.id), seen = w.spotted?.[p.id]?.by, s = b ? scoutsOf(w)[b.scout] : scoutsOf(w).find((y) => (d ? y.last === d.by : y.id === seen));
   if (!s || s.standIn) return;
   marks(w, s, 'signed', { x: p.last });
   const I = within(s); I.found = [...(I.found ?? []).filter((f) => f.id !== p.id), { id: p.id, x: p.last }].slice(-5);

@@ -35,7 +35,7 @@ Everything the staff write is put into their own words the same way, in `src/tal
 
 - the coach on a player, on the week's training and on who takes the penalties
 - the assistant's comments after a match, and his word on players who have met before
-- a scout on a player he has followed, on each player he finds for a brief, and on the side we play next
+- a scout on a player he has followed, on a young player he has noticed, on each player he finds for a brief, and on the side we play next
 - messages from any of them in the inbox, except those that only say a report is waiting
 
 The game still settles what there is to say. Anybody without a key sees the built-in lines.

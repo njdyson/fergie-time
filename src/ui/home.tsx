@@ -4,7 +4,7 @@ import { myWeek } from '../world/plan.ts';
 import { go, me, nextFixture, openPlayer, theNorms, W } from './store.ts';
 import { ClubLink, Crest, Face, list, Pips, PlayerLink, Rate, StaffFace, status } from './kit.tsx';
 import { dangerMan, oldScores } from '../world/opponents.ts';
-import { assistantOf, coachOf, scoutsOf } from '../world/staff.ts';
+import { assistantOf, coachOf, watcher } from '../world/staff.ts';
 import { clubOf, available, schoolOf, squadOf } from '../world/brains.ts';
 import { compName, place, table } from '../world/season.ts';
 import { ordinal } from '../world/week.ts';
@@ -63,7 +63,7 @@ function Next({ f }: { f: Fixture }): JSX.Element {
       <div class="meet" style="display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center">{team(clubOf(w, f.home))}<span class="haze wide">v</span>{team(clubOf(w, f.away))}</div>
       <ul class="list" style="margin-top:14px">
         <li><b>{o.boss.name}</b> <span class="mist">sets up a side that {schoolOf(o).say}. Usually {o.tactic.name}.</span></li>
-        {scoutsOf(w).length > 0 && <li><RivalGist f={f} most={3} not={d.id} link /></li>}
+        {watcher(w) && <li><RivalGist f={f} most={3} not={d.id} link /></li>}
         <li class="row"><button onClick={() => openPlayer(d.id)}><Face p={d} size={56} /></button><div><span class="mist">Watch out for</span> <PlayerLink p={d} full /><div class="small mist">{title(d, nm)}, {d.pos[0]}</div></div></li>
         {rows.length > 0 && <li class="row top"><StaffFace s={aide} size={56} /><div><span class="small mist">{aide.first} {aide.last}, your assistant</span><OldScores rows={rows} /></div></li>}
       </ul>

@@ -11,7 +11,7 @@ import { cell, views, zoneOf, type Col, type View } from './numbers.ts';
 import type { Player } from './player.ts';
 import { judged, type Judged } from './scouting.ts';
 import { figuresOf, LOOKS, usualFigures, type Trait } from './seen.ts';
-import { scoutsOf, type Staff } from './staff.ts';
+import { watcher, type Staff } from './staff.ts';
 import { groupOf } from './style.ts';
 import type { Fixture, World } from './types.ts';
 
@@ -122,8 +122,6 @@ function men(w: World, id: string): Finding[] {
 
 // ── All of it ───────────────────────────────────────────────────────────────
 
-/** The best of them watches the next opponent, whatever else he is doing. */
-export const watcher = (w: World): Staff | null => [...scoutsOf(w)].sort((a, b) => b.eye - a.eye)[0] ?? null;
 export function rivalReport(w: World, f: Fixture): RivalReport | null {
   const scout = watcher(w), id = f.home === w.me ? f.away : f.home;
   if (!scout) return null;

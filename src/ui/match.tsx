@@ -32,7 +32,7 @@ import { heart } from '../match/heart.ts';
 import { SPENT, TIRED } from '../world/fresh.ts';
 import { opening, showing, wholeOf, type Showing } from './film.tsx';
 import { around, passages, reelsOf, wholeMatch, type Played } from '../match/film.ts';
-import { assistantOf, scoutsOf } from '../world/staff.ts';
+import { assistantOf, watcher } from '../world/staff.ts';
 import { kitsFor, PitchView, type Kit } from '../match/pitchview.ts';
 import type { Watch } from '../match/highlights.ts';
 import type { Man } from '../match/live.ts';
@@ -121,7 +121,7 @@ function Preview({ f, watch, setWatch, kick }: { f: Fixture; watch: Watch; setWa
           <section class="panel lit"><header><h2>What we know about them</h2></header>
             <ul class="list">
               <li><b>{o.boss.name}</b><span class="mist">'s side {schoolOf(o).say}. Expect {o.tactic.name}.</span></li>
-              {scoutsOf(w).length > 0 && <li><RivalGist f={f} most={6} not={d.id} /></li>}
+              {watcher(w) && <li><RivalGist f={f} most={6} not={d.id} /></li>}
               {word.notes.map((n) => <li key={n}><span class="amber">From training this week:</span> he {n}.</li>)}
               {!word.worked && <li class="small haze">A week of match preparation would tell us more about what he has planned.</li>}
               <li class="row"><Face p={d} size={52} /><div><PlayerLink p={d} full /><div class="small mist">{title(d, nm)}. The one to stop.</div></div></li>

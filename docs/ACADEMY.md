@@ -1,6 +1,6 @@
 # The academy
 
-There is no youth team to run. On the Academy tab of the Team page I name a position, and the coach shows me the lads we have there. The code is `src/world/academy.ts` and `src/ui/youth.tsx`.
+There is no youth team to run. On the Academy tab of the Team page I name a position, and the youth coach shows me the lads we have there. The code is `src/world/academy.ts` and `src/ui/youth.tsx`.
 
 ## Who is there
 
@@ -10,7 +10,7 @@ There is no youth team to run. On the Academy tab of the Team page I name a posi
 - The dice belong to the seed, the club, the season and the position. Asking in another order, or opening the save again, brings the same lads, and nothing else in the career changes.
 - At another club it starts again with that club's lads.
 
-My own club used to have three lads put straight into the squad every summer. That is gone: they now wait here until I ask. The one exception is a summer that leaves me with fewer than 18 players, when the coach brings up enough lads to get back to 18. The other clubs still bring up two each.
+My own club used to have three lads put straight into the squad every summer. That is gone: they now wait here until I ask. The one exception is a summer that leaves me with fewer than 18 players, when the youth coach brings up enough lads to get back to 18. The other clubs still bring up two each.
 
 ## The trial
 
@@ -28,13 +28,13 @@ Every lad does the drills that matter for the position (`JOB` in `coaching.ts`),
 
 A great talent is rarer here than in the other clubs' intake (`MINE`), because I can look through 36 lads in a season and they get two.
 
-The coach adds a hunch about how far each could go. It is as good as his eye. What he says, and where those lads could really end up beside the side:
+The youth coach adds a hunch about how far each could go. It is as good as his eye, and he is the one who teaches them while they are here ([STAFF.md](STAFF.md)). What he says, and where those lads could really end up beside the side:
 
 | He says | How often | On average | From, to |
 |---|---|---|---|
-| I think he could be something special | 9% | +10 | 0, +20 |
+| I think he could be something special | 8% | +10 | +2, +20 |
 | I can see him in our side in a few years | 13% | +3 | -4, +14 |
-| He has a chance of making it here | 25% | -2 | -11, +7 |
+| He has a chance of making it here | 27% | -2 | -10, +7 |
 | I doubt he will be good enough for us | 54% | -8 | -21, +3 |
 
 ## Signing

@@ -1,7 +1,7 @@
 /** Before the first day: what the board and the staff say to a new manager while the old season plays itself out. */
 import { makeRng } from '../engine/rng.ts';
 import { makeName } from './names.ts';
-import type { Staff } from './staff.ts';
+import type { Duty, Staff } from './staff.ts';
 import type { Club, World } from './types.ts';
 
 /** Who you talk to upstairs. Always the same man at the same club. */
@@ -46,6 +46,8 @@ const BELIEF: Record<Staff['job'], [string[], string[], string[]]> = {
     ['I like to find them young, before everyone else does.', 'Give me a young player with something about him over a safe pair of hands.', 'I\'ll take a gamble on talent, and I love a young player.'],
   ],
 };
+/** Two of them have a job that says more about them than what they believe in. */
+const JOB: Partial<Record<Duty, string>> = { youth: 'I look after the academy and the young players, so tell me where you\'re short and I\'ll show you who we have.', rivals: 'I watch the sides we play next, so you\'ll know what\'s coming.' };
 /** How long he has been at it and how good he is, which are not the same thing. */
 const YEARS: Record<'old' | 'young', [string[], string[], string[]]> = {
   old: [['I\'ve been in the game a long time, though I still get some wrong.', 'I came to this late, so I\'m still learning.', 'Plenty of years behind me, and I\'ve made my share of mistakes.', 'I\'ve been around a while, but I\'m not always right.', 'I\'m no expert, even at my age, but I work at it.'], ['I\'ve been in the game a long time, and I know this league well.', 'I\'ve been doing this for years, and I know my way around.', 'I\'ve worked up and down this league for most of my life.', 'I\'ve been around long enough to know the game.', 'You\'ll find most people in this league know me.'], ['I\'ve been in the game a long time, and not much gets past me.', 'I\'ve seen most things by now, and I trust my eye.', 'After all these years I don\'t miss a lot.', 'I\'ve got a lot of years behind me, and I\'ve used them well.', 'I\'ve been around long enough to spot things early.']],
@@ -54,6 +56,6 @@ const YEARS: Record<'old' | 'young', [string[], string[], string[]]> = {
 /** What he says about himself when you meet. Nothing in it is about the team, so it stays the same while the season goes on behind. */
 export function introduces(s: Staff): string {
   const i = Number(s.id.split('-').pop()), nerve = s.bold < 0.38 ? 0 : s.bold > 0.62 ? 2 : 1, good = s.eye <= 0.32 ? 0 : s.eye > 0.72 ? 2 : 1, said = BELIEF[s.job][nerve];
-  return `${HELLO[s.manner][i < 4 ? 0 : 1]} ${said[Math.max(0, i - 2) % said.length]} ${YEARS[s.age >= 50 ? 'old' : 'young'][good][i]}`;
+  return `${HELLO[s.manner][i < 4 ? 0 : 1]} ${JOB[s.duty!] ?? said[Math.max(0, i - 2) % said.length]} ${YEARS[s.age >= 50 ? 'old' : 'young'][good][i]}`;
 }
 export const staffOf = (w: World, club: string): Staff[] => (w.staff?.[0]?.id.includes(`-${club}-`) ? w.staff : []);
