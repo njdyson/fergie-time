@@ -1,7 +1,7 @@
 /** The board: where they stand, what they are asked to do, and how the side plays. Used all week and during the match. */
 import { useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import type { CornerPlan, Focus, Pos, RoleId, Slot, Tactic } from '../engine/types.ts';
+import type { Pos, RoleId, Slot, Tactic } from '../engine/types.ts';
 import { atHome, FORMATIONS, ROLES, ROLES_FOR } from '../engine/roles.ts';
 import { roleFit } from '../world/style.ts';
 import { bestRole } from '../world/brains.ts';
@@ -12,6 +12,8 @@ import type { Club } from '../world/types.ts';
 import { inkOn } from '../match/pitchview.ts';
 import { PosTag, Seg } from './kit.tsx';
 import { Info } from './hint.tsx';
+import { CORNERS, FOCUS, LEVERS } from '../world/levers.ts';
+import type { Dial } from '../world/numbers.ts';
 
 /** Which job a spot on the board amounts to. */
 export function posAt(x: number, y: number): Pos {
@@ -106,26 +108,11 @@ export function Board({ t, men, club, ball, sel, onPick, onMove, onSwap, bad, en
   );
 }
 
-type Dial = 'mentality' | 'line' | 'press' | 'counterPress' | 'width' | 'tempo' | 'direct' | 'compact' | 'marking';
-const DIALS: Array<{ k: Dial; name: string; lo: string; hi: string; say: (v: number) => string }> = [
-  { k: 'mentality', name: 'Mentality', lo: 'Protect what we have', hi: 'Go for it', say: (v) => (v < 0.35 ? 'Few men forward. Hard to break down, slow to threaten.' : v > 0.65 ? 'Bodies in the box, and gaps behind them.' : 'Men go forward when it is on.') },
-  { k: 'line', name: 'Defensive line', lo: 'Deep', hi: 'High', say: (v) => (v < 0.35 ? 'Nothing to run in behind, but they get the ball in your half.' : v > 0.65 ? 'Squeezes the pitch. One good pass and they are through.' : 'Holds a middle line.') },
-  { k: 'press', name: 'Pressing', lo: 'Stand off', hi: 'Hunt the ball', say: (v) => (v < 0.35 ? 'Saves legs and keeps the shape.' : v > 0.65 ? 'Wins it high. Costs legs: expect tired players late on.' : 'Presses when the ball is there to be won.') },
-  { k: 'counterPress', name: 'When we lose it', lo: 'Get back', hi: 'Win it back at once', say: (v) => (v < 0.35 ? 'Everybody drops into shape.' : v > 0.65 ? 'The nearest men swarm the ball for a few seconds.' : 'The nearest man goes, the rest recover.') },
-  { k: 'compact', name: 'Distance between players', lo: 'Spread', hi: 'Tight', say: (v) => (v < 0.35 ? 'Covers the whole width. Gaps open between the lines.' : v > 0.65 ? 'No room inside. The far side is free.' : 'A sensible block.') },
-  { k: 'marking', name: 'Marking', lo: 'Zones', hi: 'Man for man', say: (v) => (v < 0.35 ? 'They guard spaces and pass men on.' : v > 0.65 ? 'They follow their man, and a clever run can drag them anywhere.' : 'Zones, picking men up near goal.') },
-  { k: 'tempo', name: 'Tempo', lo: 'Slow it down', hi: 'Play it quick', say: (v) => (v < 0.35 ? 'Waits for the opening. Lets them get set.' : v > 0.65 ? 'Fewer touches, more mistakes, less time for them.' : 'Reads the moment.') },
-  { k: 'direct', name: 'Passing', lo: 'Through the thirds', hi: 'Long and early', say: (v) => (v < 0.35 ? 'Short and patient. Needs men who can pass.' : v > 0.65 ? 'Forward early. Needs someone to win it.' : 'Mixes it.') },
-  { k: 'width', name: 'Width with the ball', lo: 'Narrow', hi: 'Touchline to touchline', say: (v) => (v < 0.35 ? 'Close together for quick passes in the middle.' : v > 0.65 ? 'Stretches them, but longer passes are easier to cut out.' : 'Uses the pitch without stretching.') },
-];
-const FOCUS: Array<[Focus, string]> = [['mixed', 'Anywhere'], ['left', 'Left'], ['centre', 'Middle'], ['right', 'Right']];
-const CORNERS: Array<[CornerPlan, string]> = [['near', 'Near post'], ['far', 'Far post'], ['crowd', 'Crowd the keeper'], ['short', 'Short']];
-
 const WITHOUT: Dial[] = ['line', 'press', 'counterPress', 'compact', 'marking'], WITH: Dial[] = ['mentality', 'tempo', 'direct', 'width'];
 
 /** How the side plays, whoever is in it. Side by side on a page of its own, one under the other beside a match. */
 export function Levers({ t, set, page }: { t: Tactic; set: (f: (t: Tactic) => void) => void; page?: boolean }): JSX.Element {
-  const dials = (ks: Dial[]): JSX.Element[] => DIALS.filter((d) => ks.includes(d.k)).map((d) => <label key={d.k} class="lever"><span class="row between"><b>{d.name}</b></span>
+  const dials = (ks: Dial[]): JSX.Element[] => LEVERS.filter((d) => ks.includes(d.k)).map((d) => <label key={d.k} class="lever"><span class="row between"><b>{d.name}</b></span>
     <input type="range" min="0" max="100" step="5" value={Math.round(t[d.k] * 100)} aria-valuetext={d.say(t[d.k])} onInput={(e) => { const v = Number(e.currentTarget.value) / 100; set((x) => { x[d.k] = v; }); }} />
     <span class="ends"><span>{d.lo}</span><span>{d.hi}</span></span><span class="small mist">{d.say(t[d.k])}</span></label>);
   const box = page ? 'panel' : '';

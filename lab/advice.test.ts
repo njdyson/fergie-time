@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { labMatch, labTeam } from '../../../lab/setup.ts';
-import type { Staff } from '../../world/staff.ts';
-import { figures, headOps, imagine, judge, speak, worth, type Plan, type Scene } from '../advice.ts';
-import { glimpse, type Glimpse } from '../live.ts';
+import { labMatch, labTeam } from './setup.ts';
+import type { Staff } from '../src/world/staff.ts';
+import { headOps, imagine, judge, worth, type Plan, type Scene } from './advice.ts';
+import { glimpse, type Glimpse } from '../src/match/live.ts';
 
 const man = (x: Partial<Staff> = {}): Staff => ({ id: 's', job: 'assistant', first: 'Joe', last: 'Bell', name: 'J. Bell', nation: 'ENG', age: 50, since: 1, look: 1, face: 0, manner: 'blunt', bold: 0.5, eye: 0.5, ...x });
 const plans: Plan[] = [{ key: 'now', name: 'Stay as we are', dir: 0, tactic: null }, { key: 'go', name: 'Go for it', dir: 1, tactic: null }, { key: 'shut', name: 'Shut the door', dir: -1, tactic: null }];
@@ -18,11 +18,9 @@ describe('advice', () => {
     expect(worth(-1, 0.5, 0.2, false)).toBeLessThan(worth(0, 0.5, 0.2, false));
   });
 
-  it('backs a plan that is plainly better, and says why', () => {
-    const seen = [nights(1, 1.5), nights(2.2, 1.5), nights(0.6, 1.5)], v = judge(plans, seen, scene(), man()), sp = speak(v, plans, scene(), man(), 0);
+  it('backs a plan that is plainly better', () => {
+    const seen = [nights(1, 1.5), nights(2.2, 1.5), nights(0.6, 1.5)], v = judge(plans, seen, scene(), man());
     expect(v.pick).toBe(1); expect(v.sure).toBe('clear');
-    expect(sp.say).toContain('go for it'); expect(sp.because).toContain('We make more chances.');
-    expect(sp.others.map((o) => o.plan)).toEqual([0, 2]);
   });
 
   it('leaves things alone when nothing is better', () => {
@@ -41,30 +39,6 @@ describe('advice', () => {
   it('names tired men and dangerous ones only when it saw them', () => {
     const v = judge(plans, [nights(1.4, 1.4, 0.4), nights(1, 1.4), nights(1, 1.4)], scene(), man());
     expect(v.spent).toEqual(['a']); expect(v.hero).toBe('a'); expect(v.danger).toBeNull();
-    const said = speak(v, plans, scene(), man(), 0).because.join(' ');
-    expect(said).toContain('Ames will not have much left'); expect(said).not.toContain('Xander');
-  });
-
-  it('shows figures that bear out what he says', () => {
-    const seen = [nights(1, 1.5), nights(2.2, 1.5), nights(0.6, 1.5)], v = judge(plans, seen, scene(), man()), f = figures(seen, scene(), v.pick), [now, go] = f.plans;
-    for (const p of f.plans) { expect(p.win + p.level + p.lose).toBeCloseTo(1, 6); expect(p.matches).toBe(20); }
-    expect(3 * go!.win + go!.level).toBeCloseTo(v.hope, 6);
-    expect(go!.gain).toBeCloseTo(3 * go!.win + go!.level - 3 * now!.win - now!.level, 6); expect(go!.gain).toBeGreaterThan(go!.give);
-    expect(f.ours[0]).toMatchObject({ id: 'a' }); expect(f.ours[0]!.legs).toBeCloseTo(0.7, 6);
-    expect(f.ours.reduce((n, p) => n + p.xg, 0)).toBeCloseTo(go!.made, 6); expect(f.theirs.map((p) => p.id).sort()).toEqual(['x', 'y']);
-    // a substitute who gets the chances is listed, and nobody on the pitch is given the credit
-    const sub = seen.map((gs) => gs.map((g) => ({ ...g, by: { a: g.xg[0] * 0.2, c: g.xg[0] * 0.8, x: g.xg[1] } })));
-    expect(judge(plans, sub, scene(), man()).hero).toBeNull(); expect(figures(sub, scene(), 1).ours[0]).toMatchObject({ id: 'c', legs: null });
-    // two down with little to play for
-    expect(figures(seen, scene({ score: [0, 2] }), 0).plans[0]!.lose).toBeGreaterThan(0.8);
-  });
-
-  it('has something to say in every voice, with no gaps in it', () => {
-    for (const manner of ['warm', 'blunt', 'dry', 'keen'] as const) for (const sure of ['clear', 'lean', 'even'] as const) for (const pick of [0, 1]) for (const turn of [0, 1]) {
-      const sp = speak({ pick, rival: 1, sure, hope: 1.4, change: plans.map(() => ({ made: 1, allowed: -1, legs: -1 })), spent: [], danger: 'x', hero: null }, plans, scene({ minute: 60 }), man({ manner }), turn);
-      for (const t of [sp.say, ...sp.because, ...sp.others.map((o) => o.text)]) expect(t).toMatch(/^[A-Z][^{}]*[.!]$/);
-      if (pick) expect(sp.say).toContain('go for it');
-    }
   });
 
   it('thinks with the real engine, the same way every time', async () => {
@@ -85,7 +59,6 @@ describe('thinking harder about the best idea', () => {
     const now = [...nights(1.4, 1.4).slice(0, 6), ...nights(1.4, 1.4)], go = [...nights(3, 1.4).slice(0, 6), ...nights(1.4, 1.4)], seen = [now, go, nights(1, 1.4).slice(0, 6)];
     const v = judge(plans, seen, scene(), man());
     expect(v).toMatchObject({ pick: 0, rival: 1 });
-    expect(figures(seen, scene(), v.pick).plans[1]!.gain).toBeCloseTo(0, 5);
     expect(judge(plans, [now, [...nights(1.4, 1.4).slice(0, 6), ...nights(2.6, 1.4)], seen[2]!], scene(), man()).pick).toBe(1);
   });
 });

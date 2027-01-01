@@ -20,7 +20,7 @@ export interface Staff {
   age: number; since: number;
   look: number; face: number;
   manner: Manner;
-  /** 0 to 1: caution against ambition. It tips his advice when things are close. */
+  /** 0 to 1: caution against ambition. It colours what he says when you talk to him. */
   bold: number;
   /** 0 to 1: how good he is at his job */
   eye: number;

@@ -6,6 +6,7 @@ import { ageOf, assistantOf, character, JOB_NAME } from '../world/staff.ts';
 import { nationName } from '../world/names.ts';
 import { ordinal as ordinalOf } from '../world/week.ts';
 import { mood } from './home.tsx';
+import { KeyPanel } from './talk.tsx';
 import { Running } from './version.tsx';
 import { wageBill, windowNote } from '../world/market.ts';
 import { place, seasonName } from '../world/season.ts';
@@ -43,6 +44,7 @@ export function Office(): JSX.Element {
           <section class="panel col"><header><h2>Your way of working</h2></header>
             <div class="row" style="gap:0"><label class="check"><input type="checkbox" checked={w.settings.autoSubs} onChange={(e) => { const v = e.currentTarget.checked; act((x) => { x.settings.autoSubs = v; }); }} /><span>Let {assistantOf(w).first} make substitutions</span></label><Info about="his substitutions" text="He reacts to tired legs, injuries and the score, as rival managers do." /></div>
           </section>
+          <KeyPanel />
           <section class="panel col"><header><h2>This career<Info about="saving" text="It is saved on this device after every match and every change. A copy takes the goals on this device with it." /></h2></header><div class="row wrap"><button class="btn" onClick={() => void exportCareer()}>Download a copy</button><button class="btn quiet" onClick={quit}>Leave to title</button></div><Running /></section>
         </div>
       </div>
