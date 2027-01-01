@@ -11,7 +11,7 @@ The code is in `src/world/ground.ts` (the drills) and `src/world/growing.ts` (wh
 | One on one | A winger runs at a defender |
 | Finishing | A shot from inside the box, with only the keeper to beat |
 | Long shots | 18 to 30 metres out. It counts as good if it is on target |
-| Penalties | From the spot |
+| Penalties | From the spot. Everyone but the keepers takes them, centre backs included |
 | Passing | In pairs, 12 to 30 metres |
 | Crossing | From wide, for a team-mate to meet |
 | Sprints | Thirty metres, in fours |
@@ -20,6 +20,23 @@ The code is in `src/world/ground.ts` (the drills) and `src/world/growing.ts` (wh
 | Practice match | Eleven against eleven on a full pitch |
 
 `SESSION` in `src/world/plan.ts` says how much of each is in a session.
+
+### Finding a penalty taker
+
+Penalties are for finding out who can take one, not for getting better at them (Nick's rule). `src/world/pens.ts` keeps the count, and the Penalties tab on the Training page shows it and lets me name three takers.
+
+What goes in depends on finishing and on nerve, and nobody can see nerve. With finishing at 45, a man with nerve of 15 scores 55 in 100 and one with 85 scores 76. So the best taker is often not the best finisher. In a trial squad of 20 (one squad, each man's true rate measured over 1,500 kicks):
+
+| Sessions | Kicks each | What the top three in the table truly score |
+|---|---|---|
+| 1 | 20 | 78, 70, 56 |
+| 2 | 40 | 82, 78, 74 |
+| 3 | 60 | 82, 78, 74 |
+| 12 | 240 | 82, 82, 78 |
+
+The squad's average was 67 and its worst 53. The man who would have put himself forward scored 74. The coach gives no opinion on anyone with fewer than 50 kicks.
+
+Twelve sessions put 0.3 on nerve and 0.2 on finishing, out of 100. A penalty counts as a twentieth of a real chance (`PEN` in `ground.ts`), and `STEADIES` in `growing.ts` sets what it does for nerve.
 
 ### The engine on a small pitch
 
@@ -95,6 +112,6 @@ Over two whole seasons the average first division side went from 68.9 to 70.4 an
 
 `npm run lab:growth` shows what people try and how long training takes. When the engine changes how often things come off, check this table again.
 
-## Known weak spot
+## Who he trains against
 
-A better training partner in one on ones helps, but not by much. On the engine after its fourth round (PR 23), 15 attackers from five clubs got past their club's best defender 68% of the time and its weakest 81%, and learned about 9% more dribbling from a session against the best one. Before that round it was 84%, 87% and 6%.
+On the engine after its seventh round (PR 31), 15 attackers from five clubs got past their club's best tackler 65% of the time and its weakest 85%, and learned about 16% more dribbling from six goes against the best one. After the fourth round it was 68%, 81% and about 9%.

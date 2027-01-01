@@ -40,6 +40,15 @@ export function setRestart(S: MatchState, kind: RestartKind, side: Side, x: numb
   arrange(S);
 }
 
+/**
+ * How strongly a man claims a penalty. The manager's choices come first. With none
+ * of them on the pitch it goes to whoever fancies it, and that is the good finisher
+ * and the big head. Nobody asks who keeps his nerve, because nobody knows.
+ */
+export function claims(S: MatchState, p: MP): number {
+  const t = S.teams[p.side].takers, i = t.indexOf(p.id);
+  return i >= 0 ? 1000 - i : 20 * p.sk.finishing + 8 * p.md.ego + 5 * p.conf;
+}
 function chooseTaker(S: MatchState, kind: RestartKind, side: Side, x: number, y: number): number {
   let best = -1, bv = -1e9;
   for (let i = from(side), e = i + 11; i < e; i++) {
@@ -52,7 +61,7 @@ function chooseTaker(S: MatchState, kind: RestartKind, side: Side, x: number, y:
     else if (gk) v = -500;
     else if (kind === 'throw') v = -d - (p.pos === 'ST' || p.pos === 'CB' ? 6 : 0);
     else if (kind === 'corner') v = 30 * p.sk.crossing + 8 * p.sk.technique - (p.height > 1.86 ? 8 : 0) - 0.05 * d;
-    else if (kind === 'penalty') v = 20 * p.sk.finishing + 12 * p.md.nerve + 8 * p.md.ego + 5 * p.conf;
+    else if (kind === 'penalty') v = claims(S, p);
     else if (kind === 'freeKick') {
       const gd = hyp(W - fx(S, side, x), y - CY);
       v = gd < 32 ? 14 * p.sk.longShots + 14 * p.sk.technique + 5 * p.md.ego - 0.1 * d : gd < 50 ? 22 * p.sk.crossing + 5 * p.sk.passing - 0.2 * d : -d + 6 * p.sk.passing;

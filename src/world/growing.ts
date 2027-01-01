@@ -73,7 +73,7 @@ function session(c: Club, men: Player[], here: Player[], goes: (k: Work) => numb
     big.forEach((p, i) => { const q = facing(p, small, i); add('duel', big === att ? [p, q] : [q, p], goes('duel')); });
   } else for (let i = 0; i + 1 < field.length; i += 2) add('duel', [field[i]!, field[i + 1]!], goes('duel'));
   const shoots = field.filter((p) => p.pos[0] !== 'CB');
-  for (const k of ['finish', 'range', 'pen'] as const) shoots.forEach((p, i) => add(k, [p, goalie(keepers, i)], goes(k)));
+  for (const k of ['finish', 'range', 'pen'] as const) (k === 'pen' ? field : shoots).forEach((p, i) => add(k, [p, goalie(keepers, i)], goes(k)));
   if (!field.length) gk.forEach((p, i) => add('finish', [lad(i, 'ST'), p], 3 * (goes('finish') + goes('range'))));
   const tall = field.filter(isTall), wide = field.filter(isWide), meets = tall.length ? tall : field;
   wide.forEach((p, i) => { const q = facing(p, meets, i); if (q !== p) add('cross', [p, q], goes('cross')); });
@@ -185,6 +185,9 @@ function watchMates(p: Player, mates: Map<string, Array<{ p: Player; n: number; 
   return got;
 }
 
+/** Nerve in a week of penalties: a season of them is worth about three points in a hundred. */
+const STEADIES = 0.0008;
+
 /** A tired man who trains hard is the one who gets hurt. */
 const HURT = 0.027;
 /** The week's training is over, for everyone or for some. Pass nothing and they learn from the match alone. */
@@ -206,6 +209,10 @@ export function landGround(w: World, held: Held[], turns: Turn[] = [], who: Who 
       const p = w.players[l.id];
       if (!p || !here.has(p.id)) return;
       addReps(did.get(p.id)!, l.reps);
+      if (t.work === 'pen' && l.at === 0) {
+        p.mind.nerve = Math.round(1e5 * c01(p.mind.nerve + STEADIES * (1 - p.mind.nerve) * (1 - Math.exp(-l.n / 15)))) / 1e5;
+        if (c.id === w.me) p.pens = { n: (p.pens?.n ?? 0) + l.n, ok: (p.pens?.ok ?? 0) + l.ok };
+      }
       const s = sum.get(key(t.work, p))!;
       p.habits = p.habits.map((h, j) => r3(clamp(h + l.hab[j]! - (s.n ? (s.h[j]! / s.n) * l.n : 0), -1, 1)));
       for (const [id, b] of Object.entries(l.bonds)) if (here.has(id)) p.bonds[id] = r3(Math.min(0.95, (p.bonds[id] ?? 0.2) + b));

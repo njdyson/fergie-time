@@ -59,6 +59,8 @@ export interface Player extends Squaddie {
   heat?: number[];
   /** what he has tried since he last trained, skill by skill */
   did?: Partial<Record<SkillKey, [number, number]>>;
+  /** penalties he has taken in training with me: how many, and how many went in */
+  pens?: { n: number; ok: number };
   /** energy he has now, while `energy` is what he should have by the next match: see plan.ts */
   now?: number;
   /** the team-mate he is put with in training, only for my players */

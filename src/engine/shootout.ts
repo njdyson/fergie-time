@@ -2,6 +2,7 @@
 import { chance, gauss, rand, type Rng } from './rng.ts';
 import type { MatchState, MP, Side } from './types.ts';
 import { clamp, sig } from './pitch.ts';
+import { claims } from './rules.ts';
 
 export interface SpotKick { side: Side; id: string; name: string; scored: boolean; how: 'in' | 'saved' | 'wide' | 'over' | 'post' }
 
@@ -19,7 +20,7 @@ function kick(r: Rng, p: MP, k: MP | undefined, heat: number): SpotKick['how'] {
 export function shootout(S: MatchState): { score: [number, number]; kicks: SpotKick[] } {
   const r = S.rng, kicks: SpotKick[] = [], score: [number, number] = [0, 0], taken: [number, number] = [0, 0];
   const order = ([0, 1] as const).map((s) => S.P.filter((p) => p.side === s && !p.off)
-    .sort((a, b) => (b.sk.finishing + 0.8 * b.md.nerve + 0.3 * b.md.ego) - (a.sk.finishing + 0.8 * a.md.nerve + 0.3 * a.md.ego)));
+    .sort((a, b) => claims(S, b) - claims(S, a)));
   const keeper = ([0, 1] as const).map((s) => S.P.find((p) => p.side === s && !p.off && p.pos === 'GK'));
   const first: Side = rand(r) < 0.5 ? 0 : 1;
   for (let n = 0; n < 60; n++) {

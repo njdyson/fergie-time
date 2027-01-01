@@ -64,7 +64,7 @@ export interface Club {
   books: { gate: number; tv: number; prize: number; wages: number; bought: number; sold: number; other: number };
 }
 
-export type Drill = 'balanced' | 'possession' | 'smallSided' | 'finishing' | 'defending' | 'fitness' | 'crossing' | 'setPieces' | 'rest' | 'matchPrep';
+export type Drill = 'balanced' | 'possession' | 'smallSided' | 'finishing' | 'defending' | 'fitness' | 'crossing' | 'setPieces' | 'penalties' | 'rest' | 'matchPrep';
 
 export interface Offer {
   id: number;
@@ -123,6 +123,8 @@ export interface World {
   session?: Session | null;
   /** what the assistant talked me into, for one match only: see tacticFor in brains.ts */
   forToday?: { season: number; fixture: number; name: string; tactic: Tactic; usual: Tactic } | null;
+  /** who takes my penalties, first choice first. Missing until I choose. */
+  takers?: string[];
   shortlist: string[];
   inbox: Msg[];
   past: SeasonSummary[];
