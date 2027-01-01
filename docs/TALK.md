@@ -19,6 +19,8 @@ You can talk to the assistant, your coaches and your scouts in a drawer, opened 
 | `src/talk/claude.ts` | Claude Haiku 5.5, called straight from the browser. Loaded only once somebody asks something |
 | `src/talk/converse.ts` | One question: look things up, then answer. Seven looks at most |
 | `src/talk/assistant.ts` | Who he is, what he can look up, and reading what he suggests |
+| `src/talk/words.ts` | What the staff write: the facts for each piece, and what will do |
+| `src/ui/words.tsx` | Showing it, and keeping it |
 | `src/talk/offer.ts` | Whether a change can be made, in words, and the tactics afterwards |
 | `src/talk/coach.ts` | The coach: what he can look up, and training he suggests |
 | `src/talk/scout.ts` | A scout: taking a brief, what he has found, and following one player |
@@ -26,6 +28,19 @@ You can talk to the assistant, your coaches and your scouts in a drawer, opened 
 | `src/ui/talk.tsx` | The chats, the drawer, and the key panel on the Settings page |
 
 To change model, write another file like `claude.ts` and name it in `MODEL`.
+
+## What they write
+
+Everything the staff write is put into their own words the same way, in `src/talk/words.ts`, and shown by `<Words>` in `src/ui/words.tsx`:
+
+- the coach on a player, on the week's training and on who takes the penalties
+- the assistant's comments after a match, and his word on players who have met before
+- a scout on a player he has followed, and on each player he finds for a brief
+- messages from any of them in the inbox
+
+The game still settles what there is to say. The built-in lines are the facts the model is given, and they are what anybody without a key sees. They are also what shows if nobody answers, if he puts a figure in (those stay in the folds beside his words), or if he leaves out somebody a message names. To keep him from repeating himself, he is shown the last four things of that sort he wrote.
+
+What he wrote is kept on the device (the last 150 pieces, `fergie-words` in local storage), so it reads the same next time and is paid for once. It is in no save. To add another, write a function that returns a `Piece` and give it to `<Words>`.
 
 ## Telling a scout
 
@@ -39,5 +54,5 @@ A talk is kept in memory until the next match or a refresh, and is never saved.
 
 ## Not known yet
 
-- How well the coach and scouts do. Nobody has tried them with a real key yet, only with stand-in answers.
+- How well the coach and scouts do. Nobody has tried them with a real key yet, only with stand-in answers. The same goes for what they write.
 - How good his advice is. The tests use stand-in answers. The season test in [SKILL.md](SKILL.md) should measure him before this is relied on: an adviser who reads every figure could be worth too much.

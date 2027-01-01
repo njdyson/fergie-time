@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import type { Answer, Ask, Model } from '../model.ts';
+import { askFor, onFollowed, onMessage, onSpotKicks, tidy, whoWrites, write, type Piece } from '../words.ts';
+import { clubOf, squadOf } from '../../world/brains.ts';
+import { news } from '../../world/news.ts';
+import { SKILL_KEYS } from '../../world/player.ts';
+import { coachOf } from '../../world/staff.ts';
+import { createWorld, takeCharge } from '../../world/world.ts';
+
+const w = createWorld('words', 'Tester'); takeCharge(w, w.clubs[4]!.id);
+const x: Piece = { kind: 'k', task: 'A word.', plain: ['Smith is quick.'], must: ['Smith'] };
+const model = (...said: string[]): Model & { asked: Ask[] } => { const asked: Ask[] = []; return { asked, check: async () => undefined, ask: async (a): Promise<Answer> => { asked.push({ ...a, turns: [...a.turns] }); return { text: said.shift() ?? '', calls: [], end: 'done' }; } }; };
+
+describe('what the staff write', () => {
+  it('takes plain words, and nothing with a figure in it or somebody missing', () => {
+    expect(tidy('**Smith** is quick — very quick.\n\nI like him.', x)).toEqual(['Smith is quick, very quick.', 'I like him.']);
+    expect(tidy('"Smith is quick."', x)).toEqual(['Smith is quick.']);
+    for (const bad of ['', 'Smith won 7 of his tackles.', 'He is quick.', `Smith ${'is quick '.repeat(200)}`]) expect(typeof tidy(bad, x)).toBe('string');
+  });
+  it('gets one more go, then gives up', async () => {
+    const m = model('Smith got 9 out of 10.', 'Smith can run.');
+    expect(await write(m, 's', x, ['Before.'])).toEqual(['Smith can run.']);
+    expect(m.asked[0]!.turns).toHaveLength(1); expect(m.asked[1]!.turns).toHaveLength(3); expect(JSON.stringify(m.asked[0]!.turns)).toContain('Before.');
+    await expect(write(model('1', '2', 'Smith.'), 's', x, [])).rejects.toThrow();
+  });
+  it('keeps everybody who is named in a message', () => {
+    const [a, b] = squadOf(w, clubOf(w, w.me));
+    news(w, 'youth', 'This year', `${a!.last} and ${b!.last} are in.`, { from: coachOf(w).id });
+    expect(onMessage(w, w.inbox[0]!).must).toEqual(expect.arrayContaining([a!.last, b!.last]));
+  });
+  it('is never given a true rating', () => {
+    const p = w.players[w.clubs.find((c) => c.id !== w.me)!.squad[3]!]!, all = (): string => [whoWrites(w, coachOf(w)), askFor(onFollowed(w, p, true), []), askFor(onSpotKicks(w), [])].join('\n'), before = all();
+    p.ceiling = 0.99; for (const k of SKILL_KEYS) p.skills[k] = 0.97;
+    expect(all()).toBe(before); expect(before).not.toMatch(/undefined|NaN|—/);
+  });
+});
