@@ -28,7 +28,8 @@ import { sideNow, terms, wrong, type Offer } from './offer.ts';
 
 // ── Who he is ───────────────────────────────────────────────────────────────
 
-const VOICE: Record<Manner, string> = {
+/** How each kind of person talks, whatever his job. */
+export const VOICE: Record<Manner, string> = {
   warm: 'You are kind and encouraging. You think of the players as people first.',
   blunt: 'You are blunt. Short sentences, no padding, and you say so when you think the manager is wrong.',
   dry: 'You are calm and dry, with an understated sense of humour.',
@@ -182,7 +183,8 @@ function rivals(n: Now): string {
   ].join('\n\n');
 }
 
-function man(n: Now, name: unknown): string {
+/** Everything on show about one of our men, or of the side we play next. */
+export function man(n: Now, name: unknown): string {
   const { w } = n, c = clubOf(w, w.me), o = them(n), p = find([squadOf(w, c), ...(o ? [squadOf(w, o)] : [])], name), mine = c.squad.includes(p.id);
   const page = pages(w).find(({ s }) => s.men[p.id]), g = page && playedAs(page.s, p.id), t = page && g ? tallyOf(page.s, p.id, g) : null, out: string[] = [];
   out.push(`${p.first} ${p.last}, ${p.age}, ${mine ? 'ours' : o!.name}. Plays ${p.pos.join(', ')}. ${p.foot < 0 ? 'Left' : 'Right'} footed, ${Math.round(p.height * 100)}cm.${missing(p) ? ` He is ${missing(p)}.` : ''}`);
