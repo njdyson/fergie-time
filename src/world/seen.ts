@@ -9,6 +9,7 @@
  * never settle are left out, or tested in a drill instead: finishing, shot stopping, crossing accuracy.
  */
 import type { DrillKind } from './drills.ts';
+import type { Pos } from '../engine/types.ts';
 import type { Line } from './report.ts';
 import type { Player } from './player.ts';
 import { groupOf, type Group } from './style.ts';
@@ -41,6 +42,12 @@ export function noteDown(p: Player, l: Line): void {
   if (groupOf(l.pos) !== groupOf(p.pos[0]!)) return;
   const r = rowOf(l);
   if (r) p.seen = addRows(p.seen, r);
+}
+/** When he becomes known for another kind of job, what he did in the old one says little about the new one: begin again, from this match. */
+export function newJob(p: Player, was: Pos, l: Line): void {
+  if (groupOf(was) === groupOf(p.pos[0]!)) return;
+  delete p.seen;
+  noteDown(p, l);
 }
 /** Last season still counts, but less. */
 export const fade = (p: Player): void => { if (p.seen) p.seen = p.seen.map((v) => Math.round(v * 45) / 100); };

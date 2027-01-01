@@ -11,7 +11,7 @@ import { makeBoss, SCHOOLS, schoolTactic } from './clubs.ts';
 import { CUP_ROUNDS, drawCup, place, table, winnerOf } from './season.ts';
 import { news } from './news.ts';
 import { keepNumbers } from './numbers.ts';
-import { noteDown } from './seen.ts';
+import { newJob, noteDown } from './seen.ts';
 import { scoutingWeek } from './scouting.ts';
 import { coachOf } from './staff.ts';
 import { addReps, repsOf } from './ground.ts';
@@ -99,7 +99,8 @@ function applyReport(w: World, f: Fixture, rep: Report, common: Common): void {
     const c = teams[l.side], own = rep.score[l.side], opp = rep.score[1 - l.side]!;
     const me = c.id === w.me;
     p.habits = takeHome(p, l, common);
-    const known = playThere(p, l.places ?? { [l.pos]: l.mins });
+    const was = p.pos[0]!, known = playThere(p, l.places ?? { [l.pos]: l.mins });
+    if (known?.main) newJob(p, was, l);
     if (known && me) nowKnown(w, p, known);
     for (const [id, b] of Object.entries(l.bonds)) if (b > 0.2 && c.squad.includes(id)) p.bonds[id] = r3(b);
     const foes = Object.entries({ ...(p.foes ?? {}), ...l.foes }).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6);

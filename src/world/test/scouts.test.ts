@@ -5,7 +5,7 @@ import { rate } from '../player.ts';
 import type { Report } from '../report.ts';
 import { runMatch } from '../run.ts';
 import { busyScouts, endBrief, field, figures, follow, freeScout, giveBrief, landTests, landTrials, learned, looks, SCOUTS, testsFor, trialsFor, TRIED, verdict } from '../scouting.ts';
-import { fade, mark, matchesIn, noteDown, usual, type Row } from '../seen.ts';
+import { fade, mark, matchesIn, newJob, noteDown, usual, type Row } from '../seen.ts';
 import { cameOff, runDrill } from '../drills.ts';
 import { scoutNo } from '../staff.ts';
 import type { World } from '../types.ts';
@@ -112,6 +112,12 @@ describe('scouts', () => {
   }, 30_000);
 
   it('learns more about a man who plays', () => { expect(learned(0.5, 7, 90)).toBeGreaterThan(2 * learned(0.5, 7, 0)); });
+  it('starts his notes again when a man becomes known for another kind of job', () => {
+    const w = structuredClone(createWorld('newjob', 'x')), l = runMatch(friendlies(w)[0]!).lines.find((x) => x.pos === 'LB')!, p = w.players[l.id]!;
+    p.pos = ['LB']; delete p.seen; noteDown(p, l); noteDown(p, l); const two = matchesIn(p.seen);
+    p.pos = ['RB', 'LB']; newJob(p, 'LB', l); expect(matchesIn(p.seen)).toBe(two);
+    p.pos = ['LW', 'LB']; newJob(p, 'LB', { ...l, pos: 'LW' }); expect(matchesIn(p.seen)).toBeCloseTo(two / 2, 1);
+  });
   it('opens a career saved before scouts took notes', () => {
     const w = fresh(); delete w.briefs; for (const p of Object.values(w.players)) delete p.seen;
     const b = brief(w); expect(b.finds).toEqual([]); expect(rate(Object.values(w.players)[0]!)).toBeGreaterThan(0);
