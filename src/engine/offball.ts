@@ -1,7 +1,7 @@
 /** Life without the ball when your side has it. */
 import { chance, gauss, rand } from './rng.ts';
 import { Act, HABIT_INDEX, type MatchState, type MP, type Side, type Slot } from './types.ts';
-import { CY, FULL_H, FULL_W, H, LX, LY, W, c01, clamp, from, fx, fy, hyp, offsideLine, reachTime, sig, threatF, xgFrom } from './pitch.ts';
+import { CY, FULL_H, FULL_W, H, LX, LY, W, c01, clamp, from, fx, fy, hyp, offsideLine, reachTime, sig, threatF } from './pitch.ts';
 import { ROLES, USUAL_SPOT } from './roles.ts';
 import { learn } from './mind.ts';
 
@@ -62,9 +62,9 @@ function shapeSpot(S: MatchState, p: MP, inPoss: boolean): Pt {
     return out;
   }
   // out of possession
-  const depth = 27.5 - 8 * (t.compact - 0.5) + 26 * (t.press - 0.5);
+  const depth = DP - 8 * (t.compact - 0.5) + 26 * (t.press - 0.5);
   const s = slot.oy - 0.5;
-  const wid = 37 - 26 * (t.compact - 0.5) + (bx > 60 ? 6 : 0);
+  const wid = WD - 26 * (t.compact - 0.5) + (bx > 60 ? 6 : 0);
   // a defender stands on his own line, everyone else takes his bearings from the lot of them
   out.x = (slot.ox < BACK ? p.line : T.lineX) + slot.ox * depth * clamp(0.4 + bx / 84, 0.48, 1.12);
   if (slot.ox > 0.8) out.x = Math.max(out.x, Math.min(bx - 4 + 16 * (t.press - 0.5), T.lineX + depth + 16 * (ment - 0.3)));
@@ -117,6 +117,8 @@ function laneClear(S: MatchState, side: Side, x: number, y: number): number {
 }
 
 /** What a metre a second the wrong way costs him, and how much better another idea must look before he drops this one. */
+const WD = 37, DP = 27.5;
+const SU = 0.013, BX = 0.02, BG = 1;
 const TURN = 0.0015, STICK = 2;
 export function thinkAttack(S: MatchState, p: MP): void {
   const R = S.rng, side = p.side, b = S.ball, m = p.md;
@@ -184,7 +186,7 @@ export function thinkAttack(S: MatchState, p: MP): void {
     const get = open * (0.4 + 0.6 * lane) * (near < 26 && db > 6 && db < 24 ? 1.35 : 1)
       // seeing it through beats changing his mind
       * (k < 0 ? STICK : 1);
-    weigh(Act.SUPPORT, x, y, get, 0.013 + threatF(x, y) * (t.slots[p.slot]!.x < 0.35 ? 0.35 : 1) * forward,
+    weigh(Act.SUPPORT, x, y, get, SU + threatF(x, y) * (t.slots[p.slot]!.x < 0.35 ? 0.35 : 1) * forward,
       leaving(x, y) * (k === 2 ? 0.7 - 0.5 * clamp(drop, 0, 1) : 1) + legs * hyp(x - ax, y - ay) + back(x, y) + (db < 7 ? (7 - db) * 0.0014 : 0));
   }
 
@@ -204,7 +206,7 @@ export function thinkAttack(S: MatchState, p: MP): void {
       const x = k < 0 ? fx(S, side, p.tx) : W - 4 - rand(R) * 13 * LX, y = k < 0 ? fy(S, side, p.ty) : CY + (rand(R) - 0.5) * 18 * LY;
       const wx = flip ? W - x : x, wy = flip ? H - y : y;
       const flagged = x > line + 0.3 && x > bx ? 0.25 : 1;
-      weigh(Act.BOX, x, y, 0.65 * (k < 0 ? STICK : 1) * (0.3 + openness(S, side, wx, wy)) * flagged * Math.exp(-hyp(x - ax, y - ay) / 25), (xgFrom(x, y, 0.5, 1, true, 0) + 0.02) * like * forward, leaving(x, y) * 0.3 + legs * hyp(x - ax, y - ay));
+      weigh(Act.BOX, x, y, BG * (k < 0 ? STICK : 1) * (0.3 + openness(S, side, wx, wy)) * flagged * Math.exp(-hyp(x - ax, y - ay) / 25), (threatF(x, y) + BX) * like * forward, leaving(x, y) * 0.3 + legs * hyp(x - ax, y - ay));
     }
   }
 

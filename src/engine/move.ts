@@ -51,8 +51,8 @@ export function move(p: MP, holdBall: boolean, gx = 0, gy = 0): void {
   p.wind = clamp(p.wind + (f > 0.78 ? -0.011 * (1.1 - 0.6 * p.sk.stamina) : 0.0052 * (0.74 + 0.6 * p.sk.stamina)), 0, 1);
 }
 
-/** placeholder */
-const CV = Number(process.env.CV ?? 0.5);
+/** Share of his own pace an ordinary man keeps with the ball at his feet, before his dribbling is added. */
+const CV = 0.5;
 /** How close two men can get, chest to chest. */
 const ROOM = 0.65;
 /** Moved by somebody else, which makes the step he was taking longer or shorter. */

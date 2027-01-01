@@ -4,7 +4,7 @@ import { Act, type Habit, type KickKind, type MatchState, type MP, type Side } f
 import {
   CY, DT, GOAL_HALF, W, c01, clamp, from, fx, fy, hyp, offsideLine, pressureOn, rollLaunch, sig, threat, xgFrom,
 } from './pitch.ts';
-import { ef, steadiness } from './mind.ts';
+import { ef, steadiness, behindHim } from './mind.ts';
 import { loft, predict } from './ball.ts';
 import { keeperOf, keeperOut, shotBlockers } from './onball.ts';
 import { emit } from './log.ts';
@@ -42,10 +42,10 @@ export function footCost(p: MP, ang: number): number {
   return wrong ? 1 + (1 - p.weak) * 0.55 : 1;
 }
 
-const DS = Number(process.env.DS ?? 0.045);
-const PP = Number(process.env.PP ?? 1.6);
-const PS = Number(process.env.PS ?? 1.1);
-const LONG = Number(process.env.LG ?? 0.05);
+const DS = 0.045;
+const PP = 1.6;
+const PS = 1.1;
+const LONG = 0.05;
 export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty: number, who: number, air: boolean, believed: number, first: boolean, deadBall = false): void {
   const b = S.ball, R = S.rng;
   const press = deadBall ? 0 : Math.min(1.4, pressureOn(S, p));
@@ -61,7 +61,7 @@ export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty:
   // the further it has to go, the more of himself he has to put into it
   else if (!deadBall) s *= 1 + LONG * Math.max(0, d - 18);
   if (first) s *= 1.45 - 0.35 * ef(p, 'technique');
-  if (!deadBall) s *= footCost(p, ang) * (1.12 - 0.12 * Math.cos(ang - p.face));
+  if (!deadBall) s *= footCost(p, ang) * behindHim(p, ang);
   if (deadBall) s *= 0.8;
   const mate = who >= 0 ? S.P[who]! : null;
   if (mate) s *= 1.06 - 0.16 * (p.bonds[mate.id] ?? 0.2);

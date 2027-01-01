@@ -208,11 +208,11 @@ function inOwnBox(S: MatchState, p: MP): boolean {
   return fx(S, p.side, p.x) < 17 && Math.abs(p.y - CY) < 20.5;
 }
 
-const BL = Number(process.env.BL ?? 0.5);
-const AC = Number(process.env.AC ?? 0.35);
-const TP = Number(process.env.TP ?? 0.9);
-const BN = Number(process.env.BN ?? 0.5);
-const RD = Number(process.env.RD ?? 0.8), RW = Number(process.env.RW ?? 0.8), VR = Number(process.env.VR ?? 0.045);
+const BL = 0.5;
+const AC = 0.35;
+const TP = 0.9;
+const BN = 0.5;
+const RD = 0.8, RW = 0.8, VR = 0.045;
 /** One man, one ball along the floor or bouncing. Returns true if he changed its course. */
 function meet(S: MatchState, p: MP, d: number, z: number): boolean {
   const b = S.ball, R = S.rng;
@@ -555,14 +555,14 @@ function covered(S: MatchState, d: MP, c: MP): number {
 
 const rushOf = (d: MP): number => c01((hyp(d.vx, d.vy) - 2) / 4.5);
 /** How often a man within reach makes up his mind to go in, ten times a second. */
-const GO_IN = Number(process.env.GI ?? 0.007);
+const GO_IN = 0.007;
 /** Who is nearer the ball, and by how much? */
 const nearer = (S: MatchState, d: MP, c: MP): number => clamp(hyp(c.x - S.ball.x, c.y - S.ball.y) - hyp(d.x - S.ball.x, d.y - S.ball.y), -1.2, 1.2);
 /** Nearer than this it is still under his control, and has to be won from him. */
-const LOOSE = Number(process.env.LO ?? 1);
+const LOOSE = 1;
 /** How near his feet a ball has to run for him to stop it without going to ground. */
-const FEET = Number(process.env.FE ?? 0.8);
-const REACH = Number(process.env.RE ?? 1.6);
+const FEET = 0.8;
+const REACH = 1.6;
 /** How likely he is to come away with it. */
 function odds(d: MP, c: MP, takeOn: boolean, first = 0): number {
   const att = 0.42 * ef(c, 'dribbling') + 0.2 * ef(c, 'technique') + 0.13 * ef(c, 'agility') + 0.12 * ef(c, 'accel') + 0.13 * ef(c, 'strength');

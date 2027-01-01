@@ -14,7 +14,7 @@ import {
   rollLaunch, rollSpeedAt, sig, worthOf, xgFrom,
 } from './pitch.ts';
 import { COST, ODDS, TRUST, type Sort } from './worth.data.ts';
-import { ef, occasion, steadiness, wrongWay } from './mind.ts';
+import { ef, occasion, steadiness, wrongWay, behindHim } from './mind.ts';
 import { ROLES, flankOf } from './roles.ts';
 import { footCost } from './kick.ts';
 
@@ -289,7 +289,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     const blur = gauss(R) * 0.24 * (1.1 - vis);
     // and does he see it for what it is? The further off, the more a poor eye flatters it or misses it
     const look = Math.exp(gauss(R) * 0.75 * Math.max(0, 1.05 - vis) * c01(d / 28));
-    const foot = footCost(p, Math.atan2(dy, dx));
+    const foot = footCost(p, Math.atan2(dy, dx)) * (restart ? 1 : behindHim(p, Math.atan2(dy, dx)));
     // Offside men are usually spotted.
     if (off && rand(R) < 0.72 + 0.27 * sk.anticipation) continue;
 

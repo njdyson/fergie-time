@@ -103,3 +103,7 @@ export function learnDuel(att: MP, def: MP, attWon: boolean): void {
   att.respect[a] = clamp(att.respect[a]! + (attWon ? -0.2 : 0.24), -1, 1);
   def.respect[d] = clamp(def.respect[d]! + (attWon ? 0.26 : -0.16), -1, 1);
 }
+
+/** A man plays what is in front of him. What is behind him he can only hook or flick at, unless he turns first. */
+export const behindHim = (p: MP, way: number): number => 1 + BT * (0.5 - 0.5 * Math.cos(way - p.face));
+const BT = 0.24;
