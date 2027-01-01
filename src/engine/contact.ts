@@ -163,7 +163,9 @@ export function freeTouches(S: MatchState, x0: number, y0: number, z0: number): 
 
   if (isShot) {
     for (const c of C) {
-      if (hyp(c.p.x - b.fromX, c.p.y - b.fromY) < 0.7) continue;
+      // the man on his toes has no time to get anything in the way unless he is square in front of it
+      const tight = hyp(c.p.x - b.fromX, c.p.y - b.fromY) < 0.7;
+      if (tight && !chance(R, BN)) { c.p.busy = S.tick + 5; continue; }
       if (chance(R, 0.41 + 0.25 * c.p.sk.positioning + 0.15 * c.p.md.aggression)) { block(S, c.p); return; }
       c.p.busy = S.tick + 5;
     }
@@ -206,6 +208,7 @@ function inOwnBox(S: MatchState, p: MP): boolean {
   return fx(S, p.side, p.x) < 17 && Math.abs(p.y - CY) < 20.5;
 }
 
+const BN = Number(process.env.BN ?? 0.5);
 const RD = Number(process.env.RD ?? 0.8), RW = Number(process.env.RW ?? 0.8), VR = Number(process.env.VR ?? 0.045);
 /** One man, one ball along the floor or bouncing. Returns true if he changed its course. */
 function meet(S: MatchState, p: MP, d: number, z: number): boolean {

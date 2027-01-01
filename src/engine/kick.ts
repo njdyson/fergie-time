@@ -42,6 +42,7 @@ export function footCost(p: MP, ang: number): number {
   return wrong ? 1 + (1 - p.weak) * 0.55 : 1;
 }
 
+const PS = Number(process.env.PS ?? 1.2);
 const LONG = Number(process.env.LG ?? 0.05);
 export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty: number, who: number, air: boolean, believed: number, first: boolean, deadBall = false): void {
   const b = S.ball, R = S.rng;
@@ -127,7 +128,7 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
   const skill = header ? 0.65 * ef(p, 'heading') + 0.35 * ef(p, 'finishing')
     : mode === 'free' ? 0.5 * ef(p, 'longShots') + 0.5 * ef(p, 'technique')
       : boxy ? ef(p, 'finishing') : 0.75 * ef(p, 'longShots') + 0.25 * ef(p, 'technique');
-  const st = steadiness(S, p, press * 0.62, Math.min(0.9, 1.3 * xg));
+  const st = steadiness(S, p, press * PS, Math.min(0.9, 1.3 * xg));
   let s = (0.02 + 0.132 * Math.pow(1 - skill, 1.35)) * st;
   if (header) s *= 4.5;
   else if (first && b.z > 0.35) s *= 1.45 - 0.3 * ef(p, 'technique');
