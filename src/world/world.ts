@@ -12,6 +12,7 @@ import { makeName, settleName } from './names.ts';
 import { trainNow } from './growing.ts';
 import { christen, joinUp, makeLad } from './academy.ts';
 import { news, trim } from './news.ts';
+import { boardroom, lookBack } from './boardroom.ts';
 import { fade, noteDown } from './seen.ts';
 import { keepFriendlies, turnPage } from './numbers.ts';
 import { asJudged, firstWord, wordOfSeason } from './repute.ts';
@@ -137,7 +138,7 @@ export function offersForMe(w: World): string[] {
 
 export function nextSeason(w: World): void {
   trainNow(w);
-  const R = w.rng, s = summarise(w);
+  const R = w.rng, s = summarise(w), gates = lookBack(w);
   resetSerial(w.serial);
   w.past.push(s);
   // money and memory
@@ -209,6 +210,7 @@ export function nextSeason(w: World): void {
   noteBalance(w, true);
   if (!w.me) { w.serial = serialNow(); dealFaces(w); return; }
   backroomSummer(w);
+  boardroom(w, gates, s);
   const conf = w.board.confidence;
   w.board = target(w, clubOf(w, w.me)); w.board.confidence = clamp(45 + (conf - 45) * 0.4 + (s.mine.pos <= w.board.target ? 8 : 0), 35, 85);
   news(w, 'board', `Season ${seasonName(w.season)}`, `The board want you to ${w.board.text.toLowerCase()}. ${s.up.includes(w.me) ? 'Promotion has raised everybody\'s sights.' : s.down.includes(w.me) ? 'They expect you to lead the way back.' : `You finished ${ordinal(s.mine.pos)} last time.`}`);

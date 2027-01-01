@@ -18,6 +18,14 @@ It is there to be looked at, not run. The manager decides who to buy, who to sel
 
 **Crowds** follow the last five results (five wins against five defeats is 22% of the ground), where the side is in the table (16% from top to bottom once the season is a third gone), who is visiting, and how far on a cup tie is.
 
+**The board** look at the ground every summer (`src/world/boardroom.ts`), at every club and by the same rules. The manager has no say: he gets a message, and the Money page shows the seats and the average ticket.
+
+- **Who follows the club** (`fans`) grows when the ground was fuller than most in its division, and after promotion. It shrinks the other way. It is measured in seats, so a club can have more followers than room.
+- **More seats** when league matches were 92% full or more over the season and the following has outgrown the ground, never two summers running: 8 to 20% more, up to 80,000. The board pay. New seats cost £60 a season each to look after.
+- **Ticket prices** go up 8% with promotion, and 5% after a good season (top three, the cup, or four places better than the club's name) if the ground was 87% full, at most every other summer. Relegation takes the 8% off again, and a ground under 68% full takes off 5%. Never below what a club of that name usually charges, nor more than 40% above. A price 10% higher keeps about 3% of the seats empty.
+
+Over seven seasons in three worlds (dice for matches) 41 stands went up. Each brought in £0.3m to £2.5m in its first season, two to five times what it cost to look after. By the seventh season the First Division's gates were 8 to 15% higher than without any of this, and the richest club had less in the bank in two worlds and more in the third.
+
 **Going up** is worth £1m or more a season at any club, before players ask for more, and **going down** costs at least that (`money.test.ts` checks both).
 
 ## Before and after (January 2027)
@@ -48,4 +56,4 @@ A career from before this is put right once, when it is opened (`oldPrices` in `
 ## What it does not say
 
 - With dice for matches nobody gets better in training, so prices drift down over the seasons in `lab:money`. Compare clubs with each other in the same season, not one season with another.
-- The clubs are not charged wages in the summer, and ticket prices cannot be set.
+- The clubs are not charged wages in the summer, and the manager cannot set ticket prices or ask for a stand.
