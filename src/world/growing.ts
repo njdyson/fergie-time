@@ -20,7 +20,7 @@ import { coachThinks, EXTRA, goesIn, recipeIn, unitOf, walk, weighs, type Day, t
 import { DRILLED, nowKnown, placeFor, PRACTICE, trainsAs, trainThere } from './places.ts';
 import { keySkills, rate, SKILL_KEYS, type Player } from './player.ts';
 import { newJob } from './seen.ts';
-import { guidance, teaching } from './staff.ts';
+import { guidance, pupil, teaching } from './staff.ts';
 import { groupOf } from './style.ts';
 import type { Club, World } from './types.ts';
 
@@ -148,10 +148,10 @@ export const drive = (c: Club, p: Player): number => springs(p.age) * Math.sqrt(
 export const ordinaryWeek = (pos: Pos, share = 0.45): Reps => Object.fromEntries(keySkills(pos).map((k) => [k, [share * USUAL[k][0], 0.6 * share * USUAL[k][0]]]));
 
 export function grow(R: Rng, w: World, c: Club, p: Player, days: number, reps: Reps): void {
-  const wk = days / 7, all = drive(c, p), ours = c.id === w.me, played = c01((reps.concentration?.[0] ?? 0) / 6);
+  const wk = days / 7, all = drive(c, p), ours = c.id === w.me, played = c01((reps.concentration?.[0] ?? 0) / 6), who = pupil(c, p);
   for (const k of SKILL_KEYS) {
     // our own coaches each know one side of the game better than the rest
-    const g = ours ? all * (0.7 + 0.6 * teaching(w, c, k)) / (0.7 + 0.6 * c.coaching) : all;
+    const g = ours ? all * (0.7 + 0.6 * teaching(w, c, k, who)) / (0.7 + 0.6 * c.coaching) : all;
     let d = 0.0019 * USUAL[k][1] * g * dose(k, reps[k]) * (p.focus === k ? 1.25 : 1) * (0.4 + 1.2 * rand(R));
     // bodies fill out, and wear out
     if (p.age <= 21 && (k === 'strength' || LEGS.includes(k))) d += 0.0002 * g * wk;
@@ -172,7 +172,7 @@ export function grow(R: Rng, w: World, c: Club, p: Player, days: number, reps: R
     const i = p.coach.habit, h = p.habits[i]!;
     // some listen, some nod
     const listens = 0.35 + 0.55 * p.mind.discipline + 0.3 * p.content - 0.3 * p.mind.ego;
-    p.habits[i] = r3(clamp(h + p.coach.dir * 0.034 * wk * clamp(listens, 0.1, 1.1) * (0.7 + 0.6 * guidance(w, c)) * (1 - Math.abs(h) * (Math.sign(h) === p.coach.dir ? 0.9 : 0)), -0.95, 0.95));
+    p.habits[i] = r3(clamp(h + p.coach.dir * 0.034 * wk * clamp(listens, 0.1, 1.1) * (0.7 + 0.6 * guidance(w, c, who)) * (1 - Math.abs(h) * (Math.sign(h) === p.coach.dir ? 0.9 : 0)), -0.95, 0.95));
   }
 }
 

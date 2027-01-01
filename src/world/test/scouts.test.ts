@@ -4,10 +4,10 @@ import { clubOf, squadOf } from '../brains.ts';
 import { rate } from '../player.ts';
 import type { Report } from '../report.ts';
 import { runMatch } from '../run.ts';
-import { busyScouts, endBrief, field, figures, follow, freeScout, giveBrief, inBrief, judged, landTests, landTrials, learned, looks, onRecord, overall, scoutingWeek, SCOUTS, testsFor, trialsFor, TRIED, verdict, worths } from '../scouting.ts';
+import { busyScouts, endBrief, field, figures, follow, freeScout, giveBrief, nobodyToSend, inBrief, judged, landTests, landTrials, learned, looks, onRecord, overall, scoutingWeek, SCOUTS, testsFor, trialsFor, TRIED, verdict, worths } from '../scouting.ts';
 import { fade, grade, mark, matchesIn, newJob, noteDown, usual, type Row } from '../seen.ts';
 import { cameOff, runDrill } from '../drills.ts';
-import { scoutNo } from '../staff.ts';
+import { scoutNo, scoutsOf } from '../staff.ts';
 import type { World } from '../types.ts';
 import { createWorld, friendlies, landFriendlies, takeCharge } from '../world.ts';
 
@@ -82,15 +82,16 @@ describe('scouts', () => {
     expect(mark('upDown', 'FB', u, undefined)).toEqual({ z: 0, sure: 0 });
   });
 
-  it('keeps to the limits and to three scouts', () => {
-    const w = fresh(), r = readBrief('full back, 23 or under, up to £3m');
+  it('keeps to the limits, and sends only scouts who are not on the next opponent', () => {
+    const w = fresh(); scoutsOf(w)[1]!.duty = 'talent'; const r = readBrief('full back, 23 or under, up to £3m');
     const men = field(w, r);
     for (const p of men) { expect(p.age).toBeLessThanOrEqual(23); expect(['LB', 'RB']).toContain(p.pos[0]); expect(clubOf(w, w.me).squad).not.toContain(p.id); }
     const b = brief(w); expect(b.scout).toBe(0);
-    const [x, y, z] = Object.values(w.players).filter((p) => !clubOf(w, w.me).squad.includes(p.id));
-    expect(follow(w, x!.id)).toBe(true); expect(follow(w, y!.id)).toBe(true); expect(follow(w, z!.id)).toBe(false);
+    const [x, y] = Object.values(w.players).filter((p) => !clubOf(w, w.me).squad.includes(p.id));
+    expect(follow(w, x!.id)).toBe(true); expect(follow(w, y!.id)).toBe(false);
     expect(busyScouts(w)).toBe(SCOUTS); expect(brief(w)).toBeNull();
     endBrief(w, b.id); expect(freeScout(w)).toBe(0);
+    scoutsOf(w)[0]!.duty = 'rivals'; expect(freeScout(w)).toBe(-1); expect(follow(w, y!.id)).toBe(false); expect(nobodyToSend(w)).toMatch(/busy/); w.scouts = []; scoutsOf(w)[1]!.duty = 'rivals'; expect(nobodyToSend(w)).toMatch(/next/);
   });
 
   it('files a report on a man he has followed, graded from his matches alone', () => {

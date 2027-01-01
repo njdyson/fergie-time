@@ -10,6 +10,7 @@ import type { Training } from './coaching.ts';
 import type { Day, Pending, Steer, Recipe } from './plan.ts';
 import type { Session } from './growing.ts';
 import type { Academy } from './academy.ts';
+import type { Spotted } from './talent.ts';
 
 export type Comp = 'l0' | 'l1' | 'cup';
 
@@ -84,7 +85,7 @@ export interface Offer {
 export type MsgKind = 'board' | 'offer' | 'injury' | 'result' | 'market' | 'player' | 'youth' | 'world' | 'cup' | 'award' | 'coach';
 export interface Msg { id: number; season: number; md: number; kind: MsgKind; title: string; body: string; read: boolean; player?: string; club?: string; offer?: number; /** the member of staff who wrote it */ from?: string }
 
-export interface ScoutJob { player: string; weeks: number; /** which of the scouts went: 0, 1 or 2 */ scout?: number }
+export interface ScoutJob { player: string; weeks: number; /** which of the scouts went, by his place among them */ scout?: number }
 
 export interface SeasonSummary { season: number; champion: string; second: string; cup: string; up: string[]; down: string[]; scorer: [string, string, number]; player: [string, string, number]; mine: { club: string; div: 0 | 1; pos: number; pts: number } }
 
@@ -131,6 +132,8 @@ export interface World {
   scouts: ScoutJob[];
   /** finished reports on single players, the newest last, and who wrote each */
   dossiers?: Array<{ player: string; by: string }>;
+  /** young players our talent scouts have noticed: see talent.ts */
+  spotted?: Record<string, Spotted>;
   /** what the scouts have been asked to find */
   briefs?: Brief[];
   /** what the coach has seen of my own players in training: see coaching.ts */

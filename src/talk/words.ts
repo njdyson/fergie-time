@@ -26,6 +26,7 @@ import type { Side } from '../engine/types.ts';
 import { VOICE } from './assistant.ts';
 import { Trouble, type Model, type Turn } from './model.ts';
 import { judgement } from './scout.ts';
+import { onProspect, type Prospect } from '../world/talent.ts';
 import { believes, HEARD, shape, TONGUE, viewOf } from './view.ts';
 
 export interface Piece {
@@ -85,6 +86,10 @@ const SCOUT = ['Open with whether you would sign him, then the reason.', 'Descri
 /** A scout on a man he has followed. */
 export const onFollowed = (w: World, p: Player, done: boolean): Piece => ({
   kind: 'followed', of: p.id, shape: shape(`${p.id}${done}`, SCOUT), facts: judgement(w, p).split(/(?<=[.;]) /), task: `${done ? 'Your report' : 'What you can say so far'} on ${about(p)}, a player at another club that you ${done ? 'have been watching' : 'are still watching'}. One to three short sentences.`, plain: [inBrief(judged(w, p))],
+});
+/** A scout on a young player he has noticed. The hunch has to survive in his own words. */
+export const onYoung = (w: World, x: Prospect): Piece => ({
+  kind: 'young', of: x.p.id, shape: shape(`${x.p.id}young`, SCOUT), facts: [...onProspect(w, x), ...judgement(w, x.p).split(/(?<=[.;]) /)], task: `What you think of ${about(x.p)}, a young player at another club whom you noticed while looking for talent. One to three short sentences. Say how far you think he could go, and that it is only a hunch.`, plain: [onProspect(w, x).join(' ')],
 });
 /** A scout on a man he found for a brief. */
 export const onFind = (w: World, b: Brief, f: Find): Piece => ({

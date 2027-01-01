@@ -9,7 +9,7 @@ import { coachOnLad, early, firstSight, firstWage, LOOKS, potAt, signLad, testsA
 import { TEST } from '../world/coaching.ts';
 import { nationName } from '../world/names.ts';
 import { jobName } from '../world/places.ts';
-import { coachOf } from '../world/staff.ts';
+import { titleOf, youthCoachOf } from '../world/staff.ts';
 import type { Pos } from '../engine/types.ts';
 
 const LINES: Array<[string, Pos[]]> = [['In goal', ['GK']], ['Defence', ['LB', 'CB', 'RB']], ['Midfield', ['DM', 'CM', 'AM', 'LM', 'RM']], ['Attack', ['LW', 'ST', 'RW']]];
@@ -18,11 +18,11 @@ const at = signal<Pos | null>(null);
 const ABOUT = `Lads of 16 to 18 from the club's own youth side. Ask again later in the season and you see the same ones, a little further on. Each season brings one or two more in every position, and a lad nobody has signed leaves before he turns nineteen.\nThe trial | every lad gets the same goes at each drill as your own man. The more often you look, the more goes they have had, up to ${LOOKS} trials.`;
 
 export function Youth(): JSX.Element {
-  const w = W(), s = coachOf(w), pos = at.value, pot = pos && potAt(w, pos), busy = pos ? trialsAt.value[pos] : undefined, seen = (x: Pos): number => potAt(w, x)?.lads.length ?? 0;
+  const w = W(), s = youthCoachOf(w), pos = at.value, pot = pos && potAt(w, pos), busy = pos ? trialsAt.value[pos] : undefined, seen = (x: Pos): number => potAt(w, x)?.lads.length ?? 0;
   return (
     <div class="stack">
       <section class="panel"><header><h2>Who do you need?<Info about="the academy" text={ABOUT} /></h2></header>
-        <div class="row top" style="gap:14px"><StaffFace s={s} size={64} /><div class="grow"><b>{s.first} {s.last}</b><p class="small mist">Your coach</p>
+        <div class="row top" style="gap:14px"><StaffFace s={s} size={64} /><div class="grow"><b>{s.first} {s.last}</b><p class="small mist">{titleOf(w, s)}</p>
           <div class="says" style="margin-top:8px" role="status">{!pos || !pot ? <p>Where are you short? Name a position and I will show you the lads we have there.</p> : pot.due ? <p>I am having a look at them now<span class="dots" aria-hidden="true" /></p> : <p>{told(pos, pot)}</p>}</div></div></div>
         <div class="askfor">{LINES.map(([line, of]) => <div key={line} role="group" aria-label={line}><span class="small haze">{line}</span><div class="row wrap">{of.map((x) => <button key={x} class="btn" aria-label={jobName(x)} aria-pressed={x === pos} onClick={() => { at.value = x; askFor(x); }}><span class="hide-s">{jobName(x)}</span><span class="hide-l">{x}</span>{seen(x) > 0 && <span class="haze num" data-tip="Lads he has shown you this season">{seen(x)}</span>}</button>)}</div></div>)}</div>
       </section>

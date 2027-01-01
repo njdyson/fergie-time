@@ -16,7 +16,7 @@ import { fade, noteDown } from './seen.ts';
 import { keepFriendlies, turnPage } from './numbers.ts';
 import { asJudged, firstWord, wordOfSeason } from './repute.ts';
 import { goal, shake, type Deal } from './welcome.ts';
-import { assistantOf, coachOf, hireStaff, staffId, trustOf } from './staff.ts';
+import { assistantOf, hireStaff, staffId, trustOf, youthCoachOf } from './staff.ts';
 import { backroomSummer, leaveBehind, openBackroom } from './backroom.ts';
 import { commonLesson, takeHome } from './learning.ts';
 import { PRICES, story, transfer } from './market.ts';
@@ -102,7 +102,7 @@ export function takeCharge(w: World, clubId: string, rename?: { name: string; sh
   c.xi = pickEleven(seen, c.tactic.slots);
   c.bench = pickBench(seen, c.xi);
   c.tactic.slots.forEach((s, i) => { s.role = bestRole(seen.find((p) => p.id === c.xi[i])!, s.pos); });
-  w.offers = []; w.scouts = []; w.briefs = []; w.dossiers = []; w.reports = [];
+  w.offers = []; w.scouts = []; w.briefs = []; w.dossiers = []; w.spotted = {}; w.reports = [];
   if (deal) shake(w, c, deal); else w.board = target(w, c);
   noteBalance(w, true);
   news(w, 'board', `Welcome to ${c.name}`, `The board want you to ${w.board.text.toLowerCase()}. You have ${c.cash >= 1000 ? `£${(c.cash / 1000).toFixed(1)}m` : `£${c.cash}k`} to spend and the window is ${w.md < 7 ? 'open' : 'closed'}.`, { club: c.id });
@@ -231,8 +231,8 @@ function youth(w: World, c: Club): void {
   while (c.squad.length < THIN) up(pick(R, short(w, c)[0] ?? ['CM']));
   for (const p of came) story(w, p, 'Came through the academy');
   const there = 'There are some new faces in the youth side too. Tell me which position you want to fill and I will show you who we have.';
-  if (came.length) news(w, 'youth', `${came.length === 1 ? 'A lad steps' : 'Lads step'} up from the academy`, `We were short of players, so I have brought up ${came.map((p) => `${p.first} ${p.last} (${p.pos[0]}, ${p.age})`).join(', ')}. ${there}`, { from: coachOf(w).id });
-  else news(w, 'youth', 'New lads in the academy', there.replace(' too', ''), { from: coachOf(w).id });
+  if (came.length) news(w, 'youth', `${came.length === 1 ? 'A lad steps' : 'Lads step'} up from the academy`, `We were short of players, so I have brought up ${came.map((p) => `${p.first} ${p.last} (${p.pos[0]}, ${p.age})`).join(', ')}. ${there}`, { from: youthCoachOf(w).id });
+  else news(w, 'youth', 'New lads in the academy', there.replace(' too', ''), { from: youthCoachOf(w).id });
 }
 
 /** AI clubs keep a workable squad. */

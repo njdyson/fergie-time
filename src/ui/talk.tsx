@@ -9,7 +9,7 @@ import { PlainBrief, Ready } from './brief.tsx';
 import { forgetKey, keepKey, key } from './key.ts';
 import { clubOf, trade } from '../world/brains.ts';
 import type { Reading } from '../world/brief.ts';
-import { follow, giveBrief, rankFinds } from '../world/scouting.ts';
+import { follow, giveBrief, onJob, rankFinds } from '../world/scouting.ts';
 import { assistantOf, staffById, titleOf, type Staff } from '../world/staff.ts';
 import type { World } from '../world/types.ts';
 import type { Op } from '../match/live.ts';
@@ -57,7 +57,8 @@ const number = (w: World, s: Staff): number => (w.staff ?? []).filter((x) => x.j
 /** Off he goes with a brief, if he is free. */
 function sendOff(s: Staff, r: Reading): boolean {
   const n = number(W(), s);
-  if (jobOf(W(), n)) { say(`${s.first} is busy.`, true); return false; }
+  const job = jobOf(W(), n);
+  if (job) { say(`${s.first} is ${job}.`, true); return false; }
   const b = act((w) => { const x = giveBrief(w, r); if (x) { x.scout = n; rankFinds(w, x); } return x; });
   if (!b) { say('He needs to know which position you mean.', true); return false; }
   workScouts(); say(`${s.first} ${s.last} is on it.`);
@@ -139,8 +140,10 @@ export const SORRY: Record<Why, string> = {
 /** Ways to begin, for somebody who does not know what to ask. */
 function starters(s: Staff, m: Session | null): string[] {
   const w = W();
+  if (s.duty === 'youth') return ['Who is there in the academy?', 'Which of our young players is coming on?', 'Who needs a rest?'];
+  if (s.duty === 'rivals' && !onJob(w, number(w, s))) return ['How do they play?', 'Who should I worry about?', 'Where can we hurt them?'];
   if (s.job === 'coach') return ['How did training go?', w.ground ? 'What is the plan this week?' : 'Who is looking sharp?', 'Who needs a rest?'];
-  if (s.job === 'scout') return jobOf(w, number(w, s)) ? ['How are you getting on?', 'Who should we sign?'] : ['We need a striker who takes his chances', 'We need a quick full back, good value', 'What have we found so far?'];
+  if (s.job === 'scout') return jobOf(w, number(w, s)) ? ['How are you getting on?', 'Who should we sign?'] : ['We need a striker who takes his chances', 'We need a quick full back, good value', 'Any good young players about?'];
   if (!m) return ['How do we beat them?', 'Who would you pick?', 'Who should I worry about?'];
   const lead = m.score()[m.side] - m.score()[1 - m.side]!;
   return m.stage === 'full' ? ['What went right?', 'What went wrong?'] : ['What are you seeing?', 'Who needs to come off?', lead > 0 ? 'How do we hold on to this?' : lead < 0 ? 'How do we get back into it?' : 'How do we win this?'];

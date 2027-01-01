@@ -28,7 +28,7 @@ const CREEDS: Creed[] = [
   { says: 'You love a player who takes his man on, and you would rather he tried and lost it than played safe.', sees: ['beat', 'quick'] },
   { says: 'You care about the fit of a side more than about one man. You always think about who he plays with and who he keeps out.', sees: [] },
 ];
-const FIELD: Record<NonNullable<Staff['field']>, number[]> = { defence: [2, 5], attack: [3, 4, 1], fitness: [0], keepers: [2, 1] };
+const FIELD: Record<NonNullable<Staff['field']>, number[]> = { defence: [2, 5], attack: [3, 4, 1], fitness: [0], keepers: [2, 1], youth: [4, 1] };
 const creed = (s: Staff): Creed => { const of = s.field ? FIELD[s.field] : CREEDS.map((_, i) => i); return CREEDS[of[sum(`${s.id}creed`) % of.length]!]!; };
 export const believes = (s: Staff): string => creed(s).says;
 

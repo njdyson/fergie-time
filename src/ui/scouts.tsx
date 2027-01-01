@@ -12,7 +12,7 @@ import { Words } from './words.tsx';
 import { onFind } from '../talk/words.ts';
 import { LOOKS, rank } from '../world/seen.ts';
 import { FilmButton } from './scoutfilm.tsx';
-import { Grade, GRADES, PlayerReports, YourScouts } from './scoutreports.tsx';
+import { Grade, GRADES, PlayerReports, Prospects, YourScouts } from './scoutreports.tsx';
 import { title } from '../world/style.ts';
 
 /** Which scout this is. */
@@ -23,7 +23,7 @@ export function Scouts(): JSX.Element {
   return (
     <div class="stack">
       <YourScouts />
-      <div class="cols two"><div class="stack">{[...bs].reverse().map((b) => <Report key={b.id} b={b} />)}{!bs.length && <section class="panel"><header><h2>Searches</h2></header><p class="empty">Nobody is out looking. Talk to a scout who is free and tell him who we need.</p></section>}</div><PlayerReports /></div>
+      <div class="cols two"><div class="stack">{[...bs].reverse().map((b) => <Report key={b.id} b={b} />)}{!bs.length && <section class="panel"><header><h2>Assignments</h2></header><p class="empty">Nobody is out on one. Talk to a scout on talent and tell him who you need.</p></section>}<PlayerReports /></div><Prospects /></div>
     </div>
   );
 }

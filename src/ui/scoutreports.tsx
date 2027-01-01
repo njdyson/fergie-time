@@ -1,14 +1,17 @@
 /** The scouts and what each is on, and their reports on single players. */
 import { useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { act, go, theNorms, W } from './store.ts';
-import { Face, money, PlayerLink, PosTag, StaffFace, Meter } from './kit.tsx';
+import { act, go, nextFixture, say, theNorms, W } from './store.ts';
+import { Dialog, Face, money, PlayerLink, PosTag, Seg, StaffFace, Meter } from './kit.tsx';
 import { Words } from './words.tsx';
-import { onFollowed } from '../talk/words.ts';
+import { onFollowed, onYoung } from '../talk/words.ts';
+import { midJob, putOn } from '../world/backroom.ts';
+import { clubOf } from '../world/brains.ts';
+import { onProspect, onTalent, PROSPECT, prospects, type Prospect } from '../world/talent.ts';
 import { Info } from './hint.tsx';
 import { FilmButton } from './scoutfilm.tsx';
 import { talkTo } from './talk.tsx';
-import { character, scoutNo, scoutsOf } from '../world/staff.ts';
+import { character, scoutNo, scoutsOf, type Staff } from '../world/staff.ts';
 import { asking } from '../world/market.ts';
 import type { Player } from '../world/player.ts';
 import { inBrief, judged, onRecord, SCOUTS, wanted } from '../world/scouting.ts';
@@ -22,19 +25,57 @@ export function Grade({ m, k }: { m: Mark; k?: Trait }): JSX.Element {
   return <span class={`grade ${g[0]}${shaky ? ' shaky' : ''}`} aria-label={`${g.replace('+', ' plus').replace('-', ' minus')}${say ? `, ${say}` : ''}${shaky ? ', not certain' : ''}`}>{g}{shaky ? '?' : ''}</span>;
 }
 
-export function YourScouts(): JSX.Element {
-  const w = W(), have = scoutsOf(w);
+/** What a scout does when he has no assignment. Wherever his name comes up with a job to choose. */
+export function DutyPick({ s }: { s: Staff }): JSX.Element {
+  const w = W(), [ask, setAsk] = useState(false), put = (k: 'rivals' | 'talent'): void => { act((x) => putOn(x, s.id, k)); setAsk(false); say(k === 'rivals' ? `${s.first} ${s.last} watches the sides you play next.` : `${s.first} ${s.last} looks for good young players.`); };
   return (
-    <section class="panel"><header><h2>Your scouts</h2>{have.length < SCOUTS && <button class="btn small" onClick={() => go('market', 'staff')}>Hire a scout</button>}</header>
+    <>
+      <Seg label={`What ${s.first} ${s.last} does`} of={[['talent', 'Talent'], ['rivals', 'The next opponent']] as Array<['talent' | 'rivals', string]>} value={s.duty === 'rivals' ? 'rivals' : 'talent'} onPick={(k) => { if (k === s.duty) return; if (k === 'rivals' && midJob(w, s)) setAsk(true); else put(k); }} />
+      {ask && <Dialog title={`Put ${s.first} ${s.last} on the next opponent?`} onClose={() => setAsk(false)}><p class="note">He is on an assignment. A scout who is free takes it over, and if nobody is, it ends.</p><div class="row end"><button class="btn quiet" onClick={() => setAsk(false)}>Leave him on it</button><button class="btn main" onClick={() => put('rivals')}>Move him</button></div></Dialog>}
+    </>
+  );
+}
+
+export function YourScouts(): JSX.Element {
+  const w = W(), have = scoutsOf(w), f = nextFixture(w);
+  return (
+    <section class="panel"><header><h2>Your scouts<Info about="what scouts do" text={'The next opponent | he writes the report on the side you play next, and takes no assignments.\nTalent | he looks for good young players. When you give him an assignment he does that first, and then goes back to it.'} /></h2>{have.length < SCOUTS && <button class="btn small" onClick={() => go('market', 'staff')}>Hire a scout</button>}</header>
       {!have.length && <p class="empty">You have no scouts, so nobody can go and look at a player for you.</p>}
-      <ul class="cols three scouting">{have.map((s, n) => {
+      <ul class={`cols scouting ${have.length > 2 ? 'three' : 'two'}`}>{have.map((s, n) => {
         const b = w.briefs?.find((x) => x.scout === n), j = w.scouts.find((x, i) => (x.scout ?? i) === n), p = j && w.players[j.player];
         return <li key={s.id} class="row top" style="gap:13px;align-items:flex-start"><StaffFace s={s} size={54} /><div class="grow"><b>{s.first} {s.last}</b><div class="small mist">{character(s)}</div>
-          <div class="small" style="margin-top:4px">{b ? `Looking for a${/^[aeiou]/.test(wanted(b)) ? 'n' : ''} ${wanted(b)}` : p ? <>Following <PlayerLink p={p} full /></> : <span class="haze">Free</span>}</div>
+          <div style="margin-top:8px"><DutyPick s={s} /></div>
+          <div class="small" style="margin-top:8px">{b || p ? <><b>On an assignment.</b> {b ? `Looking for a${/^[aeiou]/.test(wanted(b)) ? 'n' : ''} ${wanted(b)}` : <>Following <PlayerLink p={p!} full /></>}</> : s.duty === 'rivals' ? f ? `Watching ${clubOf(w, f.home === w.me ? f.away : f.home).name}` : 'Waiting for the next match' : 'Looking for good young players'}</div>
           {p && <div class="row" style="margin-top:6px"><div class="grow"><Meter v={p.known} colour="var(--us)" label="How well we know him" /></div><button class="btn quiet small" onClick={() => act((x) => { x.scouts = x.scouts.filter((y) => y.player !== p.id); })}>Call him back</button></div>}
-          <button class="btn small" style="margin-top:8px" onClick={() => talkTo(s.id)}>Talk to him</button></div></li>;
+          <div class="row wrap" style="margin-top:8px">{s.duty === 'rivals' && !b && !p ? <><button class="btn small" onClick={() => go('room', 'study')}>Read his report</button><button class="btn quiet small" onClick={() => talkTo(s.id)}>Talk to him</button></> : <button class="btn small" onClick={() => talkTo(s.id)}>{b || p ? 'Talk to him' : 'Give him an assignment'}</button>}</div></div></li>;
       })}</ul>
     </section>
+  );
+}
+
+const HUNCH = `Players of ${PROSPECT} and under that he has seen get a game for somebody else. They are here because he thinks they could play for you one day, they would come, and you could pay for them.\nIt is a hunch. A good scout is right more often, and surer of one he has seen a few times.`;
+/** The young players our scouts like the look of. */
+export function Prospects(): JSX.Element {
+  const w = W(), [open, setOpen] = useState(''), xs = prospects(w), on = onTalent(w).length > 0;
+  return (
+    <section class="panel"><header><h2>Good young players<Info about="good young players" text={HUNCH} /></h2></header>
+      {xs.length ? <ul class="list">{xs.map((x) => <Young key={x.p.id} x={x} open={open === x.p.id} flip={() => setOpen(open === x.p.id ? '' : x.p.id)} />)}</ul>
+        : <p class="empty">{!on ? 'Nobody is looking at the moment. A scout on talent does when he has no assignment.' : Object.keys(w.spotted ?? {}).length ? 'Nobody he likes yet who would come and whom you could pay for. He sees more of them every round.' : 'No names yet. He is at matches every round.'}</p>}
+    </section>
+  );
+}
+function Young({ x, open, flip }: { x: Prospect; open: boolean; flip: () => void }): JSX.Element {
+  const w = W(), p = x.p, c = w.clubs.find((y) => y.squad.includes(p.id)), listed = w.shortlist.includes(p.id), ms = judged(w, p);
+  return (
+    <li><button style="width:100%" aria-expanded={open} onClick={flip}><span class="row"><Face p={p} size={52} /><span class="grow"><b>{p.first} {p.last}</b> <PosTag pos={p.pos[0]!} /> {x.special && <span class="tag good">Something special</span>}
+      <div class="small mist">{title(p, theNorms())}, {p.age}{c ? `, ${c.name}` : ', no club'}</div><div class="small" style="margin-top:3px">{onProspect(w, x).join(' ')}</div></span><span class="small mist num nowrap">{c ? money(asking(w, c, p)) : 'Free'}</span></span></button>
+      {open && <div class="col" style="padding:12px 0 4px">
+        <div class="note"><Words s={x.by} x={onYoung(w, x)} plain={null} /></div>
+        <div class="marks">{ms.map((m) => <div key={m.k} class="row between small"><span>{LOOKS[m.k].name}</span><Grade m={m} k={m.k} /></div>)}</div>
+        <Saw p={p} />
+        <div class="row wrap"><PlayerLink p={p} full /><button class="btn small" onClick={() => act((y) => { y.shortlist = listed ? y.shortlist.filter((i) => i !== p.id) : [...y.shortlist, p.id]; })}>{listed ? 'Take off shortlist' : 'Add to shortlist'}</button><span class="small haze">From {x.by.last}</span></div>
+      </div>}
+    </li>
   );
 }
 

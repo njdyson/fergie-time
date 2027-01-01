@@ -5,19 +5,20 @@ import { act, say, W } from './store.ts';
 import { ClubLink, Dialog, money, Seg, StaffFace, useSort, type Sorter } from './kit.tsx';
 import { Info } from './hint.tsx';
 import { talkTo } from './talk.tsx';
-import { cannotHire, declines, hire, letGo, midJob, onBooks, payOff, priceOf, putInCharge, wants } from '../world/backroom.ts';
+import { DutyPick } from './scoutreports.tsx';
+import { cannotHire, declines, giveAcademy, hire, letGo, midJob, onBooks, payOff, priceOf, putInCharge, wants } from '../world/backroom.ts';
 import { clubName } from '../world/elsewhere.ts';
 import { nationName } from '../world/names.ts';
 import { total } from '../world/records.ts';
 import { seasonName } from '../world/season.ts';
-import { ageOf, character, coachOf, FIELD_NAME, LIMIT, manner, titleOf, type Job, type Staff } from '../world/staff.ts';
+import { ageOf, character, coachesOf, coachOf, FIELD_NAME, LIMIT, manner, titleOf, type Job, type Staff } from '../world/staff.ts';
 
 const JOBS: Array<[Job, string, string]> = [['assistant', 'Assistant', 'Assistants'], ['coach', 'Coaches', 'Coaches'], ['scout', 'Scouts', 'Scouts']];
 /** What each of them does for us. Everything here is something the game really does: see docs/STAFF.md. */
 const DOES: Record<Job, string> = {
   assistant: 'He picks the side when you ask him to, fills the gaps when somebody drops out, and makes the substitutions if you let him. A good one goes by what he sees in training and not by a player\'s name.',
-  coach: 'Coaches decide how quickly players learn. Each knows one side of the game best, and whoever is best at something teaches it. More coaches also means more time for every player, and a surer report when you ask about one.\nThe first-team coach plans the week.',
-  scout: 'Each scout does one job at a time, so three can follow three players. A good one learns more from every match he watches.',
+  coach: 'First-team coach | plans the week, leads the training and decides how quickly the players learn. He teaches what he knows best better than the rest.\nYouth coach | runs the academy. The lads there learn from him, and his eye decides how good his hunches about them are. Players of 20 and under learn from whichever of the two is better for them.',
+  scout: 'The next opponent | he watches the side you play next and writes the report on them.\nTalent | he looks for good young players, and takes an assignment when you have somebody for him to find or follow.\nA good scout gets to more matches and learns more from each.',
 };
 /** What his record counts: the heading, the same in a sentence, and the small print. */
 const PROVED: Record<Job, [head: string, of: string, about: string]> = {
@@ -40,15 +41,16 @@ export function Hiring(): JSX.Element {
 }
 
 function Post({ job, name, go }: { job: Job; name: string; go: (s: Staff) => void }): JSX.Element {
-  const w = W(), all = (w.staff ?? []).filter((s) => s.job === job), have = onBooks(w, job).length, room = LIMIT[job] - have;
+  const w = W(), all = (w.staff ?? []).filter((s) => s.job === job), have = onBooks(w, job).length, room = LIMIT[job] - have, boss = coachOf(w), charge = (s: Staff): void => { act((x) => putInCharge(x, s.id)); say(`${s.first} ${s.last} runs the training now.`); };
   return (
-    <div><div class="row between"><h3>{name}<Info about={`what ${name.toLowerCase()} do`} text={DOES[job]} /></h3><span class="small mist num">{have} of {LIMIT[job]}</span></div>
+    <div><div class="row between"><h3>{name}<Info about={`what ${name.toLowerCase()} do`} text={DOES[job]} /></h3><span class="small mist num">{have > LIMIT[job] ? have : `${have} of ${LIMIT[job]}`}</span></div>
       <ul class="list">{all.map((s) => <li key={s.id} class="row top" style="gap:13px"><StaffFace s={s} size={54} plain /><div class="grow"><b>{s.first} {s.last}</b>{s.standIn && <> <span class="tag">Helping out</span></>}
         <div class="small mist">{titleOf(w, s)}, {ageOf(w, s)}{s.standIn ? '' : `, ${money(s.wage ?? 0)} a week`}</div>{s.field && <div class="small mist">Best at: {FIELD_NAME[s.field].toLowerCase()}</div>}
         <p class="small" style="margin-top:3px">{character(s)}</p>
-        <div class="row wrap" style="gap:4px;margin:6px 0 0 -10px"><button class="btn quiet small" onClick={() => talkTo(s.id)}>Talk to him</button>{job === 'coach' && coachOf(w) !== s && <button class="btn quiet small" data-tip="He plans the training from now on." onClick={() => { act((x) => putInCharge(x, s.id)); say(`${s.first} ${s.last} runs the training now.`); }}>Put in charge</button>}{!s.standIn && <button class="btn quiet small" onClick={() => go(s)}>Let him go</button>}</div>
+        {job === 'scout' && <div style="margin-top:8px"><DutyPick s={s} /></div>}
+        <div class="row wrap" style="gap:4px;margin:6px 0 0 -10px"><button class="btn quiet small" onClick={() => talkTo(s.id)}>Talk to him</button>{s.duty === 'youth' && <button class="btn quiet small" data-tip={boss.standIn ? 'He runs the training from now on, and the academy as well until you find a youth coach.' : `He runs the training from now on, and ${boss.last} takes the academy.`} onClick={() => charge(s)}>{boss.standIn ? 'Put in charge' : 'Swap their jobs'}</button>}{job === 'coach' && s.duty !== 'youth' && boss !== s && <><button class="btn quiet small" data-tip="He plans the training from now on." onClick={() => charge(s)}>Put in charge</button><button class="btn quiet small" data-tip="He runs the academy from now on." onClick={() => { act((x) => giveAcademy(x, s.id)); say(`${s.first} ${s.last} looks after the academy now.`); }}>Give him the academy</button></>}{!s.standIn && <button class="btn quiet small" onClick={() => go(s)}>Let him go</button>}</div>
       </div></li>)}</ul>
-      {room > 0 && <p class="empty">{job === 'assistant' ? 'The job is open.' : job === 'coach' && !have ? 'You have no coach of your own. There is room for three.' : `Room for ${room === 1 ? 'one' : room === 2 ? 'two' : room} ${have ? 'more' : ''}.`.replace(' .', '.')}</p>}
+      {room > 0 && <p class="empty">{job === 'assistant' ? 'The job is open.' : job === 'coach' ? boss.standIn ? 'You have no coach of your own.' : `You have no youth coach, so ${boss.last} looks after the academy as well.` : have ? 'Room for one more.' : 'Room for two.'}</p>}
     </div>
   );
 }
@@ -95,7 +97,7 @@ function Joining({ s, close }: { s: Staff; close: () => void }): JSX.Element {
   return (
     <Dialog title={`Hire ${s.first} ${s.last}?`} onClose={close}>
       <p class="note">He wants {money(wants(s))} a week{c ? `, and ${c.name} want ${money(priceOf(s))} for him` : ' and can start now'}.</p>
-      {full && <fieldset class="col" style="border:0;padding:0;gap:8px"><legend class="small mist" style="margin-bottom:6px">{s.job === 'assistant' ? 'You can only have one assistant, so yours has to go.' : `You can only have ${LIMIT[s.job] === 3 ? 'three' : LIMIT[s.job]}. Who makes way?`}</legend>
+      {full && <fieldset class="col" style="border:0;padding:0;gap:8px"><legend class="small mist" style="margin-bottom:6px">{s.job === 'assistant' ? 'You can only have one assistant, so yours has to go.' : `You can only have ${LIMIT[s.job] === 2 ? 'two' : LIMIT[s.job]}. Who makes way?`}</legend>
         {ours.map((x) => <label key={x.id} class="row check" style="gap:10px"><input type="radio" name="out" checked={pick === x.id} onChange={() => setPick(x.id)} /><StaffFace s={x} size={38} plain /><span><b>{x.first} {x.last}</b><span class="small mist" style="display:block">{titleOf(w, x)}, {money(payOff(x))} to let him go</span></span></label>)}</fieldset>}
       {out && <Busy s={out} />}
       {no && <p class="small amber" role="alert">{no}</p>}
@@ -105,7 +107,7 @@ function Joining({ s, close }: { s: Staff; close: () => void }): JSX.Element {
 }
 
 function Leaving({ s, close }: { s: Staff; close: () => void }): JSX.Element {
-  const w = W(), only = s.job !== 'scout' && onBooks(w, s.job).length === 1;
+  const w = W(), only = s.job === 'assistant' || (s.job === 'coach' && s.duty !== 'youth' && coachesOf(w).length === 1);
   return (
     <Dialog title={`Let ${s.first} ${s.last} go?`} onClose={close}>
       <p class="note">It costs {money(payOff(s))}, and he will not come back. {only ? `Somebody from the youth side helps out until you find ${s.job === 'coach' ? 'a new coach' : 'a new assistant'}.` : ''}</p>
