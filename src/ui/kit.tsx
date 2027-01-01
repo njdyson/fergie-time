@@ -12,7 +12,8 @@ import { inkOn } from '../match/pitchview.ts';
 import { playsAt, type Side } from '../world/plays.ts';
 import type { Group } from '../world/style.ts';
 import { portrait, staffPortrait } from '../world/faces.ts';
-import { character, type Staff } from '../world/staff.ts';
+import { type Staff } from '../world/staff.ts';
+import { character } from '../world/manners.ts';
 import { openClub, openPlayer, W } from './store.ts';
 import { fresh, TIRED } from '../world/fresh.ts';
 

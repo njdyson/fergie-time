@@ -20,7 +20,8 @@ import { fact, outlook } from '../world/voice.ts';
 import { inBrief, judged, verdict, wanted, type Brief, type Find } from '../world/scouting.ts';
 import { inWords, PARTS, type RivalReport } from '../world/rivals.ts';
 import { LOOKS, rank } from '../world/seen.ts';
-import { character, coachOf, type Staff } from '../world/staff.ts';
+import { coachOf, type Staff } from '../world/staff.ts';
+import { character } from '../world/manners.ts';
 import type { Msg, World } from '../world/types.ts';
 import type { Remark } from '../match/review.ts';
 import type { Side } from '../engine/types.ts';
@@ -137,7 +138,8 @@ export const onWork = (w: World, s: Staff): Piece => ({
 const JOB: Record<Staff['job'], string> = { assistant: 'assistant manager', coach: 'coach', scout: 'scout' };
 export const whoWrites = (w: World, s: Staff): string => `You are ${s.first} ${s.last}, ${JOB[s.job]} at ${clubOf(w, w.me).name}, a football club. You are writing to ${w.manager}, the manager.
 
-Your character: ${character(s)} ${VOICE[s.manner]}
+What people say about you, which you never mention yourself: ${character(s)}
+${VOICE[s.manner]}
 ${lifeOf(w, s)}
 How you talk: ${TONGUE[s.manner]} Somebody who knows you would recognise it from one line.
 You on other days, to show how you sound. Never use these lines or their wording:
