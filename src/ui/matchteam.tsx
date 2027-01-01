@@ -5,6 +5,7 @@ import { Seg } from './kit.tsx';
 import { HeatMap, MoveMap, PassMap, PassNet, Shape } from './charts.tsx';
 import { Info } from './hint.tsx';
 import { COLS, lengthOf, passing, ROWS, trackOf, type Pass, type Track } from '../match/hisday.ts';
+import { explainOnce } from './explain.ts';
 import { FAMILY, FIGURES, sideOf, write, type Family, type Man } from './matchfigs.ts';
 import { minuteLabel, type Report } from '../world/report.ts';
 import type { Side } from '../engine/types.ts';
@@ -83,6 +84,6 @@ function Sides({ men, side, names }: { men: Man[]; side: Side; names: [string, s
   const us = sideOf(men, side), them = sideOf(men, side === 0 ? 1 : 0);
   return (
     <section class="panel"><header><h2>Side by side<Info about="this table" text={'The whole side added up. Bold is more of it, or less for offsides, losing it, fouls, freshness used and goals conceded.\nFastest is their quickest man, and freshness used is the average.'} /></h2></header>
-      <div class="every">{(Object.keys(FIGURES) as Family[]).map((k) => <table class="figs sides" key={k}><thead><tr><th>{FAMILY[k]}</th><th class="r">{names[side]}</th><th class="r">{names[1 - side]}</th></tr></thead><tbody>{FIGURES[k].map((f) => { const a = f[1](us), b = f[1](them), better = a === null || b === null || Math.abs(a - b) < 1e-9 ? 0 : (a > b) !== !!f[3] ? 1 : -1; return <tr key={f[0]}><td>{f[0]}</td><td class={`r ${better < 0 ? 'haze' : ''}`}>{better > 0 ? <b>{write(f, a)}</b> : write(f, a)}</td><td class={`r ${better > 0 ? 'haze' : ''}`}>{better < 0 ? <b>{write(f, b)}</b> : write(f, b)}</td></tr>; })}</tbody></table>)}</div></section>
+      <div class="every">{(Object.keys(FIGURES) as Family[]).map((k) => <table class="figs sides" key={k}><thead><tr><th>{FAMILY[k]}</th><th class="r">{names[side]}</th><th class="r">{names[1 - side]}</th></tr></thead><tbody>{FIGURES[k].map((f) => { const a = f[1](us), b = f[1](them), better = a === null || b === null || Math.abs(a - b) < 1e-9 ? 0 : (a > b) !== !!f[3] ? 1 : -1; return <tr key={f[0]}><td data-tip={explainOnce(f[0])}>{f[0]}</td><td class={`r ${better < 0 ? 'haze' : ''}`}>{better > 0 ? <b>{write(f, a)}</b> : write(f, a)}</td><td class={`r ${better > 0 ? 'haze' : ''}`}>{better < 0 ? <b>{write(f, b)}</b> : write(f, b)}</td></tr>; })}</tbody></table>)}</div></section>
   );
 }

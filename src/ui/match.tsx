@@ -110,7 +110,7 @@ function Preview({ f, watch, setWatch, kick, changed }: { f: Fixture; watch: Wat
   return (
     <main class="page" style="max-width:1180px">
       <div class="row between wrap"><button class="btn quiet" onClick={() => { mode.value = 'game'; }}>Back to the office</button><span class="mist">{compName(f)}</span></div>
-      <div class="versus"><Head c={clubOf(w, f.home)} /><span class="wide haze" style="font-size:1.6rem">v</span><Head c={clubOf(w, f.away)} /></div>
+      <div class="meeting"><Head c={clubOf(w, f.home)} /><span class="wide haze" style="font-size:1.6rem">v</span><Head c={clubOf(w, f.away)} /></div>
       <div class="cols two">
         <div class="stack">
           <section class="panel lit"><header><h2>What we know about them</h2></header>

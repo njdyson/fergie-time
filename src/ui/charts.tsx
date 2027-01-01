@@ -1,9 +1,10 @@
 /** Charts. One axis each, hover on everything, and a table or labels behind every picture. */
-import { useMemo, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren, JSX } from 'preact';
 import type { Report, ShotNote } from '../world/report.ts';
 import { minuteLabel } from '../world/report.ts';
 import type { Side } from '../engine/types.ts';
+import { placeLabels } from './labels.ts';
 import { COLS, lengthOf, ROWS, type Pass } from '../match/hisday.ts';
 
 export const Key = ({ of }: { of: Array<[string, string]> }): JSX.Element => <div class="row wrap small mist" style="gap:16px">{of.map(([c, l]) => <span key={l} class="row" style="gap:6px"><i style={{ width: '10px', height: '10px', borderRadius: '3px', background: c }} />{l}</span>)}</div>;
@@ -32,7 +33,7 @@ export function ShotMap({ r, us, names, watch }: { r: Report; us: Side; names: [
   return (
     <div class="col" style="gap:8px">
       <Key of={[['var(--us)', names[us]!], ['var(--them)', names[1 - us]!]]} />
-      <div ref={box} style="position:relative">
+      <div ref={box} class="fit" style="position:relative">
         <svg viewBox="-2 -2 109 72" width="100%" role="img" aria-label="Every shot in the match, larger for better chances">
           <Marks />
           {[...r.shots].sort((a, b) => Number(a.out === 'goal') - Number(b.out === 'goal') || b.xg - a.xg).map((s, i) => {
@@ -68,17 +69,36 @@ export function FlowChart({ r, us, names }: { r: Report; us: Side; names: [strin
   );
 }
 
+/** Markers and names that stay a readable size however big the pitch is drawn, in metres of pitch. */
+function useSizes(box: { current: HTMLDivElement | null }): { r: number; size: number } {
+  const [wide, set] = useState(700);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const see = new ResizeObserver(() => set(el.clientWidth || 700));
+    set(el.clientWidth || 700); see.observe(el);
+    return () => see.disconnect();
+  }, []);
+  const px = 109 / wide;
+  return { r: Math.min(2.7, 15 * px), size: Math.min(3.1, 14 * px) };
+}
+/** Names are drawn last, with an edge of the pitch's own colour so that a line behind them does not cut them up. */
+const Name = ({ at, size, text, faint }: { at: { x: number; y: number }; size: number; text: string; faint?: boolean }): JSX.Element => <text x={at.x} y={at.y + size * 0.35} text-anchor="middle" font-size={size} font-weight="600" fill="var(--ink)" stroke="var(--stand)" stroke-width={size * 0.28} stroke-linejoin="round" paint-order="stroke" opacity={faint ? 0.4 : 1} pointer-events="none">{text}</text>;
+
 /** Where they stood on average and who found whom. */
 export function PassNet({ r, side, colour, least, one, pick }: { r: Report; side: Side; colour: string; /** fewest passes between two men worth a line */ least: number; /** only this man's, or everybody's when empty */ one: string; pick: (id: string) => void }): JSX.Element {
   const { tip, show, hide, box } = useTip();
   const men = r.lines.filter((l) => l.side === side && l.started && l.st.nPos > 0).map((l) => ({ l, x: l.st.sumX / l.st.nPos, y: l.st.sumY / l.st.nPos }));
+  const { r: rad, size } = useSizes(box), names = placeLabels(men.map((m) => ({ x: m.x, y: m.y, text: m.l.name.replace(/^\S+\s/, '') })), rad, size);
   const at = new Map(men.map((m) => [m.l.id, m])), links = r.links.filter((k) => at.has(k.a) && at.has(k.b)), most = Math.max(6, ...links.map((k) => k.n));
+  const drawn = links.filter((k) => k.n >= least && (!one || k.a === one || k.b === one)), faint = (id: string): boolean => !!one && id !== one && !drawn.some((k) => k.a === id || k.b === id);
   return (
-    <div ref={box} style="position:relative">
-      <svg viewBox="-2 -2 109 72" width="100%" role="img" aria-label="Average positions and passing links">
+    <div ref={box} class="fit" style="position:relative">
+      <svg viewBox="-2 -2 109 72" width="100%" role="group" aria-label="Average positions and passing links">
         <Marks />
-        {links.filter((k) => k.n >= least && (!one || k.a === one || k.b === one)).map((k) => { const a = at.get(k.a)!, b = at.get(k.b)!; return <g key={k.a + k.b} onMouseMove={(e) => show(e, `${a.l.name} and ${b.l.name}: ${k.n} passes`)} onMouseLeave={hide}><path d={`M${a.x} ${a.y}L${b.x} ${b.y}`} stroke="transparent" stroke-width="3" /><path d={`M${a.x} ${a.y}L${b.x} ${b.y}`} stroke={colour} stroke-opacity={0.25 + 0.6 * (k.n / most)} stroke-width={0.3 + 2 * (k.n / most)} stroke-linecap="round" /></g>; })}
-        {men.map((m) => <g key={m.l.id} class="spot-man" role="button" tabindex={0} aria-pressed={one === m.l.id} aria-label={`Only ${m.l.name}`} style="cursor:pointer" onClick={() => pick(m.l.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(m.l.id); } }} onMouseMove={(e) => show(e, `${m.l.name}: ${m.l.st.touches} touches, ${m.l.st.passesOk} of ${m.l.st.passes} passes`)} onMouseLeave={hide}><circle cx={m.x} cy={m.y} r="2.7" fill={colour} stroke={one === m.l.id ? '#fff' : 'var(--stand)'} stroke-width="0.7" /><text x={m.x} y={m.y + 0.95} text-anchor="middle" font-size="2.7" font-weight="750" fill="#fff">{m.l.num}</text><text x={m.x} y={m.y + 5.4} text-anchor="middle" font-size="2.3" fill="var(--mist)">{m.l.name.replace(/^\S+\s/, '')}</text></g>)}
+        {drawn.map((k) => { const a = at.get(k.a)!, b = at.get(k.b)!; return <g key={k.a + k.b} onMouseMove={(e) => show(e, `${a.l.name} and ${b.l.name}: ${k.n} passes`)} onMouseLeave={hide}><path d={`M${a.x} ${a.y}L${b.x} ${b.y}`} stroke="transparent" stroke-width="3" /><path d={`M${a.x} ${a.y}L${b.x} ${b.y}`} stroke={colour} stroke-opacity={0.25 + 0.6 * (k.n / most)} stroke-width={0.3 + 2 * (k.n / most)} stroke-linecap="round" /></g>; })}
+        {men.map((m) => <g key={m.l.id} class="spot-man" role="button" tabindex={0} aria-pressed={one === m.l.id} aria-label={`Only ${m.l.name}`} style="cursor:pointer" opacity={faint(m.l.id) ? 0.4 : 1} onClick={() => pick(m.l.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(m.l.id); } }} onMouseMove={(e) => show(e, `${m.l.name}: ${m.l.st.touches} touches, ${m.l.st.passesOk} of ${m.l.st.passes} passes`)} onMouseLeave={hide}><circle cx={m.x} cy={m.y} r={rad} fill={colour} stroke={one === m.l.id ? '#fff' : 'var(--stand)'} stroke-width={rad * 0.26} /><text x={m.x} y={m.y + rad * 0.36} text-anchor="middle" font-size={rad} font-weight="750" fill="#fff">{m.l.num}</text></g>)}
+        {men.map((m, i) => <Name key={m.l.id} at={names[i]!} size={size} text={m.l.name.replace(/^\S+\s/, '')} faint={faint(m.l.id)} />)}
       </svg>
       {tip}
     </div>
@@ -89,7 +109,7 @@ export function PassNet({ r, side, colour, least, one, pick }: { r: Report; side
 export function HeatMap({ heat, colour = 'var(--us)', label = 'Where he receives the ball' }: { heat: number[]; colour?: string; label?: string }): JSX.Element {
   const top = Math.max(1, ...heat);
   return (
-    <svg viewBox="-1 -1 107 70" width="100%" role="img" aria-label={label}>
+    <svg class="fit" viewBox="-1 -1 107 70" width="100%" role="img" aria-label={label}>
       {heat.map((v, i) => (v ? <rect key={i} x={Math.floor(i / 8) * 8.75 + 0.2} y={(i % 8) * 8.5 + 0.2} width="8.35" height="8.1" rx="0.8" fill={colour} opacity={0.1 + 0.85 * Math.sqrt(v / top)} data-tip={`${v} ${v === 1 ? 'touch' : 'touches'}`} /> : null))}
       <Marks />
     </svg>
@@ -120,7 +140,7 @@ export { minuteLabel };
 
 /** Everywhere he went. Hover for how long he was around there. */
 export function MoveMap({ where, mean, colour, team }: { /** a whole side's time added together */ team?: boolean; /** seconds in each square, column by column */ where: number[]; mean: Array<{ x: number; y: number; label: string }>; colour: string }): JSX.Element {
-  const { tip, show, hide, box } = useTip(), w = 105 / COLS, h = 68 / ROWS, at = (c: number, r: number): number => (c < 0 || r < 0 || c >= COLS || r >= ROWS ? 0 : where[c * ROWS + r]!);
+  const { tip, show, hide, box } = useTip(), { r: mark } = useSizes(box), w = 105 / COLS, h = 68 / ROWS, at = (c: number, r: number): number => (c < 0 || r < 0 || c >= COLS || r >= ROWS ? 0 : where[c * ROWS + r]!);
   /** squares within a couple of paces count too, the nearer the more */
   const soft = useMemo(() => where.map((_, i) => { const c = Math.floor(i / ROWS), r = i % ROWS; let v = 0; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) v += at(c + a, r + b) * Math.exp(-(a * a + b * b) / 2.4); return v; }), [where]);
   const top = Math.max(0.1, ...soft), near = (e: MouseEvent): void => {
@@ -129,13 +149,13 @@ export function MoveMap({ where, mean, colour, team }: { /** a whole side's time
     show(e, s < 1 ? (team ? 'Nobody was ever around here' : 'He was never around here') : `${team ? 'Between them, ' : ''}${s < 60 ? `${Math.round(s)} seconds` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`} around here`);
   };
   return (
-    <div ref={box} style="position:relative">
+    <div ref={box} class="fit" style="position:relative">
       <svg viewBox="-2 -2 109 72" width="100%" role="img" aria-label={`Where ${team ? 'they were' : 'he was'} while the ball was in play, attacking left to right`} onMouseMove={near} onMouseLeave={hide}>
         <defs><filter id="soften" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.5" /></filter><clipPath id="grass"><rect width="105" height="68" /></clipPath></defs>
         <rect width="105" height="68" fill="transparent" />
         <g clip-path="url(#grass)"><g filter="url(#soften)">{soft.map((v, i) => (v > top * 0.015 ? <rect key={i} x={Math.floor(i / ROWS) * w} y={(i % ROWS) * h} width={w + 0.05} height={h + 0.05} fill={colour} opacity={Math.min(1, 0.06 + 0.94 * (v / top) ** 0.7)} /> : null))}</g></g>
         <Marks />
-        {mean.map((m) => <g key={m.label}><circle cx={m.x} cy={m.y} r="2.7" fill="#fff" stroke="var(--stand)" stroke-width="0.7" /><text x={m.x} y={m.y + 1.05} text-anchor="middle" font-size="3" font-weight="750" fill="#0a1028">{m.label}</text></g>)}
+        {mean.map((m) => <g key={m.label}><circle cx={m.x} cy={m.y} r={mark} fill="#fff" stroke="var(--stand)" stroke-width={mark * 0.26} /><text x={m.x} y={m.y + mark * 0.38} text-anchor="middle" font-size={mark * 1.1} font-weight="750" fill="#0a1028">{m.label}</text></g>)}
       </svg>
       {tip}
     </div>
@@ -144,13 +164,16 @@ export function MoveMap({ where, mean, colour, team }: { /** a whole side's time
 
 /** Where each man was on average, first half to second. */
 export function Shape({ men, colour }: { men: Array<{ id: string; num: number; name: string; at: Array<{ x: number; y: number } | null> }>; colour: string }): JSX.Element {
-  const { tip, show, hide, box } = useTip();
+  const { tip, show, hide, box } = useTip(), { r, size } = useSizes(box);
+  // the name goes with where he ended up, and keeps off where he began
+  const named = men.flatMap((m) => { const q = m.at[1] ?? m.at[0]; return q ? [{ ...q, text: m.name }] : []; }), names = placeLabels(named, r, size, men.flatMap((m) => (m.at[1] && m.at[0] ? [m.at[0]] : [])));
   return (
-    <div ref={box} style="position:relative">
+    <div ref={box} class="fit" style="position:relative">
       <svg viewBox="-2 -2 109 72" width="100%" role="img" aria-label="Average positions in each half, attacking left to right">
         <Marks />
         {men.map(({ id, at: [a, b] }) => (a && b ? <path key={id} d={`M${a.x} ${a.y}L${b.x} ${b.y}`} stroke={colour} stroke-width="0.6" stroke-opacity="0.8" /> : null))}
-        {men.flatMap((m) => m.at.map((q, i) => q && <g key={m.id + i} onMouseMove={(e) => show(e, `${m.name}, ${i ? 'second' : 'first'} half: ${Math.round(q.x)} metres up`)} onMouseLeave={hide}><circle cx={q.x} cy={q.y} r={i ? 2.7 : 2.3} fill={i ? colour : 'var(--stand)'} stroke={i ? 'var(--stand)' : colour} stroke-width="0.6" /><text x={q.x} y={q.y + 0.9} text-anchor="middle" font-size={i ? 2.7 : 2.3} font-weight="750" fill={i ? '#fff' : 'var(--mist)'}>{m.num}</text>{(i || !m.at[1]) && <text x={q.x} y={q.y + 5.4} text-anchor="middle" font-size="2.3" fill="var(--mist)">{m.name}</text>}</g>))}
+        {men.flatMap((m) => m.at.map((q, i) => q && <g key={m.id + i} onMouseMove={(e) => show(e, `${m.name}, ${i ? 'second' : 'first'} half: ${Math.round(q.x)} metres up`)} onMouseLeave={hide}><circle cx={q.x} cy={q.y} r={i ? r : r * 0.85} fill={i ? colour : 'var(--stand)'} stroke={i ? 'var(--stand)' : colour} stroke-width={r * 0.22} /><text x={q.x} y={q.y + r * 0.34} text-anchor="middle" font-size={i ? r : r * 0.85} font-weight="750" fill={i ? '#fff' : 'var(--mist)'}>{m.num}</text></g>))}
+        {named.map((m, i) => <Name key={i} at={names[i]!} size={size} text={m.text} />)}
       </svg>
       {tip}
     </div>
@@ -163,7 +186,7 @@ export function PassMap({ passes, colour, minute, watch, who }: { /** for a whol
   return (
     <div class="col" style="gap:8px">
       <Key of={[[colour, who ? 'They kept it' : 'His side kept it'], ['var(--haze)', who ? 'They lost it' : 'They did not']]} />
-      <div ref={box} style="position:relative">
+      <div ref={box} class="fit" style="position:relative">
         <svg viewBox="-2 -2 109 72" width="100%" role="group" aria-label={`Every pass ${who ? 'of this kind' : 'he hit'}, attacking left to right`}>
           <Marks />
           {[...passes].sort((a, b) => Number(a.ok) - Number(b.ok)).map((p) => {

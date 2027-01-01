@@ -6,6 +6,7 @@ import { Face, PlayerLink, Rate, Seg } from './kit.tsx';
 import { MoveMap, PassMap, Quarters } from './charts.tsx';
 import { Info } from './hint.tsx';
 import { passing, trackOf, type Pass } from '../match/hisday.ts';
+import { explainOnce } from './explain.ts';
 import { FAMILY, FIGURES, write, type Family, type Man } from './matchfigs.ts';
 import type { Clip } from '../match/highlights.ts';
 import type { Passage } from '../match/film.ts';
@@ -59,7 +60,7 @@ function Everything({ men, id }: { men: Man[]; id: string }): JSX.Element {
   const him = men.find((x) => x.l.id === id)!, pos = him.l.pos;
   const table = (k: Family): JSX.Element => { const among = k === 'keep' ? men.filter((x) => x.l.pos === 'GK') : men; return <table class="figs" key={k}><thead><tr><th>{FAMILY[k]}</th><th class="r" /><th class="r">Place</th></tr></thead><tbody>{FIGURES[k].map((f) => {
     const [n, get, , less] = f, v = get(him), vs = among.flatMap((x) => get(x) ?? []), place = v === null ? 0 : 1 + vs.filter((y) => (less ? y < v - 1e-9 : y > v + 1e-9)).length, level = vs.filter((y) => Math.abs(y - v!) < 1e-9).length > 1;
-    return <tr key={n}><td>{n}</td><td class="r"><b>{write(f, v)}</b></td><td class="r haze nowrap">{v === null ? '' : `${level ? '=' : ''}${place} of ${vs.length}`}</td></tr>;
+    return <tr key={n}><td data-tip={explainOnce(n)}>{n}</td><td class="r"><b>{write(f, v)}</b></td><td class="r haze nowrap">{v === null ? '' : `${level ? '=' : ''}${place} of ${vs.length}`}</td></tr>;
   })}</tbody></table>; };
   return <><p class="tiny haze" style="margin-bottom:10px">Place is among everybody who played<Info about="these figures" text={'Place | where that puts him among both sides, however long they were on. First is the most, except for losing it, fouls, offsides, goals conceded and freshness used, where first is the least. Percentages only rank those who tried.\nThreat added | how much nearer to a goal his passes and his runs past people brought his side'} /></p>
     <div class="every">{((pos === 'GK' ? ['keep', 'pass', 'goal', 'ball', 'win', 'run'] : ['pass', 'goal', 'ball', 'win', 'run']) as Family[]).map(table)}</div>
