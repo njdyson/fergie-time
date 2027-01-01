@@ -1,6 +1,6 @@
 # Talking to the staff
 
-You can talk to the assistant: in a drawer from the top bar and before a match, and beside the pitch while one is on. An AI model answers, using the player's own key. Without a key there is no chat and no tactical advice, but everything else works. You also tell a scout who you need, in Market, Scouts. The coach is not in it yet.
+You can talk to the assistant: in a drawer, opened from the Staff menu in the top bar or before a match, and beside the pitch while one is on. An AI model answers, using the player's own key. Without a key there is no chat and no tactical advice, but everything else works. You also tell a scout who you need, in Market, Scouts. The coach is not in it yet.
 
 ## Rules
 
