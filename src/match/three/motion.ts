@@ -13,6 +13,7 @@ import { Act, type Side } from '../../engine/types.ts';
 import { clamp, FULL_H as H, FULL_W as W } from '../../engine/pitch.ts';
 import { META, POS } from '../live.ts';
 import type { Passage } from '../film.ts';
+import { cycle } from './recorded.ts';
 
 export type MoveKind = 'kick' | 'head' | 'trap' | 'chest' | 'lunge' | 'throw' | 'dive' | 'gather' | 'fall';
 export interface Move {
@@ -32,12 +33,16 @@ export interface Move {
   got: boolean;
 }
 export type Mood = 0 | 1 | 2; // nothing, delighted, dejected
+/** How a goal is celebrated: arms round each other, a slide on the knees, a line in front of the stand, or a leap. */
+export type Rite = 'huddle' | 'slide' | 'line' | 'leap';
+const RITES: Rite[] = ['slide', 'line', 'leap', 'huddle'];
+/** `mates` are the scorer's side, nearest first; the first CLOSE of them end up arm in arm with him. */
+export interface Party { t: number; side: Side; hero: number; rite: Rite; mates: number[]; /** where he runs to */ x: number; y: number }
+export const CLOSE: Record<Rite, number> = { huddle: 5, slide: 4, line: 4, leap: 5 };
 
-const N = 22, LEAD = 90, TAIL = 34, WINDOW = 600, PARTY = 62;
+const N = 22, LEAD = 90, TAIL = 34, WINDOW = 600, PARTY = 64;
 const angle = (a: number): number => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const ease = (k: number): number => { const x = clamp(k, 0, 1); return x * x * (3 - 2 * x); };
-/** Seconds for two steps at a given speed. */
-export const cycle = (v: number): number => 0.46 + 0.85 * Math.exp(-v / 2.6);
 
 /** One stretch of film, worked out. */
 class Reach {
@@ -90,7 +95,8 @@ export class Motion {
     };
     o.x = curve(r.x, r.vx); o.y = curve(r.y, r.vy); o.phase = mix(r.phase); o.v = mix(r.v); o.vx = mix(r.vx); o.vy = mix(r.vy);
     o.face = r.face[A]! + angle(r.face[B]! - r.face[A]!) * u;
-    const P = Math.max(0, k - 1) * N + i, Q = Math.min(r.n - 1, k + 2) * N + i, ax = clamp((r.vx[Q]! - r.vx[P]!) / 0.3, -8, 8), ay = clamp((r.vy[Q]! - r.vy[P]!) / 0.3, -8, 8), c = Math.cos(o.face), s = Math.sin(o.face);
+    const gain = (s: Float32Array, j: number): number => clamp((s[Math.min(r.n - 1, j + 1) * N + i]! - s[Math.max(0, j - 1) * N + i]!) / 0.2, -8, 8);
+    const ax = gain(r.vx, k) * (1 - u) + gain(r.vx, q) * u, ay = gain(r.vy, k) * (1 - u) + gain(r.vy, q) * u, c = Math.cos(o.face), s = Math.sin(o.face);
     o.af = ax * c + ay * s; o.ar = -ax * s + ay * c;
     return o;
   }
@@ -100,16 +106,19 @@ export class Motion {
     for (let c = 0; c < 3; c++) o[c] = r.ball[k * 3 + c]! + (r.ball[q * 3 + c]! - r.ball[k * 3 + c]!) * u;
     return o;
   }
+  /** How much the last answer from `move` has him to itself: nothing at the moment one thing gives way to the next. */
+  sure = 1;
   /** What he is in the middle of: the move nearest to now, if it is near enough to show. */
   move(i: number, t: number): Move | null {
-    let best: Move | null = null, d = 1e9;
+    let best: Move | null = null, d = 1e9, next = 1e9;
     for (const m of this.at(t).moves[i]!) {
       const s = (t - m.t) / 10, [lo, hi] = SPAN[m.kind];
       if (s < lo || s > hi) continue;
       // a contact still to come matters more than one just gone
       const far = s < 0 ? -s * 0.8 : s;
-      if (far < d) { d = far; best = m; }
+      if (far < d) { next = d; d = far; best = m; } else if (far < next) next = far;
     }
+    this.sure = ease((next - d) / 0.15);
     return best;
   }
   moves(i: number, t: number): readonly Move[] { return this.at(t).moves[i]!; }
@@ -120,8 +129,30 @@ export class Motion {
   }
   owner(t: number): number { return this.p.tape.owner(clamp(Math.floor(t), 1, this.p.tape.n)); }
   /** The goal being celebrated, if one is. */
-  party(t: number): { t: number; side: Side; hero: number } | null {
-    for (const g of this.p.goals) if (t >= g.t && t < g.t + PARTY) return { t: g.t, side: g.side, hero: this.hero(g) };
+  party(t: number): Party | null {
+    for (const g of this.p.goals) if (t >= g.t && t < g.t + PARTY) return this.plan(g);
+    return null;
+  }
+  private plans = new Map<number, Party>();
+  private plan(g: Passage['goals'][number]): Party {
+    const old = this.plans.get(g.t); if (old) return old;
+    const { tape } = this.p, o = Math.max(1, g.t) * POS, hero = this.hero(g), at = (i: number, c: number): number => tape.pos[o + 3 + i * 2 + c]! / 100, right = this.goalAt(g.t), px = at(hero, 0), py = at(hero, 1);
+    // the same goal is always celebrated the same way, and nobody slides on his knees for an own goal
+    const rite = g.own ? 'huddle' as const : RITES[(hero * 7 + Math.round(px * 10) + Math.round(py * 10)) % 4]!;
+    // towards the nearer corner, but no further than leaves time for the others to catch him up
+    const cx = right ? W - 5 : 5, cy = py < H / 2 ? 4 : H - 4, run = Math.min(1, { slide: 14, line: 13, leap: 11, huddle: 9 }[rite] / Math.max(1, Math.hypot(cx - px, cy - py))), x = px + (cx - px) * run, y = py + (cy - py) * run, far = (i: number): number => Math.hypot(at(i, 0) - x, at(i, 1) - y);
+    const mates = Array.from({ length: 10 }, (_, j) => g.side * 11 + 1 + j).filter((i) => i !== hero && at(i, 0) > -10).sort((a, b) => far(a) - far(b));
+    const party: Party = { t: g.t, side: g.side, hero, mates, rite, x, y };
+    this.plans.set(g.t, party); return party;
+  }
+  /** The man about to take a corner, a free kick or a penalty near the goal, and when he strikes it. */
+  setPiece(t: number): { i: number; t: number } | null {
+    const { tape, b } = this.p;
+    for (let i = 0; i < N; i++) for (const m of this.at(t).moves[i]!) {
+      const spot = Math.abs(Math.min(m.x, W - m.x) - 11) < 1 && Math.abs(m.y - H / 2) < 1; // a penalty is watched all the way in
+      if (m.kind !== 'kick' || t > m.t + (spot ? 16 : 5) || t < m.t - 40 || m.t > b || tape.playing(Math.max(1, m.t - 2))) continue;
+      if (Math.min(m.x, W - m.x) < 34) return { i, t: m.t };
+    }
     return null;
   }
   mood(i: number, t: number): Mood { const g = this.party(t); return !g || t < g.t + 2 ? 0 : (i < 11 ? 0 : 1) === g.side ? 1 : 2; }
@@ -204,6 +235,7 @@ export class Motion {
     const add = (i: number, k: number, kind: MoveKind, more: Partial<Move> = {}): void => {
       const list = r.moves[i]!, t = r.a + k;
       if (list.some((m) => Math.abs(m.t - t) < 2)) return;
+      if (kind === 'head' && i % 11 === 0) kind = 'gather'; // a keeper uses his hands
       const face = Math.atan2(raw(k, 1) - raw(k, 4 + i * 2), raw(k, 0) - raw(k, 3 + i * 2));
       list.push({ t, kind, x: raw(k, 0), y: raw(k, 1), z: raw(k, 2), face, power: 0, side: this.feet[i]!, tilt: 0, got: true, ...more });
       list.sort((p, q) => p.t - q.t);
@@ -309,28 +341,38 @@ export class Motion {
 
   /** The tape has everybody walking back to the halfway line. Nobody does that. */
   private celebrate(r: Reach, g: Passage['goals'][number]): void {
-    const k0 = g.t - r.a, hero = this.hero(g), right = this.goalAt(g.t), gx = right ? W : 0, d = right ? 1 : -1;
+    const k0 = g.t - r.a, plan = this.plan(g), { hero, rite, mates } = plan, right = this.goalAt(g.t), gx = right ? W : 0, d = right ? 1 : -1;
     const px = new Float32Array(N), py = new Float32Array(N), vx = new Float32Array(N), vy = new Float32Array(N);
     for (let i = 0; i < N; i++) { const o = k0 * N + i, q = Math.max(0, k0 - 2) * N + i; px[i] = r.x[o]!; py[i] = r.y[o]!; vx[i] = clamp((r.x[o]! - r.x[q]!) * 5, -8, 8); vy[i] = clamp((r.y[o]! - r.y[q]!) * 5, -8, 8); }
-    // towards the nearer corner, but no further than he can run before the picture ends
-    const cx = gx - d * 5, cy = py[hero]! < H / 2 ? 4 : H - 4, far = Math.hypot(cx - px[hero]!, cy - py[hero]!), part = Math.min(1, 21 / Math.max(1, far)), hx = px[hero]! + (cx - px[hero]!) * part, hy = py[hero]! + (cy - py[hero]!) * part;
-    const mates = Array.from({ length: 10 }, (_, j) => g.side * 11 + 1 + j).filter((i) => i !== hero && r.here[k0 * N + i]).sort((p, q) => Math.hypot(px[p]! - hx, py[p]! - hy) - Math.hypot(px[q]! - hx, py[q]! - hy));
+    const stand = plan.y < H / 2 ? -1 : 1; let hx = plan.x, hy = plan.y;
+    const near = CLOSE[rite], arm = new Set([hero, ...mates.slice(0, near)]), room = rite === 'line' ? 0.66 : 0.72;
+    // shoulder to shoulder, looking up at the stand, all round him, or round the back of him so that he can be seen; each man takes the nearest place left
+    const back = Math.PI + (rite === 'slide' ? Math.atan2(hy - py[hero]!, hx - px[hero]!) : stand * Math.PI / 2)
+    const slots = Array.from({ length: near }, (_, j): [number, number] => { const a = rite === 'huddle' ? ((j + 0.5) / near) * 2 * Math.PI : back + (j / (near - 1) - 0.5) * 3.7; return rite === 'line' ? [(j % 2 ? -1 : 1) * 0.72 * (1 + (j >> 1)), 0] : [Math.cos(a) * 0.86, Math.sin(a) * 0.86]; });
+    const spot: number[] = [], free = slots.map((_, j) => j);
+    for (const i of mates.slice(0, near)) { const d = (j: number): number => Math.hypot(hx + slots[j]![0] - px[i]!, hy + slots[j]![1] - py[i]!), open = rite === 'line' ? free.slice(0, 2) : free, j = open.reduce((a, b) => (d(b) < d(a) ? b : a)); spot.push(j); free.splice(free.indexOf(j), 1); }
     for (let k = k0 + 1; k < Math.min(r.n, k0 + PARTY); k++) {
       const s = k - k0;
+      if (rite === 'slide' && s === SLIDE) { hx = px[hero]! + vx[hero]! * 0.61; hy = py[hero]! + vy[hero]! * 0.61; }
       for (let i = 0; i < N; i++) {
         const o = k * N + i;
         if (!r.here[o]) continue;
         let tx = px[i]!, ty = py[i]!, top = 0, hard = 0.16;
-        if (i === hero) { tx = hx; ty = hy; top = s < 4 ? 3 : 6.4; }
+        if (i === hero) { tx = hx; ty = hy; top = s < 4 ? 3 : 6.4; if (rite === 'slide' && s > SLIDE) { top = 0; hard = 0.14; } }
         else if ((i < 11 ? 0 : 1) === g.side) {
           const j = mates.indexOf(i);
-          if (j >= 0 && s > 3 + j) { const a = j * 2.4 + 0.5, q = j < 6 ? 1.05 + 0.18 * (j % 3) : 3 + j * 0.4; tx = px[hero]! + Math.cos(a) * q; ty = py[hero]! + Math.sin(a) * q; top = j < 6 ? 6.9 : 5; }
-        } else { tx = px[i]! - d * 3; top = s > 14 + (i % 5) * 4 ? 0.9 : 0; hard = 0.12; }
-        const ex = tx - px[i]!, ey = ty - py[i]!, e = Math.hypot(ex, ey), want = Math.min(top, e * 1.5), ux = e > 0.05 ? (ex / e) * want : 0, uy = e > 0.05 ? (ey / e) * want : 0;
+          if (j >= 0 && s > 2 + j * 0.6) {
+            if (j >= near) { const a = j * 2.4 + 0.5, q = 2.6 + j * 0.35; tx = hx + Math.cos(a) * q; ty = hy + (rite === 'huddle' ? stand : -stand) * Math.abs(Math.sin(a)) * q * 0.7; top = 5; }
+            else { const [sx, sy] = slots[spot[j]!]!; const chase = rite === 'slide' && s < SLIDE + 10; tx = (chase ? px[hero]! : hx) + sx * (chase ? 1.7 : 1); ty = (chase ? py[hero]! : hy) + sy * (chase ? 1.7 : 1); top = 7.2; }
+          }
+        } else if (i % 11 === 0) { hard = 0.2; } // the beaten keeper stays where he is
+        else { const away = Math.hypot(px[i]! - hx, py[i]! - hy) < 9; tx = px[i]! - d * 3; if (away && s > 6) { tx = px[i]! + (px[i]! - hx); ty = py[i]! - stand * 4; } top = away && s > 6 ? 2.9 : s > 14 + (i % 5) * 4 ? 0.9 : 0; hard = 0.12; }
+        const ex = tx - px[i]!, ey = ty - py[i]!, e = Math.hypot(ex, ey), want = Math.min(top, e * 2.4), ux = e > 0.05 ? (ex / e) * want : 0, uy = e > 0.05 ? (ey / e) * want : 0;
+        if (e < 4 && top > 5) hard = 0.3;
         vx[i] = vx[i]! + (ux - vx[i]!) * hard; vy[i] = vy[i]! + (uy - vy[i]!) * hard;
       }
       // nobody runs through anybody
-      for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { const ex = px[j]! - px[i]!, ey = py[j]! - py[i]!, e = Math.hypot(ex, ey); if (e < 0.85 && e > 1e-4) { const f = ((0.85 - e) / e) * 1.6; vx[i] = vx[i]! - ex * f; vy[i] = vy[i]! - ey * f; vx[j] = vx[j]! + ex * f; vy[j] = vy[j]! + ey * f; } }
+      for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { const ex = px[j]! - px[i]!, ey = py[j]! - py[i]!, e = Math.hypot(ex, ey), least = arm.has(i) && arm.has(j) ? room : 0.85; if (e < least && e > 1e-4) { const f = ((least - e) / e) * 1.6, a = i === hero ? 0.2 : 1, b = j === hero ? 0.2 : 1; vx[i] = vx[i]! - ex * f * a; vy[i] = vy[i]! - ey * f * a; vx[j] = vx[j]! + ex * f * b; vy[j] = vy[j]! + ey * f * b; } }
       for (let i = 0; i < N; i++) {
         const o = k * N + i;
         if (!r.here[o]) continue;
@@ -358,7 +400,10 @@ export class Motion {
         while (next < ms.length && ms[next]!.t + 4 < t) next++;
         const m = ms[next], close = m ? m.t - t : 99, has = tape.owner(t) === i;
         let want: number;
-        if (party && t > party.t + 2) want = v > 0.8 ? along : (i < 11 ? 0 : 1) === party.side ? (i === party.hero ? (y[o]! < H / 2 ? -Math.PI / 2 : Math.PI / 2) : Math.atan2(y[k * N + party.hero]! - y[o]!, x[k * N + party.hero]! - x[o]!)) : along;
+        if (party && t > party.t + 2) {
+          const out = y[o]! < H / 2 ? -Math.PI / 2 : Math.PI / 2, hero = i === party.hero, lined = party.rite === 'line' && (hero || party.mates.indexOf(i) < CLOSE.line), ho = k * N + party.hero;
+          want = v > 1.4 ? along : (i < 11 ? 0 : 1) !== party.side ? face : hero ? (party.rite === 'slide' ? face : out) : lined ? out : i % 11 ? Math.atan2(y[ho]! - y[o]!, x[ho]! - x[o]!) : face;
+        }
         else if (m && m.kind !== 'fall' && close <= (m.kind === 'dive' || m.kind === 'gather' ? 5 : 2) && close >= (m.kind === 'dive' ? -14 : -2)) want = m.face;
         else if (has) want = Math.atan2(raw(k, 1) - raw(k, 4 + i * 2), raw(k, 0) - raw(k, 3 + i * 2));
         else { const w = ease((v - (gk ? 3.5 : 1.6)) / 2.6); want = toBall + angle(along - toBall) * w; }
@@ -370,8 +415,10 @@ export class Motion {
   }
 }
 
+/** how long after the goal he goes down on his knees */
+export const SLIDE = 20;
 /** Seconds before and after contact that a move shows for. */
-export const SPAN: Record<MoveKind, [number, number]> = { kick: [-0.36, 0.45], head: [-0.5, 0.5], trap: [-0.25, 0.25], chest: [-0.3, 0.35], lunge: [-0.25, 0.45], throw: [-1.6, 0.4], dive: [-0.42, 2.3], gather: [-0.4, 0.6], fall: [-0.1, 3.2] };
+export const SPAN: Record<MoveKind, [number, number]> = { kick: [-0.45, 0.6], head: [-0.5, 0.5], trap: [-0.25, 0.25], chest: [-0.3, 0.35], lunge: [-0.25, 0.45], throw: [-1.6, 0.4], dive: [-0.42, 2.3], gather: [-0.4, 0.6], fall: [-0.1, 3.2] };
 
 /** A quarter, a half, a quarter, leaving jumps as jumps. */
 function smooth(s: Float32Array, here: Uint8Array, n: number): void {
