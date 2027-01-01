@@ -29,7 +29,7 @@ export class Shade {
     const m = new T.ShaderMaterial({
       transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.ZeroFactor, blendDst: T.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
       uniforms: { limbs: { value: this.tex } },
-      vertexShader: 'attribute vec4 box; attribute vec2 dark; varying vec2 p; varying vec2 d; flat varying int row; void main(){ p = mix(box.xy, box.zw, position.xy); d = dark; row = gl_InstanceID; gl_Position = projectionMatrix * viewMatrix * vec4(p.x, .016, p.y, 1.); }',
+      vertexShader: 'attribute vec4 box; attribute vec2 dark; varying vec2 p; varying vec2 d; flat varying int row; void main(){ p = mix(box.xy, box.zw, position.xy); d = dark; row = gl_InstanceID; gl_Position = projectionMatrix * viewMatrix * vec4(p.x, .016, p.y, 1.);\n// it falls across the grass and the soles of his boots as well as on the ground\nvec4 q = projectionMatrix * viewMatrix * vec4(p.x, .05, p.y, 1.); gl_Position.z = q.z / q.w * gl_Position.w; }',
       fragmentShader: `uniform sampler2D limbs; varying vec2 p; varying vec2 d; flat varying int row;
         void main(){ float lit = 1.;
           for (int i = 0; i < ${NL}; i++) {

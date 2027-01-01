@@ -13,7 +13,7 @@
  */
 import { clamp } from '../../engine/pitch.ts';
 import { AT, into as towards, leap, mirror, moment, ready, stand, stride, strike } from './recorded.ts';
-import { type Motion, type Move, type Where } from './motion.ts';
+import { CLOSE, type Motion, type Move, SLIDE, type Where } from './motion.ts';
 
 type V = [number, number, number];
 /** Joints, three numbers each. Left comes before right. */
@@ -53,7 +53,9 @@ function bend(a: V, b: V, l1: number, l2: number, pole: V): [V, V] {
 /** A boot up at the height of his hips needs the knee in front of it. */
 const high = (y: number): number => clamp((y - 0.5) * 2.5, 0, 1);
 
-const w: Where = { here: false, x: 0, y: 0, face: 0, phase: 0, v: 0, vx: 0, vy: 0, af: 0, ar: 0 };
+const w: Where = { here: false, x: 0, y: 0, face: 0, phase: 0, v: 0, vx: 0, vy: 0, af: 0, ar: 0 }, other: Where = { ...w };
+/** how long after the goal the scorer takes off */
+const LEAP = 21;
 /** him, and what he is turning into */
 const Rec = moment(), Q = moment(), K = moment();
 const ball: [number, number, number] = [0, 0, 0];
@@ -164,17 +166,39 @@ export function pose(mo: Motion, i: number, t: number, tall: number, id: number,
 
   // ── A goal
   if (mood === 1 && !(m && m.kind === 'dive')) {
-    const k = ease(since / 6), hero = mo.party(t)!.hero === i, style = id % 4, beat = Math.sin(t * 1.15 + id);
-    if (hero && style === 0) { for (const q of [0, 1]) arms[q] = blend(arms[q]!, [-0.05, 0.1 + 0.07 * beat * (q ? 1 : -1), (q ? 1 : -1) * 0.56], k); tip += 0.12 * beat * k; }
-    else if (hero && style === 1 && since > 24) {
-      // on his knees
-      const d = ease((since - 24) / 5); up = mix(up, 0.5, d); lean = mix(lean, -0.22, d); flat = d; for (const q of [0, 1]) { feet[q] = [mix(feet[q]![0], -0.42, d), mix(feet[q]![1], 0.09, d), (q ? 1 : -1) * 0.16]; toes[q] = mix(toes[q]!, -1.45, d); arms[q] = blend(blend(arms[q]!, [0.1, 0.5 + 0.05 * beat, (q ? 1 : -1) * 0.18], k), [-0.05, 0.2, (q ? 1 : -1) * 0.54], d); }
-    } else if (style === 2 || (!hero && style === 1)) { const q = id % 2; arms[q] = blend(arms[q]!, [0.12, 0.34 + 0.17 * Math.max(0, beat), (q ? 1 : -1) * 0.1], k); }
-    else for (const q of [0, 1]) arms[q] = blend(arms[q]!, [0.1, 0.5 + 0.05 * beat, (q ? 1 : -1) * 0.18], k);
-    if (v < 1.6 && !flat) hop = Math.max(hop, Math.abs(Math.sin(t * 0.52 + id)) * 0.2 * k);
-    lean -= 0.1 * k;
+    const party = mo.party(t)!, { rite, mates } = party, hero = party.hero === i, k = ease(since / 6), beat = Math.sin(t * 1.15 + id), style = id % 3, slot = mates.indexOf(i), close = hero || (slot >= 0 && slot < CLOSE[rite]);
+    const wave = (): void => { if (style === 2) { const q = id % 2; arms[q] = blend(arms[q]!, [0.12, 0.34 + 0.17 * Math.max(0, beat), (q ? 1 : -1) * 0.1], k); } else if (style === 1 && !hero) { for (const q of [0, 1]) arms[q] = blend(arms[q]!, [0.3, 0.02, (q ? 1 : -1) * (-0.1 + 0.07 * beat)], k); } else for (const q of [0, 1]) arms[q] = blend(arms[q]!, [0.1, 0.5 + 0.05 * beat, (q ? 1 : -1) * 0.18], k); };
+    let solo = k;
+    if (hero && rite === 'slide' && since > SLIDE) {
+      // down on his knees, leaning back, arms out
+      const d = ease((since - SLIDE) / 5); up = mix(up, 0.5, d); lean = mix(lean, -0.24, d); flat = d; solo = 0;
+      for (const q of [0, 1]) { const o = q ? 1 : -1; feet[q] = [mix(feet[q]![0], -0.42, d), mix(feet[q]![1], 0.09, d), o * 0.16]; toes[q] = mix(toes[q]!, -1.45, d); arms[q] = blend(blend(arms[q]!, [0.1, 0.5, o * 0.18], k), [-0.05, 0.2 + 0.03 * beat, o * 0.54], d); }
+    } else if (hero && rite === 'line') { for (const q of [0, 1]) arms[q] = blend(arms[q]!, [-0.05, 0.1 + 0.07 * beat * (q ? 1 : -1), (q ? 1 : -1) * 0.56], k); tip += 0.12 * beat * k; }
+    else wave();
+    if (hero && rite === 'leap') {
+      // up off one foot with a fist in the air
+      const u = (since - LEAP) / 7, j = u > 0 && u < 1 ? 4 * u * (1 - u) : 0, q = id % 2, o = q ? 1 : -1, near = ease(1 - Math.abs(u - 0.5) / 0.9); hop += 0.62 * j; feet[q] = blend(feet[q]!, [-0.34, 0.42, o * 0.12], j); knees[q] = blend(knees[q]!, [1, 0, 0], j);
+      arms[q] = blend(arms[q]!, [0.14, 0.53, o * 0.02], near); arms[1 - q] = blend(arms[1 - q]!, [0.1, -0.12, -o * 0.34], near); solo *= 1 - near;
+    }
+    // an arm round whoever is beside him
+    let held = 0;
+    if (close && !flat) for (const j of [party.hero, ...mates.slice(0, CLOSE[rite])]) {
+      if (j === i) continue;
+      mo.man(j, t, other); if (!other.here) continue;
+      const p = into(other.x, other.y, 0), d = Math.hypot(p[0], p[2]), q = p[2] > 0 ? 1 : 0, g = ease((1.25 - d) / 0.35) * ease(Math.abs(p[2]) / 0.3) * ease((2.6 - Math.max(v, other.v)) / 1.4) * ease(since / 20);
+      if (g <= grip[q]!) continue;
+      const low = rite === 'slide' && j === party.hero ? 0.42 : 0; grip[q] = g; reach[q] = [p[0] * 0.92 + 0.02, 1.47 - low, p[2] * 0.92]; held = Math.max(held, g);
+    }
+    if (held > 0) { lean = mix(lean, rite === 'line' ? 0.02 : 0.3, held); tip *= 1 - held; }
+    if (v < 1.6 && !flat) hop += mix(Math.abs(Math.sin(t * 0.52 + id)) * 0.2 * solo, Math.abs(Math.sin(t * 0.5)) * (rite === 'slide' ? 0.03 : 0.15), held) * (1 - ease((v - 0.9) / 0.7));
+    for (const q of [0, 1]) reach[q]![1] += hop;
+    lean -= 0.1 * k * (1 - held);
   } else if (mood === 2 && !flat) {
     const k = ease((since - 4) / 8), kind = id % 3; lean += 0.1 * k;
+    if (keeper) { // sat back on his heels, head down
+      const d = ease((since - 8) / 9); up = mix(up, 0.34, d); lean = mix(lean, 0.34, d); flat = d * 0.999;
+      for (const q of [0, 1]) { const o = q ? 1 : -1; feet[q] = [mix(feet[q]![0], -0.3, d), mix(feet[q]![1], 0.09, d), o * 0.15]; toes[q] = mix(toes[q]!, -1.45, d); reach[q] = [0.3, 0.42, o * 0.15]; grip[q] = d; }
+    } else
     for (const q of [0, 1]) { if (kind === 0) { reach[q] = [0.04, 1.69, (q ? 1 : -1) * 0.13]; grip[q] = k; } else if (kind === 1) { reach[q] = [0.06, 0.99, (q ? 1 : -1) * 0.2]; grip[q] = k; } }
   }
 
@@ -186,7 +210,7 @@ export function pose(mo: Motion, i: number, t: number, tall: number, id: number,
   const world = (p: V, o: V): void => { o[0] = p[0] * c - p[2] * s; o[1] = p[1]; o[2] = p[0] * s + p[2] * c; };
 
   // eyes on the ball, as far as a neck will turn
-  const headAt = plus(plus(neck, unit(blend(U, U0, 0.45)), 0.15), F, 0.022), see: V = mood === 2 && id % 3 === 2 ? [1, 1.1, 0] : mood ? [1, headAt[1] + 0.1, 0] : b;
+  const headAt = plus(plus(neck, unit(blend(U, U0, 0.45)), 0.15), F, 0.022), see: V = mood === 2 && (keeper || id % 3 === 2) ? [1, keeper ? 0.1 : 1.1, 0] : mood ? [1, headAt[1] + 0.1, 0] : b;
   let g = unit([see[0] - headAt[0], (see[1] - headAt[1]) * 0.8, see[2] - headAt[2]]);
   const ahead = g[0] * F[0] + g[1] * F[1] + g[2] * F[2]; if (ahead < 0.35) g = unit(plus(g, F, 0.35 - ahead + 0.55));
   const hr = cross(g, unit(blend(U, U0, 0.6))), crown = unit(cross(hr, g));
@@ -198,8 +222,8 @@ export function pose(mo: Motion, i: number, t: number, tall: number, id: number,
     if (legsOut) { // trailing behind him in the air and along the ground
       const near = sd === legsOut, o = plus(plus(plus(hips, U0, near ? -0.8 : -0.66), [1, 0, 0], near ? -0.1 : 0.22), R0, sd * 0.1); foot = blend(foot, [o[0], Math.max(0.08, o[1]), o[2]], flat);
     }
-    const [knee, ankle] = bend(hip, foot, THIGH, SHIN, legsOut && flat > 0.3 ? [1, 0.1, 0] : flat ? unit([pel[0], mix(0.05, -0.6, m?.kind === 'fall' || mood === 1 ? flat : 0), pel[2] + sd * 0.12]) : unit(plus(knees[q]!, [Math.max(0, 0.25 - knees[q]![0]) + high(foot[1]), high(foot[1]), 0])));
-    const sh: V = unit([ankle[0] - knee[0], ankle[1] - knee[1], ankle[2] - knee[2]]), tp = toes[q]!, level: V = [pel[0] * Math.cos(tp), Math.sin(tp), pel[2] * Math.cos(tp)], square = unit(plus(cross(cross(sh, [1, 0, 0]), sh), [0, 0, 0])), way = unit(blend(level, square, legsOut || (flat > 0.3 && mood !== 1) ? flat * 0.8 : 0));
+    const [knee, ankle] = bend(hip, foot, THIGH, SHIN, legsOut && flat > 0.3 ? [1, 0.1, 0] : flat ? unit([pel[0], mix(0.05, -0.6, m?.kind === 'fall' || mood ? flat : 0), pel[2] + sd * 0.12]) : unit(plus(knees[q]!, [Math.max(0, 0.25 - knees[q]![0]) + high(foot[1]), high(foot[1]), 0])));
+    const sh: V = unit([ankle[0] - knee[0], ankle[1] - knee[1], ankle[2] - knee[2]]), tp = toes[q]!, level: V = [pel[0] * Math.cos(tp), Math.sin(tp), pel[2] * Math.cos(tp)], square = unit(plus(cross(cross(sh, [1, 0, 0]), sh), [0, 0, 0])), way = unit(blend(level, square, legsOut || (flat > 0.3 && !mood) ? flat * 0.8 : 0));
     put(J.hip + q, hip); put(J.knee + q, knee); put(J.ankle + q, ankle); put(J.toe + q, plus(ankle, [way[0] * 0.19, way[1] * 0.19 - 0.035 * (1 - flat), way[2] * 0.19]));
     const shoulder = plus(plus(neck, R, sd * 0.178), U, -0.07), a = arms[q]!, n = natural[q]!, home = plus(plus(plus(shoulder, F, n[0]), U, n[1]), R, n[2]), free = plus(plus(plus(shoulder, F, a[0]), U, a[1]), R, a[2]), want = blend(free, [reach[q]![0], reach[q]![1], reach[q]![2]], grip[q]!);
     const moved = Math.hypot(want[0] - home[0], want[1] - home[1], want[2] - home[2]), elbowed = 1 - ease(moved / 0.25), above = clamp((want[1] - shoulder[1]) * 2, 0, 1), [elbow, hand] = bend(shoulder, want, UPPER, FORE, unit(blend(plus(plus(plus([0, 0, 0], F, mix(-0.9, 0.25, above)), U, mix(-0.5, -0.1, above)), R, sd * mix(0.35, 1, above)), plus(plus(plus([0, 0, 0], F, elbows[q]![0]), U, elbows[q]![1]), R, elbows[q]![2]), elbowed)));

@@ -8,6 +8,7 @@ import { commentate } from '../words.ts';
 import { openReel, packReel, passages, wholeMatch, type Passage, type Played } from '../film.ts';
 import { J, makeBody, pose } from '../three/body.ts';
 import { Bones, BONES, read } from '../three/figure.ts';
+import { features } from '../three/men.ts';
 import { plan } from '../three/ground.ts';
 import { Motion, type Move, type Where } from '../three/motion.ts';
 
@@ -100,6 +101,21 @@ describe('the match in 3D', () => {
     expect(n).toBeGreaterThan(2);
   });
 
+  it('gets the team round the scorer before the picture ends, without anybody jerking about', () => {
+    const w = where(), h = where(), quick: number[] = []; let n = 0, there = 0;
+    for (const x of film) for (const g of x.goals) {
+      const mo = new Motion(x), party = mo.party(g.t)!, end = Math.min(x.b, g.t + 58); if (end < g.t + 50) continue;
+      n++; mo.man(party.hero, end, h);
+      there += party.mates.filter((i) => mo.man(i, end, w).here && Math.hypot(w.x - h.x, w.y - h.y) < 1.7).length;
+      for (const i of [party.hero, ...party.mates.slice(0, 4), (1 - party.side) * 11]) {
+        let a = makeBody(), b = makeBody();
+        for (let t = g.t + 3; t < end; t += 0.25, [a, b] = [b, a]) { pose(mo, i, t, TALL, i, b); if (t > g.t + 3 && a.here && b.here) for (const j of [J.head, J.knee, J.knee + 1, J.hand, J.hand + 1]) quick.push(Math.hypot(...[0, 1, 2].map((c) => b.at[j * 3 + c]! - b.at[c]! - a.at[j * 3 + c]! + a.at[c]!)) / 0.025); }
+      }
+    }
+    expect(n).toBeGreaterThan(2); expect(there / n).toBeGreaterThan(2);
+    quick.sort((x, y) => x - y); expect(quick[Math.floor(quick.length * 0.998)]!).toBeLessThan(13);
+  });
+
   it('runs through a whole match without a stumble', () => {
     const x = wholeMatch(p), mo = new Motion(x), b = makeBody(), c = makeBody();
     for (let t = 595; t < 7000; t += 600) for (const i of [3, 9, 15, 20]) {
@@ -125,6 +141,19 @@ describe('the match in 3D', () => {
     });
     expect(seen).toBeGreaterThan(30);
     expect(worst).toBeLessThan(0.27);
+  });
+
+  it('finds eyes and a mouth wherever a portrait has them', () => {
+    const w = 200, h = 240, draw = (eyes: number, lips: number): Uint8ClampedArray => {
+      const p = new Uint8ClampedArray(w * h * 4).fill(170), dot = (x: number, y: number, v: number): void => { p.fill(v, (y * w + x) * 4, (y * w + x) * 4 + 3); };
+      for (let y = -3; y <= 3; y++) for (const c of [72, 128]) for (let x = -9; x <= 9; x++) dot(c + x, eyes + y, Math.abs(x) < 4 ? 30 : 235);
+      for (const c of [72, 128]) for (let x = -14; x <= 14; x++) for (let y = -17; y < -13; y++) dot(c + x, eyes + y, 60); // eyebrows are not eyes
+      for (let x = 84; x < 117; x++) for (let y = -1; y <= 1; y++) dot(x, lips + y, 70);
+      return p;
+    };
+    for (const [e, l] of [[97, 151], [84, 136], [103, 160]] as const) { const f = features(draw(e, l), w); expect(Math.abs(f.eyes - e)).toBeLessThan(4); expect(Math.abs(f.lips - l)).toBeLessThan(4); }
+    // no mouth to be found: where one usually is
+    expect(features(draw(97, 100), w).lips - 97).toBeCloseTo(54, -1);
   });
 
   it('builds a ground to fit the number of seats', () => {
