@@ -16,12 +16,13 @@ import { coachOf } from '../world/staff.ts';
 import { DRILL_NAMES } from '../world/week.ts';
 import type { Drill, World } from '../world/types.ts';
 import type { SkillKey } from '../engine/types.ts';
+import { fresh, TIRED } from '../world/fresh.ts';
 
 const LOADS: Array<[Load, string]> = [['light', 'Light'], ['normal', 'Normal'], ['hard', 'Hard']];
 const UNIT: Record<Unit, string> = { gk: 'Keepers', def: 'Defenders', mid: 'Midfielders', att: 'Attackers' };
 const DRILLS = Object.keys(SESSION) as Drill[];
 const pct = (v: number): string => `${Math.round(100 * v)}%`;
-const tone = (e: number): string => (e < 0.6 ? 'var(--bad)' : e < 0.72 ? 'var(--amber)' : 'var(--good)');
+const tone = (e: number): string => `var(--${fresh(e)})`;
 
 export function Training(): JSX.Element {
   const t = tab.value.training ?? 'week', w = W(), plan = myWeek(w);
@@ -100,7 +101,7 @@ function Legs({ men }: { men: Array<{ p: Player; x: Walk }> }): JSX.Element {
 
 /** Training is over for this week. */
 function Done({ w }: { w: World }): JSX.Element {
-  const s = w.session, week = s?.week, tired = squadOf(w, me()).filter((p) => p.injury <= 0 && p.energy < 0.72), from = s ? w.calendar[s.md]?.day : undefined;
+  const s = w.session, week = s?.week, tired = squadOf(w, me()).filter((p) => p.injury <= 0 && p.energy < TIRED), from = s ? w.calendar[s.md]?.day : undefined;
   return (
     <>
       <section class="panel lit"><header><div><h2>{w.md ? 'Training is done for this week' : 'Training starts after the first match'}</h2><p class="small mist">{!w.md ? 'The coach will plan each week for you, and you can change anything you like.' : tired.length ? `Still tired: ${list(tired.slice(0, 6).map((p) => p.last))}${tired.length > 6 ? ` and ${tired.length - 6} more` : ''}.` : 'Everybody has the legs for the match.'}</p></div></header>
