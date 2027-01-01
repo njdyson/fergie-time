@@ -7,6 +7,8 @@ import { cannotLook, figuresFor, matchFigures, reportOn, ROUNDS, TEST, training,
 import type { Player } from '../world/player.ts';
 import { matchesIn } from '../world/seen.ts';
 import { coachOf } from '../world/staff.ts';
+import { Words } from './words.tsx';
+import { onPlayer } from '../talk/words.ts';
 import { ordinal } from '../world/week.ts';
 
 export function CoachView({ p }: { p: Player }): JSX.Element {
@@ -14,7 +16,7 @@ export function CoachView({ p }: { p: Player }): JSX.Element {
   return (
     <section class="panel">
       <div class="row top" style="gap:14px"><StaffFace s={s} size={64} /><div class="grow"><h2>{s.first} {s.last}</h2><p class="small mist">Your coach</p></div></div>
-      <div class="says" role="status">{busy ? <p class="mist">{s.first} is putting him through his paces<span class="dots" aria-hidden="true" /></p> : r ? r.say.map((x, i) => <p key={i}>{i === 0 ? <b>{x}</b> : x}</p>) : <p class="mist">Shall I have a proper look at him? I will put him through the drills with the rest of the squad and tell you what I see.</p>}</div>
+      <div class="says" role="status">{busy ? <p class="mist">{s.first} is putting him through his paces<span class="dots" aria-hidden="true" /></p> : r ? <Words s={s} x={onPlayer(w, p, r)} plain={r.say.map((x, i) => <p key={i}>{i === 0 ? <b>{x}</b> : x}</p>)} /> : <p class="mist">Shall I have a proper look at him? I will put him through the drills with the rest of the squad and tell you what I see.</p>}</div>
       {busy && at && <div style="margin-top:12px"><Meter v={at.done / Math.max(1, at.of)} colour="var(--lamp)" label="Progress" /></div>}
       {!busy && <div class="row wrap" style="margin-top:12px"><button class="btn" disabled={!!no} onClick={() => lookAt(p.id)}>{r ? 'Look at him again' : 'Take a look at him'}</button>{no && <span class="small mist">{no}.</span>}</div>}
       {r && !busy && <details class="more"><summary>What he saw</summary><Figures p={p} rounds={r.rounds} /></details>}
