@@ -41,7 +41,7 @@ export function YourScouts(): JSX.Element {
   return (
     <section class="panel"><header><h2>Your scouts<Info about="what scouts do" text={'The next opponent | he writes the report on the side you play next, and takes no assignments.\nTalent | he looks for good young players. When you give him an assignment he does that first, and then goes back to it.'} /></h2>{have.length < SCOUTS && <button class="btn small" onClick={() => go('market', 'staff')}>Hire a scout</button>}</header>
       {!have.length && <p class="empty">You have no scouts, so nobody can go and look at a player for you.</p>}
-      <ul class={`cols scouting ${have.length > 2 ? 'three' : 'two'}`}>{have.map((s, n) => {
+      <ul class={`cols scouting ${have.length > 2 ? 'three' : 'even'}`}>{have.map((s, n) => {
         const b = w.briefs?.find((x) => x.scout === n), j = w.scouts.find((x, i) => (x.scout ?? i) === n), p = j && w.players[j.player];
         return <li key={s.id} class="row top" style="gap:13px;align-items:flex-start"><StaffFace s={s} size={54} /><div class="grow"><b>{s.first} {s.last}</b><div class="small mist">{character(s)}</div>
           <div style="margin-top:8px"><DutyPick s={s} /></div>
@@ -68,7 +68,7 @@ function Young({ x, open, flip }: { x: Prospect; open: boolean; flip: () => void
   const w = W(), p = x.p, c = w.clubs.find((y) => y.squad.includes(p.id)), listed = w.shortlist.includes(p.id), ms = judged(w, p);
   return (
     <li><button style="width:100%" aria-expanded={open} onClick={flip}><span class="row"><Face p={p} size={52} /><span class="grow"><b>{p.first} {p.last}</b> <PosTag pos={p.pos[0]!} /> {x.special && <span class="tag good">Something special</span>}
-      <div class="small mist">{title(p, theNorms())}, {p.age}{c ? `, ${c.name}` : ', no club'}</div><div class="small" style="margin-top:3px">{onProspect(w, x).join(' ')}</div></span><span class="small mist num nowrap">{c ? money(asking(w, c, p)) : 'Free'}</span></span></button>
+      <div class="small mist">{title(p, theNorms())}, {p.age}{c ? `, ${c.name}` : ', no club'}</div><div class="small" style="margin-top:3px">{onProspect(w, x).slice(1).join(' ')}</div></span><span class="small mist num nowrap">{c ? money(asking(w, c, p)) : 'Free'}</span></span></button>
       {open && <div class="col" style="padding:12px 0 4px">
         <div class="note"><Words s={x.by} x={onYoung(w, x)} plain={null} /></div>
         <div class="marks">{ms.map((m) => <div key={m.k} class="row between small"><span>{LOOKS[m.k].name}</span><Grade m={m} k={m.k} /></div>)}</div>

@@ -29,7 +29,7 @@ export const onTalent = (w: World): Staff[] => scoutsOf(w).filter((s, n) => s.du
 
 /** How far he thinks the lad will go beside our side now. He is further out about one he has only seen once. */
 const reckons = (s: Staff, p: Player, n: number, ours: number): number => p.ceiling + (lot(p, `hunch${s.id}`) - 0.5) * (0.05 + 0.2 * (1 - s.eye)) * (0.9 + 0.6 / n) - ours;
-const SPECIAL = 0.09, USEFUL = 0.03;
+const SPECIAL = 0.14, USEFUL = 0.03;
 
 export interface Prospect { p: Player; by: Staff; special: boolean; n: number }
 /** The ones he would bring up, best first. Nobody who would not come, or whom we could not pay for. */
