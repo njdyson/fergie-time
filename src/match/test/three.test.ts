@@ -101,6 +101,21 @@ describe('the match in 3D', () => {
     expect(n).toBeGreaterThan(2);
   });
 
+  it('gets the team round the scorer before the picture ends, without anybody jerking about', () => {
+    const w = where(), h = where(), quick: number[] = []; let n = 0, there = 0;
+    for (const x of film) for (const g of x.goals) {
+      const mo = new Motion(x), party = mo.party(g.t)!, end = Math.min(x.b, g.t + 58); if (end < g.t + 50) continue;
+      n++; mo.man(party.hero, end, h);
+      there += party.mates.filter((i) => mo.man(i, end, w).here && Math.hypot(w.x - h.x, w.y - h.y) < 1.7).length;
+      for (const i of [party.hero, ...party.mates.slice(0, 4), (1 - party.side) * 11]) {
+        let a = makeBody(), b = makeBody();
+        for (let t = g.t + 3; t < end; t += 0.25, [a, b] = [b, a]) { pose(mo, i, t, TALL, i, b); if (t > g.t + 3 && a.here && b.here) for (const j of [J.head, J.knee, J.knee + 1, J.hand, J.hand + 1]) quick.push(Math.hypot(...[0, 1, 2].map((c) => b.at[j * 3 + c]! - b.at[c]! - a.at[j * 3 + c]! + a.at[c]!)) / 0.025); }
+      }
+    }
+    expect(n).toBeGreaterThan(2); expect(there / n).toBeGreaterThan(2);
+    quick.sort((x, y) => x - y); expect(quick[Math.floor(quick.length * 0.998)]!).toBeLessThan(13);
+  });
+
   it('runs through a whole match without a stumble', () => {
     const x = wholeMatch(p), mo = new Motion(x), b = makeBody(), c = makeBody();
     for (let t = 595; t < 7000; t += 600) for (const i of [3, 9, 15, 20]) {
