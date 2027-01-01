@@ -9,6 +9,8 @@ import { clubOfPlayer, money } from '../world/market.ts';
 import { BROAD, scoresOf, type Broad } from '../world/numbers.ts';
 import { ROLES } from '../engine/roles.ts';
 import { inkOn } from '../match/pitchview.ts';
+import { playsAt, type Side } from '../world/plays.ts';
+import type { Group } from '../world/style.ts';
 import { portrait, staffPortrait } from '../world/faces.ts';
 import { character, type Staff } from '../world/staff.ts';
 import { openClub, openPlayer, W } from './store.ts';
@@ -46,6 +48,11 @@ export function StaffFace({ s, size = 44, club }: { s: Staff; size?: number; clu
 }
 
 export const PosTag = ({ pos, off }: { pos: Pos; off?: boolean }): JSX.Element => <span class={`pos ${off ? 'off' : ''}`}>{pos}</span>;
+/** His own position, and the one that answers the question when that is another. */
+export function PlayTags({ p, g, side }: { p: Player; g: Group | ''; side: Side }): JSX.Element {
+  const as = g || side ? playsAt(p, g, side) : undefined;
+  return <>{[p.pos[0]!, ...(as && as !== p.pos[0] ? [as] : [])].map((x, i) => <div key={x} style="margin-top:3px"><PosTag pos={x} off={i > 0} /></div>)}</>;
+}
 /** The number on his back. */
 export const Num = ({ p }: { p: { num: number } }): JSX.Element => <span class="shirtno" data-tip="Squad number">{p.num}</span>;
 export function Pips({ form }: { form: string }): JSX.Element {
