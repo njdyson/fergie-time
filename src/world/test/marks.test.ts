@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { SkillKey } from '../../engine/types.ts';
 import { clubOf, squadOf } from '../brains.ts';
 import { hold } from '../ground.ts';
-import { allTurns, landGround } from '../growing.ts';
-import { keepMarks, readings, type Test } from '../marks.ts';
+import { allTurns, firstGoes, landGround } from '../growing.ts';
+import { formAt, GAUGES, keepGoes, keepMarks, measure, placeOf, readings, type Test } from '../marks.ts';
 import type { Player } from '../player.ts';
 import type { Drill, World } from '../types.ts';
 import { createWorld, landFriendlies, takeCharge } from '../world.ts';
@@ -27,5 +27,23 @@ describe('the stopwatch and the bar', () => {
   it('keeps the last twelve, and says how he has changed once there is enough to go on', () => {
     const p = mine(fresh())[0]!; for (let i = 0; i < 15; i++) keepMarks(p, 'gym', i, [80 + 5 * i]);
     const [r] = readings([p], 'gym'); expect(r!.n).toBe(12); expect(r!.last[0]).toBe(150); expect(r!.change![0]).toBe(45); keepMarks(p, 'duel', 1, [1]); expect(Object.keys(p.marks!)).toEqual(['gym']);
+  });
+  it('knows his best of the season from his last effort', () => {
+    const p = mine(fresh())[0]!; keepMarks(p, 'race', 104, [1.7, 4]); for (let i = 0; i < 15; i++) keepMarks(p, 'race', 200 + i, [1.9, i === 1 ? 4.2 : 4.5]);
+    const m = measure(p, GAUGES.thirty)!; expect([m.season, m.best, m.last, m.when]).toEqual([2, 4.2, 4.5, 214]); expect(m.all.length).toBe(15);
+    expect(measure(p, GAUGES.top)!.best).toBeCloseTo(72 / 2.3); expect(measure(p, GAUGES.squat)).toBeNull();
+  });
+  it('counts his goes in the drills week by week', () => {
+    const w = fresh(); sessions(w, 'finishing', 2); const shooters = mine(w).filter((p) => p.goes?.finish0), keepers = mine(w).filter((p) => p.pos[0] === 'GK');
+    expect(shooters.length).toBeGreaterThan(8); expect(keepers.some((p) => p.goes?.finish1)).toBe(true); expect(keepers.every((p) => !p.goes?.finish0)).toBe(true);
+    for (const p of shooters) { const f = formAt(p, 'finish0')!; expect(f.rows.length).toBe(2); expect(f.ok).toBeLessThanOrEqual(f.n); }
+    expect(w.clubs.filter((c) => c.id !== w.me).flatMap((c) => squadOf(w, c)).every((p) => !p.goes)).toBe(true);
+    // an older save starts from the session it still has
+    const was = new Map(shooters.map((p) => [p.id, p.goes!.finish0!.at(-1)])); for (const p of mine(w)) delete p.goes; firstGoes(w); for (const p of shooters) expect(p.goes!.finish0).toEqual([was.get(p.id)]);
+  });
+  it('does not call two out of two his best week', () => {
+    const p = mine(fresh())[0]!; for (const [md, n, ok] of [[1, 2, 2], [2, 10, 4], [3, 8, 5]] as const) keepGoes(p, 'finish', 0, 100 + md, n, ok);
+    keepGoes(p, 'finish', 0, 103, 2, 0); const f = formAt(p, 'finish0')!; expect(f.best).toEqual([103, 10, 5]); expect([f.n, f.ok]).toEqual([22, 11]);
+    expect(placeOf(3, [3, 1, 2, 5, 4], (x) => x)).toEqual({ at: 3, of: 5 }); expect(placeOf(3, [3, 1], (x) => x)).toBeNull();
   });
 });
