@@ -157,7 +157,7 @@ The aims for goals, passes, ball in play, yellow cards, distance and sprinting w
 
 Finishing counts for more than it used to (measured on the previous version): from the same places in the box, the best quarter of finishers' shots are worth 2.2 times the worst quarter's, up from 1.7. A shot that is not caught clean loses pace as well as direction, and a good finisher more often sees which side the keeper has left. Nerve and temper are still hard to see in anybody.
 
-**Does a one-on-one defender stand out?** (`node --import tsx lab/drills.ts none beat tackle`) The worst, middling and best of 60 defenders stop the same dribbler 32%, 45% and 63% of the time. After 100 tries the order agrees with their real quality at 0.81. Tackling decides it most, then pace.
+**Does a one-on-one defender stand out?** (`node --import tsx lab/drills.ts none beat tackle`) The worst, middling and best of 60 defenders stop the same dribbler 31%, 46% and 64% of the time. After 100 tries the order agrees with their real quality at 0.88. Tackling decides it most, then pace. In the seventh round pace had crept up on it, because a beaten man rarely tried a tackle. Now the last man does, and one with a team-mate behind him leaves it. Over a season of matches the share of tackles won agrees with tackling at 0.69 for centre backs, 0.84 for full backs and 0.78 in midfield; that was much the same before.
 
 **Do vision, nerve and temper show?** Two equal sides, one with 80 and the other with 40, over 200 matches on the previous version (not measured again since):
 
