@@ -117,6 +117,7 @@ describe('scouts', () => {
     p.pos = ['LB']; delete p.seen; noteDown(p, l); noteDown(p, l); const two = matchesIn(p.seen);
     p.pos = ['RB', 'LB']; newJob(p, 'LB', l); expect(matchesIn(p.seen)).toBe(two);
     p.pos = ['LW', 'LB']; newJob(p, 'LB', { ...l, pos: 'LW' }); expect(matchesIn(p.seen)).toBeCloseTo(two / 2, 1);
+    p.pos = ['LB', 'LW']; newJob(p, 'LW'); expect(p.seen).toBeUndefined();
   });
   it('opens a career saved before scouts took notes', () => {
     const w = fresh(); delete w.briefs; for (const p of Object.values(w.players)) delete p.seen;

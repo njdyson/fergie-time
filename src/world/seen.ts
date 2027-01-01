@@ -43,11 +43,11 @@ export function noteDown(p: Player, l: Line): void {
   const r = rowOf(l);
   if (r) p.seen = addRows(p.seen, r);
 }
-/** When he becomes known for another kind of job, what he did in the old one says little about the new one: begin again, from this match. */
-export function newJob(p: Player, was: Pos, l: Line): void {
+/** When he becomes known for another kind of job, what he did in the old one says little about the new one: begin again, from this match if it was one that did it, or from nothing if it was training. */
+export function newJob(p: Player, was: Pos, l?: Line): void {
   if (groupOf(was) === groupOf(p.pos[0]!)) return;
   delete p.seen;
-  noteDown(p, l);
+  if (l) noteDown(p, l);
 }
 /** Last season still counts, but less. */
 export const fade = (p: Player): void => { if (p.seen) p.seen = p.seen.map((v) => Math.round(v * 45) / 100); };
