@@ -513,8 +513,8 @@ export function duels(S: MatchState): void {
       continue;
     }
     // knocked too far, or straight at him: it is at his feet before the other man gets back to it
-    const bd = hyp(d.x - b.x, d.y - b.y);
-    if (bd < FEET && bd < hyp(c.x - b.x, c.y - b.y) - 0.2 && chance(R, 0.15 + 0.5 * ef(d, 'tackling') + 0.15 * ef(d, 'anticipation'))) { d.st.tackles++; robbed(S, d, c, false); return; }
+    const bd = hyp(d.x - b.x, d.y - b.y), run = hyp(c.x - b.x, c.y - b.y);
+    if (run > LOOSE && bd < FEET && bd < run - 0.2 && chance(R, 0.15 + 0.5 * ef(d, 'tackling') + 0.15 * ef(d, 'anticipation'))) { d.st.tackles++; robbed(S, d, c, false); return; }
     if (gap > 1.5) continue;
     const behind = Math.cos(Math.atan2(d.y - c.y, d.x - c.x) - c.face) < -0.2;
     // Going in is a bet. He weighs what he wins if he gets there against what it costs when he does not: a man out of the game and the other one running on.
@@ -551,6 +551,8 @@ const rushOf = (d: MP): number => c01((hyp(d.vx, d.vy) - 2) / 4.5);
 const GO_IN = Number(process.env.GI ?? 0.007);
 /** Who is nearer the ball, and by how much? */
 const nearer = (S: MatchState, d: MP, c: MP): number => clamp(hyp(c.x - S.ball.x, c.y - S.ball.y) - hyp(d.x - S.ball.x, d.y - S.ball.y), -1.2, 1.2);
+/** Nearer than this it is still under his control, and has to be won from him. */
+const LOOSE = Number(process.env.LO ?? 1);
 /** How near his feet a ball has to run for him to stop it without going to ground. */
 const FEET = Number(process.env.FE ?? 0.8);
 const REACH = Number(process.env.RE ?? 1.6);
