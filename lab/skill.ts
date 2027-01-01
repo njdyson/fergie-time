@@ -1,6 +1,6 @@
 /**
  * Does good analysis win? One club, one season, one set of opponents, different managers.
- * node --import tsx lab/skill.ts <folder> <out.jsonl> <worlds> <clubs per world> <managers> [luck]
+ * node --import tsx lab/skill.ts <folder> <out.jsonl> <worlds> <clubs per world> <managers> [which luck, 0 if not said: 0,1 plays it twice]
  *
  * skill-world.ts first plays two seasons of a world. Here each manager in turn takes a club over
  * at the start of the second, with the whole first season to read. His matches are played in full.
@@ -91,7 +91,7 @@ export async function job(a: Ask): Promise<Out> {
 
 if (isMainThread) {
   const [dir, out, seeds, ranks, whos, luck] = process.argv.slice(2) as [string, string, string, string, string, string?];
-  const asks = seeds.split(',').flatMap((seed) => ranks.split(',').flatMap((r) => whos.split(',').flatMap((who) => Array.from({ length: Number(luck ?? 1) }, (_, k): Ask => ({ dir, seed, rank: Number(r), who, luck: k })))));
+  const asks = seeds.split(',').flatMap((seed) => ranks.split(',').flatMap((r) => whos.split(',').flatMap((who) => (luck ?? '0').split(',').map((k): Ask => ({ dir, seed, rank: Number(r), who, luck: Number(k) })))));
   const t0 = performance.now(), res = await runAll<Ask, Out>(import.meta.url, 'job', asks);
   appendFileSync(out, res.map((r) => `${JSON.stringify(r)}\n`).join(''));
   for (const r of res) console.log(`${r.seed} ${r.club} d${r.div} ${r.who.padEnd(12)} ${String(r.pts).padStart(3)} pts (${r.xpts.toFixed(1)}) ${r.gf}-${r.ga} xgd ${r.xgd.toFixed(2)} pos ${r.pos} spent ${r.spent} level ${(100 * r.before).toFixed(1)}>${(100 * r.after).toFixed(1)} fresh ${r.energy.toFixed(2)}`);

@@ -101,6 +101,7 @@ export const MANAGERS: Record<string, Manager> = {
   /** buys whoever the market lists at the highest level */
   level: { buy: level },
   levelBold: { buy: level, tactic: always(BOLD) },
+  levelPress: { buy: level, tactic: always({ press: 0.95 }) },
   /** the analyst, a part at a time and then whole */
   figBuy: { buy: figures },
   figPick: { pick: nudge(figures) },
