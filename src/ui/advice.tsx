@@ -43,7 +43,7 @@ export function useAdvice(): { state: Answer | null; ask: (q: Question, base?: T
 }
 
 /** `today` is the plan already taken for the match to come, which `undo` calls off. Once the match is on, a plan is taken for good. */
-export function Advice({ a, use, again, old, today, undo }: { a: ReturnType<typeof useAdvice>; use: (p: Plan) => void; again?: () => void; old?: string; today?: string | null; undo?: () => void }): JSX.Element {
+export function Advice({ a, use, again, old, today, undo, also }: { /** anything else he has to say */ also?: JSX.Element; a: ReturnType<typeof useAdvice>; use: (p: Plan) => void; again?: () => void; old?: string; today?: string | null; undo?: () => void }): JSX.Element {
   const w = W(), s = assistantOf(w), x = a.state, sp = x?.speech, pick = x?.verdict ? x.plans[x.verdict.pick]! : null;
   const go = (p: Plan): void => { a.take(p); use(p); }, done = undo ? !!today : !!x?.taken;
   return (
@@ -55,6 +55,7 @@ export function Advice({ a, use, again, old, today, undo }: { a: ReturnType<type
       </div>
       <div class="says" role="status">
         {!x ? <p class="mist">He is ready when you are.</p> : !sp ? <p class="mist">{s.first} is thinking it over<span class="dots" aria-hidden="true" /></p> : <><p><b>{sp.say}</b></p><p>{sp.because.join(' ')}</p></>}
+        {also}
       </div>
       {!x && again && <button class="btn" style="margin-top:12px" onClick={again}>Ask him</button>}
       {old && sp && <div class="row wrap between" style="margin-top:12px"><span class="small amber">{old}</span><button class="btn small" onClick={again}>What now?</button></div>}
