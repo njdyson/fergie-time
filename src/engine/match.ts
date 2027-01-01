@@ -2,7 +2,7 @@
 import { chance, gauss, makeRng, rand } from './rng.ts';
 import { Act, type MatchSetup, type MatchState, type MP, type Side, type Tactic, type TeamSheet, type TeamState } from './types.ts';
 import { CY, DT, H, W, active, c01, clamp, from, fx, hyp, nearestOpp, pressureOn, threat, upfield } from './pitch.ts';
-import { digging, learn, settle, takeUp } from './mind.ts';
+import { digging, ef, learn, settle, takeUp } from './mind.ts';
 import { integrate, newBall, predict } from './ball.ts';
 import { decide, type Option } from './onball.ts';
 import { strikeClear, strikePass, strikeShot } from './kick.ts';
@@ -204,7 +204,7 @@ export function step(S: MatchState): void {
   bodies(S);
   if (b.own >= 0 && !phaseDead) {
     const c = P[b.own]!;
-    const g = b.hands ? 0.3 : 0.5 + 0.035 * hyp(c.vx, c.vy);
+    const g = b.hands ? 0.3 : stride(S, c);
     b.x = clamp(c.x + Math.cos(c.face) * g, 0.05, W - 0.05); b.y = clamp(c.y + Math.sin(c.face) * g, 0.05, H - 0.05); b.z = b.hands ? 1 : 0;
     c.st.carryDist += hyp(c.vx, c.vy) * DT;
     if (c.x < 0 || c.x > W || c.y < -0.1 || c.y > H + 0.1) { c.x = clamp(c.x, 0.1, W - 0.1); c.y = clamp(c.y, 0.1, H - 0.1); }
@@ -229,6 +229,21 @@ export function step(S: MatchState): void {
 
   whistle(S);
 }
+
+/**
+ * Running with it means knocking it on and catching it up. How far ahead of him is it now? The faster he goes the
+ * further it runs, and a poor dribbler's touch runs further still: that is when somebody else can get a foot in.
+ */
+function stride(S: MatchState, c: MP): number {
+  const b = S.ball, v = hyp(c.vx, c.vy), near = 0.5 + 0.035 * v;
+  if (S.tick >= b.touchAt + b.touchFor || b.toucher !== c.idx) {
+    b.toucher = c.idx; b.touchAt = S.tick;
+    b.touchFor = Math.round(3 + 0.6 * v);
+    b.knock = HEAVY * Math.pow(v / 7, 1.5) * (1.45 - 0.55 * ef(c, 'dribbling') - 0.35 * ef(c, 'technique')) * Math.exp(0.35 * gauss(S.rng));
+  }
+  return near + b.knock * Math.sin((Math.PI * (S.tick - b.touchAt)) / b.touchFor);
+}
+const HEAVY = Number(process.env.HV ?? 1.6);
 
 function knock(S: MatchState, p: MP): void {
   p.hurt = clamp(0.35 + rand(S.rng) * 0.6, 0, 1);

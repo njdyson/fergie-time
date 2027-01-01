@@ -315,6 +315,8 @@ export interface BallState {
   /** chance the keeper gets to the shot in flight, -1 when not a live shot */
   sp: number;
   touched: number;
+  /** running with it: who knocked it on last, when, how long until he catches it up, and how far it gets from him */
+  toucher: number; touchAt: number; touchFor: number; knock: number;
 }
 
 export type RestartKind = 'kickoff' | 'throw' | 'goalKick' | 'corner' | 'freeKick' | 'penalty' | 'drop';

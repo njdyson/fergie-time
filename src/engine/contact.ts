@@ -512,13 +512,16 @@ export function duels(S: MatchState): void {
       if (gap < 1.8 && challenge(S, d, c, true)) return;
       continue;
     }
+    // knocked too far, or straight at him: it is at his feet before the other man gets back to it
+    const bd = hyp(d.x - b.x, d.y - b.y);
+    if (bd < FEET && bd < hyp(c.x - b.x, c.y - b.y) - 0.2 && chance(R, 0.15 + 0.5 * ef(d, 'tackling') + 0.15 * ef(d, 'anticipation'))) { d.st.tackles++; robbed(S, d, c, false); return; }
     if (gap > 1.5) continue;
     const behind = Math.cos(Math.atan2(d.y - c.y, d.x - c.x) - c.face) < -0.2;
     // Going in is a bet. He weighs what he wins if he gets there against what it costs when he does not: a man out of the game and the other one running on.
     const here = threat(S, c.side, c.x, c.y), on = Math.max(here, threat(S, c.side, c.x + S.dir[c.side] * 9, c.y + (CY - c.y) * 0.15)) + 0.006;
     // once he is going past it is now or never
     const going = c01((fx(S, c.side, c.x + c.vx * 0.4) - fx(S, c.side, d.x) + 1.2) / 1.6);
-    const p = odds(d, c, false) * (behind ? 0.85 - 0.25 * c.sk.strength : 1) * (digging(S, c) ? 1.25 : 1);
+    const p = odds(d, c, false, nearer(S, d, c)) * (behind ? 0.85 - 0.25 * c.sk.strength : 1) * (digging(S, c) ? 1.25 : 1);
     const help = covered(S, d, c), alone = 1 - 0.6 * help;
     // in his own box a mistimed one is a penalty, and he knows it
     const bet = p - (1 - p) * alone * (1 - going) * (1 + 0.6 * d.respect[c.idx % 11]!) - (inOwnBox(S, d) ? 0.1 : 0) + going * alone * (on - here) / on;
@@ -545,19 +548,44 @@ function covered(S: MatchState, d: MP, c: MP): number {
 
 const rushOf = (d: MP): number => c01((hyp(d.vx, d.vy) - 2) / 4.5);
 /** How often a man within reach makes up his mind to go in, ten times a second. */
-const GO_IN = 0.007;
+const GO_IN = Number(process.env.GI ?? 0.007);
+/** Who is nearer the ball, and by how much? */
+const nearer = (S: MatchState, d: MP, c: MP): number => clamp(hyp(c.x - S.ball.x, c.y - S.ball.y) - hyp(d.x - S.ball.x, d.y - S.ball.y), -1.2, 1.2);
+/** How near his feet a ball has to run for him to stop it without going to ground. */
+const FEET = Number(process.env.FE ?? 0.8);
+const REACH = Number(process.env.RE ?? 1.6);
 /** How likely he is to come away with it. */
-function odds(d: MP, c: MP, takeOn: boolean): number {
+function odds(d: MP, c: MP, takeOn: boolean, first = 0): number {
   const att = 0.42 * ef(c, 'dribbling') + 0.2 * ef(c, 'technique') + 0.13 * ef(c, 'agility') + 0.12 * ef(c, 'accel') + 0.13 * ef(c, 'strength');
   const def = 0.45 * (ef(d, 'tackling') - 0.55) + 0.5 * ef(d, 'tackling') + 0.17 * ef(d, 'positioning') + 0.13 * ef(d, 'agility') + 0.12 * ef(d, 'strength') + 0.08 * ef(d, 'anticipation');
   // a man arriving at full tilt is easy to sidestep, and out of the game when he is
-  return sig((def - att) * 6.4 + (takeOn ? 1.85 : -0.5) - 1.8 * rushOf(d) - 0.18 * (c.conf - d.conf));
+  return sig((def - att) * 6.4 + (takeOn ? 1.85 : -0.5) + REACH * first - 1.8 * rushOf(d) - 0.18 * (c.conf - d.conf));
+}
+
+/** He has taken it off him, cleanly or not so cleanly. */
+function robbed(S: MatchState, d: MP, c: MP, takeOn: boolean): void {
+  const b = S.ball, R = S.rng;
+  d.st.tacklesOk++;
+  c.st.lost++;
+  learnDuel(c, d, false);
+  if (takeOn) learn(c, 'takeOn', false, 0.5, 2); else learn(c, c.act === Act.CARRY ? 'carry' : 'hold', false, 0.8, 2);
+  lift(d, 0.045); lift(c, -0.035); annoy(c, 0.05);
+  emit(S, 'tackle', d, c, 0, takeOn ? 'takeOn' : '');
+  c.busy = S.tick + 5;
+  c.kick = null;
+  if (chance(R, 0.5 + 0.25 * d.sk.technique)) { gain(S, d, 'tackle'); return; }
+  const edge = c.y < 9 || c.y > H - 9;
+  const a = edge && chance(R, 0.15) ? (c.y < CY ? -1 : 1) * (0.9 + rand(R) * 1.3) : rand(R) * Math.PI * 2, v = 2.5 + rand(R) * (edge ? 7 : 5);
+  b.own = -1; b.last = d.idx; b.lastSide = d.side; b.kicker = -1; b.kind = ''; b.offs = 0; b.target = -1;
+  b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.vz = 0; b.z = 0;
+  d.busy = S.tick + 2;
+  predict(S);
 }
 
 /** Returns true if possession changed or play stopped. */
 function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
-  const b = S.ball, R = S.rng;
-  const won = chance(R, odds(d, c, takeOn));
+  const R = S.rng;
+  const won = chance(R, odds(d, c, takeOn, takeOn ? 0 : nearer(S, d, c)));
   const rush = rushOf(d);
   const box = inOwnBox(S, d);
   d.st.tackles++;
@@ -572,24 +600,7 @@ function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
     foul(S, d, c, nasty);
     return true;
   }
-  if (won) {
-    d.st.tacklesOk++;
-    c.st.lost++;
-    learnDuel(c, d, false);
-    if (takeOn) learn(c, 'takeOn', false, 0.5, 2); else learn(c, c.act === Act.CARRY ? 'carry' : 'hold', false, 0.8, 2);
-    lift(d, 0.045); lift(c, -0.035); annoy(c, 0.05);
-    emit(S, 'tackle', d, c, 0, takeOn ? 'takeOn' : '');
-    c.busy = S.tick + 5;
-    c.kick = null;
-    if (chance(R, 0.5 + 0.25 * d.sk.technique)) { gain(S, d, 'tackle'); return true; }
-    const edge = c.y < 9 || c.y > H - 9;
-    const a = edge && chance(R, 0.15) ? (c.y < CY ? -1 : 1) * (0.9 + rand(R) * 1.3) : rand(R) * Math.PI * 2, v = 2.5 + rand(R) * (edge ? 7 : 5);
-    b.own = -1; b.last = d.idx; b.lastSide = d.side; b.kicker = -1; b.kind = ''; b.offs = 0; b.target = -1;
-    b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.vz = 0; b.z = 0;
-    d.busy = S.tick + 2;
-    predict(S);
-    return true;
-  }
+  if (won) { robbed(S, d, c, takeOn); return true; }
   // gone past him
   d.busy = S.tick + (takeOn ? 9 : 6) + Math.round(4 * (1 - d.sk.agility) + 8 * rush);
   learnDuel(c, d, true);

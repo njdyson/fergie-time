@@ -5,7 +5,7 @@ export function newBall(): BallState {
   return {
     x: W / 2, y: H / 2, z: 0, vx: 0, vy: 0, vz: 0, curl: 0, own: -1, last: -1, lastSide: 0,
     kicker: -1, kickedAt: -999, kind: '', target: -1, fromX: W / 2, fromY: H / 2,
-    offs: 0, xg: 0, p: 0, hands: 0, sp: -1, touched: -1,
+    offs: 0, xg: 0, p: 0, hands: 0, sp: -1, touched: -1, toucher: -1, touchAt: 0, touchFor: 0, knock: 0,
   };
 }
 
