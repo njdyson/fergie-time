@@ -34,18 +34,18 @@ export function fit(rows: Row[], feel: boolean): number[] {
   }
   return [...B];
 }
-/** What a promise brings: log of what came of it against log of the promise, leaning on what was thought before when there is little to go on. */
-function believe(D: [promise: number, got: number][], was: readonly [number, number], take: number): [number, number] {
-  const n = D.length, mid = D.reduce((s, d) => s + d[0], 0) / n, mean = D.reduce((s, d) => s + d[1], 0) / n, lump = Math.max(0.02, D.reduce((s, d) => s + (d[1] - mean) ** 2, 0) / n / Math.max(1e-4, mean));
-  const A0 = was[0] + was[1] * mid, b0 = 0.7; let A = A0, b = b0;
+/** What a promise brings: log of what came of it against log of the promise and of what the ball was worth where he stood, leaning on what was thought before when there is little to go on. */
+function believe(D: [promise: number, got: number, stand: number][], was: readonly number[], take: number): [number, number, number] {
+  const n = D.length, avg = (k: 0 | 1 | 2): number => D.reduce((s, d) => s + d[k], 0) / n, mp = avg(0), ms = avg(2), mean = avg(1), lump = Math.max(0.02, D.reduce((s, d) => s + (d[1] - mean) ** 2, 0) / n / Math.max(1e-4, mean));
+  const A0 = was[0]! + was[1]! * mp + was[2]! * ms, B = [A0, was[1]!, was[2]!], from = [A0, was[1]!, was[2]!], hold = [3, 8, 8];
   for (let it = 0; it < 40; it++) {
-    let g0 = -(A - A0) * 3, g1 = -(b - b0) * 12, h00 = 3, h01 = 0, h11 = 12;
-    for (const [x, got] of D) { const m = Math.exp(Math.min(0, A + b * (x - mid))), e = (got - m) / lump, w = m / lump, z = x - mid; g0 += e; g1 += e * z; h00 += w; h01 += w * z; h11 += w * z * z; }
-    const det = h00 * h11 - h01 * h01, da = (h11 * g0 - h01 * g1) / det, db = (h00 * g1 - h01 * g0) / det, cut = Math.min(1, 0.5 / Math.max(Math.abs(da), Math.abs(db), 1e-9)); A += da * cut; b += db * cut;
+    const g = B.map((v, i) => -(v - from[i]!) * hold[i]!), H = B.map((_, i) => B.map((_, j) => (i === j ? hold[i]! : 0)));
+    for (const [x, got, s] of D) { const f = [1, x - mp, s - ms], m = Math.exp(Math.min(0, B[0]! + B[1]! * f[1]! + B[2]! * f[2]!)), e = (got - m) / lump, w = m / lump; for (let i = 0; i < 3; i++) { g[i]! += e * f[i]!; for (let j = 0; j < 3; j++) H[i]![j]! += w * f[i]! * f[j]!; } }
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (j !== i) { const f = H[j]![i]! / H[i]![i]!; for (let k = 0; k < 3; k++) H[j]![k]! -= f * H[i]![k]!; g[j]! -= f * g[i]!; }
+    const d = g.map((v, i) => v / H[i]![i]!), cut = Math.min(1, 0.5 / Math.max(...d.map(Math.abs), 1e-9)); B.forEach((_, i) => { B[i]! += d[i]! * cut; });
   }
-  b = Math.max(0.05, Math.min(1.3, b));
-  const r3 = (v: number): number => Math.round(v * 1000) / 1000;
-  return [r3(was[0] * (1 - take) + (A - b * mid) * take), r3(was[1] * (1 - take) + b * take)];
+  const b = Math.max(0.05, Math.min(1.3, B[1]!)), c = Math.max(-0.3, Math.min(1, B[2]!)), now = [B[0]! - b * mp - c * ms, b, c];
+  return now.map((v, i) => Math.round((was[i]! * (1 - take) + v * take) * 1000) / 1000) as [number, number, number];
 }
 if (isMainThread && process.argv[1]?.endsWith('learn.ts')) {
   const N = Number(process.argv[2] ?? 200), take = Number(process.argv[3] ?? 1);
@@ -68,7 +68,7 @@ if (isMainThread && process.argv[1]?.endsWith('learn.ts')) {
     if (!shot) for (let it = 0; it < 40; it++) { let g0 = -a * 10, g1 = (1 - b) * 60, h00 = 10, h01 = 0, h11 = 60; for (const d of known) { const x = lg(d[1]), p = 1 / (1 + Math.exp(-a - b * x)), w = p * (1 - p); g0 += d[4] - p; g1 += (d[4] - p) * x; h00 += w; h01 += w * x; h11 += w * x * x; } const det = h00 * h11 - h01 * h01; const da = (h11 * g0 - h01 * g1) / det, db = (h00 * g1 - h01 * g0) / det, cut = Math.min(1, 0.5 / Math.max(Math.abs(da), Math.abs(db), 1e-9)); a += da * cut; b += db * cut; }
     b = Math.max(0.1, b); odds[k] = [r3(ODDS[k][0] * (1 - take) + a * take), r3(ODDS[k][1] * (1 - take) + b * take)];
     const off = (d: Deed): number => 1 / (1 + Math.exp(-a - b * lg(d[1]))), sum = (xs: Deed[], f: (d: Deed) => number): number => xs.reduce((t, d) => t + f(d), 0), lost = shot ? q : known.filter((d) => !d[4]);
-trust[k] = believe(q.map((d) => [Math.log(Math.max(1e-5, off(d) * d[2])), d[5]]), TRUST[k], take);
+trust[k] = believe(q.map((d) => [Math.log(Math.max(1e-5, off(d) * d[2])), d[5], d[10]]), TRUST[k], take);
     cost[k] = mix2(COST[k], sum(lost, (d) => d[6]) / Math.max(1e-9, sum(lost, (d) => d[3])), lost.length / (lost.length + 100));
     console.log(k.padEnd(11), (q.length / N).toFixed(1).padStart(7), 'a match | looked', (sum(known, (d) => d[1]) / known.length).toFixed(2), 'came off', (sum(known, (d) => d[4]) / known.length).toFixed(2), '| promised', (sum(q, (d) => off(d) * d[2]) / q.length).toFixed(4), 'came to', (sum(q, (d) => d[5]) / q.length).toFixed(4), '| trust', trust[k].join(' '), '| cost', cost[k], '| odds', odds[k].join(' '));
   }
@@ -80,8 +80,8 @@ export const SPOT: readonly number[] = ${mix(SPOT, spot)};
 export const BARE: readonly number[] = ${mix(BARE, full.slice(0, CELLS))};
 export const FEEL: readonly number[] = ${mix(FEEL, full.slice(CELLS))};
 export type Sort = ${Object.keys(TRUST).map((k) => `'${k}'`).join(' | ')};
-/** What ideas of each sort bring, from what they promise: [lean, slope] on the log. The flatter the slope, the less a promise has proved to mean. */
-export const TRUST: Record<Sort, readonly [number, number]> = ${JSON.stringify(trust)};
+/** What ideas of each sort bring, from what they promise and what the ball is worth where he stands: [lean, slope, slope] on the logs. The flatter the slope, the less a promise has proved to mean. */
+export const TRUST: Record<Sort, readonly [number, number, number]> = ${JSON.stringify(trust)};
 /** How often ideas of each sort come off, from how likely they look: [lean, slope] on the log odds. */
 export const ODDS: Record<Sort, readonly [number, number]> = ${JSON.stringify(odds)};
 /** What failing has cost, for every goal it was feared to. */

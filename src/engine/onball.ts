@@ -34,7 +34,9 @@ const pool: Option[] = [];
 let n = 0;
 export const comesOff = (sort: Sort, p: number): number => { const [a, b] = ODDS[sort], q = clamp(p, 0.01, 0.99); return sig(a + b * Math.log(q / (1 - q))); };
 /** And what such a promise has usually been worth. */
-export const brings = (sort: Sort, promise: number): number => Math.min(0.9, Math.exp(TRUST[sort][0] + TRUST[sort][1] * Math.log(Math.max(1e-5, promise))));
+export const brings = (sort: Sort, promise: number): number => Math.min(0.9, Math.exp(TRUST[sort][0] + TRUST[sort][1] * Math.log(Math.max(1e-5, promise)) + TRUST[sort][2] * stand));
+/** What the ball is worth where he has it now, as a log: a promise made in front of goal is a better one. */
+let stand = 0;
 /** How much he minds losing it, while he is making up his mind. */
 let fear = 1;
 /**
@@ -249,8 +251,9 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
   // How much he minds giving it away.
   // A man who has lost his temper stops caring.
   fear = Math.exp(1.5 * (0.5 - m.risk) - 1.2 * p.frus + 0.8 * (0.5 - ment) * obey + (lead > 0 ? 0.35 : lead < 0 ? -0.3 : 0) * heat * obey + 0.25 * p.conf * -0.6);
-  const gainW = 1.3 + 0.6 * (m.directness - 0.5) + 0.2 * (tac.direct - 0.5) * obey + 0.45 * (ment - 0.5) * obey;
+  const gainW = 1 + 0.6 * (m.directness - 0.5) + 0.2 * (tac.direct - 0.5) * obey + 0.45 * (ment - 0.5) * obey;
   const here = spotValue(S, side, p.x, p.y);
+  stand = Math.log(Math.max(1e-4, here));
   // how much better it has to be to tempt him forward is a matter of taste
   const keen = (v: number): number => (v > here ? (here + (v - here) * gainW) / v : 1);
   const hunted = Math.min(1, press) * (1.1 - m.composure);
@@ -455,7 +458,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
 export function decideHeader(S: MatchState, p: MP): Choice {
   n = 0; trying = practice.rate > 0 && chance(S.rng, practice.rate);
   const side = p.side, b = S.ball, ax = fx(S, side, b.x), ay = fy(S, side, b.y), press = Math.min(1.2, pressureOn(S, p));
-  fear = Math.exp(1.5 * (0.5 - p.md.risk));
+  fear = Math.exp(1.5 * (0.5 - p.md.risk)); stand = Math.log(Math.max(1e-4, spotValue(S, side, b.x, b.y)));
   const head = ef(p, 'heading'), flip = S.dir[side] < 0;
   const gd = hyp(W - ax, ay - CY);
   if (gd < 18 && ax < W - 0.8) {
@@ -479,7 +482,7 @@ export function decideHeader(S: MatchState, p: MP): Choice {
 }
 
 /** What the last man to make up his mind had weighed, for the lab. */
-export const weighed: { sort: Sort; gain: number; risk: number; look: number; tried: boolean } = { sort: 'hold', gain: 0, risk: 0, look: 0, tried: false };
+export const weighed: { sort: Sort; gain: number; risk: number; look: number; tried: boolean; stand: number } = { sort: 'hold', gain: 0, risk: 0, look: 0, tried: false, stand: 0 };
 /** In practice matches men sometimes try an idea just to see. It is the only fair way to learn what each is worth: judged by the times it looked best, every idea disappoints. Nobody does it in a real match. */
 export const practice = { rate: 0 };
 let trying = false;
@@ -505,7 +508,7 @@ function choose(S: MatchState, p: MP, press: number): Choice {
     pickI = of[Math.floor(rand(R) * of.length)]!;
   }
   const o = pool[pickI]!;
-  weighed.sort = o.sort; weighed.gain = o.gain; weighed.risk = o.risk; weighed.look = o.look;
+  weighed.sort = o.sort; weighed.gain = o.gain; weighed.risk = o.risk; weighed.look = o.look; weighed.stand = stand;
   record(S, p, press, o);
   return { opt: { ...o }, press };
 }
