@@ -5,7 +5,7 @@
 Open one of your own players and ask the coach to look at him. The coach puts the whole squad through the same drills, played by the real engine in the background, and compares the man with his team-mates. He never looks at a rating, and nothing about the player changes.
 
 - **One session between matches.** Each adds to the last, so he grows surer. After five he has seen enough. After fourteen matchdays, or a new season, it is out of date and he starts again.
-- **A better coach sees more.** His `eye` sets how many attempts he gets through in a session, from about 20 to 60. No false error is added.
+- **A better coach sees more.** His `eye` sets how many attempts he gets through in a session, from about 20 to 60. A second and third coach each add half of what they would see alone (`goesNow`). No false error is added.
 - **He says when he does not know.** Each drill has a `settles` number: the attempts after which half of what you see is the man and not the luck. Until he is 60% sure he will not place a man, and says so if it matters in that position.
 - **He talks like a coach.** No drill counts or timings in what he says. "What he saw" under his report has every number he went on, with the squad's average and best, and the figures from real matches.
 - **Match evidence** comes from the same notes the scouts keep (`seen.ts`).

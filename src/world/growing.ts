@@ -20,6 +20,7 @@ import { coachThinks, drillFor, EXTRA, goesOf, walk, weighs, type Day, type Pend
 import { DRILLED, nowKnown, placeFor, PRACTICE, trainsAs, trainThere } from './places.ts';
 import { rate, SKILL_KEYS, type Player } from './player.ts';
 import { newJob } from './seen.ts';
+import { guidance, teaching } from './staff.ts';
 import { groupOf } from './style.ts';
 import type { Club, Drill, World } from './types.ts';
 
@@ -142,9 +143,11 @@ const LEGS: SkillKey[] = ['pace', 'accel', 'agility', 'stamina', 'jumping'];
 const WISE: SkillKey[] = ['anticipation', 'positioning', 'concentration', 'vision', 'command'];
 export const drive = (c: Club, p: Player): number => springs(p.age) * Math.sqrt(c01((p.ceiling - rate(p)) / 0.09)) * (0.7 + 0.6 * c.coaching) * (0.8 + 0.4 * p.mind.workRate) * (p.injury > 0 ? 0.15 : 1);
 
-function grow(R: Rng, c: Club, p: Player, days: number, reps: Reps): void {
-  const wk = days / 7, g = drive(c, p), played = c01((reps.concentration?.[0] ?? 0) / 6);
+function grow(R: Rng, w: World, c: Club, p: Player, days: number, reps: Reps): void {
+  const wk = days / 7, all = drive(c, p), ours = c.id === w.me, played = c01((reps.concentration?.[0] ?? 0) / 6);
   for (const k of SKILL_KEYS) {
+    // our own coaches each know one side of the game better than the rest
+    const g = ours ? all * (0.7 + 0.6 * teaching(w, c, k)) / (0.7 + 0.6 * c.coaching) : all;
     let d = 0.0019 * USUAL[k][1] * g * dose(k, reps[k]) * (p.focus === k ? 1.25 : 1) * (0.4 + 1.2 * rand(R));
     // bodies fill out, and wear out
     if (p.age <= 21 && (k === 'strength' || LEGS.includes(k))) d += 0.0002 * g * wk;
@@ -165,7 +168,7 @@ function grow(R: Rng, c: Club, p: Player, days: number, reps: Reps): void {
     const i = p.coach.habit, h = p.habits[i]!;
     // some listen, some nod
     const listens = 0.35 + 0.55 * p.mind.discipline + 0.3 * p.content - 0.3 * p.mind.ego;
-    p.habits[i] = r3(clamp(h + p.coach.dir * 0.034 * wk * clamp(listens, 0.1, 1.1) * (0.7 + 0.6 * c.coaching) * (1 - Math.abs(h) * (Math.sign(h) === p.coach.dir ? 0.9 : 0)), -0.95, 0.95));
+    p.habits[i] = r3(clamp(h + p.coach.dir * 0.034 * wk * clamp(listens, 0.1, 1.1) * (0.7 + 0.6 * guidance(w, c)) * (1 - Math.abs(h) * (Math.sign(h) === p.coach.dir ? 0.9 : 0)), -0.95, 0.95));
   }
 }
 
@@ -242,7 +245,7 @@ export function landGround(w: World, held: Held[], turns: Turn[] = [], who: Who 
     const plan = plans.get(c)!, spent = new Map<string, number[]>();
     for (const t of mine) for (const l of t.lessons) { const s = spent.get(l.id) ?? plan.week.map(() => 0); s[t.day ?? 0]! += weighs(t.work) * (l.spent ?? 0); spent.set(l.id, s); }
     for (const p of sq) {
-      grow(R, c, p, g.days, did.get(p.id)!); delete p.did;
+      grow(R, w, c, p, g.days, did.get(p.id)!); delete p.did;
       const x = walk(p, plan.week, plan.sit, mine.length ? spent.get(p.id) ?? [] : undefined);
       p.energy = r3(x.end); delete p.now;
       if (p.injury <= 0 && rand(R) < HURT * x.spent * (2.2 - 1.5 * Math.min(1, x.morning.reduce((a, b) => a + b, 0) / Math.max(1, x.morning.length)))) {

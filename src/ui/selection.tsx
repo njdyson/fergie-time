@@ -10,7 +10,7 @@ import { Bars, Face, Meter, PosTag, Seg, status } from './kit.tsx';
 import { Info } from './hint.tsx';
 import { Board, Jobs, Levers, moveSlot } from './tactics.tsx';
 import { available, bestRole, pickBench, pickEleven, squadOf, trade, useIn } from '../world/brains.ts';
-import { assistantOf } from '../world/staff.ts';
+import { assistantOf, trustOf } from '../world/staff.ts';
 import { atHome, FORMATIONS, makeTactic } from '../engine/roles.ts';
 import { SCHOOLS } from '../world/clubs.ts';
 import type { Player } from '../world/player.ts';
@@ -73,7 +73,7 @@ export function Selection(): JSX.Element {
   };
 
   const form = (f: string): void => act(() => { const { name: _n, slots: _s, ...style } = c.tactic; c.tactic = { ...makeTactic(f), ...style }; const ids = pickEleven(c.xi.map((id) => w.players[id]!).filter(Boolean).map((p) => asJudged(w, p)), c.tactic.slots); c.xi = ids.length === 11 ? ids : c.xi; c.tactic.slots.forEach((s, i) => { const p = w.players[c.xi[i]!]; if (p) s.role = bestRole(asJudged(w, p), s.pos); }); });
-  const auto = (): void => { act(() => { const sq = squadOf(w, c).map((p) => asJudged(w, p)); c.xi = pickEleven(sq, c.tactic.slots); c.bench = pickBench(sq, c.xi); }); setMoving(null); say(`${assistantOf(w).name} has picked the strongest side available. Your instructions are as you left them.`); };
+  const auto = (): void => { act(() => { const sq = squadOf(w, c).map((p) => asJudged(w, p, trustOf(assistantOf(w)))); c.xi = pickEleven(sq, c.tactic.slots); c.bench = pickBench(sq, c.xi); }); setMoving(null); say(`${assistantOf(w).name} has picked the strongest side available. Your instructions are as you left them.`); };
   const row = (p: Player): JSX.Element => {
     const s = status(p);
     return <li key={p.id} data-man={p.id} class={`squaddie ${moving === p.id ? 'sel' : ''} ${carry?.over === p.id ? 'hot' : ''}`} onPointerDown={(e) => lift(e, p.id)} onDragStart={(e) => e.preventDefault()} onClickCapture={(e) => { if (dragged.current) { dragged.current = false; e.stopPropagation(); e.preventDefault(); } }}>

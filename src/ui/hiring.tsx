@@ -1,0 +1,116 @@
+/** The staff market: who works for us, who else could, and what there is to judge them by. */
+import { useState } from 'preact/hooks';
+import type { JSX } from 'preact';
+import { act, say, W } from './store.ts';
+import { ClubLink, Dialog, money, Seg, StaffFace, useSort, type Sorter } from './kit.tsx';
+import { Info } from './hint.tsx';
+import { talkTo } from './talk.tsx';
+import { cannotHire, declines, hire, letGo, midJob, onBooks, payOff, priceOf, putInCharge, wants } from '../world/backroom.ts';
+import { clubName } from '../world/elsewhere.ts';
+import { nationName } from '../world/names.ts';
+import { total } from '../world/records.ts';
+import { seasonName } from '../world/season.ts';
+import { ageOf, character, coachOf, FIELD_NAME, LIMIT, manner, titleOf, type Job, type Staff } from '../world/staff.ts';
+
+const JOBS: Array<[Job, string, string]> = [['assistant', 'Assistant', 'Assistants'], ['coach', 'Coaches', 'Coaches'], ['scout', 'Scouts', 'Scouts']];
+/** What each of them does for us. Everything here is something the game really does: see docs/STAFF.md. */
+const DOES: Record<Job, string> = {
+  assistant: 'He picks the side when you ask him to, fills the gaps when somebody drops out, and makes the substitutions if you let him. A good one goes by what he sees in training and not by a player\'s name.',
+  coach: 'Coaches decide how quickly players learn. Each knows one side of the game best, and whoever is best at something teaches it. More coaches also means more time for every player, and a surer report when you ask about one.\nThe first-team coach plans the week.',
+  scout: 'Each scout does one job at a time, so three can follow three players. A good one learns more from every match he watches.',
+};
+/** What his record counts: the heading, the same in a sentence, and the small print. */
+const PROVED: Record<Job, [head: string, of: string, about: string]> = {
+  assistant: ['Won in charge', 'matches won', 'Matches his clubs won when he stood in for the manager. There are only a few each season, so look at all of them together.'],
+  coach: ['Improved', 'players improved', 'How many of the players he worked with got better over the season.'],
+  scout: ['Worked out', 'signings worked out', 'How many of the players signed on his word did well. There are only a few each season, so look at all of them together.'],
+};
+const share = (n: number, ok: number): string => (n ? `${Math.round((100 * ok) / n)}%` : '-');
+const seasons = (n: number): string => `${n} ${n === 1 ? 'season' : 'seasons'}`;
+
+export function Hiring(): JSX.Element {
+  const [job, setJob] = useState<Job>('coach'), [out, setOut] = useState<Staff | null>(null);
+  return (
+    <>
+      <section class="panel"><header><h2>Your staff</h2></header><div class="cols three posts">{JOBS.map(([j, one, many]) => <Post key={j} job={j} name={j === 'assistant' ? one : many} go={setOut} />)}</div></section>
+      <Others job={job} pick={setJob} />
+      {out && <Leaving s={out} close={() => setOut(null)} />}
+    </>
+  );
+}
+
+function Post({ job, name, go }: { job: Job; name: string; go: (s: Staff) => void }): JSX.Element {
+  const w = W(), all = (w.staff ?? []).filter((s) => s.job === job), have = onBooks(w, job).length, room = LIMIT[job] - have;
+  return (
+    <div><div class="row between"><h3>{name}<Info about={`what ${name.toLowerCase()} do`} text={DOES[job]} /></h3><span class="small mist num">{have} of {LIMIT[job]}</span></div>
+      <ul class="list">{all.map((s) => <li key={s.id} class="row top" style="gap:13px"><StaffFace s={s} size={54} plain /><div class="grow"><b>{s.first} {s.last}</b>{s.standIn && <> <span class="tag">Helping out</span></>}
+        <div class="small mist">{titleOf(w, s)}, {ageOf(w, s)}{s.standIn ? '' : `, ${money(s.wage ?? 0)} a week`}</div>{s.field && <div class="small mist">Best at: {FIELD_NAME[s.field].toLowerCase()}</div>}
+        <p class="small" style="margin-top:3px">{character(s)}</p>
+        <div class="row wrap" style="gap:4px;margin:6px 0 0 -10px"><button class="btn quiet small" onClick={() => talkTo(s.id)}>Talk to him</button>{job === 'coach' && coachOf(w) !== s && <button class="btn quiet small" data-tip="He plans the training from now on." onClick={() => { act((x) => putInCharge(x, s.id)); say(`${s.first} ${s.last} runs the training now.`); }}>Put in charge</button>}{!s.standIn && <button class="btn quiet small" onClick={() => go(s)}>Let him go</button>}</div>
+      </div></li>)}</ul>
+      {room > 0 && <p class="empty">{job === 'assistant' ? 'The job is open.' : job === 'coach' && !have ? 'You have no coach of your own. There is room for three.' : `Room for ${room === 1 ? 'one' : room === 2 ? 'two' : room} ${have ? 'more' : ''}.`.replace(' .', '.')}</p>}
+    </div>
+  );
+}
+
+function Others({ job, pick }: { job: Job; pick: (j: Job) => void }): JSX.Element {
+  const w = W(), [free, setFree] = useState(false), [come, setCome] = useState(true), [open, setOpen] = useState(''), [who, setWho] = useState<Staff | null>(null);
+  const all = (w.hands ?? []).filter((s) => s.job === job && (!free || !s.club) && (!come || !declines(w, s))), rate = (s: Staff): number => { const t = total(s); return t.n ? t.ok / t.n : 0; };
+  const last = (s: Staff) => s.record?.[s.record.length - 1], coach = job === 'coach', [head, , about] = PROVED[job];
+  const cols: Sorter<Staff>[] = [{ key: 'name', label: 'Name', get: (s) => s.last }, { key: 'club', label: 'Club', hide: true, get: (s) => (s.club ? clubName(w, s.club) : '') }, ...(coach ? [{ key: 'field', label: 'Best at', hide: true, get: (s: Staff) => s.field ?? '' }] : []),
+    { key: 'yrs', label: 'Seasons', r: true, hide: true, get: (s) => total(s).seasons }, { key: 'rec', label: head, r: true, get: rate }, { key: 'last', label: 'Last season', r: true, hide: true, get: (s) => { const x = last(s); return x?.n ? x.ok / x.n : 0; } }, { key: 'wage', label: 'Wage', r: true, get: wants }, { key: 'fee', label: 'Price', r: true, get: priceOf }];
+  const { rows, head: th, by } = useSort(all, cols, 'wage');
+  return (
+    <section class="panel flush"><header><h2>Looking for a job, or open to an offer<Info about="the market" text={`${head} | ${about}\nPrice | what his club want for him. A man out of work costs only his wages.\nWhat somebody asks for goes by his last two seasons and the size of his club.`} /></h2></header>
+      <div class="row wrap asks hiring"><Seg of={JOBS.map(([k, , l]) => [k, l])} value={job} onPick={(k) => { pick(k); setOpen(''); }} label="Job" /><label class="check"><input type="checkbox" checked={come} onChange={(e) => setCome(e.currentTarget.checked)} />Would join us</label><label class="check"><input type="checkbox" checked={free} onChange={(e) => setFree(e.currentTarget.checked)} />Out of work</label>{by}</div>
+      <div class="scroll"><table><thead><tr>{cols.map(th)}</tr></thead><tbody>{rows.map((s) => <Man key={s.id} s={s} n={cols.length} open={open === s.id} flip={() => setOpen(open === s.id ? '' : s.id)} hire={() => setWho(s)} />)}{!rows.length && <tr><td colSpan={cols.length} class="empty">Nobody at the moment. New names turn up during the season.</td></tr>}</tbody></table></div>
+      {who && <Joining s={who} close={() => setWho(null)} />}
+    </section>
+  );
+}
+
+function Man({ s, n, open, flip, hire: take }: { s: Staff; n: number; open: boolean; flip: () => void; hire: () => void }): JSX.Element {
+  const w = W(), t = total(s), c = w.clubs.find((x) => x.id === s.club), last = s.record?.[s.record.length - 1], no = declines(w, s), of = PROVED[s.job][1];
+  return (
+    <>
+      <tr class="press" onClick={flip}><td><button aria-expanded={open} style="text-align:left"><span class="row"><StaffFace s={s} size={46} club={c} plain /><span><b>{s.first} {s.last}</b><div class="small mist">{ageOf(w, s)}, {nationName(s.nation)}</div><div class="tiny haze hide-l">{s.field ? `${FIELD_NAME[s.field]}, ` : ''}{c?.name ?? 'out of work'}</div></span></span></button></td>
+        <td class="hide-s">{c ? <ClubLink c={c} /> : <span class="mist">Out of work</span>}</td>{s.job === 'coach' && <td class="hide-s">{s.field ? FIELD_NAME[s.field] : '-'}</td>}
+        <td class="r num hide-s">{t.seasons}</td><td class="r num"><b>{share(t.n, t.ok)}</b><div class="tiny haze">{t.ok} of {t.n}</div></td><td class="r num hide-s">{last ? <>{share(last.n, last.ok)}<div class="tiny haze">{last.ok} of {last.n}</div></> : '-'}</td>
+        <td class="r num">{money(wants(s))}</td><td class="r num">{s.club ? money(priceOf(s)) : 'Free'}</td></tr>
+      {open && <tr><td colSpan={n} style="white-space:normal"><div class="col" style="padding:4px 0 10px;max-width:620px">
+        <p class="note">{manner(s)}</p>
+        <div class="figures"><table><thead><tr><th>Season</th><th>Club</th><th class="r">{of[0]!.toUpperCase() + of.slice(1)}</th><th class="r">Share</th></tr></thead><tbody>{[...(s.record ?? [])].reverse().map((x) => <tr key={x.season}><td>{seasonName(x.season)}</td><td>{clubName(w, x.club)}</td><td class="r num">{x.ok} of {x.n}</td><td class="r num">{share(x.n, x.ok)}</td></tr>)}<tr><td><b>All</b></td><td>{seasons(t.seasons)}</td><td class="r num"><b>{t.ok} of {t.n}</b></td><td class="r num"><b>{share(t.n, t.ok)}</b></td></tr></tbody></table></div>
+        <div class="row wrap"><button class="btn main" disabled={!!no} onClick={take}>Hire him</button>{no && <span class="small mist">{s.last} {no}.</span>}</div>
+      </div></td></tr>}
+    </>
+  );
+}
+
+const Busy = ({ s }: { s: Staff }): JSX.Element | null => (midJob(W(), s) ? <p class="small amber">He is in the middle of something. A scout who is free takes it over, and if nobody is, it ends.</p> : null);
+
+/** Taking somebody on. With no room left, one of ours has to make way. */
+function Joining({ s, close }: { s: Staff; close: () => void }): JSX.Element {
+  const w = W(), ours = onBooks(w, s.job), full = ours.length >= LIMIT[s.job], [pick, setPick] = useState(ours.length === 1 ? ours[0]!.id : ''), out = full ? ours.find((x) => x.id === pick) : undefined, no = full && !out ? null : cannotHire(w, s, out), c = w.clubs.find((x) => x.id === s.club);
+  const go = (): void => { const r = act((x) => hire(x, s.id, out?.id)); say(r.say, !r.ok); close(); };
+  return (
+    <Dialog title={`Hire ${s.first} ${s.last}?`} onClose={close}>
+      <p class="note">He wants {money(wants(s))} a week{c ? `, and ${c.name} want ${money(priceOf(s))} for him` : ' and can start now'}.</p>
+      {full && <fieldset class="col" style="border:0;padding:0;gap:8px"><legend class="small mist" style="margin-bottom:6px">{s.job === 'assistant' ? 'You can only have one assistant, so yours has to go.' : `You can only have ${LIMIT[s.job] === 3 ? 'three' : LIMIT[s.job]}. Who makes way?`}</legend>
+        {ours.map((x) => <label key={x.id} class="row check" style="gap:10px"><input type="radio" name="out" checked={pick === x.id} onChange={() => setPick(x.id)} /><StaffFace s={x} size={38} plain /><span><b>{x.first} {x.last}</b><span class="small mist" style="display:block">{titleOf(w, x)}, {money(payOff(x))} to let him go</span></span></label>)}</fieldset>}
+      {out && <Busy s={out} />}
+      {no && <p class="small amber" role="alert">{no}</p>}
+      <div class="row end"><button class="btn quiet" onClick={close}>Not now</button><button class="btn main" disabled={(full && !out) || !!no} onClick={go}>{out ? `Replace ${out.last}` : 'Hire him'}</button></div>
+    </Dialog>
+  );
+}
+
+function Leaving({ s, close }: { s: Staff; close: () => void }): JSX.Element {
+  const w = W(), only = s.job !== 'scout' && onBooks(w, s.job).length === 1;
+  return (
+    <Dialog title={`Let ${s.first} ${s.last} go?`} onClose={close}>
+      <p class="note">It costs {money(payOff(s))}, and he will not come back. {only ? `Somebody from the youth side helps out until you find ${s.job === 'coach' ? 'a new coach' : 'a new assistant'}.` : ''}</p>
+      <Busy s={s} />
+      <div class="row end"><button class="btn quiet" onClick={close}>Keep him</button><button class="btn warn" onClick={() => { const r = act((x) => letGo(x, s.id)); say(r.say, !r.ok); close(); }}>Let him go</button></div>
+    </Dialog>
+  );
+}

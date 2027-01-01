@@ -14,6 +14,7 @@ import { keepNumbers } from './numbers.ts';
 import { newJob, noteDown } from './seen.ts';
 import { scoutingWeek } from './scouting.ts';
 import { coachOf } from './staff.ts';
+import { backroomWeek } from './backroom.ts';
 import { addReps, repsOf } from './ground.ts';
 import { trainNow } from './growing.ts';
 import { refit } from './plan.ts';
@@ -241,6 +242,7 @@ export function closeMatchday(w: World, results: Array<{ id: number; report: Rep
   refit(w);
   scoutingWeek(w, days, mins);
   marketWeek(w, apart);
+  backroomWeek(w);
   dugouts(w);
   w.md++;
   boardMood(w);

@@ -1,12 +1,12 @@
 /** The scouts and what each is on, and their reports on single players. */
 import { useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { act, theNorms, W } from './store.ts';
+import { act, go, theNorms, W } from './store.ts';
 import { Face, money, PlayerLink, PosTag, StaffFace, Meter } from './kit.tsx';
 import { Info } from './hint.tsx';
 import { FilmButton } from './scoutfilm.tsx';
 import { talkTo } from './talk.tsx';
-import { character, scoutNo } from '../world/staff.ts';
+import { character, scoutNo, scoutsOf } from '../world/staff.ts';
 import { asking } from '../world/market.ts';
 import type { Player } from '../world/player.ts';
 import { inBrief, judged, onRecord, SCOUTS, wanted } from '../world/scouting.ts';
@@ -21,11 +21,12 @@ export function Grade({ m, k }: { m: Mark; k?: Trait }): JSX.Element {
 }
 
 export function YourScouts(): JSX.Element {
-  const w = W();
+  const w = W(), have = scoutsOf(w);
   return (
-    <section class="panel"><header><h2>Your scouts</h2></header>
-      <ul class="cols three scouting">{Array.from({ length: SCOUTS }, (_, n) => {
-        const s = scoutNo(w, n), b = w.briefs?.find((x) => x.scout === n), j = w.scouts.find((x, i) => (x.scout ?? i) === n), p = j && w.players[j.player];
+    <section class="panel"><header><h2>Your scouts</h2>{have.length < SCOUTS && <button class="btn small" onClick={() => go('market', 'staff')}>Hire a scout</button>}</header>
+      {!have.length && <p class="empty">You have no scouts, so nobody can go and look at a player for you.</p>}
+      <ul class="cols three scouting">{have.map((s, n) => {
+        const b = w.briefs?.find((x) => x.scout === n), j = w.scouts.find((x, i) => (x.scout ?? i) === n), p = j && w.players[j.player];
         return <li key={s.id} class="row top" style="gap:13px;align-items:flex-start"><StaffFace s={s} size={54} /><div class="grow"><b>{s.first} {s.last}</b><div class="small mist">{character(s)}</div>
           <div class="small" style="margin-top:4px">{b ? `Looking for a${/^[aeiou]/.test(wanted(b)) ? 'n' : ''} ${wanted(b)}` : p ? <>Following <PlayerLink p={p} full /></> : <span class="haze">Free</span>}</div>
           {p && <div class="row" style="margin-top:6px"><div class="grow"><Meter v={p.known} colour="var(--us)" label="How well we know him" /></div><button class="btn quiet small" onClick={() => act((x) => { x.scouts = x.scouts.filter((y) => y.player !== p.id); })}>Call him back</button></div>}

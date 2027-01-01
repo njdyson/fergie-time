@@ -14,7 +14,7 @@ import { cameOff, howWell, type DrillAsk, type DrillKind, type Try } from './dri
 import { news } from './news.ts';
 import type { Player } from './player.ts';
 import { figuresOf, LOOKS, mark, matchesIn, traitsFor, usual, usualFigures, type Trait } from './seen.ts';
-import { coachOf, type Staff } from './staff.ts';
+import { coachesOf, coachOf, type Staff } from './staff.ts';
 import { groupOf, type Group } from './style.ts';
 import type { World } from './types.ts';
 
@@ -30,6 +30,8 @@ export interface Training {
   /** the matchday of the first session, and of the latest */
   from: number; last: number;
   rounds: number;
+  /** attempts at each drill in each session. Missing from older saves */
+  each?: number[];
   men: Record<string, Sheet>;
   /** the player each matchday's report was about, and those still waiting for one */
   asked: Record<string, number>;
@@ -40,6 +42,10 @@ export interface Training {
 export const ROUNDS = 5, STALE = 14;
 /** Attempts at each drill in one session. */
 export const goes = (eye: number): number => 15 + Math.round(45 * eye);
+/** The same with everybody helping: the others get through half as many each, because he has to see it himself. */
+export const goesNow = (w: World): number => coachesOf(w).reduce((a, s, i) => a + Math.round(goes(s.eye) * (i ? 0.5 : 1)), 0);
+/** Attempts a man has had after so many sessions. */
+const upTo = (w: World, t: Training, rounds: number): number => { let n = 0; for (let i = 0; i < rounds; i++) n += t.each?.[i] ?? goes(coachOf(w).eye); return n; };
 /** How sure he has to be before he will say a thing outright. */
 export const SURE = 0.6;
 const SPRINTS = 40;
@@ -96,7 +102,7 @@ export function askCoach(w: World, id: string): boolean {
   const p = w.players[id];
   if (!p || !clubOf(w, w.me).squad.includes(id) || cannotLook(w, p)) return false;
   const t = (w.training = training(w) ?? fresh(w));
-  if (t.last !== w.md && t.rounds < ROUNDS) { t.rounds++; t.last = w.md; }
+  if (t.last !== w.md && t.rounds < ROUNDS) { t.each = Array.from({ length: t.rounds + 1 }, (_, i) => t.each?.[i] ?? (i < t.rounds ? goes(coachOf(w).eye) : goesNow(w))); t.rounds++; t.last = w.md; }
   t.due.push(id);
   return true;
 }
@@ -106,11 +112,10 @@ export interface Exercise { id: string; ask: DrillAsk; /** sessions he will have
 export function sessionFor(w: World): Exercise[] {
   const t = training(w), out: Exercise[] = [];
   if (!t) return out;
-  const each = goes(coachOf(w).eye);
   for (const p of squadOf(w, clubOf(w, w.me))) {
     const had = t.men[p.id]?.rounds ?? 0;
     if (had >= t.rounds || (p.injury > 0 && !t.due.includes(p.id))) continue;
-    for (const kind of KINDS[p.pos[0] === 'GK' ? 'GK' : 'out']) out.push({ id: p.id, rounds: t.rounds, ask: kind === 'repeat' ? { kind, man: p, times: SPRINTS } : { kind, man: p, times: (t.rounds - had) * each, from: had * each } });
+    for (const kind of KINDS[p.pos[0] === 'GK' ? 'GK' : 'out']) out.push({ id: p.id, rounds: t.rounds, ask: kind === 'repeat' ? { kind, man: p, times: SPRINTS } : { kind, man: p, times: upTo(w, t, t.rounds) - upTo(w, t, had), from: upTo(w, t, had) } });
   }
   return out;
 }

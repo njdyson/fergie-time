@@ -6,7 +6,7 @@ MIX = [('caucasian-male-young', .34), ('african-male-young', .33), ('asian-male-
        ('universal-male-young-maxmuscle-averageweight', .66), ('universal-male-young-averagemuscle-averageweight', .14), ('universal-male-young-averagemuscle-minweight', .20)]
 
 def load(data):
-    v, f, g, groups = [], [], None, {}
+    v, g, groups = [], None, {}
     for l in open(os.path.join(data, '3dobjs/base.obj')):
         p = l.split()
         if not p: continue
@@ -27,3 +27,9 @@ def load(data):
     tri = {k: np.array([t for q in f for t in ([q[:3], [q[0], q[2], q[3]]] if len(q) == 4 else [q])]) for k, f in groups.items() if not k.startswith('joint-')}
     w = json.load(open(os.path.join(data, 'rigs/standard/weights.game_engine.json')))['weights']
     return out, tri, joint, w
+
+def target(data, name):
+    """How far a shape or an expression moves each corner at full strength, in the same axes, in metres."""
+    with gzip.open(os.path.join(data, f'targets/{name}.target.gz'), 'rt') as h: rows = [l.split() for l in h if l[:1].isdigit()]
+    at = np.array([int(r[0]) for r in rows]); d = np.array([[float(x) for x in r[1:4]] for r in rows])
+    return at, np.stack([d[:, 2], d[:, 1], -d[:, 0]], 1) * .1
