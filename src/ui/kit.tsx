@@ -36,8 +36,8 @@ export function Crest({ club, size = 34 }: { club: Pick<Club, 'id' | 'short' | '
 }
 
 /** His portrait. The shirt in the picture is see-through, so his club's colour behind it is the shirt he wears. */
-export function Face({ p, size = 34, big }: { p: Player; size?: number; big?: boolean }): JSX.Element {
-  const src = portrait(p), shirt = clubOfPlayer(W(), p.id)?.colours[0] ?? '#5a6796', cls = big ? 'face big' : 'face', h = Math.round(size * 1.2);
+export function Face({ p, size = 34, big, club }: { p: Player; size?: number; big?: boolean; /** whose shirt, for somebody not on any club's books yet */ club?: Club }): JSX.Element {
+  const src = portrait(p), shirt = (club ?? clubOfPlayer(W(), p.id))?.colours[0] ?? '#5a6796', cls = big ? 'face big' : 'face', h = Math.round(size * 1.2);
   if (!src) return <svg class={cls} width={size} height={h} viewBox="0 0 50 60" aria-hidden="true"><path d="M4 60c1-12 9-16 21-16s20 4 21 16z" fill={shirt} /><path d="M25 10c8 0 12 6 12 14s-5 17-12 17-12-9-12-17 4-14 12-14z" fill="#8796c9" /></svg>;
   return <img class={cls} key={src} src={src} style={{ backgroundColor: shirt }} width={size} height={h} alt="" loading="lazy" decoding="async" />;
 }

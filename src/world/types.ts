@@ -9,6 +9,7 @@ import type { Staff } from './staff.ts';
 import type { Training } from './coaching.ts';
 import type { Day, Pending, Steer, Recipe } from './plan.ts';
 import type { Session } from './growing.ts';
+import type { Academy } from './academy.ts';
 
 export type Comp = 'l0' | 'l1' | 'cup';
 
@@ -142,6 +143,8 @@ export interface World {
   briefs?: Brief[];
   /** what the coach has seen of my own players in training: see coaching.ts */
   training?: Training | null;
+  /** the lads the coach has shown me, who are nobody's players yet: see academy.ts */
+  academy?: Academy;
   /** the training still to come before the next match, and my own squad's last session: see growing.ts */
   ground?: Pending | null;
   session?: Session | null;

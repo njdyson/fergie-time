@@ -47,6 +47,7 @@ A match is a pure function of its two team sheets and a seed. The same input giv
 - [How the analysis room works](docs/ANALYSIS.md)
 - [The money, and what players cost](docs/MONEY.md)
 - [The staff market](docs/STAFF.md)
+- [The academy](docs/ACADEMY.md)
 - [Talking to the staff](docs/TALK.md)
 - [Players' minds](docs/MINDS.md)
 - [Does good analysis win?](docs/SKILL.md)
