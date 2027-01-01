@@ -2,7 +2,7 @@
  * What a match leaves behind. The engine only knows the present; this turns
  * its events and final state into something a manager can read on Monday.
  */
-import type { MatchEvent, MatchState, PlayerStats, Pos, Side } from '../engine/types.ts';
+import type { Feel, MatchEvent, MatchState, PlayerStats, Pos, Side } from '../engine/types.ts';
 import { clamp, CY, fx, fy, H, W } from '../engine/pitch.ts';
 import { blankTrace, type Trace } from './player.ts';
 import type { SpotKick } from '../engine/shootout.ts';
@@ -18,6 +18,8 @@ export interface Line {
   heat: number[];
   /** his running, as noted from the stand. Missing from reports saved before scouts took notes. */
   legs?: Legs;
+  /** minutes in each position, if he was moved during the match */
+  places?: Feel;
   /** which way his passes went, and how far in all the ones his side kept. Missing from older reports. */
   way?: { fwd: number; back: number; far: number; len: number; kept: number };
 }
@@ -164,7 +166,7 @@ export function makeReport(S: MatchState, events: readonly MatchEvent[], flow: n
   const wayOf = (id: string): NonNullable<Line['way']> => { const q = passing(hit.get(id) ?? []); return { fwd: q.forward, back: q.back, far: q.long, len: Math.round(q.length * q.kept), kept: q.kept }; };
   const reds = new Set(events.filter((e) => e.kind === 'red').map((e) => e.id));
   const lines: Line[] = [];
-  const push = (p: { id: string; name: string; num: number; pos: Pos; side: Side; energy: number; conf: number; hurt: number; yellow: number; st: PlayerStats; hab: number[]; bonds: Record<string, number>; foes: Record<string, number> }, since: number, until: number, sub: boolean): void => {
+  const push = (p: { id: string; name: string; num: number; pos: Pos; side: Side; energy: number; conf: number; hurt: number; yellow: number; st: PlayerStats; spells: Feel; hab: number[]; bonds: Record<string, number>; foes: Record<string, number> }, since: number, until: number, sub: boolean): void => {
     const f = far.get(p.id) ?? 0;
     const base: Omit<Line, 'rating'> = {
       id: p.id, name: p.name, num: p.num, pos: p.pos, side: p.side, mins: Math.max(1, Math.round((until - since) / 600)), started: since === 0, off: until < S.tick, sub,
@@ -172,6 +174,8 @@ export function makeReport(S: MatchState, events: readonly MatchEvent[], flow: n
       ...(notes[p.id] ? { legs: legsOf(notes[p.id]!) } : {}),
       way: wayOf(p.id),
     };
+    const places = placesOf(p);
+    if (places) base.places = places;
     const own = S.score[p.side], opp = S.score[(1 - p.side) as Side];
     lines.push({ ...base, rating: rateLine(base, own, opp) });
   };
@@ -189,6 +193,14 @@ export function makeReport(S: MatchState, events: readonly MatchEvent[], flow: n
   };
 }
 const r2 = (v: number): number => Math.round(v * 100) / 100;
+/** Minutes in each position, for a man who had more than one. */
+function placesOf(p: { pos: Pos; st: PlayerStats; spells: Feel }): Feel | null {
+  const t = { ...p.spells }, done = Object.values(t).reduce((a, b) => a + b, 0);
+  t[p.pos] = (t[p.pos] ?? 0) + p.st.ticks - done;
+  const all = (Object.entries(t) as Array<[Pos, number]>).map(([k, v]) => [k, Math.round(v / 600)] as const).filter(([, v]) => v > 0);
+  return all.length > 1 ? Object.fromEntries(all) : null;
+}
+
 /** Direction a side attacked in the half in question (sides swap at the break). */
 function shotDir(S: MatchState, side: Side, second: boolean): number {
   const now = S.dir[side];

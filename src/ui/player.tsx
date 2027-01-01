@@ -1,12 +1,15 @@
+import { ALL_POS } from '../engine/roles.ts';
+import { comfort } from '../world/places.ts';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren, JSX } from 'preact';
 import { act, me, say, tab, theNorms, W } from './store.ts';
-import { ClubLink, Dialog, Face, money, Num, PlayerLink, plural, PosTag, promise, Rate, SKILL_NAME, status, Tabs } from './kit.tsx';
+import { ClubLink, Dialog, Face, Meter, money, Num, PlayerLink, plural, PosTag, promise, Rate, SKILL_NAME, status, Tabs } from './kit.tsx';
 import { Fingerprint, HeatMap } from './charts.tsx';
 import { OfferButtons } from './home.tsx';
 import { CoachView } from './coach.tsx';
 import { HisWeek } from './ground.tsx';
 import { HisMarks } from './hismarks.tsx';
+import { Info } from './hint.tsx';
 import { HisGoals } from './film.tsx';
 import { Evidence, Scores } from './evidence.tsx';
 import { standsOut } from '../world/repute.ts';
@@ -27,7 +30,7 @@ export function PlayerSheet({ id }: { id: string }): JSX.Element {
   const w = W(), p = w.players[id];
   if (!p) return <p class="empty">He has left the game.</p>;
   const c = clubOfPlayer(w, id), mine = c?.id === w.me, nm = theNorms(), seen = natureSeen(p), nat = nature(p), rd = p.known > 0.3 || mine ? readings(p, nm) : [], le = lessons(p).filter(() => p.known > 0.5), st = status(p);
-  const bonds = Object.entries(p.bonds).filter(([q, v]) => v > 0.25 && w.players[q] && c?.squad.includes(q)).sort((a, b) => b[1] - a[1]).slice(0, 4), foes = Object.entries(p.foes ?? {}).filter(([q, v]) => Math.abs(v) > 0.3 && w.players[q]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3), offer = w.offers.find((o) => o.player === id), word = standsOut(p);
+  const bonds = Object.entries(p.bonds).filter(([q, v]) => v > 0.25 && w.players[q] && c?.squad.includes(q)).sort((a, b) => b[1] - a[1]).slice(0, 4), offer = w.offers.find((o) => o.player === id), word = standsOut(p);
   const mood = mine ? moodOf(w, p) : null, t = mine || tab.value.player !== 'work' ? tab.value.player ?? 'look' : 'look';
   return (
     <div class="stack">
@@ -45,6 +48,7 @@ export function PlayerSheet({ id }: { id: string }): JSX.Element {
           {!mine && <Scout p={p} />}
           <Scores p={p} />
           {mine && <CoachView p={p} />}
+          {mine && p.pos[0] !== 'GK' && <Places p={p} />}
           <section class="panel"><header><h2>What he is like</h2></header>
             {seen === 0 && !rd.length ? <p class="empty">We have barely seen him. Send a scout, or play against him.</p> : <ul class="list">
               {rd.slice(0, 4).map((r) => <li key={r.key}>{r.text}<span class="tiny haze"> {Math.abs(r.z) > 1.7 ? ', more than almost anyone in his position' : ''}</span></li>)}
@@ -53,7 +57,8 @@ export function PlayerSheet({ id }: { id: string }): JSX.Element {
             </ul>}
           </section>
           <ScoutFilm id={id} />
-          {(bonds.length > 0 || foes.length > 0) && <section class="panel"><header><h2>People</h2></header><ul class="list">{bonds.map(([q, v]) => <li key={q}><span class="mist">{v > 0.65 ? 'Could find him blindfolded:' : v > 0.45 ? 'On the same wavelength:' : 'Getting to know his game:'}</span> <PlayerLink p={w.players[q]!} full /></li>)}{foes.map(([q, v]) => <li key={q}><span class="mist">{v > 0 ? 'Given a hard time by' : 'Has had the better of'}</span> <PlayerLink p={w.players[q]!} full /></li>)}</ul></section>}
+          {bonds.length > 0 && <section class="panel"><header><h2>Understanding with team-mates<Info about="understanding" text="How well he and a team-mate know each other's game. It grows as they find each other with passes, in matches and in training, and most when one sets up a goal for the other. They spot each other sooner and their passes to each other are a little better. It starts again if he changes club." /></h2></header>
+            <ul class="list" style="--pad:6px">{bonds.map(([q, v]) => <li key={q} class="row between wrap"><PlayerLink p={w.players[q]!} full /><span class="row" style="flex:0 1 250px"><span class="small mist grow">{v > 0.65 ? 'They read each other perfectly' : v > 0.45 ? 'They know each other well' : 'Starting to click'}</span><span style="width:60px"><Meter v={v} colour="var(--us)" label="Understanding" /></span></span></li>)}</ul></section>}
         </>}
         {t === 'skills' && <>
           <Evidence p={p} />
@@ -70,6 +75,12 @@ export function PlayerSheet({ id }: { id: string }): JSX.Element {
       </Panes>
     </div>
   );
+}
+
+/** Where he is at home, and where he is on his way to being. */
+function Places({ p }: { p: Player }): JSX.Element {
+  const all = ALL_POS.filter((x) => x !== 'GK').map((pos) => ({ pos, c: comfort(p, pos) })).filter(({ c }) => c.v >= 0.6).sort((a, b) => b.c.v - a.c.v).slice(0, 5);
+  return <section class="panel"><header><h2>Where he can play</h2></header><ul class="list">{all.map(({ pos, c }, i) => <li key={pos} class="row"><PosTag pos={pos} off={!p.pos.includes(pos)} /><span class="grow">{i === 0 ? 'His best position' : c.word}</span></li>)}</ul><p class="small mist" style="margin-top:8px">He settles into a position by playing matches there, and slowly loses what he no longer plays.</p></section>;
 }
 
 /** The tabs, which stay in reach while you scroll, and whatever is under the one you picked. */

@@ -13,8 +13,8 @@ import {
   CY, H, LX, TPS, W, c01, clamp, from, fx, fy, hyp, lossAt, nearestOpp, offsideLine, pressureOn, reachTime,
   rollLaunch, rollSpeedAt, sig, threatF, xgFrom,
 } from './pitch.ts';
-import { ef, occasion, steadiness } from './mind.ts';
-import { ROLES } from './roles.ts';
+import { ef, occasion, steadiness, wrongWay } from './mind.ts';
+import { ROLES, flankOf } from './roles.ts';
 import { footCost } from './kick.ts';
 
 export interface Option {
@@ -182,7 +182,7 @@ function fancy(S: MatchState, p: MP, h: Habit): number {
     case 'long': e += 0.7 * (m.directness - 0.5) + 0.3 * (m.risk - 0.5) + 1.5 * (t.direct - 0.5) * obey + r.long * obey; break;
     case 'through': e += -0.3 + 1.1 * (m.creativity - 0.5) + 0.6 * (m.risk - 0.5) + 0.5 * (t.direct - 0.5) * obey + r.through * obey; break;
     case 'switch': e += 0.6 * (m.creativity - 0.5) + 0.7 * (t.width - 0.5) * obey; break;
-    case 'cross': e += -0.68 + r.cross * obey + 0.7 * (t.width - 0.5) * obey + 0.3 * (m.directness - 0.5); break;
+    case 'cross': e += -0.68 - 0.8 * wrongWay(p) + r.cross * obey + 0.7 * (t.width - 0.5) * obey + 0.3 * (m.directness - 0.5); break;
     case 'carry': e += 0.9 * (m.dribble - 0.5) + 0.3 * (m.directness - 0.5) - 0.5 * (t.tempo - 0.5) * obey + r.carry * obey; break;
     case 'takeOn': e += -1.5 + 1.7 * (m.dribble - 0.5) + 0.7 * (m.risk - 0.5) + r.carry * obey + 0.25 * p.conf; break;
     case 'shootBox': e += 0.7 * (m.ego - 0.5) + 0.5 * r.shoot * obey + 0.2 * p.conf; break;
@@ -201,6 +201,9 @@ function keepBest(from0: number): void {
   const t = pool[from0]!; pool[from0] = pool[b]!; pool[b] = t;
   n = from0 + 1;
 }
+
+/** Round the outside is the way he never goes, for a man brought up on the other flank. */
+const awkward = (lost: number, dy: number): number => (dy * lost > 0 ? Math.exp(-0.7 * Math.abs(lost)) : 1);
 
 export interface Choice { opt: Option; press: number }
 
@@ -372,7 +375,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     const speed = p.vmax * (0.6 + 0.2 * ef(p, 'dribbling'));
     const base = Math.atan2(CY + (p.y - CY) * 0.6 - p.y, gx - p.x);
     const s1 = from((1 - side) as Side);
-    const c0 = n;
+    const c0 = n, lost = wrongWay(p) * flankOf(p.pos) * S.dir[side];
     for (let k = 0; k < 8; k++) {
       const a = base + CARRY_ANGLES[k]!;
       const L = 6.2;
@@ -390,7 +393,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
         const e = Math.max(tm - reachTime(q, tx, ty), tm * 0.5 - reachTime(q, mx, my));
         ok *= 1 - 0.62 * sig((e + 0.04) / 0.17);
       }
-      const v = worth(spotValue(S, side, tx, ty)) * fCarry;
+      const v = worth(spotValue(S, side, tx, ty)) * fCarry * (lost ? awkward(lost, Math.sin(a)) : 1);
       add('carry', o.i, tx, ty, false, ok, ok * v * 0.95 - (1 - ok) * lossAt(S, side, tx, ty) * lossW - dwell);
     }
     keepBest(c0);
@@ -402,7 +405,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
         let best = -1, btx = 0, bty = 0;
         for (const w of [-0.6, 0.6]) {
           const tx = clamp(p.x + Math.cos(a + w) * 7.5, 1, W - 1), ty = clamp(p.y + Math.sin(a + w) * 7.5, 1, H - 1);
-          const v = spotValue(S, side, tx, ty, opp.idx);
+          const v = spotValue(S, side, tx, ty, opp.idx) * (lost ? awkward(lost, ty - p.y) : 1);
           if (v > best) { best = v; btx = tx; bty = ty; }
         }
         add('takeOn', opp.idx, btx, bty, false, win, win * worth(best) * fancy(S, p, 'takeOn') - (1 - win) * lossAt(S, side, p.x, p.y) * lossW);

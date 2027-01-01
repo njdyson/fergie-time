@@ -1,6 +1,6 @@
 /** Rival managers: who they pick, how they set up, what they learn. */
 import { rand, type Rng } from '../engine/rng.ts';
-import { FORMATIONS, ROLES_FOR, fitFor } from '../engine/roles.ts';
+import { FORMATIONS, ROLES_FOR, atHome } from '../engine/roles.ts';
 import type { MatchSetup, Pos, RoleId, Slot, Squaddie, Tactic, TeamSheet } from '../engine/types.ts';
 import { c01, clamp } from '../engine/pitch.ts';
 import { rate, type Player } from './player.ts';
@@ -15,9 +15,9 @@ export const available = (p: Player): boolean => p.injury <= 0 && p.ban <= 0;
 
 /** How useful he would be in a slot today. */
 export function useIn(p: Player, pos: Pos): number {
-  const f = fitFor(p.pos, pos);
+  const f = atHome(p, pos);
   const form = p.form.length ? p.form.reduce((a, b) => a + b, 0) / p.form.length - 6.6 : 0;
-  return rate(p, pos) * (0.4 + 0.6 * f) * (0.62 + 0.38 * p.energy) * (1 + 0.012 * clamp(form, -1.5, 1.5) + 0.02 * p.morale);
+  return rate(p, pos) * (0.65 + 0.35 * f) * (0.62 + 0.38 * p.energy) * (1 + 0.012 * clamp(form, -1.5, 1.5) + 0.02 * p.morale);
 }
 
 /** Best eleven for a set of slots. Greedy, then swaps until nobody can be improved. */

@@ -3,7 +3,7 @@
  * show: rating bands, prices, figures. An Eye turns that into one number per man, in the units of a level.
  */
 import type { MatchSetup, Side, SkillKey, Tactic } from '../src/engine/types.ts';
-import { fitFor } from '../src/engine/roles.ts';
+import { atHome } from '../src/engine/roles.ts';
 import { clamp } from '../src/engine/pitch.ts';
 import { clubOf, squadOf } from '../src/world/brains.ts';
 import type { asking, bid, sign } from '../src/world/market.ts';
@@ -124,11 +124,11 @@ const MOST = 5;
 export function shop(w: World, eye: (p: Player) => number, how: { asking: typeof asking; bid: typeof bid; sign: typeof sign }): Signed {
   const me = clubOf(w, w.me), purse = 0.9 * me.cash, cap = 0.4 * me.cash, out: Signed = [];
   let left = purse;
-  const at = (p: Player, pos: Player['pos'][number]): number => eye(p) * (0.4 + 0.6 * fitFor(p.pos, pos));
+  const at = (p: Player, pos: Player['pos'][number]): number => eye(p) * (0.4 + 0.6 * atHome(p, pos));
   while (out.length < MOST) {
     const side: Array<Player | null> = me.tactic.slots.map(() => null), used = new Set<string>();
     // the side as he sees it: strongest men first
-    for (const p of [...squadOf(w, me)].sort((a, b) => eye(b) - eye(a))) { let i = -1; me.tactic.slots.forEach((s, k) => { if (!side[k] && fitFor(p.pos, s.pos) > 0.85 && (i < 0 || fitFor(p.pos, s.pos) > fitFor(p.pos, me.tactic.slots[i]!.pos))) i = k; }); if (i >= 0 && !used.has(p.id)) { side[i] = p; used.add(p.id); } }
+    for (const p of [...squadOf(w, me)].sort((a, b) => eye(b) - eye(a))) { let i = -1; me.tactic.slots.forEach((s, k) => { if (!side[k] && atHome(p, s.pos) > 0.85 && (i < 0 || atHome(p, s.pos) > atHome(p, me.tactic.slots[i]!.pos))) i = k; }); if (i >= 0 && !used.has(p.id)) { side[i] = p; used.add(p.id); } }
     let best: { p: Player; fee: number; gain: number } | null = null;
     for (const c of w.clubs) for (const id of c.id === me.id ? [] : c.squad) {
       const p = w.players[id]!;
@@ -153,7 +153,7 @@ export function shop(w: World, eye: (p: Player) => number, how: { asking: typeof
 /** A brief for each of the three thinnest positions, with the qualities the scout suggests himself, and the first name on each list is signed. */
 export function staffShop(w: World): Signed {
   const me = clubOf(w, w.me), out: Signed = [], see = (p: Player): number => guess(p, 'level').mid, by = new Map<Group, number>();
-  me.tactic.slots.forEach((s, i) => { const g = groupOf(s.pos), v = see(w.players[me.xi[i]!]!) * fitFor(w.players[me.xi[i]!]!.pos, s.pos); by.set(g, Math.min(by.get(g) ?? 1, v)); });
+  me.tactic.slots.forEach((s, i) => { const g = groupOf(s.pos), v = see(w.players[me.xi[i]!]!) * atHome(w.players[me.xi[i]!]!, s.pos); by.set(g, Math.min(by.get(g) ?? 1, v)); });
   const purse = me.cash;
   for (const [g] of [...by].sort((a, b) => a[1] - b[1]).slice(0, 3)) {
     const b = giveBrief(w, { text: g, group: g, pos: null, want: NEEDS[g], limits: { fee: Math.round(0.3 * purse) } });
@@ -232,7 +232,7 @@ Object.assign(MANAGERS, { study: { buy: study }, studyPress: { buy: study, tacti
 
 /** Somebody who has learned, over other careers, which figures go with good players. His weights come from worlds other than this one. */
 const expert: Eye = (w) => {
-  const s = w.numbers!.last!, B = JSON.parse(readFileSync(process.env.WEIGHTS!, 'utf8'))[w.seed] as Record<string, number[]>, out = new Map<string, number>(), all = w.clubs.flatMap((c) => { const q = squadOf(w, c), k = mean(q.map(cost)); return q.map((p) => ({ p, k })); });
+  const s = w.numbers!.last!, every = JSON.parse(readFileSync(process.env.WEIGHTS!, 'utf8')) as Record<string, Record<string, number[]>>, B = every[w.seed] ?? every.all!, out = new Map<string, number>(), all = w.clubs.flatMap((c) => { const q = squadOf(w, c), k = mean(q.map(cost)); return q.map((p) => ({ p, k })); });
   for (const g of Object.keys(B) as Group[]) {
     const men = all.filter((a) => groupOf(a.p.pos[0]!) === g && cell(tallyOf(s, a.p.id, '')?.n ?? [], 'mins') >= 900), raw = men.map(({ p, k }) => [...FIGS.map((f) => valueOf(f, tallyOf(s, p.id, '')!.n) ?? NaN), cost(p), k]);
     const z = raw[0]!.map((_, j) => { const c = raw.map((r) => r[j]!).filter((v) => !Number.isNaN(v)), m = c.length ? mean(c) : 0; return [m, Math.sqrt(mean(c.map((v) => (v - m) ** 2))) || 1] as const; }), mid = mean(men.map((a) => cost(a.p)));
