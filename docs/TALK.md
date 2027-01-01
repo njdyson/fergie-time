@@ -1,6 +1,6 @@
 # Talking to the staff
 
-You can talk to the assistant: in a drawer from the top bar and before a match, and beside the pitch while one is on. An AI model answers, using the player's own key. Without a key there is no chat and no tactical advice, but everything else works. You also tell a scout who you need, in Market, Scouts. The coach is not in it yet.
+You can talk to the assistant: in a drawer, opened from the Staff menu in the top bar or before a match, and beside the pitch while one is on. An AI model answers, using the player's own key. Without a key there is no chat and no tactical advice, but everything else works. You also tell a scout who you need, in Market, Scouts. The coach is not in it yet.
 
 ## Rules
 
@@ -21,7 +21,7 @@ You can talk to the assistant: in a drawer from the top bar and before a match, 
 | `src/talk/offer.ts` | Whether a change can be made, in words, and the tactics afterwards |
 | `src/talk/scout.ts` | Taking a brief: who the scout is, and turning what he writes down into a `Reading` |
 | `src/ui/tell.tsx` | The talk with a scout |
-| `src/ui/talk.tsx` | The chat, the drawer and the key settings |
+| `src/ui/talk.tsx` | The chat, the drawer, and the key panel on the Settings page |
 
 To change model, write another file like `claude.ts` and name it in `MODEL`.
 
@@ -31,7 +31,7 @@ The model only listens. It writes a brief in the background (`noteDown`), is tol
 
 ## The key
 
-It is kept in the browser's local storage on that device (`src/ui/key.ts`). It is not part of the career, so it is in no save, download or request to our server. It goes only to the company that runs the model.
+It is put in on the Settings page (the cog in the top bar), or in the chat when it is first needed. It is kept in the browser's local storage on that device (`src/ui/key.ts`). It is not part of the career, so it is in no save, download or request to our server. It goes only to the company that runs the model.
 
 A talk is kept in memory until the next match or a refresh, and is never saved.
 

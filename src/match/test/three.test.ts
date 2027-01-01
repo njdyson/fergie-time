@@ -171,6 +171,14 @@ describe('the match in 3D', () => {
     const p = new Pace(0); for (let i = 0; i < 400; i++) p.tick(i % 50 ? 0.0167 : 0.08, null, 3.4); expect(p.step).toBe(0);
   });
 
+  it('never asks a graphics chip for a power of something that could be below nothing', () => {
+    // many have no answer to that, and leave a black dot; the machines these tests run on do not show it
+    for (const f of ['men', 'hair', 'turf', 'shade', 'lens', 'ground', 'cloth', 'stage']) {
+      const s = readFileSync(`src/match/three/${f}.ts`, 'utf8');
+      expect([...s.matchAll(/(?<![\w.])pow\((?!\)|max\().{0,40}/g)].map((x) => x[0]), f).toEqual([]);
+    }
+  });
+
   it('builds a ground to fit the number of seats', () => {
     const at = [7000, 20000, 30000, 55000].map(plan);
     for (let i = 1; i < at.length; i++) { expect(at[i]!.back).toBeGreaterThan(at[i - 1]!.back); expect(at[i]!.roof).toBeGreaterThan(at[i - 1]!.roof); }
