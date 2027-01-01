@@ -85,13 +85,15 @@ export class Ground {
   private grass(): void {
     const r = dice(5), blades = picture(canvas(256, 256, (c) => { c.fillStyle = '#8f8f8f'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 9000; i++) { const v = Math.floor(105 + r() * 80); c.strokeStyle = `rgba(${v},${v},${v},0.5)`; const x = r() * 256, y = r() * 256; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - 0.5) * 4, y - 2 - r() * 5); c.stroke(); } }));
     blades.wrapS = blades.wrapT = T.RepeatWrapping; blades.anisotropy = 8;
-    const m = new T.MeshStandardMaterial({ map: blades, color: '#ffffff', roughness: 0.95 });
+    const m = new T.MeshLambertMaterial({ map: blades, color: '#ffffff' });
     m.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.)).xz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vAt;\n${TURF}`).replace('#include <map_fragment>', `#include <map_fragment>
         // up close there is a finer nap to it
         float nap = texture2D(map, vAt * 1.9).r, patchy = texture2D(map, vAt * .021).r - .5;
-        diffuseColor.rgb = turfAt(vAt, patchy) * (mix(diffuseColor.r, nap, .5 * smoothstep(40., 8., length(vViewPosition))) * 2.7 + .1) * lightAt(vAt);`);
+        diffuseColor.rgb = turfAt(vAt, patchy) * (mix(diffuseColor.r, nap, .5 * smoothstep(40., 8., length(vViewPosition))) * 2.7 + .1) * lightAt(vAt);
+        // a wet pitch under lights has a pale sheen to it
+        diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))) * vec3(.95, 1.02, 1.12), diffuseColor.rgb, .78);`);
     };
     const p = new T.PlaneGeometry(W + 24, H + 24), uv = p.attributes.uv!; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 50, uv.getY(i) * 36);
     const mesh = new T.Mesh(p, m); mesh.rotation.x = -Math.PI / 2; mesh.position.set(W / 2, 0, CY); mesh.receiveShadow = true; this.root.add(mesh);
@@ -103,7 +105,7 @@ export class Ground {
     const box = (x0: number, z0: number, x1: number, z1: number): void => { flat(x0, z0, x1, z0); flat(x0, z1, x1, z1); flat(x0, z0, x0, z1); flat(x1, z0, x1, z1); };
     box(0, 0, W, H); flat(W / 2, 0, W / 2, H); arc(W / 2, CY, 9.15, 0, Math.PI * 2); arc(W / 2, CY, 0.1, 0, Math.PI * 2);
     for (const e of [0, 1]) { const d = e ? -1 : 1, x = e ? W : 0; box(x, CY - 20.16, x + d * 16.5, CY + 20.16); box(x, CY - 9.16, x + d * 5.5, CY + 9.16); arc(x + d * 11, CY, 9.15, e ? Math.PI - 0.925 : -0.925, 1.85); arc(x + d * 11, CY, 0.1, 0, Math.PI * 2); arc(x, 0, 1, e ? Math.PI : Math.PI * 1.5, Math.PI / 2); arc(x, H, 1, e ? Math.PI / 2 : 0, Math.PI / 2); }
-    const m = new T.Mesh(merge(parts.map((p) => { p.deleteAttribute('uv'); return p; })), new T.MeshStandardMaterial({ color: '#f4fff2', emissive: '#9fe8c0', emissiveIntensity: 0.16, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const m = new T.Mesh(merge(parts.map((p) => { p.deleteAttribute('uv'); return p; })), new T.MeshLambertMaterial({ color: '#f4fff2', emissive: '#9fe8c0', emissiveIntensity: 0.16, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     m.position.y = 0.012; m.receiveShadow = true; this.root.add(m);
     // flags
     for (const x of [0, W]) for (const z of [0, H]) { const pole = new T.Mesh(new T.CylinderGeometry(0.022, 0.022, 1.5, 6), new T.MeshStandardMaterial({ color: '#f5f7ff' })); pole.position.set(x, 0.75, z); const f = new T.Mesh(new T.PlaneGeometry(0.42, 0.3), new T.MeshStandardMaterial({ color: '#ffd23f', side: T.DoubleSide, emissive: '#ffb300', emissiveIntensity: 0.25 })); f.position.set(x + 0.22, 1.33, z); pole.castShadow = true; this.root.add(pole, f); }
@@ -133,12 +135,12 @@ export class Ground {
   }
 
   private stands(home: Club, away: Club, seed: number, few: boolean): void {
-    const g = this.root, concrete = new T.MeshStandardMaterial({ color: '#141b3c', roughness: 0.95, side: T.DoubleSide }), dark = new T.MeshStandardMaterial({ color: '#0b1029', roughness: 1, side: T.DoubleSide }), glow = (c: string): T.MeshBasicMaterial => new T.MeshBasicMaterial({ color: c, side: T.DoubleSide });
+    const g = this.root, concrete = new T.MeshLambertMaterial({ color: '#141b3c', side: T.DoubleSide }), dark = new T.MeshLambertMaterial({ color: '#0b1029', side: T.DoubleSide }), glow = (c: string): T.MeshBasicMaterial => new T.MeshBasicMaterial({ color: c, side: T.DoubleSide });
     const { tiers, corners, back, roof, lip } = plan(home.seats ?? 28000), last = tiers[tiers.length - 1]!, bits: Bits = (_, corner) => corners || !corner;
     const add = (b: T.BufferGeometry, m: T.Material, into: T.Group = g): void => { into.add(new T.Mesh(b, m)); };
     add(band(13, 0.03, 7.9, 0.03), dark); add(band(70, -0.25, 11, -0.2), dark); add(band(8, 0, 8, 1.3, 0, bits), concrete);
     for (const [o1, y1, o2, y2] of tiers) add(band(o1, y1, o2, y2, 0, bits), concrete);
-    const cyan = glow('#2fb9cf'), pink = glow('#c9327f'), steel = new T.MeshStandardMaterial({ color: '#232c55', roughness: 0.8 });
+    const cyan = glow('#2fb9cf'), pink = glow('#c9327f'), steel = new T.MeshLambertMaterial({ color: '#232c55' });
     add(band(back, 0, back, roof, 0, bits), dark);
     // the roof on this side is lifted off when the camera is above it
     const mine: Bits = (side, corner) => (side === NEAR || (side === 1 && corner)) && bits(side, corner), rest: Bits = (side, corner) => bits(side, corner) && !mine(side, corner);
@@ -226,7 +228,7 @@ export class Ground {
         for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) { const b = new T.BoxGeometry(1, 0.8, 0.3); b.translate(-1.95 + i * 1.3, top - 1.15 + k * 1.15, 0.25); b.rotateY(turn); b.translate(x - 0, 0, z); bulbs.push(b); }
         shine(x + Math.sin(turn), top, z + Math.cos(turn), 11);
       }
-      this.root.add(new T.Mesh(merge(steel), new T.MeshStandardMaterial({ color: '#39436f', roughness: 0.7 })));
+      this.root.add(new T.Mesh(merge(steel), new T.MeshLambertMaterial({ color: '#39436f' })));
     }
     this.root.add(new T.Mesh(merge(bulbs), lamp));
   }

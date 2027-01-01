@@ -20,5 +20,14 @@ export function folds(): T.DataTexture {
   made = new T.DataTexture(d, S, S, T.RGBAFormat); made.wrapS = made.wrapT = T.RepeatWrapping; made.generateMipmaps = true; made.minFilter = T.LinearMipmapLinearFilter; made.magFilter = T.LinearFilter; made.anisotropy = 4; made.needsUpdate = true;
   return made;
 }
+let slopes: T.DataTexture | null = null;
+/** Which way those heights lean: the creases in red and green, the weave in blue and alpha, half being level. Read from here they are smooth; worked out on screen they come in blocks. */
+export function leans(): T.DataTexture {
+  if (slopes) return slopes;
+  const h = folds().image.data as Uint8Array, S = 256, d = new Uint8Array(S * S * 4), at = (x: number, y: number, c: number): number => h[((((y + S) % S) * S + ((x + S) % S)) * 4) + c]!, pack = (v: number, k: number): number => Math.max(0, Math.min(255, 127.5 + v * k));
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) d.set([pack(at(x + 1, y, 0) - at(x - 1, y, 0), 3), pack(at(x, y + 1, 0) - at(x, y - 1, 0), 3), pack(at(x + 1, y, 1) - at(x - 1, y, 1), 1), pack(at(x, y + 1, 1) - at(x, y - 1, 1), 1)], (y * S + x) * 4);
+  slopes = new T.DataTexture(d, S, S, T.RGBAFormat); slopes.wrapS = slopes.wrapT = T.RepeatWrapping; slopes.generateMipmaps = true; slopes.minFilter = T.LinearMipmapLinearFilter; slopes.magFilter = T.LinearFilter; slopes.anisotropy = 4; slopes.needsUpdate = true;
+  return slopes;
+}
 /** Tips a normal by how a height changes from one dot to the next. */
 export const BUMP = `vec3 tipped(vec3 at, vec3 n, vec2 dh){ vec3 sx = dFdx(at), sy = dFdy(at), r1 = cross(sy, n), r2 = cross(n, sx); float d = dot(sx, r1); return normalize(abs(d) * n - sign(d) * (dh.x * r1 + dh.y * r2)); }`;

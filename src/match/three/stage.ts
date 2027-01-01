@@ -13,6 +13,7 @@ import { Ground, SKY, type Club } from './ground.ts';
 import { Lens } from './lens.ts';
 import { Men, type Likeness } from './men.ts';
 import { CLOSE, Motion, type Where } from './motion.ts';
+import { Chip, Pace, STEPS } from './pace.ts';
 import { Shade } from './shade.ts';
 import { Turf } from './turf.ts';
 
@@ -30,7 +31,7 @@ export class Stage {
   private men: Men;
   private shade = new Shade(N);
   private turf: Turf;
-  private lens: Lens | null = new Lens(); private soft = 0;
+  private lens: Lens; private soft = 0;
   private ball: T.Mesh;
   private ring: T.Mesh;
   private trail: T.Mesh;
@@ -42,14 +43,15 @@ export class Stage {
   private eye = new T.Vector3(W / 2, 20, H + 26); private aim = new T.Vector3(W / 2, 0, CY); private fov = 30;
   private shot = ''; private lastT = -1; private clock = 0;
   private cv: HTMLCanvasElement;
-  private ease = 1; private slow = 0; private frames = 0;
+  private pace: Pace; private chip: Chip; private still = 0; private last = '';
   private who: (id: string, num: number, name: string) => Likeness;
 
   /** Use `open`: a stage cannot be set without its players. */
   constructor(cv: HTMLCanvasElement, fig: Figure, about: About) {
     this.cv = cv; this.who = about.who;
     const phone = Math.min(window.innerWidth, window.innerHeight) < 700;
-    this.gl = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+    this.gl = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
+    const g2 = this.gl.getContext() as WebGL2RenderingContext; this.lens = new Lens(!!g2.getExtension('EXT_color_buffer_float')); this.chip = new Chip(g2); this.pace = new Pace(Pace.remembered(phone ? 3 : 2));
     this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = T.PCFShadowMap; this.gl.toneMapping = T.ACESFilmicToneMapping; this.gl.toneMappingExposure = 1.12;
     this.scene.background = new T.Color(SKY); this.scene.fog = new T.Fog('#0d1236', 90, 330);
     this.ground = new Ground(about.home, about.away, about.seed, phone); this.scene.add(this.ground.root);
@@ -91,13 +93,17 @@ export class Stage {
     if (p !== this.film) this.show(p);
     const m = this.motion!, cw = this.cv.clientWidth, ch = this.cv.clientHeight;
     if (!cw || !ch) return;
-    this.pace(dt);
-    const dpr = Math.min(2, window.devicePixelRatio || 1) * this.ease, size = this.gl.getSize(SIZE);
+    // nothing has moved for a moment: one picture with everything in it, and then a rest
+    const same = `${t}|${view}|${focus}|${cw}|${ch}|${this.men.fresh}`; this.still = same === this.last && p === this.film ? this.still + dt : 0; this.last = same;
+    if (this.still > 0.9) { if (this.rested) return; this.rested = true; } else this.rested = false;
+    const dpr = Math.min(2, window.devicePixelRatio || 1), full = (cw * ch * dpr * dpr) / 1e6, chip = this.chip.read(); if (!this.still) this.pace.tick(dt, chip, full);
+    const fine = this.rested ? STEPS[0]! : STEPS[this.pace.step]!, scale = Math.min(1, Math.sqrt(fine.dots / full)); this.men.strands = fine.fine; this.ground.sun.castShadow = fine.fine; this.dots = [Math.round(cw * dpr * scale), Math.round(ch * dpr * scale)];
+    const size = this.gl.getSize(SIZE);
     if (size.x !== cw || size.y !== ch || Math.abs(this.gl.getPixelRatio() - dpr) > 0.01) { this.gl.setPixelRatio(dpr); this.gl.setSize(cw, ch, false); this.cam.aspect = cw / ch; }
     this.clock += dt; this.dress(t);
 
     const star = this.star(t, focus), eyes = view === 'eyes', party = m.party(t), cut = Math.abs(t - this.lastT) > 12 || this.lastT < 0;
-    for (let i = 0; i < N; i++) { const l = this.likes[i]!; pose(m, i, t, l.tall, hash(l.id), this.bodies[i]!); const a = this.bodies[i]!.at, far = Math.hypot(a[0]! - this.cam.position.x, a[1]! - this.cam.position.y, a[2]! - this.cam.position.z); this.men.stand(i, this.bodies[i]!, l.tall / 1.8, (eyes && i === star) || this.near(i, far), (ch * dpr * 1.8) / (far * 2 * Math.tan((this.cam.fov * Math.PI) / 360)), cut ? 0 : dt, this.clock, m.mood(i, t)); this.shade.lay(i, this.bodies[i]!, l.tall / 1.8); }
+    for (let i = 0; i < N; i++) { const l = this.likes[i]!; pose(m, i, t, l.tall, hash(l.id), this.bodies[i]!); const a = this.bodies[i]!.at, far = Math.hypot(a[0]! - this.cam.position.x, a[1]! - this.cam.position.y, a[2]! - this.cam.position.z); this.men.stand(i, this.bodies[i]!, l.tall / 1.8, (eyes && i === star) || this.near(i, far), (ch * dpr * scale * 1.8) / (far * 2 * Math.tan((this.cam.fov * Math.PI) / 360)), cut ? 0 : dt, this.clock, m.mood(i, t)); this.shade.lay(i, this.bodies[i]!, l.tall / 1.8); }
 
     // the ball: in somebody's hands, or where the tape has it
     const b = m.ball(t, BALL), h = this.holding(t);
@@ -120,10 +126,13 @@ export class Stage {
     if (s.shadow.camera.right !== box) { Object.assign(s.shadow.camera, { left: -box, right: box, top: box, bottom: -box }); s.shadow.camera.updateProjectionMatrix(); }
     const buzz = party ? clamp((t - party.t) / 5, 0, 1) : 0, hope = this.hope(t, b); const joy: [number, number] = [hope[0], hope[1]]; if (party) { joy[party.side] = buzz; joy[1 - party.side] = 0; }
     this.ground.update(this.clock, joy, this.cam.position);
-    if (this.lens) this.turf.grow(this.eye, this.aim);
-    if (this.lens) { const far = this.eye.distanceTo(this.aim); this.lens.draw(this.gl, this.scene, this.cam, Math.max(1.5, far), this.soft, this.clock); } else this.gl.render(this.scene, this.cam);
+    if (fine.frills) this.turf.grow(this.eye, this.aim); else this.turf.mesh.visible = false;
+    this.chip.start(); this.lens.draw(this.gl, this.scene, this.cam, Math.max(1.5, this.eye.distanceTo(this.aim)), fine.frills ? this.soft : 0, this.clock, scale); this.chip.stop();
     this.lastT = t;
   }
+  private rested = false; private dots: [number, number] = [0, 0];
+  /** How it is getting on, for whoever wants to know. Detail is out of ten. */
+  get state(): { ms: number; chip: number; dots: [number, number]; detail: number; resting: boolean } { return { ms: this.pace.ms, chip: this.pace.chip, dots: this.dots, detail: Math.round(10 - (this.pace.step / (STEPS.length - 1)) * 9), resting: this.rested }; }
   private at = new T.Vector3();
   /** Somebody who has wandered right in front of a camera that is watching somebody else. */
   private near(i: number, far: number): boolean { return (this.shot === 'team' || this.shot === 'hero' || this.shot === 'beaten') && far < 3 && this.subject !== i; }
@@ -182,7 +191,7 @@ export class Stage {
       case 'close': { const o = m.owner(t), a = o >= 0 ? o : star, h = m.man(a, t, HIM), hx = party ? h.x : b[0], hy = party ? h.y : b[1]; E.set(hx - d * 8, 3.7, hy + 4.2); A.set(hx + d * 3.5, 0.7 + b[2] * 0.3, hy - 0.6); fov = 42 * tall; soft = 3.2; break; }
       case 'hero': { this.subject = party!.hero;
         // in front of him as he runs, then slowly round him
-        const h = m.man(party!.hero, t, HIM), s = (t - party!.t - 9) / 10, a = h.face + 0.55 * (h.y < CY ? 1 : -1) + s * 0.1; E.set(h.x + Math.cos(a) * 5.2, 1.45, h.y + Math.sin(a) * 5.2); A.set(h.x, 1.12, h.y); fov = 38 * tall; soft = 3; break;
+        const h = m.man(party!.hero, t, HIM), s = (t - party!.t - 9) / 10, a = h.face + 0.55 * (h.y < CY ? 1 : -1) + s * 0.1; E.set(h.x + Math.cos(a) * 4.4, 1.5, h.y + Math.sin(a) * 4.4); A.set(h.x, 1.12, h.y); fov = 38 * tall; soft = 3; break;
       }
       case 'taker': {
         // over his shoulder, looking where it is going
@@ -192,7 +201,7 @@ export class Stage {
       case 'team': { this.subject = party!.hero;
         // from in front of him, or a huddle with the crowd behind it
         let x = 0, y = 0, n = 0; for (const i of [party!.hero, ...party!.mates.slice(0, CLOSE[party!.rite])]) { const h = m.man(i, t, HIM), k = i === party!.hero ? 3 : 1; x += h.x * k; y += h.y * k; n += k; } x /= n; y /= n;
-        const out = y < CY ? -1 : 1, a = party!.rite === 'huddle' ? -out * Math.PI / 2 : m.man(party!.hero, t, HIM).face, v = a + 0.5 - (since - 41) * 0.022, far = party!.rite === 'line' ? 5.6 : 6.2; E.set(x + Math.cos(v) * far, 1.35, y + Math.sin(v) * far); A.set(x, 1.1, y); fov = 38 * tall; break;
+        const out = y < CY ? -1 : 1, a = party!.rite === 'huddle' ? -out * Math.PI / 2 : m.man(party!.hero, t, HIM).face, v = a + 0.5 - (since - 41) * 0.022, far = party!.rite === 'line' ? 5 : 5.3; E.set(x + Math.cos(v) * far, 1.35, y + Math.sin(v) * far); A.set(x, 1.1, y); fov = 38 * tall; break;
       }
       case 'reverse': {
         // the finish as the man who took it saw it, or from inside the net when he was on top of the goal
@@ -210,7 +219,7 @@ export class Stage {
     // never in among the seats
     if (shot !== 'tv') { E.x = clamp(E.x, -4, W + 4); E.z = clamp(E.z, -3.9, H + 3.9); }
     const jump = cut || shot !== this.shot, e = jump ? 1 : 1 - Math.exp(-dt * soft);
-    this.shot = shot; const want = shot === 'hero' ? 0.4 : shot === 'close' ? 0.3 : shot === 'team' || shot === 'beaten' ? 0.35 : shot.startsWith('replay') ? 0.2 : 0; this.soft = jump ? want : this.soft + (want - this.soft) * e;
+    this.shot = shot; const want = shot === 'hero' || shot === 'team' || shot === 'beaten' ? 0.17 : shot === 'close' ? 0.2 : shot.startsWith('replay') ? 0.2 : 0; this.soft = jump ? want : this.soft + (want - this.soft) * e;
     if (shot === 'eyes') this.eye.copy(E); else this.eye.lerp(E, e);
     // the aim is a direction when looking through somebody's eyes, so that turning is smooth however near the ball is
     if (shot === 'eyes') { D.copy(A).sub(E).normalize().multiplyScalar(10).add(E); this.aim.lerp(D, e); } else this.aim.lerp(A, e);
@@ -218,20 +227,9 @@ export class Stage {
     this.cam.position.copy(this.eye); this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); this.cam.lookAt(this.aim);
   }
 
-  /** When the device cannot keep up: fewer dots, then a plain lens, no blades of grass and painted hair, then fewer dots again, then no shadow map. */
-  private pace(dt: number): void {
-    if (++this.frames < 20) return;
-    this.slow += (dt - this.slow) * 0.06;
-    if (this.slow < 0.03 || this.frames < 60) return;
-    this.frames = 20; this.slow = 0.016;
-    if (this.lens && this.ease < 0.85) { this.lens.close(); this.lens = null; this.turf.mesh.visible = false; this.men.strands = false; }
-    else if (this.ease > 0.55) this.ease *= 0.8;
-    else if (this.ground.sun.castShadow) this.ground.sun.castShadow = false;
-  }
-
   close(): void {
     this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); for (const x of m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : []) { (x as T.MeshStandardMaterial).map?.dispose(); x.dispose(); } });
-    this.men.close(); this.shade.close(); this.turf.mesh.geometry.dispose(); this.lens?.close(); this.gl.dispose(); this.gl.forceContextLoss();
+    this.men.close(); this.shade.close(); this.turf.mesh.geometry.dispose(); this.lens.close(); this.gl.dispose(); this.gl.forceContextLoss();
   }
 }
 const TRAIL = 16, SIZE = new T.Vector2(), AXIS = new T.Vector3(), P = new T.Vector3(), D = new T.Vector3(), WANT_E = new T.Vector3(), WANT_A = new T.Vector3(), BALL: [number, number, number] = [0, 0, 0], PAST: [number, number, number] = [0, 0, 0], HIM: Where = { here: false, x: 0, y: 0, face: 0, phase: 0, v: 0, vx: 0, vy: 0, af: 0, ar: 0 };
