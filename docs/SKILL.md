@@ -68,6 +68,8 @@ Since then a plan he suggests lasts for one match, and only the matches imagined
 
 What an idea is worth hardly changes from one opponent to the next, so there is little for him to find, however long he thinks. By the rule he now uses he would suggest a change before about a quarter of matches, worth about 0.05 points each time, or under half a point a season. Following him should no longer hurt, but he needs better ideas to be a real help.
 
+The same four clubs, with the fix, on the engine as of PR 30 but against the rivals' results from the older one: following him earned 1.3 points fewer than ignoring him, give or take 2.7. So the large loss is gone, and whatever is left is too small for four clubs to show.
+
 ## Hiding the ratings (January 2027, a prototype that is not in this repository)
 
 Nick's ideas: show no ratings at all, and let prices follow reputation, age and last season's goals, assists and clean sheets. Nothing in the game does this yet.
