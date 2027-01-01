@@ -67,6 +67,8 @@ export interface Player extends Squaddie {
   marks?: Marks;
   /** how his goes in the drills came off in training with me, week by week: see marks.ts */
   goes?: Goes;
+  /** what he did in practice games, week by week */
+  games?: number[][];
   /** energy he has now, while `energy` is what he should have by the next match: see plan.ts */
   now?: number;
   /** the team-mate he is put with in training, only for my players */

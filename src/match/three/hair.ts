@@ -4,12 +4,13 @@
  * show. It is for whoever is close; from further off the painted head will do.
  */
 import * as T from 'three';
+import { GRAIN, grain } from './cloth.ts';
 import type { Bones } from './figure.ts';
 
 const LAYERS = 12;
 export class Hair {
   readonly mesh: T.SkinnedMesh;
-  private u = { tint: { value: new T.Color() }, len: { value: 0.01 }, curl: { value: 0 } };
+  private u = { tint: { value: new T.Color() }, len: { value: 0.01 }, curl: { value: 0 }, grain: { value: grain() } };
   constructor(bones: Bones) {
     const m = new T.MeshStandardMaterial({ roughness: 0.88, alphaToCoverage: true, side: T.DoubleSide });
     m.onBeforeCompile = (s) => {
@@ -20,13 +21,13 @@ export class Hair {
         vec3 transformed = position + normal * len * grow * h * mix(1., 1.25, curl) + vec3(-.8, -.55, 0.) * len * grow * h * h * (1. - curl);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         uniform vec3 tint; uniform float len, curl; varying vec3 vRoot; varying vec2 vHigh;
-        float dice(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
-        float cloud(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(dice(i), dice(i + vec3(1,0,0)), f.x), mix(dice(i + vec3(0,1,0)), dice(i + vec3(1,1,0)), f.x), f.y), mix(mix(dice(i + vec3(0,0,1)), dice(i + vec3(1,0,1)), f.x), mix(dice(i + vec3(0,1,1)), dice(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
+        float dice(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } ${GRAIN}`)
         .replace('#include <map_fragment>', `
         // strands lie along his head, so they are longer one way than the other; locks are what several of them do together
         // straight hair runs from his forehead back; curls go nowhere in particular
-        float wob = cloud(vRoot * 60.) - .5; vec3 swept = vec3(vRoot.x * 55. + wob, atan(vRoot.z, vRoot.y - 1.685) * .09 * 620. + wob * 3.5, 3.), q = mix(swept, vRoot * 430. + wob * 5. * vHigh.x, curl), locks = mix(swept * vec3(.35, .11, 1.), vRoot * 150., curl); float lock = cloud(locks), one = dice(floor(q));
-        vec3 f = fract(q) - .5; float across = mix(abs(f.y), length(f), curl), sides = mix(smoothstep(1.625, 1.735, vRoot.y) * .8 + .2, 1., curl);
+        float round_ = atan(vRoot.z, vRoot.y - 1.68501) * .09; vec2 on = vec2(vRoot.x - .4 * vRoot.y, round_); float wob = cloud(on * 60.) - .5;
+        vec2 swept = vec2(vRoot.x * 55. + wob, round_ * 620. + wob * 3.5), q = mix(swept, on * 430. + wob * 5. * vHigh.x, curl); float lock = cloud(mix(swept * vec2(.35, .11), on * 150., curl)), one = dice(floor(q));
+        vec2 f = fract(q) - .5; float across = mix(abs(f.y), length(f), curl), sides = mix(smoothstep(1.625, 1.735, vRoot.y) * .8 + .2, 1., curl);
         float tall = (.25 + .5 * lock + .4 * one) * smoothstep(0., .9, vHigh.y) * sides, a = smoothstep(.0, .12, tall - vHigh.x) * smoothstep(.6, .36, across * (.55 + vHigh.x * .6)) * step(.02, vHigh.y);
         if (a < .06) discard;
         diffuseColor = vec4(tint * (.42 + .7 * vHigh.x) * (.8 + .35 * one) * (.88 + .22 * lock), a);`);
