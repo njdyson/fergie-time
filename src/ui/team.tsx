@@ -1,13 +1,13 @@
 import { useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { act, me, openPlayer, say, tab, theNorms, W } from './store.ts';
-import { Bars, BROAD_NOTE, BroadCells, broadCols, Face, Glance, Meter, money, PlayerLink, PosTag, Rate, Seg, type Sorter, status, Tabs, useSort } from './kit.tsx';
+import { Bars, Face, Meter, PosTag, Seg, status, Tabs } from './kit.tsx';
+import { Squad } from './squad.tsx';
 import { Board, Levers, moveSlot, RolePick } from './tactics.tsx';
 import { available, bestRole, pickBench, pickEleven, squadOf, useIn } from '../world/brains.ts';
 import { assistantOf } from '../world/staff.ts';
 import { fitFor, FORMATIONS, makeTactic } from '../engine/roles.ts';
 import { SCHOOLS } from '../world/clubs.ts';
-import { seasonTotal } from '../world/week.ts';
 import type { Player } from '../world/player.ts';
 import { asJudged } from '../world/repute.ts';
 import { title } from '../world/style.ts';
@@ -69,21 +69,6 @@ function Side(): JSX.Element {
         </div> : <p class="empty">Press a player to see what he can do in his position.</p>}
       </section>
     </div>
-  );
-}
-
-const avg = (p: Player): number => (p.form.length ? p.form.reduce((a, b) => a + b, 0) / p.form.length : 0);
-function Squad(): JSX.Element {
-  const w = W(), c = me(), sq = squadOf(w, c), nm = theNorms(), order = ['GK', 'LB', 'CB', 'RB', 'DM', 'CM', 'AM', 'LM', 'RM', 'LW', 'RW', 'ST'];
-  const cols: Sorter<Player>[] = [
-    { key: 'pos', label: 'Pos', get: (p) => 20 - order.indexOf(p.pos[0]!) }, { key: 'name', label: 'Name', get: (p) => p.last }, { key: 'age', label: 'Age', r: true, get: (p) => p.age }, ...broadCols<Player>((p) => p),
-    { key: 'energy', label: 'Energy', hide: true, get: (p) => p.energy }, { key: 'form', label: 'Form', r: true, get: avg }, { key: 'apps', label: 'Apps', r: true, hide: true, get: (p) => seasonTotal(p, w.season).apps }, { key: 'goals', label: 'Goals', r: true, hide: true, get: (p) => seasonTotal(p, w.season).goals }, { key: 'assists', label: 'Assists', r: true, hide: true, get: (p) => seasonTotal(p, w.season).assists },
-    { key: 'content', label: 'Mood', hide: true, get: (p) => p.content }, { key: 'wage', label: 'Wage', r: true, hide: true, get: (p) => p.wage }, { key: 'contract', label: 'Contract', r: true, hide: true, get: (p) => p.contract }, { key: 'value', label: 'Value', r: true, get: (p) => p.value },
-  ];
-  const { rows, head, by } = useSort(sq, cols, 'pos');
-  return (
-    <section class="panel flush"><div class="row hide-l" style="padding:14px 16px 4px">{by}</div><div class="scroll"><table><thead><tr>{cols.map(head)}</tr></thead><tbody>{rows.map((p) => { const s = status(p), t = seasonTotal(p, w.season); return (
-      <tr key={p.id} class="press" onClick={() => openPlayer(p.id)}><td><PosTag pos={p.pos[0]!} /></td><td><span class="row"><Face p={p} size={44} /><span style="min-width:0"><PlayerLink p={p} full /><div class="tiny haze">{title(p, nm)}{s ? <span class={s.tone === 'bad' ? 'bad' : 'amber'}>, {s.text.toLowerCase()}</span> : ''}{p.listed ? ', for sale' : ''}</div><Glance p={p} cls="hide-l" /></span></span></td><td class="r">{p.age}</td><BroadCells p={p} /><td class="hide-s" style="width:74px"><Meter v={p.energy} label="Energy" /></td><td class="r"><Rate v={avg(p)} /></td><td class="r hide-s">{t.apps}</td><td class="r hide-s">{t.goals}</td><td class="r hide-s">{t.assists}</td><td class="hide-s small mist">{p.unhappy ? <span class="bad">Wants away</span> : p.content > 0.7 ? 'Happy' : p.content > 0.4 ? 'Fine' : p.content > 0.2 ? 'Restless' : 'Fed up'}</td><td class="r hide-s">{money(p.wage)}</td><td class="r hide-s">{p.contract <= 1 ? <span class="amber">This summer</span> : `${p.contract} yrs`}</td><td class="r">{money(p.value)}</td></tr>); })}</tbody></table></div><p class="tiny haze" style="padding:10px 20px 14px">{BROAD_NOTE}</p></section>
   );
 }
 

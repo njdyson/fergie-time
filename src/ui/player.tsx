@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren, JSX } from 'preact';
 import { act, me, say, tab, theNorms, W } from './store.ts';
-import { ClubLink, Dialog, Face, money, PlayerLink, plural, PosTag, promise, Rate, SKILL_NAME, status, Tabs } from './kit.tsx';
+import { ClubLink, Dialog, Face, money, Num, PlayerLink, plural, PosTag, promise, Rate, SKILL_NAME, status, Tabs } from './kit.tsx';
 import { Fingerprint, HeatMap } from './charts.tsx';
 import { HABIT_ASK, habitAsk } from './team.tsx';
 import { OfferButtons } from './home.tsx';
@@ -30,7 +30,7 @@ export function PlayerSheet({ id }: { id: string }): JSX.Element {
       <div class="row top" style="gap:18px;margin-top:10px">
         <Face p={p} size={168} big />
         <div class="grow"><h1 style="font-size:1.75rem">{p.first} {p.last}</h1><p class="mist" style="margin:3px 0 8px">{title(p, nm)}</p>
-          <div class="row wrap">{p.pos.map((x, i) => <PosTag key={x} pos={x} off={i > 0} />)}{st && <span class={`tag ${st.tone}`}>{st.text}</span>}{p.listed && <span class="tag warn">For sale</span>}{c && p.contract <= 1 && <span class="tag warn">Contract ends this summer</span>}{p.homegrown && <span class="tag good">Came through here</span>}</div>
+          <div class="row wrap">{c && <Num p={p} />}{p.pos.map((x, i) => <PosTag key={x} pos={x} off={i > 0} />)}{st && <span class={`tag ${st.tone}`}>{st.text}</span>}{p.listed && <span class="tag warn">For sale</span>}{c && p.contract <= 1 && <span class="tag warn">Contract ends this summer</span>}{p.homegrown && <span class="tag good">Came through here</span>}</div>
           <p class="small mist" style="margin-top:8px">{p.age} years old, {nationName(p.nation)}, {p.height.toFixed(2)}m, {p.foot > 0 ? 'right' : 'left'} footed{p.weakFoot > 0.6 ? ' but good with both' : ''}. {c ? mine ? 'Yours.' : <>Plays for <ClubLink c={c} />.</> : 'Without a club.'}</p></div>
       </div>
       {offer && <section class="panel lit row between wrap"><span><b>{w.clubs.find((x) => x.id === offer.from)?.name}</b> <span class="mist">have bid {money(offer.fee)}.</span></span><div class="row"><OfferButtons id={offer.id} /></div></section>}
