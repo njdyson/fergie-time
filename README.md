@@ -11,7 +11,7 @@ npm install
 npm run dev        # the game on http://localhost:5173, the save server on port 3001
 ```
 
-You do not need the server to play. Careers are saved in the browser, and can be exported to a file from the Club page. Signing in keeps a second copy on the server, and the career carries on from whichever device went furthest. If it was carried on separately on two, the title screen asks which to keep (`src/ui/copies.ts`).
+You do not need the server to play. Careers are saved in the browser, and can be exported to a file from the Settings page. Signing in keeps a second copy on the server, and the career carries on from whichever device went furthest. If it was carried on separately on two, the title screen asks which to keep (`src/ui/copies.ts`).
 
 ```bash
 npm run build && npm start   # what the live server runs

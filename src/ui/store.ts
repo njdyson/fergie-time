@@ -22,7 +22,7 @@ import { kitsFor } from '../match/pitchview.ts';
 import { compName } from '../world/season.ts';
 import type { Club, Fixture } from '../world/types.ts';
 
-export type Page = 'home' | 'team' | 'training' | 'league' | 'room' | 'market' | 'club';
+export type Page = 'home' | 'team' | 'training' | 'league' | 'room' | 'market' | 'club' | 'settings';
 export type Mode = 'title' | 'start' | 'lobby' | 'game' | 'match' | 'summer' | 'sacked';
 export const mode = signal<Mode>('title');
 export const page = signal<Page>('home');

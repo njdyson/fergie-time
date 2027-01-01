@@ -19,13 +19,13 @@ You can talk to the assistant: in a drawer from the top bar and before a match, 
 | `src/talk/converse.ts` | One question: look things up, then answer. Seven looks at most |
 | `src/talk/assistant.ts` | Who he is, what he can look up, and reading what he suggests |
 | `src/talk/offer.ts` | Whether a change can be made, in words, and the tactics afterwards |
-| `src/ui/talk.tsx` | The chat, the drawer and the key settings |
+| `src/ui/talk.tsx` | The chat, the drawer, and the key panel on the Settings page |
 
 To change model, write another file like `claude.ts` and name it in `MODEL`.
 
 ## The key
 
-It is kept in the browser's local storage on that device (`src/ui/key.ts`). It is not part of the career, so it is in no save, download or request to our server. It goes only to the company that runs the model.
+It is put in on the Settings page (the cog in the top bar), or in the chat when it is first needed. It is kept in the browser's local storage on that device (`src/ui/key.ts`). It is not part of the career, so it is in no save, download or request to our server. It goes only to the company that runs the model.
 
 A talk is kept in memory until the next match or a refresh, and is never saved.
 
