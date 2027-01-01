@@ -1,6 +1,7 @@
 /**
  * What is having the ball worth? Every second a man has it under control we note what the players think the spot is
- * worth, then wait and see: the expected goals his side goes on to make before it loses the ball.
+ * worth, then wait and see: what his side goes on to make of it before it loses the ball. A shot counts for the chance of
+ * it going in as it was struck, so nothing if it was wide or blocked.
  *   node --import tsx lab/worth.ts 200 [file]
  */
 import { isMainThread } from 'node:worker_threads';
@@ -26,7 +27,7 @@ export function both(i: number): { rows: Row[]; deeds: Deed[] } {
   let doing: [Deed, number][] = [], undone: Deed[] = [], last: Deed | null = null, by = -1, at = 0, gone = false, told = 0, keeping: [Deed, number, number][] = [];
   const S: MatchState = createMatch(labMatch('w' + i, labTeam('wa' + i, 0.5 + (i % 5) * 0.05), labTeam('wb' + i, 0.5 + (i % 7) * 0.035))), rows: Row[] = [];
   // xG of the possession under way, rows waiting to hear, rows whose side has just lost it
-  let holder = -1, since = 0, xg = 0, n = 0, open: [Row, number][] = [], lost: Row[] = [];
+  let holder = -1, since = 0, xg = 0, hot = 0, n = 0, open: [Row, number][] = [], lost: Row[] = [];
   const turn = (to: number): void => {
     for (const r of lost) r[8] = xg;
     for (const [r, at] of open) r[7] = xg - at;
@@ -37,7 +38,7 @@ export function both(i: number): { rows: Row[]; deeds: Deed[] } {
   };
   while (S.phase !== 'end') {
     step(S);
-    for (; n < S.events.length; n++) { const e = S.events[n]!; if (e.kind === 'shot' && e.side === holder) xg += e.v; if (e.kind === 'goal' || e.kind === 'penalty' as string) turn(-1); }
+    for (; n < S.events.length; n++) { const e = S.events[n]!; if (e.kind === 'shot') { hot = S.shotFrom?.hot ?? 0; if (e.side === holder) xg += hot; } if (e.kind === 'block' && e.side !== holder) { xg = Math.max(0, xg - hot); hot = 0; } if (e.kind === 'goal' || e.kind === 'penalty' as string) turn(-1); }
     const b = S.ball;
     // a ball struck is judged by who has it next; a ball kept by whether his side still has it once he has had time to do what he meant to
     if (b.own < 0) gone = true;
@@ -58,7 +59,7 @@ export function both(i: number): { rows: Row[]; deeds: Deed[] } {
       if (q.pos !== 'GK') {
         if (q.side !== holder) turn(q.side);
         const e = S.events[n - 1]; last = [weighed.sort, weighed.look, weighed.gain, weighed.risk, -1, 0, 0, +weighed.tried, fx(S, q.side, q.x), Math.abs(q.y - CY)]; by = q.side; at = S.tick; gone = false;
-        deeds.push(last); const need = TAKES[last[0]]; doing.push([last, xg - (e && e.kind === 'shot' && e.t === S.tick && e.id === q.id ? e.v : 0)]);
+        deeds.push(last); const need = TAKES[last[0]]; doing.push([last, xg - (e && e.kind === 'shot' && e.t === S.tick && e.id === q.id ? hot : 0)]);
         if (need) { keeping.push([last, S.tick + need, q.side]); last = null; }
       }
     }
