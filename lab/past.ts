@@ -6,7 +6,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deserialize } from 'node:v8';
-import { COUNTS, expected, groupIn, invent, sizeUp, traits, type Count, type Form, type Shape } from '../src/world/past.ts';
+import { COUNTS, expected, groupIn, invent, sizeUp, traits, type Count, type Form, type Shape, type Time } from '../src/world/past.ts';
 import { levelFor } from '../src/world/clubs.ts';
 import { makeRng } from '../src/engine/rng.ts';
 import { seasonTotal } from '../src/world/week.ts';
@@ -52,6 +52,12 @@ for (const g of G) {
   const rs = all.filter((r) => groupIn(r.p) === g), e = rs.map((r) => r.l.mins / 90);
   form[g] = { ...Object.fromEntries(COUNTS.map((c) => [c, fit(rs, rs.map((r) => r.l[c]), e, true, 12)])), rating: fit(rs, rs.map((r) => r.l.rating), rs.map((r) => r.l.apps), false, 150) } as Form[Group];
 }
+// minutes an appearance, from everybody who got on at all: a line against how often he played
+const time = {} as Time, everyone = learn.split(',').flatMap((name) => Object.values((deserialize(readFileSync(`${dir}/${name}.year`)) as World).players).filter((p) => p.lines.length === 1 && p.lines[0]!.apps > 0).map((p) => ({ g: groupIn(p), apps: p.lines[0]!.apps, each: p.lines[0]!.mins / p.lines[0]!.apps })));
+for (const g of G) {
+  const rs = everyone.filter((r) => r.g === g), n = rs.length, x = rs.reduce((a, r) => a + r.apps, 0) / n, y = rs.reduce((a, r) => a + r.each, 0) / n, b = rs.reduce((a, r) => a + (r.apps - x) * (r.each - y), 0) / rs.reduce((a, r) => a + (r.apps - x) ** 2, 0), a = y - b * x, r3 = (v: number): number => Number(v.toPrecision(3));
+  time[g] = { a: r3(a), b: r3(b), sd: r3(Math.sqrt(rs.reduce((s, r) => s + (r.each - a - b * r.apps) ** 2, 0) / n)) };
+}
 const corr = (a: number[], b: number[]): number => { const m = (x: number[]): number => x.reduce((p, q) => p + q, 0) / x.length, p = m(a), q = m(b); return a.reduce((s, v, i) => s + (v - p) * (b[i]! - q), 0) / Math.sqrt(a.reduce((s, v) => s + (v - p) ** 2, 0) * b.reduce((s, v) => s + (v - q) ** 2, 0)); };
 if (test) {
   const [A, B] = test.split(',').map(rowsOf) as [Row[], Row[] | undefined], R = makeRng('check');
@@ -74,4 +80,4 @@ if (test) {
   }
   void expected;
 }
-if (write) writeFileSync(new URL('../src/world/past.data.ts', import.meta.url), `/** Learned from ${learn.split(',').length} played seasons by lab/past.ts. Do not edit by hand. */\nimport type { Form } from './past.ts';\nexport const FORM: Form = JSON.parse('${JSON.stringify(form)}') as Form;\n`);
+if (write) writeFileSync(new URL('../src/world/past.data.ts', import.meta.url), `/** Learned from ${learn.split(',').length} played seasons by lab/past.ts, then lab/level.ts. Do not edit by hand. */\nimport type { Form, Level, Time } from './past.ts';\nexport const LEVEL = {} as Level;\nexport const TIME: Time = ${JSON.stringify(time)};\nexport const FORM: Form = JSON.parse('${JSON.stringify(form)}') as Form;\n`);

@@ -9,6 +9,8 @@ import { clubOfPlayer, money } from '../world/market.ts';
 import { BROAD, scoresOf, type Broad } from '../world/numbers.ts';
 import { ROLES } from '../engine/roles.ts';
 import { inkOn } from '../match/pitchview.ts';
+import { playsAt, type Side } from '../world/plays.ts';
+import type { Group } from '../world/style.ts';
 import { portrait, staffPortrait } from '../world/faces.ts';
 import { character, type Staff } from '../world/staff.ts';
 import { openClub, openPlayer, W } from './store.ts';
@@ -46,6 +48,11 @@ export function StaffFace({ s, size = 44, club }: { s: Staff; size?: number; clu
 }
 
 export const PosTag = ({ pos, off }: { pos: Pos; off?: boolean }): JSX.Element => <span class={`pos ${off ? 'off' : ''}`}>{pos}</span>;
+/** His own position, and the one that answers the question when that is another. */
+export function PlayTags({ p, g, side }: { p: Player; g: Group | ''; side: Side }): JSX.Element {
+  const as = g || side ? playsAt(p, g, side) : undefined;
+  return <>{[p.pos[0]!, ...(as && as !== p.pos[0] ? [as] : [])].map((x, i) => <div key={x} style="margin-top:3px"><PosTag pos={x} off={i > 0} /></div>)}</>;
+}
 /** The number on his back. */
 export const Num = ({ p }: { p: { num: number } }): JSX.Element => <span class="shirtno" data-tip="Squad number">{p.num}</span>;
 export function Pips({ form }: { form: string }): JSX.Element {
@@ -60,8 +67,8 @@ export function Meter({ v, colour, label }: { v: number; colour?: string; label:
 export const PlayerLink = ({ p, full }: { p: Player; full?: boolean }): JSX.Element => <button class="link" onClick={(e) => { e.stopPropagation(); openPlayer(p.id); }}>{full ? `${p.first} ${p.last}` : p.last}</button>;
 export const ClubLink = ({ c }: { c: Club }): JSX.Element => <button class="link" onClick={(e) => { e.stopPropagation(); openClub(c.id); }}>{c.name}</button>;
 
-export function Tabs({ of, value, onPick }: { of: Array<[string, string, number?]>; value: string; onPick: (k: string) => void }): JSX.Element {
-  return <div class="subnav" role="tablist">{of.map(([k, l, n]) => <button key={k} role="tab" aria-selected={k === value} onClick={() => onPick(k)}>{l}{n ? <span class="dot">{n}</span> : null}</button>)}</div>;
+export function Tabs({ of, value, onPick, off = [] }: { of: Array<[string, string, number?]>; value: string; onPick: (k: string) => void; /** not open yet */ off?: string[] }): JSX.Element {
+  return <div class="subnav" role="tablist">{of.map(([k, l, n]) => <button key={k} role="tab" aria-selected={k === value} disabled={off.includes(k)} onClick={() => onPick(k)}>{l}{n ? <span class="dot">{n}</span> : null}</button>)}</div>;
 }
 export function Seg<T extends string>({ of, value, onPick, label }: { of: Array<[T, string]>; value: T; onPick: (k: T) => void; label: string }): JSX.Element {
   return <div class="seg" role="group" aria-label={label}>{of.map(([k, l]) => <button key={k} aria-pressed={k === value} onClick={() => onPick(k)}>{l}</button>)}</div>;

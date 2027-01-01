@@ -89,12 +89,12 @@ export function weakest(w: World, c: Club): { pos: Pos; need: number } {
   return out;
 }
 
-/** One week of rival clubs doing business. */
-export function marketWeek(w: World): void {
+/** One week of rival clubs doing business. Clubs in `apart` neither buy nor sell: the lab runs those itself. */
+export function marketWeek(w: World, apart?: ReadonlySet<string>): void {
   if (!windowOpen(w)) return;
   const R = w.rng;
   for (const c of w.clubs) {
-    if (c.id === w.me) continue;
+    if (c.id === w.me || apart?.has(c.id)) continue;
     const sq = squadOf(w, c);
     // clear the decks
     if (sq.length > 25) for (const p of sq.filter((q) => q.age > 22).sort((a, b) => rate(a) - rate(b)).slice(0, 2)) p.listed = true;
@@ -108,7 +108,7 @@ export function marketWeek(w: World): void {
     // look at a sample of the market, as scouts do
     for (let i = 0; i < 130; i++) {
       const o = pick(R, w.clubs);
-      if (o.id === c.id || o.squad.length < 20) continue;
+      if (o.id === c.id || o.squad.length < 20 || apart?.has(o.id)) continue;
       const p = w.players[pick(R, o.squad)]!;
       if (groupOf(p.pos[0]!) !== groupOf(pos) || p.injury > 3 || refuses(w, p, c)) continue;
       // they believe half of what they see and half of what they hear
