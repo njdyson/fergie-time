@@ -53,7 +53,7 @@ export function Tell({ n, r, setR, setBusy, send }: Props): JSX.Element {
       <label class="field"><span>{lines.length ? 'Anything to add or change?' : 'Say it in your own words'}</span>
         <textarea rows={2} maxLength={600} value={text} placeholder={lines.length ? '' : TRY[0]} onInput={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); void tell(text); } }} /></label>
       <div class="row wrap">{busy ? <button class="btn small" onClick={() => on.current?.abort()}>Stop</button> : <button class={`btn small${r ? '' : ' main'}`} disabled={!text.trim()} onClick={() => void tell(text)}>Tell him</button>}{(lines.length > 0 || r) && <button class="btn small quiet" onClick={again}>Start again</button>}</div>
-      {lost && <p class="small amber" role="alert">{SORRY[lost]}{r && !lines.length && lost !== 'stopped' ? ' This is only what he picked up.' : ''}{lost === 'key' && <> <button class="link" onClick={() => go('club')}>Change the key</button></>}</p>}
+      {lost && <p class="small amber" role="alert">{SORRY[lost]}{r && !lines.length && lost !== 'stopped' ? ' This is only what he picked up.' : ''}{lost === 'key' && <> <button class="link" onClick={() => go('settings')}>Change the key</button></>}</p>}
       {!lines.length && !r && <Tries pick={(t) => void tell(t)} />}
     </div>
   );
