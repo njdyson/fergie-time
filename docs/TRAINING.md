@@ -25,7 +25,7 @@ The code is in `src/world/ground.ts` (the drills) and `src/world/growing.ts` (wh
 
 ### Measuring speed, endurance and strength
 
-Sprints, the long run and the gym each leave a figure for every man (`src/world/marks.ts`), and the Results tab on the Training page keeps his last twelve and averages the last six. How well those averages agree with the real thing inside one squad, over five squads (`node --import tsx lab/marks.ts`):
+Sprints, the long run and the gym each leave a figure for every man (`src/world/marks.ts`), and the Results tab on the Training page shows his last twelve and averages the last six. A whole season of them is kept, so the Training tab on a player's own page can give his season's best beside his last effort. That page also shows how his goes in each drill came off, week by week (`goes` on the player, put down by `keepGoes`). Top sprint speed there is the last twenty of the thirty metres. How well those averages agree with the real thing inside one squad, over five squads (`node --import tsx lab/marks.ts`):
 
 | Figure | Slowest or least, middle, most | What it finds | After 1, 3 and 6 sessions |
 |---|---|---|---|

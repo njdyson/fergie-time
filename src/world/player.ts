@@ -1,7 +1,7 @@
 import { chance, gauss, int, pick, pickWeighted, rand, range, type Rng } from '../engine/rng.ts';
 import { HABITS, type Mind, type MindKey, type Pos, type SkillKey, type Skills, type Squaddie } from '../engine/types.ts';
 import { clamp } from '../engine/pitch.ts';
-import type { Marks } from './marks.ts';
+import type { Goes, Marks } from './marks.ts';
 import { makeName, type Nation } from './names.ts';
 
 export interface SeasonLine {
@@ -64,6 +64,8 @@ export interface Player extends Squaddie {
   pens?: { n: number; ok: number };
   /** what he was timed at and what he lifted in training with me, newest last: see marks.ts */
   marks?: Marks;
+  /** how his goes in the drills came off in training with me, week by week: see marks.ts */
+  goes?: Goes;
   /** energy he has now, while `energy` is what he should have by the next match: see plan.ts */
   now?: number;
   /** the team-mate he is put with in training, only for my players */
