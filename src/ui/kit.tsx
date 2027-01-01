@@ -40,12 +40,14 @@ export function Face({ p, size = 34, big }: { p: Player; size?: number; big?: bo
 }
 
 /** Somebody on the staff. He wears a dark training top with a hint of the club in it, so nobody takes him for a player. */
-export function StaffFace({ s, size = 44 }: { s: Staff; size?: number }): JSX.Element {
-  const top = `color-mix(in oklab, ${W().clubs.find((c) => c.id === W().me)?.colours[0] ?? '#5a6796'} 30%, #0d1430)`;
-  return <img class="face" key={s.face} src={staffPortrait(s.face)} style={{ backgroundColor: top }} width={size} height={Math.round(size * 1.2)} alt="" title={character(s)} decoding="async" />;
+export function StaffFace({ s, size = 44, club }: { s: Staff; size?: number; club?: Club }): JSX.Element {
+  const top = `color-mix(in oklab, ${(club ?? W().clubs.find((c) => c.id === W().me))?.colours[0] ?? '#5a6796'} 30%, #0d1430)`;
+  return <img class="face" key={s.face} src={staffPortrait(s.face)} style={{ backgroundColor: top }} width={size} height={Math.round(size * 1.2)} alt="" data-tip={character(s)} decoding="async" />;
 }
 
 export const PosTag = ({ pos, off }: { pos: Pos; off?: boolean }): JSX.Element => <span class={`pos ${off ? 'off' : ''}`}>{pos}</span>;
+/** The number on his back. */
+export const Num = ({ p }: { p: { num: number } }): JSX.Element => <span class="shirtno" data-tip="Squad number">{p.num}</span>;
 export function Pips({ form }: { form: string }): JSX.Element {
   if (!form) return <span class="haze small">No games yet</span>;
   return <span class="pips" aria-label={`Form ${form.slice(-5)}`}>{[...form.slice(-5)].map((x, i) => <i key={i} class={`pip ${x}`} style="font-style:normal">{x}</i>)}</span>;
@@ -53,7 +55,7 @@ export function Pips({ form }: { form: string }): JSX.Element {
 export const Rate = ({ v }: { v: number }): JSX.Element => !v ? <span class="haze">-</span> : <span class={`rate ${v >= 8 ? 'top' : v >= 7.2 ? 'hi' : v < 6 ? 'lo' : ''}`}>{v.toFixed(1)}</span>;
 export function Meter({ v, colour, label }: { v: number; colour?: string; label: string }): JSX.Element {
   const c = colour ?? (v > 0.66 ? 'var(--good)' : v > 0.4 ? 'var(--amber)' : 'var(--bad)');
-  return <div class="meter" role="img" aria-label={`${label} ${Math.round(v * 100)} percent`} title={`${label} ${Math.round(v * 100)}%`}><i style={{ width: `${Math.round(v * 100)}%`, background: c }} /></div>;
+  return <div class="meter" role="img" aria-label={`${label} ${Math.round(v * 100)} percent`} data-tip={`${label} ${Math.round(v * 100)}%`}><i style={{ width: `${Math.round(v * 100)}%`, background: c }} /></div>;
 }
 export const PlayerLink = ({ p, full }: { p: Player; full?: boolean }): JSX.Element => <button class="link" onClick={(e) => { e.stopPropagation(); openPlayer(p.id); }}>{full ? `${p.first} ${p.last}` : p.last}</button>;
 export const ClubLink = ({ c }: { c: Club }): JSX.Element => <button class="link" onClick={(e) => { e.stopPropagation(); openClub(c.id); }}>{c.name}</button>;
@@ -77,7 +79,7 @@ export function Dialog({ title, children, onClose, wide }: { title: string; chil
 }
 
 export type Sorter<T> = { key: string; label: string; r?: boolean; hide?: boolean; get: (x: T) => number | string };
-const LONG: Record<string, string> = { pos: 'Position', att: 'Attacking', pas: 'Passing', def: 'Defending', phy: 'Physical' };
+const LONG: Record<string, string> = { num: 'Number', pos: 'Position', att: 'Attacking', pas: 'Passing', def: 'Defending', phy: 'Physical' };
 /** Column sorting shared by the big tables. */
 export function useSort<T>(rows: T[], cols: Sorter<T>[], first: string, down = true): { rows: T[]; head: (c: Sorter<T>) => JSX.Element; by: JSX.Element } {
   const [s, set] = useState({ k: first, down });
@@ -85,7 +87,7 @@ export function useSort<T>(rows: T[], cols: Sorter<T>[], first: string, down = t
   const out = [...rows].sort((a, b) => { const x = c.get(a), y = c.get(b), v = typeof x === 'string' ? x.localeCompare(y as string) : x - (y as number); return s.down ? -v : v; });
   // a phone hides most of the headings, so there it is a list to choose from
   const by = <label class="field hide-l" style="flex:1 1 150px"><span>Sort by</span><select value={s.k} onChange={(e) => { const k = e.currentTarget.value, x = cols.find((y) => y.key === k)!; set({ k, down: typeof x.get(rows[0] ?? ({} as T)) !== 'string' }); }}>{cols.map((x) => <option key={x.key} value={x.key}>{LONG[x.key] ?? x.label}</option>)}</select></label>;
-  return { rows: out, by, head: (x) => <th key={x.key} class={`${x.r ? 'r' : ''} ${x.hide ? 'hide-s' : ''}`} aria-sort={s.k === x.key ? (s.down ? 'descending' : 'ascending') : undefined}><button onClick={() => set({ k: x.key, down: s.k === x.key ? !s.down : typeof x.get(rows[0] ?? ({} as T)) !== 'string' })}>{x.label}{s.k === x.key ? (s.down ? ' ▾' : ' ▴') : ''}</button></th> };
+  return { rows: out, by, head: (x) => <th key={x.key} class={`${x.r ? 'r' : ''} ${x.hide ? 'hide-s' : ''}`} aria-sort={s.k === x.key ? (s.down ? 'descending' : 'ascending') : undefined}><button data-tip={LONG[x.key] === x.label ? undefined : LONG[x.key]} onClick={() => set({ k: x.key, down: s.k === x.key ? !s.down : typeof x.get(rows[0] ?? ({} as T)) !== 'string' })}>{x.label}{s.k === x.key ? (s.down ? ' ▾' : ' ▴') : ''}</button></th> };
 }
 
 // ── Knowing a player ────────────────────────────────────────────────────────
@@ -96,12 +98,12 @@ const broadOf = (p: Player): Array<{ k: string; name: string; v: number | undefi
 /** His scores small enough for a line in a list, as words and numbers. */
 export function Glance({ p, cls = '' }: { p: Player; cls?: string }): JSX.Element {
   const b = broadOf(p);
-  return <span class={`tiny num nowrap ${cls}`}>{b.some((x) => x.v !== undefined) ? b.map((x) => <span key={x.k} style="margin-right:7px" title={x.name}><span class="haze">{x.k}</span> <b>{x.v ?? '-'}</b></span>) : <span class="haze">Not seen enough</span>}</span>;
+  return <span class={`tiny num nowrap ${cls}`}>{b.some((x) => x.v !== undefined) ? b.map((x) => <span key={x.k} style="margin-right:7px" data-tip={x.name}><span class="haze">{x.k}</span> <b>{x.v ?? '-'}</b></span>) : <span class="haze">Not seen enough</span>}</span>;
 }
 /** And as four small bars, for where there is no room for numbers. */
 export function Bars({ p }: { p: Player }): JSX.Element {
   const b = broadOf(p), said = b.every((x) => x.v === undefined) ? 'Not seen enough to say' : b.map((x) => `${x.name} ${x.v ?? 'not known'}`).join(', ');
-  return <span role="img" aria-label={said} title={said} style="display:inline-flex;gap:3px;align-items:flex-end;justify-content:flex-end;height:22px;width:33px;flex:none">{b.map((x) => <i key={x.k} style={`width:6px;height:22px;border-radius:2px;background:linear-gradient(0deg, var(--us) ${x.v ?? 0}%, var(--seat) ${x.v ?? 0}%)`} />)}</span>;
+  return <span role="img" aria-label={said} data-tip={said} style="display:inline-flex;gap:3px;align-items:flex-end;justify-content:flex-end;height:22px;width:33px;flex:none">{b.map((x) => <i key={x.k} style={`width:6px;height:22px;border-radius:2px;background:linear-gradient(0deg, var(--us) ${x.v ?? 0}%, var(--seat) ${x.v ?? 0}%)`} />)}</span>;
 }
 /** Columns for the big tables. A keeper's goalkeeping goes under Defending. */
 export function broadCols<T>(of: (x: T) => Player): Sorter<T>[] {
@@ -111,7 +113,7 @@ export function BroadCells({ p }: { p: Player }): JSX.Element {
   const at = scoresOf(W(), p.id)?.at;
   return <>{KINDS.map(([k]) => { const v = k === 'def' ? at?.gk ?? at?.def : at?.[k]; return <td key={k} class="r num hide-s">{v ?? <span class="haze">-</span>}</td>; })}</>;
 }
-export const BROAD_NOTE = 'Att, Pas, Def and Phy are attacking, passing, defending and physical: averages of his match figures beside others in his position, where 50 is ordinary. For a goalkeeper, Def is his goalkeeping.';
+export const BROAD_NOTE = 'Att | attacking\nPas | passing\nDef | defending, or goalkeeping for a goalkeeper\nPhy | physical\nEach is an average of his match figures beside others in his position, where 50 is ordinary.';
 /** How a coach would put his future. */
 export function promise(p: Player): string {
   const g = guess(p, 'ceiling'), now = guess(p, 'level').mid, gap = g.mid - now;

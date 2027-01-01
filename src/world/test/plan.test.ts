@@ -48,6 +48,12 @@ describe('the week between matches', () => {
     expect(load('hard')).toBeGreaterThan(load('easy'));
     w.steer = { ...STEER, sit: 0.8 }; const t = myWeek(w)!; for (const p of mine(w)) { const x = walk(p, t.week, t.sit); x.in.forEach((on, i) => { if (on) expect(x.morning[i]).toBeGreaterThanOrEqual(0.8); }); }
   });
+  it('sends a squad that is short of stamina on long runs, and a weak one to the gym, at any club', () => {
+    for (const [skill, drill] of [['stamina', 'running'], ['strength', 'gym']] as const) {
+      const w = copy(), c = w.clubs.find((x) => x.id !== w.me)!; c.coaching = 0.95; for (const p of squadOf(w, c)) { p.skills[skill] = Math.max(0.05, p.skills[skill] - 0.25); p.energy = 1; }
+      expect(coachThinks(w, c, { season: w.season, md: w.md, days: 7 }).first).toBe(drill);
+    }
+  });
   it('is planned better by a better coach', () => {
     // how often he starts with what the squad is really shortest of
     const right = (eye: number): number => { let n = 0; for (let md = 0; md < 120; md++) { const w = base; coachOf(w).eye = eye; const c = clubOf(w, w.me), short = lacks(w, c), worst = Object.keys(short).sort((a, b) => short[b]! - short[a]!)[0]; if (coachThinks(w, c, { season: 1, md, days: 7 }).needs[0] === worst) n++; } return n; };

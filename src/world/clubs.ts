@@ -107,6 +107,9 @@ export function makeSquad(r: Rng, rep: number): Player[] {
 const SHIRTS: Record<Pos, number[]> = { GK: [1, 13, 12, 31], CB: [5, 4, 6, 15, 26], LB: [3, 23, 33], RB: [2, 22, 27], DM: [6, 14, 16, 28], CM: [8, 14, 18, 17, 24], AM: [10, 20, 25, 21], LM: [11, 19, 29], RM: [7, 17, 30], LW: [11, 21, 19], RW: [7, 27, 20], ST: [9, 10, 19, 29, 18] };
 export function shirt(r: Rng, pos: Pos, used: Set<number>): number {
   for (const n of SHIRTS[pos]) if (!used.has(n)) { used.add(n); return n; }
+  // most of a big squad may have been given numbers by hand
+  let left = false; for (let n = 12; n <= 45; n++) left ||= !used.has(n);
+  if (!left) { let n = 46; while (used.has(n)) n++; used.add(n); return n; }
   for (;;) { const n = int(r, 12, 45); if (!used.has(n)) { used.add(n); return n; } }
 }
 

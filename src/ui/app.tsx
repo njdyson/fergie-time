@@ -3,10 +3,12 @@ import type { JSX } from 'preact';
 import { closeSheet, go, hasWorld, me, mode, nextUp, page, quit, sheets, sitOut, toast, trained, W, working, type Page } from './store.ts';
 import { saveState } from './saves.ts';
 import { Crest, DAY } from './kit.tsx';
+import { Hints } from './hint.tsx';
 import { money } from '../world/market.ts';
 import { dateOf, seasonName } from '../world/season.ts';
 import { Title } from './title.tsx';
 import { Start } from './start.tsx';
+import { Lobby } from './lobby.tsx';
 import { Home } from './home.tsx';
 import { Team } from './team.tsx';
 import { Training } from './training.tsx';
@@ -28,10 +30,11 @@ export function App(): JSX.Element {
   return (
     <>
       {(m === 'title' || m === 'game' || m === 'summer' || m === 'sacked') && <Newer />}
-      {m === 'title' || !hasWorld() ? <Title /> : m === 'start' ? <Start /> : m === 'match' ? <Match /> : m === 'review' ? <Review /> : m === 'summer' ? <Summer /> : m === 'sacked' ? <Sacked /> : <Shell />}
+      {m === 'title' || !hasWorld() ? <Title /> : m === 'start' ? <Start /> : m === 'lobby' ? <Lobby /> : m === 'match' ? <Match /> : m === 'review' ? <Review /> : m === 'summer' ? <Summer /> : m === 'sacked' ? <Sacked /> : <Shell />}
       {m !== 'title' && hasWorld() && <Sheets />}
       {showing.value && hasWorld() && <Film s={showing.value} />}
       {working.value && <div class="busy" role="status"><h2>{working.value.text}</h2><div class="meter" style="width:260px"><i style={{ width: `${(100 * working.value.done) / Math.max(1, working.value.of)}%`, background: 'var(--lamp)', transition: 'width .2s' }} /></div><span class="mist num">{working.value.done} of {working.value.of} {working.value.what ?? 'matches'}</span></div>}
+      <Hints />
       {toast.value && <div class={`toast ${toast.value.bad ? 'bad' : ''}`} role="status">{toast.value.text}</div>}
     </>
   );
@@ -61,7 +64,7 @@ function Shell(): JSX.Element {
         <span class="grow" />
         <SaveNote />
         <span class="col hide-s" style="gap:0;text-align:right"><b class="num">{money(c.cash)}</b><span class="tiny haze">to spend</span></span>
-        <button class="btn quiet exit" onClick={quit} title="Save and go to the title screen">Exit</button>
+        <button class="btn quiet exit" onClick={quit} data-tip="Save and go to the title screen">Exit</button>
         <button class="btn main" onClick={goOn}>{nextUp(w).label}</button>
       </header>
       <main class={`page ${p === 'team' ? 'wide-page' : ''}`}><Body /></main>

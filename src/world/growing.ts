@@ -14,7 +14,7 @@ import { int, makeRng, rand, type Rng } from '../engine/rng.ts';
 import { HABIT_INDEX, HABITS, type Habit, type Pos, type SkillKey, type Slot, type Squaddie } from '../engine/types.ts';
 import { squadOf, useIn } from './brains.ts';
 import { addReps, hold, lad, SMALL, SMALL_SLOTS, type Held, type Reps, type Turn, type Work } from './ground.ts';
-import { keepMarks } from './marks.ts';
+import { keepGoes, keepMarks } from './marks.ts';
 import { news } from './news.ts';
 import { coachThinks, drillFor, EXTRA, goesOf, walk, weighs, type Day, type Pending } from './plan.ts';
 import { rate, SKILL_KEYS, type Player } from './player.ts';
@@ -126,7 +126,7 @@ export const allTurns = (w: World, who: Who = 'all'): Turn[] => (w.ground ? club
 
 /** Attempts in an ordinary week for someone whose job it is, and how readily the skill comes (`npm run lab:growth`). */
 export const USUAL: Record<SkillKey, [reps: number, ease: number]> = {
-  pace: [5.3, 1], accel: [9.4, 0.8], agility: [16, 0.75], strength: [4.3, 0.9], stamina: [9.3, 0.8], jumping: [4.3, 0.8], passing: [24, 1.35], technique: [37, 1.3], dribbling: [5.4, 1.25], finishing: [4.4, 1], longShots: [1.2, 0.6], crossing: [6.2, 1.4],
+  pace: [5.3, 1], accel: [9.4, 0.8], agility: [16, 0.75], strength: [4.3, 0.76], stamina: [9.3, 0.8], jumping: [4.3, 0.8], passing: [24, 1.35], technique: [37, 1.3], dribbling: [5.4, 1.25], finishing: [4.4, 1], longShots: [1.2, 0.6], crossing: [6.2, 1.4],
   heading: [5.6, 1.1], tackling: [5.7, 1.35], marking: [12, 1.2], vision: [2.2, 1.6], anticipation: [7.6, 1.6], positioning: [12, 1.3], concentration: [4, 0.8], reflexes: [22, 1.7], handling: [23, 1.6], command: [6.8, 1.9], oneOnOne: [22, 1.5], kicking: [13, 1.1],
 };
 /** How much an attempt teaches: most when it is as likely to fail as to come off. */
@@ -214,6 +214,7 @@ export function landGround(w: World, held: Held[], turns: Turn[] = [], who: Who 
       if (!p || !here.has(p.id)) return;
       addReps(did.get(p.id)!, l.reps);
       if (c.id === w.me && l.marks) keepMarks(p, t.work, 100 * g.season + g.md, l.marks);
+      if (c.id === w.me) keepGoes(p, t.work, l.at, 100 * g.season + g.md, l.n, l.ok);
       if (t.work === 'pen' && l.at === 0) {
         p.mind.nerve = Math.round(1e5 * c01(p.mind.nerve + STEADIES * (1 - p.mind.nerve) * (1 - Math.exp(-l.n / 15)))) / 1e5;
         if (c.id === w.me) p.pens = { n: (p.pens?.n ?? 0) + l.n, ok: (p.pens?.ok ?? 0) + l.ok };
@@ -247,4 +248,10 @@ export function trainNow(w: World): void {
   if (!w.ground) return;
   const who: Who = w.ground.others ? 'us' : 'all', t = allTurns(w, who);
   landGround(w, t.map((x) => hold(x)), t, who);
+}
+/** An older save has the last session and no record of how the drills went. Start the record from there. */
+export function firstGoes(w: World): void {
+  const s = w.session;
+  if (!s || Object.values(w.players).some((p) => p.goes)) return;
+  s.turns.forEach((t, i) => { for (const x of s.tally[i] ?? []) { const p = w.players[x.id]; if (p) keepGoes(p, t.work, t.men.indexOf(x.id), 100 * s.season + s.md, x.n, x.ok); } });
 }

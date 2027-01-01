@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { act, say, scoutsAt, theNorms, W, workScouts } from './store.ts';
 import { Bars, Face, list, Meter, money, PlayerLink, plural, PosTag, StaffFace } from './kit.tsx';
+import { Info } from './hint.tsx';
 import { character, scoutNo } from '../world/staff.ts';
 import { asking, GROUPS } from '../world/market.ts';
 import { readBrief, type Limits, type Reading } from '../world/brief.ts';
@@ -15,7 +16,7 @@ const JOB: Record<Group, string> = { GK: 'Keeper', CB: 'Centre back', FB: 'Full 
 const TRY = ['A full back who can get up and down the line quickly all game and not tire', 'A tall centre half who is good in the air, under £2m', 'A young winger who beats his man and makes chances'];
 
 /** Which scout this is. */
-function ScoutTag({ n }: { n: number }): JSX.Element { const s = scoutNo(W(), n); return <span class="row small" style="gap:8px" title={character(s)}><StaffFace s={s} size={34} /><span class="mist">{s.first} {s.last}</span></span>; }
+function ScoutTag({ n }: { n: number }): JSX.Element { const s = scoutNo(W(), n); return <span class="row small" style="gap:8px" data-tip={character(s)}><StaffFace s={s} size={34} /><span class="mist">{s.first} {s.last}</span></span>; }
 
 const limitWords = (l: Limits): Array<[keyof Limits, string]> => ([
   ['maxAge', l.maxAge && `${l.maxAge} or younger`], ['minAge', l.minAge && `${l.minAge} or older`], ['fee', l.fee !== undefined && `up to ${money(l.fee)}`], ['wage', l.wage !== undefined && `wants up to ${money(l.wage)} a week`],
@@ -73,7 +74,7 @@ function Report({ b }: { b: Brief }): JSX.Element {
       <div class="row wrap between" style="margin-top:8px"><span class="small haze" role="status">{DOING(b, at)}{at ? '' : '.'}</span>{at && <div style="width:120px"><Meter v={at.done / at.of} colour="var(--lamp)" label="Progress" /></div>}<button class="btn quiet small" onClick={() => act((x) => endBrief(x, b.id))}>Call him off</button></div>
       {!b.finds.length ? <p class="empty">{at || b.due ? 'No names yet.' : 'Nobody he has seen fits. He will look again after the next round, or you can call him off and loosen the brief.'}</p>
         : <ul class="list" style="margin-top:6px">{b.finds.map((f, i) => <Man key={f.player} b={b} f={f} first={i === 0 && !!b.trials[f.player]} ours={ours} open={(open ?? b.finds[0]!.player) === f.player} flip={() => setOpen((open ?? b.finds[0]!.player) === f.player ? '' : f.player)} />)}</ul>}
-      {ours.length > 0 && b.finds.length > 0 && <p class="tiny haze" style="margin-top:10px">The white line on each bar is our own man: {list(ours.map((o) => w.players[o.player]!.last))}{ours.length > 1 ? ', whichever plays on that side' : ''}. The middle of the bar is a usual man in that position.</p>}
+      {ours.length > 0 && b.finds.length > 0 && <p class="tiny haze" style="margin-top:10px">The white line is {list(ours.map((o) => w.players[o.player]!.last))}.<Info about="the bars" text={`The white line on each bar is our own man${ours.length > 1 ? ', whichever plays on that side' : ''}. The middle of the bar is a usual man in that position.`} /></p>}
     </section>
   );
 }
@@ -106,11 +107,11 @@ function Sheet({ b, id, own, club }: { b: Brief; id: string; own: string | undef
   const cell = (v: string | null): JSX.Element => <td class="r">{v ?? '-'}</td>, asked = (l: Line): JSX.Element => <td style="white-space:normal">{b.want.includes(l.k) ? <b>{l.label}</b> : l.label}</td>;
   return (
     <div class="col figures" style="gap:12px;margin-top:6px">
-      {f.drills.length > 0 && <table><thead><tr><th>{f.attempts} attempts each</th><th class="r">Him</th>{own && <th class="r">{own}</th>}<th class="r">Average</th></tr></thead>
+      {f.drills.length > 0 && <table><thead><tr><th>{f.attempts} attempts each<Info about="the attempts" text="Everyone who fits the brief faced the same ones, and the average is theirs. What you asked for is in bold." /></th><th class="r">Him</th>{own && <th class="r">{own}</th>}<th class="r">Average</th></tr></thead>
         <tbody>{f.drills.map((l) => <tr key={l.label}>{asked(l)}{cell(l.side)}{own && cell(l.ours)}{cell(l.usual)}</tr>)}</tbody></table>}
-      <table><thead><tr><th>In matches</th><th class="r">His club</th>{side && <th class="r">Our side</th>}{ours && <th class="r">{own}</th>}{usual && <th class="r">Usual</th>}</tr></thead>
+      <table><thead><tr><th>In matches<Info about="these columns" text={`His club | how he has done for ${club}${side ? `\nOur side | how he did when pictured in our team${ours ? `. ${own} is from the same fixtures` : ''}` : ''}${usual ? '\nUsual | the average man in his position across both divisions' : ''}\nWhat you asked for is in bold.`} /></th><th class="r">His club</th>{side && <th class="r">Our side</th>}{ours && <th class="r">{own}</th>}{usual && <th class="r">Usual</th>}</tr></thead>
         <tbody>{f.lines.map((l) => <tr key={l.label}>{asked(l)}{cell(l.club)}{side && cell(l.side)}{ours && cell(l.ours)}{usual && cell(l.usual)}</tr>)}</tbody></table>
-      <p class="tiny haze">His club: {games(f.matches.club)} for {club}. {side ? `Our side: how he did over ${games(f.matches.side)} when pictured in our team${ours ? `, and ${own} over ${games(f.matches.ours)} in the same fixtures` : ''}. ` : ''}{usual ? 'Usual: the average man in his position across both divisions. ' : ''}{f.drills.length ? 'Attempts: everyone who fits the brief faced the same ones, and the average is theirs. ' : ''}What you asked for is in bold.</p>
+      <p class="tiny haze">{games(f.matches.club)} for {club}{side ? `, ${games(f.matches.side)} pictured in our team` : ''}{ours ? `, ${games(f.matches.ours)} for ${own}` : ''}.</p>
     </div>
   );
 }

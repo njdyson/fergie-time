@@ -58,6 +58,12 @@ export function pickBench(squad: Player[], xi: string[], n = 9): string[] {
   return out.slice(0, n).map((p) => p.id);
 }
 
+/** Two men change places, on the pitch, the bench or out of the squad for the day. What each position is asked to do stays as it was. */
+export function trade(c: Club, a: string, b: string): void {
+  const turn = (id: string): string => (id === a ? b : id === b ? a : id);
+  c.xi = c.xi.map(turn); c.bench = c.bench.map(turn);
+}
+
 export function bestRole(p: Player, pos: Pos, school = ''): RoleId {
   const taste: Partial<Record<RoleId, number>> = school === 'route' ? { targetMan: 0.08, stopper: 0.04 } : school === 'keep' ? { deepPlaymaker: 0.05, ballPlayer: 0.06, falseNine: 0.03, sweeperKeeper: 0.05 } : school === 'press' ? { pressForward: 0.07, boxToBox: 0.04 } : school === 'wide' ? { winger: 0.07, wingBack: 0.05 } : {};
   return ROLES_FOR[pos].map((r) => ({ r, v: roleFit(p, r) + (taste[r] ?? 0) })).sort((a, b) => b.v - a.v)[0]!.r;

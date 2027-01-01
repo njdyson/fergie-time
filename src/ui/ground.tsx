@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { act, groundAt, me, W } from './store.ts';
 import { DAY, Dialog, PlayerLink, plural, Seg } from './kit.tsx';
+import { Info } from './hint.tsx';
 import { squadOf } from '../world/brains.ts';
 import { turnAgain, type Copied, type Session } from '../world/growing.ts';
 import { SMALL, STAND_IN, WORKS, type Work } from '../world/ground.ts';
@@ -49,7 +50,7 @@ export function Ground(): JSX.Element {
   const kinds = s ? WORKS.filter((k) => s.turns.some((t) => t.work === k)) : [], now = kinds.includes(work) ? work : kinds[0], rows = s ? s.turns.map((_, i) => i).filter((i) => s.turns[i]!.work === now) : [];
   const copied = (s?.copied ?? []).filter((c) => w.players[c.id] && w.players[c.from]);
   return (
-    <section class="panel"><header><div><h2>On the training ground</h2><p class="small mist">{busy ? <span class="dots">The squad is out there now</span> : s ? 'What they did between the last two matches. Players learn from what they do here, and from each other.' : 'The squad trains after every match. You can watch what they did here.'}</p></div></header>
+    <section class="panel"><header><div><h2>On the training ground{s && !busy && <Info about="the training ground" text="What they did between the last two matches. Players learn from what they do here, and from each other." />}</h2>{(busy || !s) && <p class="small mist">{busy ? <span class="dots">The squad is out there now</span> : 'The squad trains after every match. You can watch what they did here.'}</p>}</div></header>
       {s && now && <div class="col">
         <div class="scroll"><Seg label="Drill" of={kinds.map((k): [Work, string] => [k, NAME[k]])} value={now} onPick={(k) => { setWork(k); setAll(false); }} /></div>
         <ul class="list">{rows.slice(0, all ? 99 : 6).map((i) => <Row key={i} s={s} i={i} watch={setSee} />)}</ul>
@@ -79,7 +80,7 @@ export function HisWeek({ p }: { p: Player }): JSX.Element | null {
 /** Who he is put with: against each other in one on ones, side by side in everything else. */
 export function Partner({ p, slim }: { p: Player; slim?: boolean }): JSX.Element {
   const w = W(), sq = squadOf(w, me()).filter((q) => q.id !== p.id).sort((a, b) => a.last.localeCompare(b.last));
-  return <select class={slim ? 'slim' : ''} style={slim ? 'min-width:140px' : ''} aria-label={`Training partner for ${p.last}`} value={sq.some((q) => q.id === p.partner) ? p.partner! : ''} onChange={(e) => { const v = e.currentTarget.value; act(() => { p.partner = v || null; }); }}><option value="">Anyone</option>{sq.map((q) => <option key={q.id} value={q.id}>{q.last}, {q.pos[0]}</option>)}</select>;
+  return <select class={slim ? 'slim' : ''} style={slim ? 'min-width:140px' : ''} aria-label={`Training partner for ${p.last}`} value={sq.some((q) => q.id === p.partner) ? p.partner! : ''} onChange={(e) => { const v = e.currentTarget.value; act(() => { p.partner = v || null; }); }}><option value="">Anyone</option>{sq.map((q) => <option key={q.id} value={q.id}>{q.num}. {q.last}, {q.pos[0]}</option>)}</select>;
 }
 
 /** How much closer to stand than for a match. */

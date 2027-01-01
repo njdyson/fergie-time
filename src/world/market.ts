@@ -131,7 +131,7 @@ export function marketWeek(w: World, apart?: ReadonlySet<string>): void {
     }
     if (fee > c.cash) continue;
     transfer(w, best, c, fee, demand(w, best, c));
-    if (fee > 9000 || w.shortlist.includes(best.id) || c.div === clubOf(w, w.me).div && fee > 4000) news(w, 'market', `${best.first} ${best.last} joins ${c.name}`, `${money(fee)} from ${seller.name}.`, { player: best.id, club: c.id });
+    if (fee > 9000 || w.shortlist.includes(best.id) || c.div === clubOf(w, w.me)?.div && fee > 4000) news(w, 'market', `${best.first} ${best.last} joins ${c.name}`, `${money(fee)} from ${seller.name}.`, { player: best.id, club: c.id });
   }
   w.offers = w.offers.filter((o) => o.until >= w.md);
 }
@@ -176,9 +176,11 @@ export function renew(w: World, id: string): { wage: number; years: number } {
   const p = w.players[id]!;
   return { wage: Math.max(p.wage, Math.round(Math.max(p.wage * 1.05, wageFor(p)) * (1.05 + 0.25 * p.mind.ego - 0.15 * p.content + (p.unhappy ? 0.35 : 0)))), years: p.age > 31 ? 1 : p.age > 28 ? 2 : 4 };
 }
+/** Past talking to. */
+export const willNotTalk = (p: Player): boolean => !!p.unhappy && p.content < 0.15;
 export function agree(w: World, id: string): string {
   const p = w.players[id]!, d = renew(w, id);
-  if (p.unhappy && p.content < 0.15) return `${p.last} will not discuss it. He wants to leave.`;
+  if (willNotTalk(p)) return `${p.last} will not discuss it. He wants to leave.`;
   p.wage = d.wage; p.contract = d.years; p.content = clamp(p.content + 0.12, 0, 1);
   price(p);
   return `${p.last} signs for ${d.years} more ${d.years === 1 ? 'season' : 'seasons'}.`;
