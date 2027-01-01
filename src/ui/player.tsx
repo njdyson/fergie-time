@@ -14,7 +14,7 @@ import { HisGoals } from './film.tsx';
 import { Evidence, Scores } from './evidence.tsx';
 import { standsOut } from '../world/repute.ts';
 import { ScoutFilm } from './scoutfilm.tsx';
-import { agree, asking, bid, clubOfPlayer, demand, refuses, release, renew, sign, wageBill, willNotTalk, windowNote, windowOpen } from '../world/market.ts';
+import { agree, asking, bid, clubOfPlayer, demand, refuses, release, renew, sign, tidy, wageBill, willNotTalk, windowNote, windowOpen } from '../world/market.ts';
 import { fingerprint, lessons, nature, natureSeen, readings, title } from '../world/style.ts';
 import { ordinal, seasonTotal } from '../world/week.ts';
 import { squadOf } from '../world/brains.ts';
@@ -163,11 +163,11 @@ function Scout({ p }: { p: Player }): JSX.Element {
   );
 }
 function Deal({ p, close }: { p: Player; close: () => void }): JSX.Element {
-  const w = W(), my = me(), c = clubOfPlayer(w, p.id), [fee, setFee] = useState(c ? Math.min(my.cash, Math.round((asking(w, c, p) * 0.9) / 50) * 50) : 0), [note, setNote] = useState(''), [yes, setYes] = useState(!c), want = demand(w, p, my);
+  const w = W(), my = me(), c = clubOfPlayer(w, p.id), [fee, setFee] = useState(c ? Math.min(my.cash, tidy(asking(w, c, p) * 0.9)) : 0), [note, setNote] = useState(''), [yes, setYes] = useState(!c), want = demand(w, p, my);
   return (
     <Dialog title={yes ? `Terms for ${p.last}` : `Bid for ${p.last}`} onClose={close}>
-      {!yes ? <form class="col" onSubmit={(e) => { e.preventDefault(); const r = bid(w, p.id, fee); setNote(r.say); if (r.ok) setYes(true); else if (r.counter) setFee(Math.min(my.cash, r.counter)); }}>
-        <label class="field"><span>Fee, in thousands of pounds ({money(fee)})</span><input type="number" min={0} step={50} max={my.cash} value={fee} onInput={(e) => setFee(Math.max(0, Number(e.currentTarget.value) || 0))} /></label>
+      {!yes ? <form class="col" noValidate onSubmit={(e) => { e.preventDefault(); const r = bid(w, p.id, fee); setNote(r.say); if (r.ok) setYes(true); else if (r.counter) setFee(Math.min(my.cash, r.counter)); }}>
+        <label class="field"><span>Fee, in thousands of pounds ({money(fee)})</span><input type="number" min={0} step={10} max={my.cash} value={fee} onInput={(e) => setFee(Math.max(0, Number(e.currentTarget.value) || 0))} /></label>
         <p class="small mist">We value him at about {money(p.value)}. You have {money(my.cash)}.</p>{note && <p class="amber" role="status">{note}</p>}
         <div class="row end"><button type="button" class="btn quiet" onClick={close}>Leave it</button><button class="btn main">Bid {money(fee)}</button></div></form>
         : <><p class="note">{c ? `${c.name} accept ${money(fee)}. ` : ''}{p.last} wants {money(want)} a week.</p><div class="row end"><button class="btn quiet" onClick={close}>Walk away</button><button class="btn main" onClick={() => { const r = act((x) => sign(x, p.id, fee)); say(r.say, !r.ok); close(); }}>Sign him</button></div></>}

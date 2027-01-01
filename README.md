@@ -45,6 +45,7 @@ A match is a pure function of its two team sheets and a seed. The same input giv
 - [How the coach works](docs/COACHING.md)
 - [How training works](docs/TRAINING.md)
 - [How the analysis room works](docs/ANALYSIS.md)
+- [The money, and what players cost](docs/MONEY.md)
 - [The staff market](docs/STAFF.md)
 - [Talking to the staff](docs/TALK.md)
 - [Does good analysis win?](docs/SKILL.md)
