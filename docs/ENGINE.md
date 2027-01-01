@@ -9,7 +9,7 @@ The match runs at ten ticks a second for a full ninety minutes and stoppages, ab
 1. The man on the ball acts, or finishes the kick he had started. Anyone close enough may challenge him.
 2. If the ball is free it moves: gravity, air drag, bounce, rolling friction. Whoever it reaches may touch it.
 3. Everyone without the ball thinks again, each at his own moment. Sharp men look up more often.
-4. Everyone moves. A player has a top speed, acceleration and momentum, so he cannot turn on the spot at a sprint.
+4. Everyone moves. A player has a top speed, acceleration and momentum, so he cannot turn on the spot at a sprint. Players are solid: two who meet push each other apart, and the stronger gives less ground.
 5. Once a second, moods settle, legs tire and the odd muscle goes. Once a minute, each manager has a look.
 6. The referee checks the time.
 
@@ -97,6 +97,15 @@ The same currency runs through everything, so nobody is told what to do.
 - **How good a chance is** (`xgFrom` in `src/engine/pitch.ts`) was fitted to what went in over 5,111 shots played by the engine. It depends mostly on how much of the goal the player can see. Before that, players rated chances from beside the goal line far too highly and took about five such shots a match. Now it is about 0.4.
 - **First-time finishes and headers** go through the same choice as any other ball.
 - **Runners try to stay onside** as well as they can judge the line.
+- **A man sees a run through.** Turning back costs him something, and the run he is already making counts for a little more than a new idea. Without that he changed his mind every second and walked in circles.
+- **A marker stays on the goal side** of his man, close enough to matter and never in the same spot.
+- **A man with nothing to do stands still** and looks up the pitch, not at the corner flag.
+
+## Dead balls
+
+`src/engine/rules.ts`
+
+The taker decides roughly where the ball is going, stands behind it on that line, and runs in over the last second. He makes the real choice as he strikes it, from what he sees then. Throw-ins are taken from just outside the line.
 
 ## Tactics
 
@@ -141,6 +150,7 @@ npm run lab:audit dials 600  # how much of each setting is too much?
 npm run lab:audit plans 600  # does a plan pay more against the side it is meant for, and who should use the bold one?
 node --import tsx lab/figures.ts      # after a season's worth of matches, how well does each figure find the men with the skill?
 node --import tsx lab/who.ts # who is doing what without the ball, and how fast
+npm run lab:odd -- 24        # how often do players share a spot, walk in circles or turn their backs on the play?
 npm run lab:sense            # does each skill, trait and lever make a difference?
 npm run lab:styles -- 40     # every style of play against every other
 node --import tsx lab/tired.ts         # what does pressing cost in the matches after?
@@ -156,16 +166,33 @@ node --import tsx lab/tale.ts <seed>   # read one match as commentary
 
 Measured on the engine as committed.
 
-**Is it football?** 36 of 40 measures land in range over 300 matches between random sides and styles. A full season played with the real engine, 511 matches, gave 2.55 goals a game (the English top flight had 2.93 in 2024/25), 44% home wins and 26% draws, and the top scorer had 28. Three seasons on versions just before gave 2.53, 2.59 and 2.87, with top scorers on 39, 23 and 27, so one season says little on its own. The lab usually scores more than a season does. Tiredness, habits and morale at the end of a season do not explain it: expected goals stayed about the same with each of them reset.
+**Is it football?** 35 of 40 measures land in range over 300 matches between random sides and styles. A full season played with the real engine, 511 matches, gave 2.85 goals a game (the English top flight had 2.93 in 2024/25), 45% home wins and 26% draws. The same season on the version before gave 2.81, 48% and 22%. Five seasons on recent versions ran from 2.53 to 2.87, so one season says little on its own.
 
-Still out of range, in the lab run:
+Out of range, in the lab run:
 
 | Measure | Here | Aim |
 |---|---|---|
-| Goals less expected goals | +0.32 | -0.3 to +0.3 |
-| Headed shots | 21.5% | 11 to 20% |
-| Red cards | 0.26 | 0.05 to 0.25 |
-| Corners | 7.5 | 8 to 12 |
+| Shots on target | 10.9 | 7.5 to 10.5 |
+| Headed shots | 22% | 11 to 20% |
+| Take-ons that come off | 59% | 40 to 58% |
+| Aerial duels | 50 | 20 to 45 |
+| Corners | 7.7 | 8 to 12 |
+
+**Two faults in shooting, older than this version and not fixed yet.** Shots from far out go in too often: 5 to 6% from 25 to 32 metres and 8% from beyond that, where `xgFrom` says about 4%. And the best strikers score too many: the top scorer had 58 (from 40.3 expected) in 35 matches, and the same man 40 (from 33.0) in 30 on the version before.
+
+**Do they move like people?** (`npm run lab:odd -- 24`) Each match, on average:
+
+| | Before | Now |
+|---|---|---|
+| Opponents in the same spot, in play | 427 s | 11 s |
+| Team-mates in the same spot, in play | 145 s | 5 s |
+| Men walking in a circle | 153 | 59 |
+| Corner takers with their back to the play | nearly every one | 1 in 40 |
+| The same at free kicks | 13.8 | 2.9 |
+| Facing the crowd with the ball near a line | 102 s | 73 s |
+| Two opponents circling each other | 5 | 20 |
+
+The last row got worse: men who used to pass through each other now have to go round. Those looked at closely were a marker and a runner jostling. Most of the men still facing the crowd are running with the ball.
 
 The aims for goals, passes, ball in play, yellow cards, distance and sprinting were checked against published figures. **The rest are general knowledge of the game and have not been checked against data.** Treat them as a loose guide.
 
@@ -184,7 +211,7 @@ The aims for goals, passes, ball in play, yellow cards, distance and sprinting w
 
 Finishing counts for more than it used to (measured on the previous version): from the same places in the box, the best quarter of finishers' shots are worth 2.2 times the worst quarter's, up from 1.7. A shot that is not caught clean loses pace as well as direction, and a good finisher more often sees which side the keeper has left. Nerve and temper are still hard to see in anybody.
 
-**Does a one-on-one defender stand out?** (`node --import tsx lab/drills.ts none beat tackle`) The worst, middling and best of 60 defenders stop the same dribbler 31%, 46% and 64% of the time. After 100 tries the order agrees with their real quality at 0.88. Tackling decides it most, then pace. In the seventh round pace had crept up on it, because a beaten man rarely tried a tackle. Now the last man does, and one with a team-mate behind him leaves it. Over a season of matches the share of tackles won agrees with tackling at 0.69 for centre backs, 0.84 for full backs and 0.78 in midfield; that was much the same before.
+**Does a one-on-one defender stand out?** (`node --import tsx lab/drills.ts none beat tackle`) The worst, middling and best of 60 defenders stop the same dribbler 31%, 51% and 73% of the time. After 100 tries the order agrees with their real quality at 0.87. Tackling decides it most, then pace. In the seventh round pace had crept up on it, because a beaten man rarely tried a tackle. Now the last man does, and one with a team-mate behind him leaves it. Over a season of matches the share of tackles won agrees with tackling at 0.69 for centre backs, 0.84 for full backs and 0.78 in midfield; that was much the same before.
 
 **Do vision, nerve and temper show?** Two equal sides, one with 80 and the other with 40, over 200 matches on the previous version (not measured again since):
 
@@ -196,18 +223,18 @@ Finishing counts for more than it used to (measured on the previous version): fr
 
 That is a whole side 40 points apart. In one man, nerve and temper still take hundreds of matches to see.
 
-**Does each setting have a price?** (`npm run lab:audit dials 300`, before two last small changes, to bookings and to keepers getting back for a rolling ball) Expected goals against the middle setting, give or take 0.13:
+**Does each setting have a price?** (`npm run lab:audit dials 300`) Expected goals against the middle setting, give or take 0.12:
 
 | Setting | At 10 | At 30 | At 70 | At 90 |
 |---|---|---|---|---|
-| Mentality | -0.37 | -0.16 | +0.12 | +0.20 |
-| Defensive line | -0.53 | -0.18 | +0.01 | -0.16 |
-| Pressing | -0.47 | -0.17 | +0.05 | -0.03 |
-| Marking | -0.11 | -0.03 | -0.03 | -0.11 |
-| Compactness | -0.17 | -0.03 | -0.07 | -0.25 |
-| Directness | -0.12 | -0.01 | -0.09 | -0.28 |
+| Mentality | -0.60 | -0.25 | +0.15 | +0.20 |
+| Defensive line | -0.37 | -0.14 | +0.05 | 0.00 |
+| Pressing | -0.63 | -0.22 | +0.04 | -0.09 |
+| Marking | -0.23 | -0.10 | +0.06 | +0.09 |
+| Compactness | -0.13 | -0.03 | -0.04 | -0.14 |
+| Directness | -0.04 | +0.01 | -0.07 | -0.19 |
 
-Counter-pressing, tempo and width are close to flat. Attacking beats sitting back, and is meant to: the owner's view is that it does in real life. A very high line costs a little against an ordinary side. What it costs depends on who you play (below).
+The tightest marking came out at -0.19 in a run just before some small changes to how players bump into each other, so whether it costs anything is not settled. Counter-pressing, tempo and width are close to flat. Attacking beats sitting back, and is meant to: the owner's view is that it does in real life. A very high line costs nothing that can be measured against an ordinary side. What it costs depends on who you play (below).
 
 **What does hard pressing cost?** Hardly pressing is worse than the middle setting. Pressing harder than that gains nothing in one match, and it takes more out of the legs. The same eleven played three matches in ten days against fresh opponents (`lab/tired.ts`, 44 runs each, on the version before this one), in expected goals, give or take about 0.3:
 

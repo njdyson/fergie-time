@@ -500,6 +500,9 @@ function record(S: MatchState, p: MP, press: number, chosen: Option): void {
   const c = { kind: chosen.kind, x: Math.round(chosen.x), y: Math.round(chosen.y), who: chosen.who, ok: Math.round(chosen.p * 100) / 100, u: Math.round(chosen.u * 1e4) / 1e4 };
   const at = seen.findIndex((o) => o.kind === c.kind && o.x === c.x && o.y === c.y);
   if (at >= 0) seen.splice(at, 1);
+  // startled out of his first idea, all in a moment: only the last one counts
+  const was = S.thoughts[S.thoughts.length - 1];
+  if (was && was.t === S.tick && was.p === p.idx) S.thoughts.pop();
   S.thoughts.push({ t: S.tick, p: p.idx, id: p.id, pressure: Math.round(press * 100) / 100, options: [c, ...seen.slice(0, 4)] });
 }
 

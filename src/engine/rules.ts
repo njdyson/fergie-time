@@ -218,6 +218,8 @@ function target(S: MatchState, p: MP): { x: number; y: number } {
   if (r.kind === 'penalty' || swung || (r.kind === 'freeKick' && r.direct && hyp(gx - r.x, CY - r.y) < 31)) return { x: swung ? gx - S.dir[r.side] * 8 : gx, y: CY };
   p.face = Math.atan2(CY - r.y, gx - r.x);
   const { opt } = decide(S, p, false, modeOf(r.kind));
+  // what he does with it is what he is remembered for
+  S.thoughts.pop();
   return opt.kind === 'hold' || opt.kind === 'carry' || opt.kind === 'takeOn' ? { x: gx, y: CY } : { x: opt.x, y: opt.y };
 }
 
