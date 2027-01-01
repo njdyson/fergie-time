@@ -12,7 +12,9 @@ import type { Man } from '../match/live.ts';
 import { available, clubOf, schoolOf, squadOf } from '../world/brains.ts';
 import { CORNERS, FOCUS, LEVERS } from '../world/levers.ts';
 import { clubOfPlayer } from '../world/market.ts';
+import { learned, onHisMind } from '../world/character.ts';
 import { moodOf } from '../world/mood.ts';
+import { fact } from '../world/voice.ts';
 import { BROAD, cell, DIALS, FAMILY, FIGS, placeOf, playedAs, scoresOf, tallyOf, TEAM, teamValue, valueOf, views, type Broad, type Dial, type Season } from '../world/numbers.ts';
 import { dangerMan, oldScores, wordOnThem } from '../world/opponents.ts';
 import type { Player } from '../world/player.ts';
@@ -199,6 +201,9 @@ export function man(n: Now, name: unknown, more: Player[] = []): string {
   if (mine) {
     const m = moodOf(w, p), { ids, t: tac } = sideNow(n), i = ids.indexOf(p.id);
     out.push(`How he feels: ${m.head}. ${m.say.join(' ')}`);
+    const mind = onHisMind(p, w).slice(0, 4).map(fact), like = learned(p).map((x) => x.word);
+    if (mind.length) out.push(`On his mind: ${mind.join('; ')}.`);
+    out.push(like.length ? `What we have learnt of his character: ${like.join(', ')}.` : 'We do not know his character yet.');
     for (const pos of [...new Set([...(i >= 0 ? [tac.slots[i]!.pos] : []), ...p.pos])].slice(0, 3)) out.push(`At ${pos}${homely(p, pos)}: ${suits(w, p, pos)}.`);
   }
   if (t && page && g) {

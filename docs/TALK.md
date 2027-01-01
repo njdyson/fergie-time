@@ -40,6 +40,8 @@ Everything the staff write is put into their own words the same way, in `src/tal
 
 The game still settles what there is to say. The built-in lines are the facts the model is given, and they are what anybody without a key sees. They are also what shows if nobody answers, if he puts a figure in (those stay in the folds beside his words), or if he leaves out somebody a message names. To keep him from repeating himself, he is shown the last four things of that sort he wrote.
 
+A player's own words on his page work the same way (`onLife`, `whoSpeaks`), from what he remembers: see [MINDS.md](MINDS.md).
+
 What he wrote is kept on the device (the last 150 pieces, `fergie-words` in local storage), so it reads the same next time and is paid for once. It is in no save. To add another, write a function that returns a `Piece` and give it to `<Words>`.
 
 ## Telling a scout

@@ -10,7 +10,7 @@ import { W } from './store.ts';
 import { key } from './key.ts';
 import { PlayerLink } from './kit.tsx';
 import { MODEL, Trouble } from '../talk/model.ts';
-import { whoWrites, write, type Piece } from '../talk/words.ts';
+import { whoSpeaks, whoWrites, write, type Piece } from '../talk/words.ts';
 import type { Player } from '../world/player.ts';
 import type { Staff } from '../world/staff.ts';
 
@@ -23,7 +23,7 @@ const kept = signal<Kept[]>(typeof localStorage === 'undefined' ? [] : read());
 const keep = (k: Kept): void => { kept.value = [...kept.peek().filter((x) => x.id !== k.id), k].slice(-KEEP); try { localStorage.setItem(PLACE, JSON.stringify(kept.peek())); } catch { /* it is only written again next time */ } };
 
 /** Two different sums over the same text, which is plenty to tell a hundred or so apart. */
-function idOf(s: Staff, x: Piece): string {
+function idOf(s: Staff | Player, x: Piece): string {
   const t = JSON.stringify([s.id, s.last, x]);
   let a = 5381, b = 52711;
   for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a, 33) ^ c; b = Math.imul(b, 31) + c | 0; }
@@ -39,10 +39,10 @@ const going = new Set<string>();
 /** One at a time, so that each can see what was written before it. */
 let line: Promise<void> = Promise.resolve();
 const SLOW = 20_000;
-function want(id: string, s: Staff, x: Piece): void {
+function want(id: string, s: Staff | Player, x: Piece): void {
   if (going.has(id)) return;
   going.add(id);
-  const system = whoWrites(W(), s), by = `${s.id}.${x.kind}`;
+  const system = 'job' in s ? whoWrites(W(), s) : whoSpeaks(W(), s), by = `${s.id}.${x.kind}`;
   line = line.then(async () => {
     const stop = new AbortController(), clock = setTimeout(() => stop.abort(), SLOW), k = key.peek();
     try {
@@ -57,7 +57,7 @@ function want(id: string, s: Staff, x: Piece): void {
 }
 
 /** What he says: his own words, or the built-in ones. `null` while he is writing. */
-export function useWords(s: Staff | undefined, x: Piece | null): { text: string[]; own: boolean } | null {
+export function useWords(s: Staff | Player | undefined, x: Piece | null): { text: string[]; own: boolean } | null {
   const id = s && x ? idOf(s, x) : '', got = kept.value.find((k) => k.id === id), no = failed.value[id], ask = !!id && !got && !no && able(), last = useRef<string[] | null>(null);
   useEffect(() => { if (id && failed.peek()[id] === 'later' && able()) { const { [id]: _, ...others } = failed.peek(); failed.value = others; } }, [id]);
   // a moment's grace, for somebody who is still changing things
@@ -76,9 +76,9 @@ export function linked(text: string, men: Player[], seen = new Set<string>()): C
 }
 
 /** His words as paragraphs. `plain` is how the built-in lines look when they are more than text, or null to leave them out. */
-export function Words({ s, x, men = [], plain }: { s: Staff | undefined; x: Piece; men?: Player[]; plain?: ComponentChildren }): JSX.Element | null {
+export function Words({ s, x, men = [], plain }: { s: Staff | Player | undefined; x: Piece; men?: Player[]; plain?: ComponentChildren }): JSX.Element | null {
   const said = useWords(s, x), seen = new Set<string>();
-  if (!said) return <p class="mist" role="status">{s!.first} is writing<span class="dots" aria-hidden="true" /></p>;
+  if (!said) return <p class="mist" role="status">{'job' in s! ? `${s.first} is writing` : `Having a word with ${s!.last}`}<span class="dots" aria-hidden="true" /></p>;
   if (!said.own && plain !== undefined) return plain === null ? null : <>{plain}</>;
   return <>{said.text.map((t, i) => <p key={i}>{linked(t, men, seen)}</p>)}</>;
 }

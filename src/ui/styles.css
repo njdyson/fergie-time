@@ -166,6 +166,7 @@ table.figs { font-size: 0.86rem; margin-top: 6px; } .figs td { vertical-align: t
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr)); gap: 10px; } .tile { background: var(--steel); border-radius: var(--r); padding: 11px 13px; min-width: 0; } .tile > b { display: block; font-size: 1.2rem; font-weight: 720; line-height: 1.3; }
 .tiles:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .mood { font-size: 1.1rem; font-weight: 680; padding-left: 12px; border-left: 3px solid var(--seat-2); } .mood.good { border-color: var(--good); } .mood.warn { border-color: var(--amber); } .mood.bad { border-color: var(--bad); } .mood.good, .mood.bad { color: var(--ink); }
+.quote > p[role]::before, .quote > p[role]::after { content: none !important; } .quote { margin: 0 0 16px; font-size: 1.06rem; line-height: 1.5; font-style: italic; } .quote > p { display: inline; } .quote > p:first-child::before { content: '\201C'; } .quote > p:last-child::after { content: '\201D'; } .quote > p + p::before { content: ' '; white-space: pre; }
 @media (max-width: 600px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tile { padding: 10px; } }
 
 /* after a match */

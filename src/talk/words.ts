@@ -12,6 +12,9 @@ import type { oldScores } from '../world/opponents.ts';
 import { onPens, spotKicks } from '../world/pens.ts';
 import { coachSays, SAID, type Thinking } from '../world/plan.ts';
 import type { Player } from '../world/player.ts';
+import { onHisMind, traitsOf } from '../world/character.ts';
+import { moodOf } from '../world/mood.ts';
+import { fact, outlook } from '../world/voice.ts';
 import { inBrief, judged, verdict, wanted, type Brief, type Find } from '../world/scouting.ts';
 import { LOOKS, rank } from '../world/seen.ts';
 import { character, type Staff } from '../world/staff.ts';
@@ -85,6 +88,15 @@ export function onMessage(w: World, m: Msg): Piece {
   return { kind: 'message', task: `A short message to the manager. Its heading is "${m.title}", which they have read, so do not repeat it. Say everything in the facts, and if they say where to find something, say that too. One to four short sentences.`, plain: [m.body], must: [...new Set(near.filter(has).map((p) => p.last))] };
 }
 
+/** One of mine, on how things are going for him. */
+export const onLife = (w: World, p: Player): Piece => {
+  const top = onHisMind(p, w).slice(0, 4);
+  return {
+    kind: 'life', task: 'How things are going for you at the club, as you would say it to somebody you trust. One to three short sentences.', plain: outlook(p, w),
+    more: [`Your mood: ${moodOf(w, p).head.replace(/^He is/, 'you are').replace(/^He has/, 'you have').replace(/^He wants/, 'you want').replace(/^He would/, 'you would')}`, ...top.map((m) => `${fact(m)}: ${m.v <= -0.45 ? 'this hurt you badly' : m.v <= -0.15 ? 'this bothered you' : m.v < 0.15 ? 'you have let it go' : m.v < 0.45 ? 'this pleased you' : 'this meant a great deal to you'}`)],
+  };
+};
+
 // ── Putting it in his words ─────────────────────────────────────────────────
 
 const JOB: Record<Staff['job'], string> = { assistant: 'assistant manager', coach: 'coach', scout: 'scout' };
@@ -100,6 +112,18 @@ You are given what you know, and you put it in your own words.
 - Start with what matters most, not with a greeting and not with a saying. No sign-off.
 - Do not copy the sentences you are given, and do not open or phrase things the way you did before.
 - Use players' surnames. No lists, no headings, no markdown, no dashes as punctuation. Never talk about facts you were given, artificial intelligence, a game, a program or simulations.`;
+
+/** A player speaking for himself. His traits shape how he talks, and he never names them: hearing him is one way to find them out. */
+export const whoSpeaks = (w: World, p: Player): string => `You are ${p.first} ${p.last}, ${p.age}, a footballer at ${clubOf(w, w.me).name}. You are talking about how things are going for you. The manager is ${w.manager}.
+
+Your character, which shows in how you talk: ${traitsOf(p).map((x) => x.word).join(', ')}. Never describe yourself with these words.
+
+You are given what has happened and how you took it, and you put it in your own words.
+- Say only what the facts say. Never add an event, a reason, a name or a promise that is not in them.
+- Keep the strength of it. If it bothered you, do not rage. If it hurt you badly, do not shrug.
+- No figures at all, in digits or as a count.
+- Plain spoken English, the way a footballer talks when no cameras are on. Say "I". Call the manager "the manager" or "the gaffer", never "he" or "she".
+- Do not copy the sentences you are given. No greeting, no lists, no headings, no markdown, no quotation marks, no dashes as punctuation. Never talk about facts you were given, artificial intelligence, a game, a program or simulations.`;
 
 export function askFor(x: Piece, before: string[]): string {
   return [

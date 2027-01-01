@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Answer, Ask, Model } from '../model.ts';
-import { askFor, onFollowed, onMessage, onSpotKicks, tidy, whoWrites, write, type Piece } from '../words.ts';
+import { askFor, onFollowed, onLife, onMessage, onSpotKicks, tidy, whoSpeaks, whoWrites, write, type Piece } from '../words.ts';
 import { clubOf, squadOf } from '../../world/brains.ts';
+import { remember } from '../../world/minds.ts';
 import { news } from '../../world/news.ts';
 import { SKILL_KEYS } from '../../world/player.ts';
 import { coachOf } from '../../world/staff.ts';
@@ -27,6 +28,11 @@ describe('what the staff write', () => {
     const [a, b] = squadOf(w, clubOf(w, w.me));
     news(w, 'youth', 'This year', `${a!.last} and ${b!.last} are in.`, { from: coachOf(w).id });
     expect(onMessage(w, w.inbox[0]!).must).toEqual(expect.arrayContaining([a!.last, b!.last]));
+  });
+  it('lets a player speak for himself, from what happened and how he took it', () => {
+    const p = squadOf(w, clubOf(w, w.me))[3]!; remember(w, p, 'first', { x: 'Somebody Town' });
+    const x = onLife(w, p), told = askFor(x, []) + whoSpeaks(w, p);
+    expect(x.plain.join(' ')).toContain('first goal'); expect(x.more!.join(' ')).toContain('against Somebody Town'); expect(told).toContain(`You are ${p.first} ${p.last}`); expect(told).not.toMatch(/undefined|0\.\d/);
   });
   it('is never given a true rating', () => {
     const p = w.players[w.clubs.find((c) => c.id !== w.me)!.squad[3]!]!, all = (): string => [whoWrites(w, coachOf(w)), askFor(onFollowed(w, p, true), []), askFor(onSpotKicks(w), [])].join('\n'), before = all();

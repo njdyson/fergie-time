@@ -1,4 +1,5 @@
 /** Rival managers: who they pick, how they set up, what they learn. */
+import { anger } from './character.ts';
 import { rand, type Rng } from '../engine/rng.ts';
 import { FORMATIONS, ROLES_FOR, atHome } from '../engine/roles.ts';
 import type { MatchSetup, Pos, RoleId, Slot, Squaddie, Tactic, TeamSheet } from '../engine/types.ts';
@@ -141,13 +142,15 @@ export function patchSide(w: World, c: Club): string[] {
   return changed;
 }
 
-const strip = (p: Player, num: number): Squaddie => ({
-  id: p.id, name: p.last, num, pos: p.pos, skills: p.skills, mind: p.mind, habits: p.habits, foot: p.foot, weakFoot: p.weakFoot, height: p.height, energy: p.energy, morale: p.morale, bonds: p.bonds, foes: p.foes ?? {},
+const strip = (p: Player, num: number, cross = 0): Squaddie => ({
+  id: p.id, name: p.last, num, pos: p.pos, skills: p.skills, mind: cross ? { ...p.mind, aggression: Math.min(0.97, p.mind.aggression + cross) } : p.mind, habits: p.habits, foot: p.foot, weakFoot: p.weakFoot, height: p.height, energy: p.energy, morale: p.morale, bonds: p.bonds, foes: p.foes ?? {},
 });
 
 export function sheet(w: World, c: Club, tactic: Tactic, auto: boolean): TeamSheet {
+  // one of mine who is angry takes it out on somebody
+  const him = (id: string): Squaddie => { const p = w.players[id]!; return strip(p, p.num, c.id === w.me ? anger(p, w) : 0); };
   return {
-    id: c.id, name: c.name, tactic, xi: c.xi.map((id) => strip(w.players[id]!, w.players[id]!.num)), bench: c.bench.map((id) => strip(w.players[id]!, w.players[id]!.num)),
+    id: c.id, name: c.name, tactic, xi: c.xi.map(him), bench: c.bench.map(him),
     autoManage: auto, managerBoldness: c.id === w.me ? assistantOf(w).bold : c.boss.bold, ...(c.id === w.me && w.takers?.length ? { takers: [...w.takers] } : {}),
   };
 }
