@@ -5,7 +5,7 @@
  * goal, given how likely he thinks it is to come off. Skill decides what he
  * notices and how well he strikes it. Character bends what he fancies.
  */
-import { gauss, rand } from './rng.ts';
+import { chance, gauss, rand } from './rng.ts';
 import {
   Act, HABIT_INDEX, type Habit, type KickKind, type MatchState, type MP, type Side, type Thought,
 } from './types.ts';
@@ -476,7 +476,9 @@ export function decideHeader(S: MatchState, p: MP): Choice {
 }
 
 /** What the last man to make up his mind had weighed, for the lab. */
-export const weighed: { sort: Sort; gain: number; risk: number; look: number } = { sort: 'hold', gain: 0, risk: 0, look: 0 };
+export const weighed: { sort: Sort; gain: number; risk: number; look: number; tried: boolean } = { sort: 'hold', gain: 0, risk: 0, look: 0, tried: false };
+/** In practice matches men sometimes try an idea just to see. It is the only fair way to learn what each is worth: judged by the times it looked best, every idea disappoints. Nobody does it in a real match. */
+export const practice = { rate: 0 };
 /** One of the ideas in his head becomes the thing he does. */
 function choose(S: MatchState, p: MP, press: number): Choice {
   const m = p.md, sk = p.sk, R = S.rng;
@@ -492,6 +494,11 @@ function choose(S: MatchState, p: MP, press: number): Choice {
   for (let i = 0; i < n; i++) {
     roll -= Math.exp((pool[i]!.u - hi) / tau);
     if (roll <= 0) { pickI = i; break; }
+  }
+  weighed.tried = practice.rate > 0 && chance(R, practice.rate);
+  if (weighed.tried) {
+    const sorts = [...new Set(pool.slice(0, n).map((q) => q.sort))], k = sorts[Math.floor(rand(R) * sorts.length)], of = pool.slice(0, n).map((_, i) => i).filter((i) => pool[i]!.sort === k);
+    pickI = of[Math.floor(rand(R) * of.length)]!;
   }
   const o = pool[pickI]!;
   weighed.sort = o.sort; weighed.gain = o.gain; weighed.risk = o.risk; weighed.look = o.look;

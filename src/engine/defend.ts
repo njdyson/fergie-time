@@ -85,6 +85,8 @@ function mine(S: MatchState, p: MP, q: MP, act: Act, x: number, y: number): numb
   return k;
 }
 
+const ev = (k: string, d: number): number => Number(process.env[k] ?? d);
+const E = { ho: ev('HO', 1), pr: ev('PR', 1), co: ev('CO', 1), ma: ev('MA', 1), bi: ev('BI', 0), ur: ev('UR', 1) };
 export function thinkDefend(S: MatchState, p: MP): void {
   const R = S.rng, side = p.side, att = (1 - side) as Side, b = S.ball, m = p.md, sk = p.sk;
   const T = S.teams[side], t = T.tactic, slot = t.slots[p.slot]!;
@@ -103,7 +105,7 @@ export function thinkDefend(S: MatchState, p: MP): void {
   for (let i = from(att), e = i + 11; i < e; i++) { const q = S.P[i]!; if (!q.off && q.pos !== 'GK' && q !== carrier) use += Math.exp(-hyp(q.x - hx, q.y - hy) / 12); }
   const hole = (0.25 + 0.95 * c01(use)) * (threat(S, att, hx, hy) * 0.3 + 0.0011) * (0.45 + 1.1 * m.discipline) * (1.6 - 1.2 * t.marking);
   const effort = 0.00022 * (1.7 - 1.4 * m.workRate) * (1.7 - p.energy) * (1.5 - 0.5 * p.wind);
-  const price = (x: number, y: number): number => hole * Math.pow(hyp(x - hx, y - hy) / 13, 1.4) + effort * hyp(x - p.x, y - p.y);
+  const price = (x: number, y: number): number => E.ho * hole * Math.pow(hyp(x - hx, y - hy) / 13, 1.4) + effort * hyp(x - p.x, y - p.y);
   let act: Act = Act.SHAPE, who = -1, best = 0;
   const weigh = (a: Act, q: number, u: number): void => {
     // seeing a job through beats changing your mind
@@ -125,9 +127,9 @@ export function thinkDefend(S: MatchState, p: MP): void {
     // and if nobody else is there to meet him, he will not stop where he is
     const prize = danger[carrier.idx]! * 0.9 + threat(S, side, cx, cy) * 0.12 + loose(S, p, carrier) * 0.5;
     const see = Math.exp(blur * gauss(R));
-    weigh(Act.PRESS, carrier.idx, prize * near * mine(S, p, carrier, Act.PRESS, mx, my) * told * keen * see - price(cx, cy));
+    weigh(Act.PRESS, carrier.idx, E.pr * prize * near * mine(S, p, carrier, Act.PRESS, mx, my) * told * keen * see - price(cx, cy));
     const sx = cx + ((goal - cx) / d) * 5, sy = cy + ((CY - cy) / d) * 5;
-    if (p.act !== Act.PRESS) weigh(Act.COVER, carrier.idx, danger[carrier.idx]! * 0.5 * near * mine(S, p, carrier, Act.COVER, sx, sy) * Math.sqrt(told) * see - price(sx, sy));
+    if (p.act !== Act.PRESS) weigh(Act.COVER, carrier.idx, E.co * danger[carrier.idx]! * 0.5 * near * mine(S, p, carrier, Act.COVER, sx, sy) * Math.sqrt(told) * see - price(sx, sy));
   }
   for (let i = from(att), e = i + 11; i < e; i++) {
     const q = S.P[i]!;
@@ -135,7 +137,7 @@ export function thinkDefend(S: MatchState, p: MP): void {
     if (hyp(q.x - p.x, q.y - p.y) > 26) continue;
     const near = Math.exp(-Math.max(0, reachTime(p, q.x, q.y) - 0.6) / 1.6);
     const told = Math.exp(2.8 * (t.marking - 0.5) * obey);
-    weigh(Act.MARK, i, danger[i]! * 0.95 * near * mine(S, p, q, Act.MARK, q.x, q.y) * told * Math.exp(1.2 * (1.1 - sk.marking) * gauss(R)) - price(q.x, q.y));
+    weigh(Act.MARK, i, E.ma * danger[i]! * 0.95 * near * mine(S, p, q, Act.MARK, q.x, q.y) * told * Math.exp(1.2 * (1.1 - sk.marking) * gauss(R)) - price(q.x, q.y));
   }
   p.act = act; p.who = who;
   steer(S, p);
@@ -180,7 +182,7 @@ export function steer(S: MatchState, p: MP): void {
     if (p.act === Act.PRESS) {
       // a man who has been beaten gives him a yard, and so does a man on a booking
       const wary = 0.6 + 1.3 * Math.max(0, p.respect[q.idx % 11]!) + 0.7 * (0.5 - p.md.aggression) + (p.yellow ? 0.4 : 0);
-      const bite = clamp(0.34 + 0.24 * t.press + 0.35 * (p.md.aggression - 0.5) + c01((60 - bx / LX) / 20) * 0.7, 0, 1);
+      const bite = clamp(0.34 + 0.24 * t.press + 0.35 * (p.md.aggression - 0.5) + c01((60 - bx / LX) / 20) * 0.7 + E.bi, 0, 1);
       const away = dist(p, q), stand = clamp(away > 7 ? 2.2 : 0.3 + 0.5 * read + wary * 0.35 + 2.4 * (1 - bite) * (1 - 0.6 * deepness(S, p)), 0.3, 3.6);
       p.tx = cx + ux * stand; p.ty = cy + uy * stand;
       // the last few yards are taken under control, by men who know how
@@ -232,7 +234,7 @@ function deepness(S: MatchState, p: MP): number { return c01((62 - fx(S, p.side,
 function chaseUrg(S: MatchState, p: MP, x: number, y: number, floor: number): number {
   const gap = hyp(x - fx(S, p.side, p.x), y - fy(S, p.side, p.y));
   const recover = fx(S, p.side, p.x) > x + 6 ? 0.1 : 0;
-  return clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.5 + gap * (0.03 + 0.03 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy) * (0.87 + 0.26 * S.teams[p.side].tactic.press), 0.16, 0.68 + 0.2 * deepness(S, p) * c01((gap - 4) / 12));
+  return E.ur * clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.5 + gap * (0.03 + 0.03 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy) * (0.87 + 0.26 * S.teams[p.side].tactic.press), 0.16, 0.68 + 0.2 * deepness(S, p) * c01((gap - 4) / 12));
 }
 
 /** When the ball is loose, the men who can get there first go. */

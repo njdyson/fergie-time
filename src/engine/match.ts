@@ -190,7 +190,11 @@ export function step(S: MatchState): void {
     else if (p.busy > t && i !== b.own && !phaseDead) p.urg *= 0.45;
     const mine = i === b.own;
     if (mine && p.kick) p.urg *= 0.6;
+    // the ball is out in front of him: he has to go and get it before he can take it anywhere else
+    const tx = p.tx, ty = p.ty;
+    if (mine && !p.kick && !b.hands && !phaseDead && b.toucher === i && b.knock >= 0.5 && t < b.touchAt + b.touchFor) { const l = Math.max(2, hyp(tx - p.x, ty - p.y)); p.tx = p.x + Math.cos(b.touchDir) * l; p.ty = p.y + Math.sin(b.touchDir) * l; }
     if (!phaseDead && p.who >= 0 && (p.act === Act.PRESS || p.act === Act.COVER || p.act === Act.MARK)) move(p, mine, p.gx, p.gy); else move(p, mine);
+    p.tx = tx; p.ty = ty;
     p.urg = u;
     const v = hyp(p.vx, p.vy);
     if (mine) {
@@ -205,7 +209,8 @@ export function step(S: MatchState): void {
   if (b.own >= 0 && !phaseDead) {
     const c = P[b.own]!;
     const g = b.hands ? 0.3 : stride(S, c);
-    b.x = clamp(c.x + Math.cos(c.face) * g, 0.05, W - 0.05); b.y = clamp(c.y + Math.sin(c.face) * g, 0.05, H - 0.05); b.z = b.hands ? 1 : 0;
+    const way = b.hands || b.knock < 0.5 ? c.face : b.touchDir;
+    b.x = clamp(c.x + Math.cos(way) * g, 0.05, W - 0.05); b.y = clamp(c.y + Math.sin(way) * g, 0.05, H - 0.05); b.z = b.hands ? 1 : 0;
     c.st.carryDist += hyp(c.vx, c.vy) * DT;
     if (c.x < 0 || c.x > W || c.y < -0.1 || c.y > H + 0.1) { c.x = clamp(c.x, 0.1, W - 0.1); c.y = clamp(c.y, 0.1, H - 0.1); }
   }
@@ -237,13 +242,13 @@ export function step(S: MatchState): void {
 function stride(S: MatchState, c: MP): number {
   const b = S.ball, v = hyp(c.vx, c.vy), near = 0.5 + 0.035 * v;
   if (S.tick >= b.touchAt + b.touchFor || b.toucher !== c.idx) {
-    b.toucher = c.idx; b.touchAt = S.tick;
+    b.toucher = c.idx; b.touchAt = S.tick; b.touchDir = c.face;
     b.touchFor = Math.round(3 + 0.6 * v);
     b.knock = HEAVY * Math.pow(v / 7, 1.5) * (1.45 - 0.55 * ef(c, 'dribbling') - 0.35 * ef(c, 'technique')) * Math.exp(0.35 * gauss(S.rng));
   }
   return near + b.knock * Math.sin((Math.PI * (S.tick - b.touchAt)) / b.touchFor);
 }
-const HEAVY = Number(process.env.HV ?? 1.6);
+const HEAVY = Number(process.env.HV ?? 0.9);
 
 function knock(S: MatchState, p: MP): void {
   p.hurt = clamp(0.35 + rand(S.rng) * 0.6, 0, 1);

@@ -318,7 +318,7 @@ export interface BallState {
   sp: number;
   touched: number;
   /** running with it: who knocked it on last, when, how long until he catches it up, and how far it gets from him */
-  toucher: number; touchAt: number; touchFor: number; knock: number;
+  toucher: number; touchAt: number; touchFor: number; knock: number; touchDir: number;
 }
 
 export type RestartKind = 'kickoff' | 'throw' | 'goalKick' | 'corner' | 'freeKick' | 'penalty' | 'drop';
