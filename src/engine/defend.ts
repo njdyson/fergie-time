@@ -86,7 +86,7 @@ function mine(S: MatchState, p: MP, q: MP, act: Act, x: number, y: number): numb
 }
 
 const ev = (k: string, d: number): number => Number(process.env[k] ?? d);
-const E = { ho: ev('HO', 1), pr: ev('PR', 1), co: ev('CO', 1), ma: ev('MA', 1), bi: ev('BI', 0), ur: ev('UR', 1) };
+const E = { ho: ev('HO', 0.6), pr: ev('PR', 1), co: ev('CO', 1), ma: ev('MA', 1), bi: ev('BI', 0), ur: ev('UR', 1) };
 export function thinkDefend(S: MatchState, p: MP): void {
   const R = S.rng, side = p.side, att = (1 - side) as Side, b = S.ball, m = p.md, sk = p.sk;
   const T = S.teams[side], t = T.tactic, slot = t.slots[p.slot]!;

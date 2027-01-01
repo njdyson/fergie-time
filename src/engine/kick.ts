@@ -42,7 +42,9 @@ export function footCost(p: MP, ang: number): number {
   return wrong ? 1 + (1 - p.weak) * 0.55 : 1;
 }
 
-const PS = Number(process.env.PS ?? 1.2);
+const DS = Number(process.env.DS ?? 0.025);
+const PP = Number(process.env.PP ?? 1.6);
+const PS = Number(process.env.PS ?? 1.6);
 const LONG = Number(process.env.LG ?? 0.05);
 export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty: number, who: number, air: boolean, believed: number, first: boolean, deadBall = false): void {
   const b = S.ball, R = S.rng;
@@ -54,7 +56,7 @@ export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty:
     : p.pos === 'GK' && d > 25 ? ef(p, 'kicking')
       : kind === 'throw' ? 0.75
         : air ? 0.55 * ef(p, 'passing') + 0.45 * ef(p, 'technique') : ef(p, 'passing');
-  let s = (air ? 0.017 + 0.1 * Math.pow(1 - skill, 1.4) : 0.02 + 0.098 * Math.pow(1 - skill, 1.4)) * steadiness(S, p, press);
+  let s = (air ? 0.017 + 0.1 * Math.pow(1 - skill, 1.4) : 0.02 + 0.098 * Math.pow(1 - skill, 1.4)) * steadiness(S, p, press * PP);
   if (kind === 'cross') s *= 1.35;
   // the further it has to go, the more of himself he has to put into it
   else if (!deadBall) s *= 1 + LONG * Math.max(0, d - 18);
@@ -152,7 +154,7 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
   const away = mode || header ? 0 : 0.5 - 0.5 * Math.cos(ang - p.face);
   s *= 1 + TURNED * away;
   // from a long way out he has to go through it with everything
-  if (!mode) s *= 1 + 0.025 * Math.max(0, d - 20);
+  if (!mode) s *= 1 + DS * Math.max(0, d - 20);
   ang += gauss(R) * s;
   // a man who does not catch it clean loses pace as well as direction
   const clean = 1 - Math.min(0.5, Math.abs(gauss(R)) * s * (header ? 0.4 : 1.6));

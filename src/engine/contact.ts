@@ -166,7 +166,7 @@ export function freeTouches(S: MatchState, x0: number, y0: number, z0: number): 
       // the man on his toes has no time to get anything in the way unless he is square in front of it
       const tight = hyp(c.p.x - b.fromX, c.p.y - b.fromY) < 0.7;
       if (tight && !chance(R, BN)) { c.p.busy = S.tick + 5; continue; }
-      if (chance(R, 0.41 + 0.25 * c.p.sk.positioning + 0.15 * c.p.md.aggression)) { block(S, c.p); return; }
+      if (chance(R, BL + 0.25 * c.p.sk.positioning + 0.15 * c.p.md.aggression)) { block(S, c.p); return; }
       c.p.busy = S.tick + 5;
     }
     return;
@@ -208,6 +208,9 @@ function inOwnBox(S: MatchState, p: MP): boolean {
   return fx(S, p.side, p.x) < 17 && Math.abs(p.y - CY) < 20.5;
 }
 
+const BL = Number(process.env.BL ?? 0.41);
+const AC = Number(process.env.AC ?? 0.35);
+const TP = Number(process.env.TP ?? 0.9);
 const BN = Number(process.env.BN ?? 0.5);
 const RD = Number(process.env.RD ?? 0.8), RW = Number(process.env.RW ?? 0.8), VR = Number(process.env.VR ?? 0.045);
 /** One man, one ball along the floor or bouncing. Returns true if he changed its course. */
@@ -264,7 +267,7 @@ function meet(S: MatchState, p: MP, d: number, z: number): boolean {
   }
   if (mine || b.kind === '' || b.kind === 'clear') {
     const tech = ef(p, 'technique');
-    const pc = clamp(1.035 - 0.021 * Math.max(0, vr - 6) * (1.35 - tech) - 0.45 * press * (1 - tech) - (z > 0.35 ? 0.08 * (1.3 - tech) : 0), 0.25, 0.995);
+    const pc = clamp(1.035 - 0.021 * Math.max(0, vr - 6) * (1.35 - tech) - TP * press * (1 - tech) - (z > 0.35 || b.vz < -2.5 ? AC * (1.3 - tech) : 0), 0.25, 0.995);
     if (chance(R, pc)) { gain(S, p, 'control'); return true; }
     spill(S, p, 0.28, 0.8, z > 0.3 ? 1.6 : 0.4);
     lift(p, -0.03);
