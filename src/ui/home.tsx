@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { coachSays } from './training.tsx';
+import { coachSays } from '../world/plan.ts';
 import { myWeek } from '../world/plan.ts';
 import { act, go, me, nextFixture, openPlayer, say, theNorms, W } from './store.ts';
 import { ClubLink, Crest, Dialog, Face, list, money, Pips, PlayerLink, Rate, StaffFace, status } from './kit.tsx';
@@ -17,7 +17,7 @@ import type { Report } from '../world/report.ts';
 import { watchCard } from './film.tsx';
 import { ours } from './cupboard.ts';
 import { CUP_NAME, type Club, type Fixture, type Msg, type World } from '../world/types.ts';
-import { TIRED } from '../match/heart.ts';
+import { TIRED } from '../world/fresh.ts';
 
 export function Home(): JSX.Element {
   const w = W(), f = nextFixture(w);

@@ -9,6 +9,7 @@ import { Info } from './hint.tsx';
 import { squadOf } from '../world/brains.ts';
 import { turnAgain, type Copied, type Session } from '../world/growing.ts';
 import { SMALL, STAND_IN, WORKS, type Work } from '../world/ground.ts';
+import { clock } from '../world/marks.ts';
 import type { Player } from '../world/player.ts';
 import { dateOf } from '../world/season.ts';
 import { pool } from '../match/pool.ts';
@@ -21,8 +22,6 @@ const NAME: Record<Work, string> = { duel: 'One on one', finish: 'Finishing', pa
 const COPIED: Record<Work, [string, string?]> = { duel: ['going past people', 'defending one on one'], finish: ['finishing', 'stopping shots'], pass: ['passing'], cross: ['crossing', 'meeting crosses'], race: ['sprinting'], game: ['playing'], range: ['shooting from distance', 'stopping long shots'], small: ['playing'], setPiece: ['set pieces'], pen: ['penalties', 'saving penalties'], run: ['running'], gym: ['lifting'] };
 const at = (c: Copied): string => COPIED[c.work][c.other ? 1 : 0] ?? COPIED[c.work][0];
 
-/** minutes and seconds */
-export const clock = (v: number): string => { const t = Math.round(v); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 function what(s: Session, i: number): { title: string; how: string } {
   const t = s.turns[i]!, name = (id: string): string => (id.startsWith(STAND_IN) ? 'a youth player' : s.men[id]!.name), [a, b] = t.men.map(name), tally = s.tally[i]!, of = (k: number): { n: number; ok: number } | undefined => tally.find((x) => x.id === t.men[k]);
   const x = of(0), y = of(1);

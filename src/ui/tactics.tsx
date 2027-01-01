@@ -14,7 +14,7 @@ import { PosTag, Seg } from './kit.tsx';
 import { Info } from './hint.tsx';
 import { CORNERS, FOCUS, LEVERS } from '../world/levers.ts';
 import type { Dial } from '../world/numbers.ts';
-import { fresh } from '../match/heart.ts';
+import { fresh } from '../world/fresh.ts';
 
 /** Which job a spot on the board amounts to. */
 export function posAt(x: number, y: number): Pos {

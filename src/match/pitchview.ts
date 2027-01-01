@@ -4,7 +4,7 @@ import { clamp, H, W } from '../engine/pitch.ts';
 import { COLS, ROWS } from './hisday.ts';
 import { META, POS } from './live.ts';
 import type { Tape } from './tape.ts';
-import { fresh } from './heart.ts';
+import { fresh } from '../world/fresh.ts';
 
 export interface Kit { body: string; trim: string; ink: string }
 export interface Look {
