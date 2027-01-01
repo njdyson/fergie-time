@@ -14,7 +14,7 @@ export function useTip(): { tip: JSX.Element | null; show: (e: MouseEvent | Focu
   return {
     box, hide: () => set(null),
     show: (e, c) => { const r = box.current!.getBoundingClientRect(); const m = e.target as Element, b = m.getBoundingClientRect(); const x = 'clientX' in e ? e.clientX - r.left : b.left + b.width / 2 - r.left, y = 'clientY' in e ? e.clientY - r.top : b.top - r.top; set({ x: Math.min(Math.max(x, 70), r.width - 70), y, c }); },
-    tip: t ? <div class="small" style={{ position: 'absolute', left: `${t.x}px`, top: `${t.y - 10}px`, transform: 'translate(-50%,-100%)', background: 'var(--ink)', color: '#0a1028', padding: '5px 10px', borderRadius: '4px', pointerEvents: 'none', zIndex: 5, whiteSpace: 'nowrap', fontWeight: 600 }}>{t.c}</div> : null,
+    tip: t ? <div class="charttip" style={{ left: `${t.x}px`, top: `${t.y - 10}px` }}>{t.c}</div> : null,
   };
 }
 
@@ -43,7 +43,6 @@ export function ShotMap({ r, us, names, watch }: { r: Report; us: Side; names: [
         </svg>
         {tip}
       </div>
-      <p class="tiny haze">Bigger circles were better chances. Filled with a cross means it went in.{watch ? ' Press one to watch it again.' : ''}</p>
     </div>
   );
 }
@@ -61,7 +60,7 @@ export function FlowChart({ r, us, names }: { r: Report; us: Side; names: [strin
           {f.map((v, i) => { const h = (Math.abs(v) / top) * 14.5; return <g key={i} onMouseMove={(e) => show(e, `Minute ${i + 1}: ${Math.abs(v) < 0.03 ? 'even' : `${names[v > 0 ? us : 1 - us]} on top`}`)} onMouseLeave={hide}><rect x={i * bw} y="0" width={bw} height="34" fill="transparent" /><rect x={i * bw + bw * 0.12} y={v > 0 ? 17 - h : 17} width={bw * 0.76} height={Math.max(0.15, h)} fill={v > 0 ? 'var(--us)' : 'var(--them)'} /></g>; })}
           <path d="M0 17H100" stroke="var(--haze)" stroke-width="0.8" vector-effect="non-scaling-stroke" />
         </svg>
-        {r.goals.map((g, i) => <span key={i} title={`${g.label}' ${g.name}`} style={{ position: 'absolute', left: `${(Math.min(g.t, r.ticks) / 600 / n) * 100}%`, top: g.side === us ? '-2px' : 'auto', bottom: g.side === us ? 'auto' : '-2px', transform: 'translateX(-50%)', width: '11px', height: '11px', borderRadius: '50%', background: '#fff', border: '2px solid var(--stand)' }} />)}
+        {r.goals.map((g, i) => <span key={i} data-tip={`${g.label}' ${g.name}`} style={{ position: 'absolute', left: `${(Math.min(g.t, r.ticks) / 600 / n) * 100}%`, top: g.side === us ? '-2px' : 'auto', bottom: g.side === us ? 'auto' : '-2px', transform: 'translateX(-50%)', width: '11px', height: '11px', borderRadius: '50%', background: '#fff', border: '2px solid var(--stand)' }} />)}
         {tip}
       </div>
       <p class="tiny haze">White dots are goals.</p>
@@ -91,7 +90,7 @@ export function HeatMap({ heat, colour = 'var(--us)', label = 'Where he receives
   const top = Math.max(1, ...heat);
   return (
     <svg viewBox="-1 -1 107 70" width="100%" role="img" aria-label={label}>
-      {heat.map((v, i) => (v ? <rect key={i} x={Math.floor(i / 8) * 8.75 + 0.2} y={(i % 8) * 8.5 + 0.2} width="8.35" height="8.1" rx="0.8" fill={colour} opacity={0.1 + 0.85 * Math.sqrt(v / top)}><title>{v} touches</title></rect> : null))}
+      {heat.map((v, i) => (v ? <rect key={i} x={Math.floor(i / 8) * 8.75 + 0.2} y={(i % 8) * 8.5 + 0.2} width="8.35" height="8.1" rx="0.8" fill={colour} opacity={0.1 + 0.85 * Math.sqrt(v / top)} data-tip={`${v} ${v === 1 ? 'touch' : 'touches'}`} /> : null))}
       <Marks />
     </svg>
   );
@@ -102,7 +101,7 @@ export function Fingerprint({ of }: { of: Array<{ key: string; label: string; v:
   return (
     <div class="col" style="gap:7px" role="img" aria-label="How often he does each thing compared with others in his position">
       {of.map((x) => (
-        <div key={x.key} style="display:grid;grid-template-columns:128px 1fr;gap:12px;align-items:center" title={`${x.label}: ${x.v > 0.62 ? 'much more than most' : x.v > 0.54 ? 'more than most' : x.v < 0.38 ? 'much less than most' : x.v < 0.46 ? 'less than most' : 'about the norm'}`}>
+        <div key={x.key} style="display:grid;grid-template-columns:128px 1fr;gap:12px;align-items:center" data-tip={`${x.label}: ${x.v > 0.62 ? 'much more than most' : x.v > 0.54 ? 'more than most' : x.v < 0.38 ? 'much less than most' : x.v < 0.46 ? 'less than most' : 'about the norm'}`}>
           <span class="small mist">{x.label}</span>
           <div style="position:relative;height:14px"><i style="position:absolute;left:0;right:0;top:6px;height:2px;background:var(--seat);border-radius:1px" /><i style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--haze)" /><i style={{ position: 'absolute', top: '4px', height: '6px', borderRadius: '3px', background: x.v >= 0.5 ? 'var(--us)' : 'var(--third)', left: `${Math.min(x.v, 0.5) * 100}%`, width: `${Math.abs(x.v - 0.5) * 100}%` }} /><i style={{ position: 'absolute', top: '2px', width: '10px', height: '10px', marginLeft: '-5px', borderRadius: '5px', left: `${x.v * 100}%`, background: x.v >= 0.5 ? 'var(--us)' : 'var(--third)', border: '2px solid var(--stand)', boxSizing: 'content-box', marginTop: '-2px' }} /></div>
         </div>

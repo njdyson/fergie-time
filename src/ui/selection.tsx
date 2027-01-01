@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { act, me, openPlayer, say, W } from './store.ts';
 import { Bars, Face, Meter, PosTag, Seg, status } from './kit.tsx';
+import { Info } from './hint.tsx';
 import { Board, Jobs, Levers, moveSlot } from './tactics.tsx';
 import { available, bestRole, pickBench, pickEleven, squadOf, trade, useIn } from '../world/brains.ts';
 import { assistantOf } from '../world/staff.ts';
@@ -77,27 +78,24 @@ export function Selection(): JSX.Element {
     const s = status(p);
     return <li key={p.id} data-man={p.id} class={`squaddie ${moving === p.id ? 'sel' : ''} ${carry?.over === p.id ? 'hot' : ''}`} onPointerDown={(e) => lift(e, p.id)} onDragStart={(e) => e.preventDefault()} onClickCapture={(e) => { if (dragged.current) { dragged.current = false; e.stopPropagation(); e.preventDefault(); } }}>
       <button class="row" onClick={() => press(p.id)}><span class="no mist">{p.num}</span><Face p={p} size={36} /><PosTag pos={p.pos[0]!} off={from >= 0 && fitFor(p.pos, t.slots[from]!.pos) < 0.6} /><span class="grow clip"><b style="font-weight:620">{p.last}</b></span>{s && <span class={`tag ${s.tone}`}>{s.text}</span>}<span style="width:38px"><Meter v={p.energy} label="Energy" /></span><Bars p={p} /></button>
-      <button class="swap" aria-label={`Swap ${p.last}`} title="Swap: press, then choose who he changes places with, or drag" aria-pressed={moving === p.id} onClick={() => start(p.id)}><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V4M3 7l3-3 3 3M14 4v12M11 13l3 3 3-3" /></svg></button></li>;
+      <button class="swap" aria-label={`Swap ${p.last}`} data-tip="Swap: press, then choose who he changes places with, or drag" aria-pressed={moving === p.id} onClick={() => start(p.id)}><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V4M3 7l3-3 3 3M14 4v12M11 13l3 3 3-3" /></svg></button></li>;
   };
   return (
     <div class="cols side">
       <section class="panel lit col" ref={pitch} style="scroll-margin-top:70px">
         <div class="row between wrap"><label class="row"><span class="mist small">Shape</span><select class="slim" value={FORMATIONS[t.name] ? t.name : ''} onChange={(e) => { if (e.currentTarget.value) form(e.currentTarget.value); }}>{!FORMATIONS[t.name] && <option value="">{t.name}, your own</option>}{Object.keys(FORMATIONS).map((f) => <option key={f}>{f}</option>)}</select></label>
-          <Seg label="Show the shape" of={[['on', 'With the ball'], ['off', 'Without it']]} value={ball ? 'on' : 'off'} onPick={(k) => setBall(k === 'on')} /></div>
+          <Seg label="Show the shape" of={[['on', 'With the ball'], ['off', 'Without it']]} value={ball ? 'on' : 'off'} onPick={(k) => setBall(k === 'on')} /><Info about="the pitch" text={'Press a player for his profile.\nDrag him to change the shape, or on to somebody else to swap them.\nWhite lines join players who know each other\'s game.'} /></div>
         {mover && <div class="swapping" role="status"><span>Who changes places with <b>{mover.last}</b>?</span><button class="btn small" onClick={() => setMoving(null)}>Cancel</button></div>}
         <Board t={t} men={men} club={c} ball={ball} sel={moving ?? men[open]?.id ?? null} onPick={press} bad={(p, i) => trouble(p, t.slots[i]!.pos)} hot={carry?.over} onOut={off}
           onMove={(i, x, y) => { const err = act(() => moveSlot(c.tactic, i, x, y, men[i] ?? undefined)); if (err) say(err, true); }} onSwap={(a, b) => { if (men[a] && men[b]) swap(men[a]!.id, men[b]!.id); }} />
-        <p class="tiny haze">Press a player for his profile. Drag him to change the shape, or on to somebody else to swap them. White lines join players who know each other's game.</p>
       </section>
       <section class="panel">
-        <header><h2>Bench</h2><button class="btn small" onClick={auto}>Assistant Picks</button></header>
-        <p class="small mist" style="margin-bottom:4px">To swap a player, drag him, or press his arrows and then the man he changes places with.</p>
+        <header><h2>Bench<Info about="swapping players" text="To swap a player, drag him, or press his arrows and then the man he changes places with." /></h2><button class="btn small" onClick={auto}>Assistant Picks</button></header>
         <ul class="list" style="--pad:4px">{bench.map(row)}</ul>
         {rest.length > 0 && <><h3 class="mist" style="margin:14px 0 2px">Left out</h3><ul class="list">{rest.map(row)}</ul></>}
       </section>
       <section class="panel">
-        <header><h2>Instructions</h2></header>
-        <p class="small mist" style="margin-bottom:4px">These belong to the position. Whoever plays there follows them, until you change them here.</p>
+        <header><h2>Instructions<Info about="instructions" text="These belong to the position. Whoever plays there follows them, until you change them here." /></h2></header>
         <Jobs t={t} men={men} open={open} onOpen={setOpen} set={(i, r) => change((x) => { x.slots[i]!.role = r; })} />
       </section>
       {carry && <div class="ghost" style={{ left: `${carry.x}px`, top: `${carry.y}px` }}>{w.players[carry.id]?.last}</div>}

@@ -167,6 +167,14 @@ table.figs { font-size: 0.86rem; margin-top: 6px; } .figs td { vertical-align: t
 .dialog.wide { font-stretch: inherit; font-weight: inherit; width: min(860px, calc(100vw - 24px)); }
 .toast { position: fixed; z-index: 80; left: 50%; bottom: 28px; transform: translateX(-50%); max-width: min(560px, calc(100vw - 32px)); padding: 12px 18px; border-radius: var(--r); background: var(--ink); color: #0a1028; font-weight: 620; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); animation: rise 0.2s; } .toast.bad { background: var(--trail); color: #2b0310; }
 .busy { position: fixed; inset: 0; z-index: 70; display: grid; place-content: center; justify-items: center; gap: 16px; background: rgba(5, 9, 24, 0.86); text-align: center; padding: 20px; }
+/* explanations: a small i to press or rest on, and the one box they all open in. Charts use the same box. */
+.info { position: relative; display: inline-grid; place-items: center; flex: none; width: 17px; height: 17px; margin-left: 7px; border-radius: 50%; border: 1px solid var(--haze); color: var(--mist); font-size: 11px; font-weight: 750; font-stretch: 100%; line-height: 1; letter-spacing: 0; vertical-align: 0.1em; cursor: help; }
+.info::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; } @media (pointer: coarse) { .info { width: 20px; height: 20px; font-size: 12px; } .info::after { inset: -12px; } }
+.info:hover, .info:focus-visible, .info[aria-describedby] { color: var(--lamp-ink); background: var(--lamp); border-color: var(--lamp); box-shadow: 0 0 12px color-mix(in oklab, var(--lamp) 55%, transparent); }
+.hint, .charttip { background: #0b1230; color: var(--ink); border: 1px solid color-mix(in oklab, var(--lamp) 55%, var(--seat)); border-radius: 7px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), 0 0 20px color-mix(in oklab, var(--lamp) 14%, transparent); font-size: 0.87rem; }
+.hint { position: fixed; z-index: 90; width: max-content; max-width: min(340px, calc(100vw - 20px)); max-height: calc(100vh - 20px); overflow-wrap: break-word; padding: 10px 13px; line-height: 1.45; animation: fade 0.12s; } .hint p + p { margin-top: 7px; } .hint b { color: var(--lamp); font-weight: 680; }
+.hint::after { content: ""; position: absolute; left: var(--arrow, 50%); top: -6px; width: 10px; height: 10px; margin-left: -5px; background: inherit; border: solid color-mix(in oklab, var(--lamp) 55%, var(--seat)); border-width: 1px 0 0 1px; transform: rotate(45deg); } .hint[data-above]::after { top: auto; bottom: -6px; border-width: 0 1px 1px 0; }
+.charttip { position: absolute; z-index: 5; transform: translate(-50%, -100%); padding: 5px 10px; pointer-events: none; white-space: nowrap; font-weight: 600; }
 @keyframes fade { from { opacity: 0; } } @keyframes slide { from { transform: translateX(40px); opacity: 0; } } @keyframes rise { from { transform: translate(-50%, 14px); opacity: 0; } }
 
 /* ── Picking the side ───────────────────────────────────── */
@@ -258,7 +266,7 @@ button.day:hover { border-color: var(--seat-2); } .day[aria-expanded="true"] { b
 /* phones: nothing wider than the screen, and nothing that moves when a word gets longer */
 @media (max-width: 600px) {
   .page .subnav { gap: 18px; }
-  .seg { flex-wrap: wrap; max-width: 100%; } .seg button { padding: 5px 8px; font-size: 0.86rem; } .twolines { min-height: 2.9em; }
+  .seg { flex-wrap: wrap; max-width: 100%; } .seg button { padding: 5px 8px; font-size: 0.86rem; }
   .topbar .btn.main { white-space: normal; text-align: center; line-height: 1.15; padding: 4px 12px; min-height: 42px; max-width: 150px; }
   .tabbar .dot { position: absolute; top: 3px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; margin: 0; font-size: 0.66rem; }
   .controls.live { display: grid; grid-template-columns: 1fr 1fr; } .controls.live select { width: 100% !important; } .controls.live .btn { min-height: 38px; }

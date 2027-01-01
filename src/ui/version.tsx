@@ -50,5 +50,5 @@ const WHEN = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', y
 /** The small print: what this is, and whether it is the latest. */
 export function Running(): JSX.Element {
   useEffect(() => void check(), []);
-  return <p class="small mist" title={mine.id}>Version of {WHEN.format(new Date(mine.at))}. {newer() ? 'A newer one is out.' : live.value ? 'This is the latest.' : ''}</p>;
+  return <p class="small mist" data-tip={mine.id}>Version of {WHEN.format(new Date(mine.at))}. {newer() ? 'A newer one is out.' : live.value ? 'This is the latest.' : ''}</p>;
 }

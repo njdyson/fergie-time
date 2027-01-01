@@ -11,6 +11,7 @@ import { asJudged } from '../world/repute.ts';
 import type { Club } from '../world/types.ts';
 import { inkOn } from '../match/pitchview.ts';
 import { PosTag, Seg } from './kit.tsx';
+import { Info } from './hint.tsx';
 
 /** Which job a spot on the board amounts to. */
 export function posAt(x: number, y: number): Pos {
@@ -88,7 +89,7 @@ export function Board({ t, men, club, ball, sel, onPick, onMove, onSwap, bad, en
       {t.slots.map((s, i) => {
         const p = men[i] ?? null, at = drag?.i === i ? { left: `${drag.x * 100}%`, top: `${drag.y * 100}%` } : spot(s, ball, t.line), why = p && bad ? bad(p, i) : null, e = p && energy ? energy(p.id) : p?.energy ?? 1;
         return (
-          <button key={i} data-man={p?.id} class={`man ${p && p.id === sel ? 'sel' : ''} ${drag?.over === i || (p && hot === p.id) ? 'drop' : ''} ${why || !p ? 'warn' : ''} ${drag?.i === i ? 'drag' : ''}`} style={at} title={why ?? undefined} aria-label={`${s.pos}, ${p ? `${p.first} ${p.last}` : 'nobody'}, ${ROLES[s.role].name}${why ? `. ${why}` : ''}`}
+          <button key={i} data-man={p?.id} class={`man ${p && p.id === sel ? 'sel' : ''} ${drag?.over === i || (p && hot === p.id) ? 'drop' : ''} ${why || !p ? 'warn' : ''} ${drag?.i === i ? 'drag' : ''}`} style={at} data-tip={why ?? undefined} aria-label={`${s.pos}, ${p ? `${p.first} ${p.last}` : 'nobody'}, ${ROLES[s.role].name}${why ? `. ${why}` : ''}`}
             onPointerDown={(ev) => { if (!onMove && !onSwap) return; const q = pt(ev), h = spot(s, ball, t.line); dragged.current = false; from.current = { i, ...q, dx: parseFloat(h.left) / 100 - q.x, dy: parseFloat(h.top) / 100 - q.y, moved: false }; ev.currentTarget.setPointerCapture(ev.pointerId); }}
             onPointerMove={(ev) => { const f = from.current; if (!f) return; const q = pt(ev); if (!f.moved && Math.hypot(q.x - f.x, q.y - f.y) * box.current!.offsetWidth < 6) return; f.moved = dragged.current = true; const x = q.x + f.dx, y = q.y + f.dy, off = outside(ev); if (p) onOut?.(off ? { id: p.id, x: ev.clientX, y: ev.clientY, end: false } : null); setDrag({ i: f.i, x, y, over: onSwap && !off ? near(x, y, f.i) : -1 }); }}
             onPointerUp={(ev) => { const f = from.current, d = drag; from.current = null; setDrag(null); if (!f?.moved || !d) return; if (outside(ev)) { if (p) onOut?.({ id: p.id, x: ev.clientX, y: ev.clientY, end: true }); } else if (d.over >= 0) onSwap?.(f.i, d.over); else if (ball) onMove?.(f.i, 0.06 + ((0.88 - d.y) / 0.79) * 0.72, (d.x - 0.07) / 0.86); }}
@@ -135,8 +136,8 @@ export function Levers({ t, set, page }: { t: Tactic; set: (f: (t: Tactic) => vo
       <section class={box}><h2>Focus and set pieces</h2>
         <div class="lever col" style="gap:7px"><b>Attack down</b><Seg label="Attack down" of={FOCUS} value={t.focus} onPick={(k) => set((x) => { x.focus = k; })} /></div>
         <div class="lever col" style="gap:7px"><b>Corners</b><Seg label="Corners" of={CORNERS} value={t.corners} onPick={(k) => set((x) => { x.corners = k; })} /></div>
-        <div class="lever col" style="gap:9px"><label class="check"><input type="checkbox" checked={t.offsideTrap} onChange={(e) => { const v = e.currentTarget.checked; set((x) => { x.offsideTrap = v; }); }} /><span>Offside trap<br /><span class="small mist">The line steps up together. It only takes one man who is slow to read it.</span></span></label>
-          <label class="check"><input type="checkbox" checked={t.wasteTime} onChange={(e) => { const v = e.currentTarget.checked; set((x) => { x.wasteTime = v; }); }} /><span>Waste time<br /><span class="small mist">Every restart takes longer. The referee may add it all on again.</span></span></label></div>
+        <div class="lever col" style="gap:9px"><div class="row" style="gap:0"><label class="check"><input type="checkbox" checked={t.offsideTrap} onChange={(e) => { const v = e.currentTarget.checked; set((x) => { x.offsideTrap = v; }); }} /><span>Offside trap</span></label><Info about="the offside trap" text="The line steps up together. It only takes one man who is slow to read it." /></div>
+          <div class="row" style="gap:0"><label class="check"><input type="checkbox" checked={t.wasteTime} onChange={(e) => { const v = e.currentTarget.checked; set((x) => { x.wasteTime = v; }); }} /><span>Waste time</span></label><Info about="wasting time" text="Every restart takes longer. The referee may add it all on again." /></div></div>
       </section>
     </div>
   );
