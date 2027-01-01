@@ -42,9 +42,9 @@ export function footCost(p: MP, ang: number): number {
   return wrong ? 1 + (1 - p.weak) * 0.55 : 1;
 }
 
-const DS = Number(process.env.DS ?? 0.025);
+const DS = Number(process.env.DS ?? 0.045);
 const PP = Number(process.env.PP ?? 1.6);
-const PS = Number(process.env.PS ?? 1.6);
+const PS = Number(process.env.PS ?? 1.1);
 const LONG = Number(process.env.LG ?? 0.05);
 export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty: number, who: number, air: boolean, believed: number, first: boolean, deadBall = false): void {
   const b = S.ball, R = S.rng;
@@ -192,7 +192,7 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
 function par(how: 'head' | 'close' | 'range', mode: '' | 'free' | 'pen', xg: number): number {
   if (mode) return mode === 'pen' ? 0.8 : 0.125;
   const l = Math.log(xg / (1 - xg));
-  return sig(how === 'head' ? 0.1 + 0.93 * l : how === 'close' ? 0.43 + 1.07 * l : 0.5 + 1.1 * l);
+  return sig(how === 'head' ? -0.34 + 0.76 * l : how === 'close' ? 0.21 + 0.89 * l : 0.91 + 1.19 * l);
 }
 
 export function armKeeper(S: MatchState, mode: '' | 'free' | 'pen' = ''): void {

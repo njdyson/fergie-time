@@ -208,7 +208,7 @@ function inOwnBox(S: MatchState, p: MP): boolean {
   return fx(S, p.side, p.x) < 17 && Math.abs(p.y - CY) < 20.5;
 }
 
-const BL = Number(process.env.BL ?? 0.41);
+const BL = Number(process.env.BL ?? 0.5);
 const AC = Number(process.env.AC ?? 0.35);
 const TP = Number(process.env.TP ?? 0.9);
 const BN = Number(process.env.BN ?? 0.5);
