@@ -21,7 +21,7 @@ Worked backwards from the man he is now, in well under a second for everybody:
 
 1. **How good he was.** His skills at each earlier age, undoing what the years do. Some grew up quickly and some slowly.
 2. **Where he was.** At his present club since the day he joined it. Before that, a club whose level suited him then, for one to five seasons. Men from abroad usually start at home. Clubs abroad and below the two divisions are only names (`elsewhere.ts`).
-3. **How much he played.** More the better he was than his team-mates, less as a boy, and now and then a season spoiled by injury.
+3. **How much he played.** Minutes an appearance are learned by position. More the better he was than his team-mates, less as a boy, and now and then a season spoiled by injury.
 4. **What he did.** Drawn from what the engine gives men like him, moved a little by how his played season went beyond what was expected, with as much luck as a real season has.
 
 It is evidence, like any season's figures, and not a rating in disguise. A record has lucky and poor years in it.
@@ -36,6 +36,7 @@ Learned from played seasons by `lab/past.ts`, from skills, character, height and
 mkdir /tmp/y
 node --import tsx lab/year.ts /tmp/y ya yb yc yd t t:2      # four minutes each on four cores
 node --import tsx lab/past.ts /tmp/y ya,yb,yc,yd t,t-2 write
+node --import tsx lab/level.ts /tmp/y ya,yb,yc,yd t,t-2 write   # always after lab/past.ts
 node --import tsx lab/careers.ts /tmp/y/t.year              # the careers that come out, beside the played season
 ```
 
@@ -53,4 +54,4 @@ How true it is, measured 2027-01-01 on a world it had not learned from, among me
 | Assists | 0.27 | 0.15 |
 | Clean sheets | 0.59 | 0.33 |
 
-Known to be off: strikers score about a sixth too often in made up seasons (0.42 a match against 0.36), and keepers make too few saves (2.9 against 4.3). Assists are mostly luck in the engine, so they say little in either.
+Level with played seasons too. Regulars of 23 to 31 in the same world, made up against played, a season: strikers' goals 0.97 in the worlds it learned from and 0.83 in one it had not seen, keepers' saves 0.98 and ratings within 0.08 in that unseen one. Two things keep it there: minutes an appearance are learned by position, because strikers are taken off and keepers are not, and `lab/level.ts` learns what is still out, keeping only what was out in every world. Still off: a striker's best years reach about 30 goals where a played season now and then reaches 35. Assists are mostly luck in the engine, so they say little in either.

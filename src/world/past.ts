@@ -13,7 +13,7 @@ import { chance, gauss, int, makeRng, rand, type Rng } from '../engine/rng.ts';
 import type { MindKey, SkillKey, Skills } from '../engine/types.ts';
 import { levelFor } from './clubs.ts';
 import { ABROAD, BELOW, type Elsewhere } from './elsewhere.ts';
-import { FORM } from './past.data.ts';
+import { FORM, LEVEL, TIME } from './past.data.ts';
 import { MIND_KEYS, rate, SKILL_KEYS, type Player, type SeasonLine } from './player.ts';
 import { groupOf, type Group } from './style.ts';
 import type { World } from './types.ts';
@@ -25,6 +25,10 @@ export type Count = (typeof COUNTS)[number];
 /** The log of what he does in 90 minutes, or his average rating: a start, a slope for each trait, how far men like him still differ, and the least and most anybody played was expected to do, which nobody goes beyond. */
 export interface Shape { a: number; b: number[]; t: number; lo: number; hi: number }
 export type Form = Record<Group, Record<Count | 'rating', Shape>>;
+/** Minutes an appearance: some for a man hardly used, more for each match he plays, and how far men differ. Strikers are taken off, and keepers are not. */
+export type Time = Record<Group, { a: number; b: number; sd: number }>;
+/** What is still out when made up seasons are set beside played ones: something to multiply a count by, or to add to the rating. Only what was out in every world is put right. */
+export type Level = Record<Group, Own>;
 /** How much more or less of each thing he does than men like him. */
 export type Own = Partial<Record<Count | 'rating', number>>;
 
@@ -55,13 +59,13 @@ const poisson = (r: Rng, m: number): number => {
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 /** One season's figures. */
 export function invent(r: Rng, f: Form, g: Group, x: number[], own: Own, apps: number, mins: number): Omit<SeasonLine, 'season' | 'club'> {
-  const n = mins / 90, s = f[g], say = (k: Count): number => Math.max(0.1, 1 + (own[k] ?? 0)) * n * expected(f, g, k, x);
+  const n = mins / 90, s = f[g], say = (k: Count): number => Math.max(0.1, 1 + (own[k] ?? 0)) * n * expected(f, g, k, x) * (LEVEL[g]?.[k] ?? 1);
   // some of how men differ is the year he had, and the rest is who he is
   const year = (k: Count): number => { const t = 0.45 * s[k].t; return Math.exp(t * gauss(r) - (t * t) / 2); }, count = (k: Count, by = 1): number => poisson(r, say(k) * by * year(k));
   const shots = count('shots'), fed = say('shots') > 0 ? clamp(shots / say('shots'), 0, 2) : 1, xg = Math.min(0.6 * shots, say('xg') * fed * Math.exp(0.12 * gauss(r))), goals = Math.min(shots, poisson(r, say('goals') * fed));
   const passes = count('passes'), takeOns = count('takeOns');
   const part = (of: number, a: Count, b: Count): number => { const q = clamp(say(a) / Math.max(1e-6, say(b)), 0, 1); return clamp(Math.round(of * q + Math.sqrt(of * q * (1 - q)) * gauss(r)), 0, of); };
-  const rating = along(s.rating, x) + (own.rating ?? 0) + 0.7 * ((goals - say('goals')) / Math.max(1, apps)) + 0.7 * s.rating.t * gauss(r);
+  const rating = along(s.rating, x) + (LEVEL[g]?.rating ?? 0) + (own.rating ?? 0) + 0.7 * ((goals - say('goals')) / Math.max(1, apps)) + 0.7 * s.rating.t * gauss(r);
   return {
     apps, mins, goals, assists: count('assists'), xg: r2(xg), shots, passes, passesOk: part(passes, 'passesOk', 'passes'), tackles: count('tackles'), takeOns, takeOnsOk: part(takeOns, 'takeOnsOk', 'takeOns'), keyPasses: count('keyPasses'),
     yellows: count('yellows'), reds: count('reds'), motm: Math.min(apps, count('motm')), rating: r2(clamp(rating, 5, 8.6)), cleanSheets: Math.min(apps, count('cleanSheets')), saves: g === 'GK' ? count('saves') : 0,
@@ -116,7 +120,7 @@ function past(w: World, p: Player, at: Map<string, Place>, near: Place[], far: P
       const aim = (age < 21 ? 0.5 * level + 0.5 * (peak - 0.02) : level) - 0.008, pool = abroad ? far : near, last = spot;
       spot = pool.filter((c) => c.id !== last?.id).map((c) => ({ c, d: Math.abs(c.level - aim + 0.016 * gauss(r)) })).sort((a, b) => a.d - b.d)[0]!.c;
     }
-    const apps = outings(r, level - spot.level, age), mins = apps * int(r, 66, 84);
+    const apps = outings(r, level - spot.level, age), t = TIME[g], mins = Math.round(apps * clamp(t.a + t.b * apps + t.sd * gauss(r), 12, 95));
     out.push({ season: s, club: spot.id, ...(apps ? invent(r, FORM, g, traits(p, skills, spot.level, spot.mid), spot.id === played?.club ? own : less, apps, mins) : { ...NONE }) });
   }
   return out.reverse();

@@ -70,6 +70,10 @@ describe('a player\'s past', () => {
       expect(l.goals).toBeLessThanOrEqual(l.shots); expect(l.passesOk).toBeLessThanOrEqual(l.passes); expect(l.takeOnsOk).toBeLessThanOrEqual(l.takeOns); expect(l.cleanSheets).toBeLessThanOrEqual(l.apps); expect(l.apps).toBeLessThanOrEqual(35);
     }
   });
+  it('keeps a goalkeeper on for the whole match and takes strikers off', () => {
+    const each = (pos: string): number => { const ls = all(w).filter((p) => p.pos[0] === pos).flatMap(past).filter((l) => l.apps >= 20); return ls.reduce((a, l) => a + l.mins, 0) / ls.reduce((a, l) => a + l.apps, 0); };
+    expect(each('GK')).toBeGreaterThan(85); expect(each('ST')).toBeLessThan(65); expect(each('ST')).toBeGreaterThan(45);
+  });
   it('tells a good finisher from a poor one over the years, and is the same every time', () => {
     const st = all(w).filter((p) => p.pos[0] === 'ST' && p.age >= 26).map((p) => { const l = past(p); return { f: p.skills.finishing, g: l.reduce((a, x) => a + x.goals, 0) / Math.max(1, l.reduce((a, x) => a + x.apps, 0)) }; }).sort((a, b) => b.f - a.f), k = Math.floor(st.length / 3), mean = (xs: typeof st): number => xs.reduce((a, x) => a + x.g, 0) / xs.length;
     expect(mean(st.slice(0, k))).toBeGreaterThan(1.25 * mean(st.slice(-k)));
