@@ -10,7 +10,7 @@ import { rate, type Player } from '../src/world/player.ts';
 import { cell, FIGS, tallyOf, valueOf } from '../src/world/numbers.ts';
 import { groupOf, type Group } from '../src/world/style.ts';
 import type { World } from '../src/world/types.ts';
-import { MANAGERS } from './managers.ts';
+import { columns, MANAGERS } from './managers.ts';
 
 interface Man { y: number; x: number[]; by: Record<string, number> }
 const [dir, out, seeds] = process.argv.slice(2) as [string, string, string], names = seeds.split(',');
@@ -46,4 +46,15 @@ for (const g of Object.keys(data[names[0]!]!) as Group[]) {
 console.log('all', Object.entries(total).map(([k, v]) => `${k} ${mean(v).toFixed(2)}`).join('  '));
 // and what all of them together say, for worlds that are in none of them
 save.all = Object.fromEntries((Object.keys(data[names[0]!]!) as Group[]).map((g) => [g, ridge(names.flatMap((x) => even(data[x]![g]!)), names.flatMap((x) => { const q = data[x]![g]!.map((m) => m.y), a = mean(q); return q.map((v) => v - a); }), 40)]));
+// the same again with everybody's record (the veteran), and how much better that agrees
+for (const past of [false, true]) {
+  const all = Object.fromEntries(names.map((t) => { const w = deserialize((deserialize(readFileSync(`${dir}/${t}.world`)) as { start: Uint8Array }).start) as World; return [t, columns(w, past).map((c) => ({ g: groupOf(c.p.pos[0]!), y: rate(c.p), x: c.x, by: {}, cost: MANAGERS.cost!.buy!(w)(c.p) }))]; }));
+  const said: number[] = [], price: number[] = [];
+  for (const g of Object.keys(save.all!) as Group[]) {
+    const of = (t: string): Array<Man & { cost: number }> => all[t]!.filter((m) => m.g === g), learn = (from: string[]): number[] => ridge(from.flatMap((x) => even(of(x))), from.flatMap((x) => { const q = of(x).map((m) => m.y), a = mean(q); return q.map((v) => v - a); }), 40);
+    for (const t of names) { const b = learn(names.filter((x) => x !== t)), y = of(t).map((m) => m.y); if (past) (save[`${t}+`] ??= {})[g] = b; said.push(agree(even(of(t)).map((r) => r.reduce((a, q, j) => a + q * b[j]!, 0)), y)); price.push(agree(of(t).map((m) => m.cost), y)); }
+    if (past) (save['all+'] ??= {})[g] = learn(names);
+  }
+  console.log(past ? 'with his record, everybody' : 'last season only, 900 minutes', `${mean(said).toFixed(3)}, price alone ${mean(price).toFixed(3)}`);
+}
 writeFileSync(out, JSON.stringify(save));

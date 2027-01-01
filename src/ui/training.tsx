@@ -4,7 +4,7 @@ import type { JSX } from 'preact';
 import { act, go, me, nextFixture, say, tab, trained, W } from './store.ts';
 import { DAY, Face, list, Num, PlayerLink, plural, promise, Seg, SKILL_NAME, StaffFace, status, Tabs, useSort, type Sorter } from './kit.tsx';
 import { Info } from './hint.tsx';
-import { clock, Ground, Partner } from './ground.tsx';
+import { clock, Ground, Learns, Partner } from './ground.tsx';
 import { HABIT_ASK } from './team.tsx';
 import { clubOf, squadOf } from '../world/brains.ts';
 import { drillFor, handBack, keepWeek, myWeek, setDay, SESSION, STEER, THEMES, toll, UNITS, unitOf, walk, type Day, type Load, type Steer, type Thinking, type Unit, type Walk } from '../world/plan.ts';
@@ -189,10 +189,11 @@ function Men({ plan }: { plan: Thinking | null }): JSX.Element {
   const w = W(), sq = squadOf(w, me()).sort((a, b) => a.age - b.age);
   const grow = (p: Player): Array<[SkillKey, number]> => (Object.entries(p.growth) as Array<[SkillKey, number]>).filter((x) => Math.abs(x[1]) > 0.008).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3);
   return (
-    <section class="panel flush"><header><h2>One to one<Info about="one to one work" text={'Extra work on one skill, a team-mate to train with, and one habit to encourage or break.\nA player learns most from something he can only just do, and from a better player he gets on with.'} /></h2></header>
-      <div class="scroll"><table><thead><tr><th>Player</th><th class="r">Age</th><th class="r">Energy</th><th class="hide-s">What the coaches say</th><th>Extra work on</th><th>Trains with</th><th>Habit to work on</th><th>This season</th></tr></thead><tbody>{sq.map((p) => { const st = status(p), e = plan ? walk(p, plan.week, plan.sit).end : p.energy; return <tr key={p.id}>
+    <section class="panel flush"><header><h2>One to one<Info about="one to one work" text={'Extra work on one skill, a position to learn, a team-mate to train with, and one habit to encourage or break.\nA player learns most from something he can only just do, and from a better player he gets on with.\nIn a new position he does the drills and practice matches of that job. Playing matches there teaches him about three times as much.'} /></h2></header>
+      <div class="scroll"><table><thead><tr><th>Player</th><th class="r">Age</th><th class="r">Energy</th><th class="hide-s">What the coaches say</th><th>Extra work on</th><th>Trains as</th><th>Trains with</th><th>Habit to work on</th><th>This season</th></tr></thead><tbody>{sq.map((p) => { const st = status(p), e = plan ? walk(p, plan.week, plan.sit).end : p.energy; return <tr key={p.id}>
         <td><span class="row"><Face p={p} size={36} /><Num p={p} /><span><PlayerLink p={p} /><div class="tiny haze">{p.pos[0]}{p.injury > 0 ? `, ${st!.text.toLowerCase()}` : ''}</div></span></span></td><td class="r">{p.age}</td><td class="r num" style={{ color: e < 0.72 ? tone(e) : undefined }}>{pct(e)}</td><td class="hide-s small mist">{promise(p)}</td>
         <td><select class="slim" style="min-width:128px" aria-label={`Extra work for ${p.last}`} value={p.focus ?? ''} onChange={(ev) => { const v = ev.currentTarget.value; act(() => { p.focus = (v || null) as Player['focus']; }); }}><option value="">Nothing extra</option><option value="rest">No training, just rest</option>{keySkills(p.pos[0]!).map((k) => <option key={k} value={k}>{SKILL_NAME[k]}</option>)}</select></td>
+        <td><Learns p={p} /></td>
         <td><Partner p={p} slim /></td>
         <td><select class="slim" style="min-width:150px" aria-label={`Habit for ${p.last}`} value={p.coach ? `${p.coach.habit}|${p.coach.dir}` : ''} onChange={(ev) => { const v = ev.currentTarget.value; act(() => { const [h, d] = v.split('|'); p.coach = v ? { habit: Number(h), dir: Number(d) as 1 | -1 } : null; }); }}><option value="">Let him play</option>{p.pos[0] !== 'GK' && HABIT_ASK.map(([h, d, s]) => <option key={`${h}${d}`} value={`${h}|${d}`}>{s}</option>)}</select></td>
         <td class="small nowrap">{grow(p).length ? grow(p).map(([k, v]) => <div key={k} class={v > 0 ? 'good' : 'bad'}>{v > 0 ? '▴' : '▾'} {SKILL_NAME[k]}</div>) : <span class="haze">No change yet</span>}</td></tr>; })}</tbody></table></div>
