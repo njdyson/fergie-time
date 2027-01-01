@@ -11,6 +11,7 @@ import { heart } from '../match/heart.ts';
 import type { Man } from '../match/live.ts';
 import { available, clubOf, schoolOf, squadOf } from '../world/brains.ts';
 import { CORNERS, FOCUS, LEVERS } from '../world/levers.ts';
+import { clubOfPlayer } from '../world/market.ts';
 import { moodOf } from '../world/mood.ts';
 import { BROAD, cell, DIALS, FAMILY, FIGS, placeOf, playedAs, scoresOf, tallyOf, TEAM, teamValue, valueOf, views, type Broad, type Dial, type Season } from '../world/numbers.ts';
 import { dangerMan, oldScores, wordOnThem } from '../world/opponents.ts';
@@ -36,6 +37,12 @@ export const VOICE: Record<Manner, string> = {
   keen: 'You are full of energy and love match day, but you still think before you speak.',
 };
 
+/** How all of them talk, whatever the job. */
+export const MANNERS = `- No lists, no headings, no markdown, no dashes as punctuation. Do not say that you are going to look something up. Just answer.
+- Give your opinion first, then the one or two figures that made up your mind. Do not recite everything you found.
+- Use players' surnames.
+- This is your world. Never talk about artificial intelligence, a game, a program, tools, instructions or simulations.`;
+
 /** The same for the whole of a talk, so what changes from minute to minute is not in here. */
 export function briefFor(w: World): string {
   const s = assistantOf(w), c = clubOf(w, w.me);
@@ -45,10 +52,7 @@ Your character: ${character(s)} ${VOICE[s.manner]}
 
 How you talk
 - Like a real assistant manager on the bench or in the office: plain spoken English, two to four short sentences. Longer only if you are asked for detail. In a match, keep it very short, because the match goes on while you talk.
-- No lists, no headings, no markdown, no dashes as punctuation. Do not say that you are going to look something up. Just answer.
-- Give your opinion first, then the one or two figures that made up your mind. Do not recite everything you found.
-- Use players' surnames.
-- This is your world. Never talk about artificial intelligence, a game, a program, tools, instructions or simulations.
+${MANNERS}
 
 What you know
 - Everything you say about players, teams or the match must come from what you look up or what you have been told here. Look before you answer. Never make up a figure, a name or something that happened.
@@ -65,7 +69,7 @@ Changes
 
 // ── What he can look up ─────────────────────────────────────────────────────
 
-const none = { type: 'object' as const, properties: {} };
+export const none = { type: 'object' as const, properties: {} };
 const dialsTake = Object.fromEntries(LEVERS.map((l) => [l.k, { type: 'integer', minimum: 5, maximum: 95, description: `${l.name}. 0 is "${l.lo}", 100 is "${l.hi}".` }]));
 /** Never changes during a talk, whether there is a match on or not. */
 export const TOOLS: Tool[] = [
@@ -88,9 +92,9 @@ export const TOOLS: Tool[] = [
   },
 ];
 
-const plain = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+export const plain = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
 /** Who he means. Players who matter to the match come first, so that a common surname finds the right man. */
-function find(pools: Player[][], name: unknown): Player {
+export function find(pools: Player[][], name: unknown): Player {
   const q = plain(String(name ?? ''));
   if (!q) throw new Error('Whose name?');
   for (const ps of pools) {
@@ -101,7 +105,7 @@ function find(pools: Player[][], name: unknown): Player {
   throw new Error(`Nobody called ${String(name).slice(0, 60)} here. We have ${pools[0]!.map((p) => p.last).join(', ')}.`);
 }
 
-const pc = (v: number): string => `${Math.round(v * 100)}%`;
+export const pc = (v: number): string => `${Math.round(v * 100)}%`;
 const scores = (w: World, id: string): string => { const s = scoresOf(w, id); return s ? `${(Object.entries(s.at) as Array<[Broad, number]>).map(([k, v]) => `${BROAD[k].name.toLowerCase()} ${v}`).join(', ')} (from ${s.mins} minutes${s.season.season !== w.season ? ' last season' : s.pre ? ' of friendlies' : ''})` : 'not seen enough for scores'; };
 const ratings = (p: Player): string => (p.form.length ? `last ratings ${p.form.map((x) => x.toFixed(1)).join(', ')}` : 'no recent ratings');
 const missing = (p: Player): string => (p.injury > 0 ? `injured for ${Math.ceil(p.injury)} more weeks` : p.ban > 0 ? `banned for ${p.ban}` : '');
@@ -184,10 +188,11 @@ function rivals(n: Now): string {
 }
 
 /** Everything on show about one of our men, or of the side we play next. */
-export function man(n: Now, name: unknown): string {
-  const { w } = n, c = clubOf(w, w.me), o = them(n), p = find([squadOf(w, c), ...(o ? [squadOf(w, o)] : [])], name), mine = c.squad.includes(p.id);
+/** `more` is who else he might be asked about, once our own men and the opponents have been looked through. */
+export function man(n: Now, name: unknown, more: Player[] = []): string {
+  const { w } = n, c = clubOf(w, w.me), o = them(n), p = find([squadOf(w, c), ...(o ? [squadOf(w, o)] : []), ...(more.length ? [more] : [])], name), mine = c.squad.includes(p.id);
   const page = pages(w).find(({ s }) => s.men[p.id]), g = page && playedAs(page.s, p.id), t = page && g ? tallyOf(page.s, p.id, g) : null, out: string[] = [];
-  out.push(`${p.first} ${p.last}, ${p.age}, ${mine ? 'ours' : o!.name}. Plays ${p.pos.join(', ')}. ${p.foot < 0 ? 'Left' : 'Right'} footed, ${Math.round(p.height * 100)}cm.${missing(p) ? ` He is ${missing(p)}.` : ''}`);
+  out.push(`${p.first} ${p.last}, ${p.age}, ${mine ? 'ours' : clubOfPlayer(w, p.id)?.name ?? 'without a club'}. Plays ${p.pos.join(', ')}. ${p.foot < 0 ? 'Left' : 'Right'} footed, ${Math.round(p.height * 100)}cm.${missing(p) ? ` He is ${missing(p)}.` : ''}`);
   const now = n.live?.sample?.men.find((m) => m.id === p.id);
   if (now) out.push(`In this match: rating ${now.rating.toFixed(1)}, energy left ${pc(now.energy)}.`); else if (mine) out.push(`Energy ${pc(p.energy)}.`);
   out.push(`Overall: ${scores(w, p.id)}. ${ratings(p)}.`);
@@ -206,8 +211,8 @@ export function man(n: Now, name: unknown): string {
 
 // ── What he suggests ────────────────────────────────────────────────────────
 
-const obj = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
-const arr = (x: unknown): Array<Record<string, unknown>> => (Array.isArray(x) ? x.slice(0, 5).map(obj) : []);
+export const obj = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
+export const arr = (x: unknown): Array<Record<string, unknown>> => (Array.isArray(x) ? x.slice(0, 5).map(obj) : []);
 /** What he asked for, made into something that can be done. He can write anything, so nothing is taken on trust. */
 export function readOffer(n: Now, input: unknown): Offer {
   const x = obj(input), sq = [squadOf(n.w, clubOf(n.w, n.w.me))], id = (v: unknown): string => find(sq, v).id, dials: Offer['dials'] = {};

@@ -256,3 +256,9 @@ export function typical(pos: Pos, level: number): Skills {
 }
 /** Him as our own people see him from working with him every day. Nothing built on this may show a number. */
 export const asSeen = (p: Player): Player => ({ ...p, skills: Object.fromEntries(SKILL_KEYS.map((k) => [k, guess(p, k).mid])) as unknown as Skills });
+
+/** What each skill is called on screen and out loud. */
+export const SKILL_NAME: Record<SkillKey, string> = {
+  pace: 'Top speed', accel: 'Quickness', agility: 'Agility', strength: 'Strength', stamina: 'Stamina', jumping: 'Leap', passing: 'Passing', technique: 'Touch', dribbling: 'Dribbling', finishing: 'Finishing', longShots: 'Long shots', crossing: 'Crossing', heading: 'Heading', tackling: 'Tackling', marking: 'Marking',
+  vision: 'Vision', anticipation: 'Reading the game', positioning: 'Positioning', concentration: 'Concentration', reflexes: 'Reflexes', handling: 'Handling', command: 'Command of the box', oneOnOne: 'One on ones', kicking: 'Kicking',
+};

@@ -5,6 +5,7 @@ import { act, theNorms, W } from './store.ts';
 import { Face, money, PlayerLink, PosTag, StaffFace, Meter } from './kit.tsx';
 import { Info } from './hint.tsx';
 import { FilmButton } from './scoutfilm.tsx';
+import { talkTo } from './talk.tsx';
 import { character, scoutNo } from '../world/staff.ts';
 import { asking } from '../world/market.ts';
 import type { Player } from '../world/player.ts';
@@ -27,7 +28,8 @@ export function YourScouts(): JSX.Element {
         const s = scoutNo(w, n), b = w.briefs?.find((x) => x.scout === n), j = w.scouts.find((x, i) => (x.scout ?? i) === n), p = j && w.players[j.player];
         return <li key={s.id} class="row top" style="gap:13px;align-items:flex-start"><StaffFace s={s} size={54} /><div class="grow"><b>{s.first} {s.last}</b><div class="small mist">{character(s)}</div>
           <div class="small" style="margin-top:4px">{b ? `Looking for a${/^[aeiou]/.test(wanted(b)) ? 'n' : ''} ${wanted(b)}` : p ? <>Following <PlayerLink p={p} full /></> : <span class="haze">Free</span>}</div>
-          {p && <div class="row" style="margin-top:6px"><div class="grow"><Meter v={p.known} colour="var(--us)" label="How well we know him" /></div><button class="btn quiet small" onClick={() => act((x) => { x.scouts = x.scouts.filter((y) => y.player !== p.id); })}>Call him back</button></div>}</div></li>;
+          {p && <div class="row" style="margin-top:6px"><div class="grow"><Meter v={p.known} colour="var(--us)" label="How well we know him" /></div><button class="btn quiet small" onClick={() => act((x) => { x.scouts = x.scouts.filter((y) => y.player !== p.id); })}>Call him back</button></div>}
+          <button class="btn small" style="margin-top:8px" onClick={() => talkTo(s.id)}>Talk to him</button></div></li>;
       })}</ul>
     </section>
   );

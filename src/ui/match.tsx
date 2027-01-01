@@ -9,7 +9,7 @@ import { PostMatch } from './postmatch.tsx';
 import type { Shot } from './hismatch.tsx';
 import { passesOf } from '../match/hisday.ts';
 import { lastPlayed, OldScores } from './home.tsx';
-import { atMatch, drawer, Talk as AskHim } from './talk.tsx';
+import { atMatch, drawer, talkTo, Talk as AskHim } from './talk.tsx';
 import { key } from './key.ts';
 import { CHANGES } from '../talk/now.ts';
 import { dangerMan, oldScores, wordOnThem } from '../world/opponents.ts';
@@ -44,7 +44,7 @@ export function Match(): JSX.Element {
   const [kits] = useState(() => kitsFor(h.colours, a.colours));
   useEffect(() => () => { sess.current?.close(); }, []);
   const kick = (talk: Talk | null): void => {
-    drawer.value = false;
+    drawer.value = null;
     setup.setup = setupFor(w, mine);
     // our own match first, then the other grounds, so nobody waits for the kick-off
     let start = (): void => undefined;
@@ -120,7 +120,7 @@ function Preview({ f, watch, setWatch, kick, changed }: { f: Fixture; watch: Wat
               <li><b>{ref.name}</b> <span class="mist">has the whistle. {ref.strict > 0.62 ? 'He blows for everything.' : ref.strict < 0.38 ? 'He lets a lot go.' : 'A fair referee.'} {ref.cards > 0.62 ? 'Quick to his pocket.' : ''} {ref.generous > 0.66 ? 'He adds on every second.' : ref.generous < 0.34 ? 'He does not hang about at the end.' : ''}</span></li>
             </ul></section>
           <section class="panel">
-            <div class="row top" style="gap:14px"><StaffFace s={aide} size={64} /><div class="grow"><h2>{aide.first} {aide.last}</h2><p class="small mist">Your assistant</p></div><button class="btn" onClick={() => { drawer.value = true; }}>Talk to him</button></div>
+            <div class="row top" style="gap:14px"><StaffFace s={aide} size={64} /><div class="grow"><h2>{aide.first} {aide.last}</h2><p class="small mist">Your assistant</p></div><button class="btn" onClick={() => talkTo(aide.id)}>Talk to him</button></div>
             {rows.length > 0 && <div class="says"><OldScores rows={rows} /></div>}
             {today && <div class="row wrap between" style="margin-top:12px"><span class="small good">{today.name}, for this match only. The players know.</span><button class="btn small" onClick={() => { act(() => { w.forToday = null; }); say('Back to our usual plan.'); }}>Back to our usual plan</button></div>}
           </section>
