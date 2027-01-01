@@ -5,6 +5,8 @@ import { Crest, Face, list, Meter, Num, PlayerLink, plural, PosTag, Rate, Seg, S
 import { Board, Jobs, Levers, moveSlot } from './tactics.tsx';
 import { Versus } from './charts.tsx';
 import { Info } from './hint.tsx';
+import { small, upright } from './screen.ts';
+import { Cross, ICON } from './menu.tsx';
 import { PostMatch } from './postmatch.tsx';
 import type { Shot } from './hismatch.tsx';
 import { passesOf } from '../match/hisday.ts';
@@ -38,6 +40,7 @@ import type { Side, Tactic } from '../engine/types.ts';
 import type { Talk } from '../engine/manager.ts';
 
 const WATCH: Array<[Watch, string]> = [['key', 'Key moments'], ['extended', 'Extended'], ['full', 'Every minute']];
+const PACE: Array<[number, string, string]> = [[0.5, 'Half speed', 'Half'], [1, 'Real speed', 'Real'], [1.6, 'Brisk', 'Brisk'], [2.5, 'Fast', 'Fast']];
 const remembered = (): Watch => { const w = localStorage.getItem('fergie-watch'); return w === 'extended' || w === 'full' ? w : 'key'; };
 
 export function Match(): JSX.Element {
@@ -81,7 +84,7 @@ export function Match(): JSX.Element {
   };
   const css = { '--club': me().colours[0], '--home': side === 0 ? 'var(--us)' : 'var(--them)', '--away': side === 0 ? 'var(--them)' : 'var(--us)' };
   if (stage === 'pre') return <div class="shell" style={css}><Preview f={mine} watch={watch} setWatch={setWatch} kick={kick} /></div>;
-  if (stage === 'live') return <div class="match" style={css}><Live s={sess.current!} h={h} a={a} side={side} kits={kits} live={live} day={day} finish={finish} busy={busy} f={mine} rewatch={() => roll(film())} /></div>;
+  if (stage === 'live') return <div class="match onair" style={css}><Live s={sess.current!} h={h} a={a} side={side} kits={kits} live={live} day={day} finish={finish} busy={busy} f={mine} rewatch={() => roll(film())} /></div>;
   return <div class="shell" style={css}><PostMatch f={mine} side={side} r={after.current!} taught={W().reports.find((x) => x.fixture === mine.id && x.season === w.season)?.taught ?? null} done={afterDay} watch={(t) => roll(film(), t)} film={() => Promise.resolve(film())} /></div>;
 }
 /** Start the film at the beginning, or at something that happened. */
@@ -108,9 +111,10 @@ function Preview({ f, watch, setWatch, kick }: { f: Fixture; watch: Watch; setWa
   // who I picked and cannot have, as long as I have not changed it since
   const cannot = (id: string): Player[] => { const p = w.players[id]; return p && !available(p) && c.squad.includes(id) && !c.xi.includes(id) ? [p] : []; };
   const ins = (w.standIns?.subs ?? []).filter((x) => c.xi[x.slot] === x.on), away = ins.flatMap((x) => cannot(x.out).map((p) => ({ p, on: x.on }))), holes = ins.filter((x) => !c.squad.includes(x.out)), gone = (w.standIns?.bench ?? []).flatMap(cannot);
+  const eleven = <ul class="list small">{men.map((p, i) => <li key={p.id} class="row" style="padding:5px 0"><Num p={p} /><PosTag pos={c.tactic.slots[i]!.pos} /><span class="grow"><PlayerLink p={p} /></span>{status(p) && <span class={`tag ${status(p)!.tone}`}>{status(p)!.text}</span>}<span style="width:46px"><Meter v={p.energy} label="Energy" /></span></li>)}</ul>;
   return (
-    <main class="page" style="max-width:1180px">
-      <div class="row between wrap"><button class="btn quiet" onClick={() => { mode.value = 'game'; }}>Back to the office</button><span class="mist">{compName(f)}</span></div>
+    <main class="page preview" style="max-width:1180px">
+      <div class="row between wrap"><button class="btn quiet back" onClick={() => { mode.value = 'game'; }}>Back to the office</button><span class="mist">{compName(f)}</span></div>
       <div class="meeting"><Head c={clubOf(w, f.home)} /><span class="wide haze" style="font-size:1.6rem">v</span><Head c={clubOf(w, f.away)} /></div>
       <div class="cols two">
         <div class="stack">
@@ -135,13 +139,14 @@ function Preview({ f, watch, setWatch, kick }: { f: Fixture; watch: Watch; setWa
           <section class="panel"><header><h2>Your side{away.length > 0 && <Info about="stand-ins" text={`${aide.first} fills the gaps for this match only. Your own choices have their places back afterwards, unless you change them.`} />}</h2><button class="btn small" onClick={() => { mode.value = 'game'; go('team', 'side'); }}>Change it</button></header>
             {(away.length > 0 || holes.length > 0 || gone.length > 0) && <ul class="list small away">{away.map((x) => <li key={x.on} class="row wrap"><span class="grow"><PlayerLink p={x.p} /> cannot play. <PlayerLink p={w.players[x.on]!} /> comes in.</span><span class="tag bad">{status(x.p)!.text}</span></li>)}{holes.map((x) => <li key={x.on}><PlayerLink p={w.players[x.on]!} /> comes in, because nobody was picked at {c.tactic.slots[x.slot]!.pos}.</li>)}{gone.map((p) => <li key={p.id} class="row wrap"><span class="grow"><PlayerLink p={p} /> cannot be on the bench.</span><span class="tag bad">{status(p)!.text}</span></li>)}</ul>}
             <p class="small mist" style="margin-bottom:8px">{c.tactic.name}{tired.length ? `. Heavy legs: ${list(tired.map((p) => p.last))}` : ''}</p>
-            <ul class="list small">{men.map((p, i) => <li key={p.id} class="row" style="padding:5px 0"><Num p={p} /><PosTag pos={c.tactic.slots[i]!.pos} /><span class="grow"><PlayerLink p={p} /></span>{status(p) && <span class={`tag ${status(p)!.tone}`}>{status(p)!.text}</span>}<span style="width:46px"><Meter v={p.energy} label="Energy" /></span></li>)}</ul></section>
+            {small.value ? <details class="more"><summary>The eleven</summary>{eleven}</details> : eleven}</section>
           <section class="panel col"><h2>Last word before they go out<Info about="the last word" text="It does not land the same way with everyone. Big egos like a challenge. Nervous players do not." /></h2>
-            <div class="cols even" style="gap:8px">{([['encourage', 'You are good enough'], ['demand', 'I expect a win'], ['calm', 'Play your own game'], [null, 'Say nothing']] as Array<[Talk | null, string]>).map(([k, l]) => <button key={l} class="btn" aria-pressed={talk === k} onClick={() => setTalk(k)}>{l}</button>)}</div>
+            <div class="cols even pairs" style="gap:8px">{([['encourage', 'You are good enough'], ['demand', 'I expect a win'], ['calm', 'Play your own game'], [null, 'Say nothing']] as Array<[Talk | null, string]>).map(([k, l]) => <button key={l} class="btn" aria-pressed={talk === k} onClick={() => setTalk(k)}>{l}</button>)}</div>
             <div class="field"><span>Watch</span><Seg label="How much to watch" of={WATCH} value={watch} onPick={setWatch} /></div>
-            <button class="btn main big" onClick={() => kick(talk)}>Kick off</button></section>
+            {!small.value && <button class="btn main big" onClick={() => kick(talk)}>Kick off</button>}</section>
         </div>
       </div>
+      {small.value && <div class="kickbar"><button class="btn main big" onClick={() => kick(talk)}>Kick off</button></div>}
     </main>
   );
 }
@@ -149,11 +154,12 @@ const Head = ({ c }: { c: Club }): JSX.Element => <div class="col" style="align-
 
 // ── During ──────────────────────────────────────────────────────────────────
 
-type Pane = 'feed' | 'stats' | 'team' | 'plan' | 'help';
+type Pane = 'feed' | 'stats' | 'team' | 'plan' | 'help' | 'more';
+const PANES: Array<[Pane, string]> = [['feed', 'Commentary'], ['team', 'Players'], ['plan', 'Tactics'], ['help', 'Assistant'], ['stats', 'Scores']];
 function Live({ s, h, a, side, kits, live, day, finish, busy, f, rewatch }: { s: Session; h: Club; a: Club; side: Side; kits: [Kit, Kit]; live: Map<number, Report>; day: Today; finish: () => void; busy: boolean; f: Fixture; rewatch: () => void }): JSX.Element {
   void s.beat.value;
-  const cv = useRef<HTMLCanvasElement>(null), [pane, setPane] = useState<Pane>('feed'), [over, setOver] = useState<'minds' | 'legs' | null>('minds'), look = useRef(over);
-  look.current = over;
+  const cv = useRef<HTMLCanvasElement>(null), narrow = small.value, tall = narrow && upright.value, [picked, setPane] = useState<Pane | null>(null), pane = narrow ? picked : !picked || picked === 'more' ? 'feed' : picked, [over, setOver] = useState<'minds' | 'legs' | null>('minds'), look = useRef({ over, tall });
+  look.current = { over, tall };
   useEffect(() => {
     const v = new PitchView(cv.current!); v.colours = h.colours; v.seed = f.id * 31 + 7;
     let id = 0, last = performance.now();
@@ -162,7 +168,7 @@ function Live({ s, h, a, side, kits, live, day, finish, busy, f, rewatch }: { s:
       // the match waits while you read about somebody
       if (!sheets.value.length) s.advance(dt);
       const sm = s.sample(), man = (i: number): Man | undefined => sm?.men[i];
-      v.draw(s.tape, s.t, dt, { kits, names: (i) => { const m = man(i); return { num: m?.num ?? 0, name: m?.name ?? '' }; }, minds: look.current === 'minds', legs: look.current === 'legs' ? (i) => man(i)?.energy ?? 1 : null, watch: s.cur || s.stage !== 'play' ? 1 : 0, focus: -1 });
+      v.draw(s.tape, s.t, dt, { kits, names: (i) => { const m = man(i); return { num: m?.num ?? 0, name: m?.name ?? '' }; }, upright: look.current.tall, minds: look.current.over === 'minds', legs: look.current.over === 'legs' ? (i) => man(i)?.energy ?? 1 : null, watch: s.cur || s.stage !== 'play' ? 1 : 0, focus: -1 });
       id = requestAnimationFrame(loop);
     };
     id = requestAnimationFrame(loop);
@@ -183,7 +189,7 @@ function Live({ s, h, a, side, kits, live, day, finish, busy, f, rewatch }: { s:
         <div class="now"><b aria-live="polite">{sc[0]} - {sc[1]}</b><span>{s.stage === 'waiting' ? 'Kick-off' : s.stage === 'half' ? 'Half-time' : s.stage === 'full' ? 'Full-time' : `${s.clock()}'`}</span></div>
         <div class="side r"><div style="min-width:0"><div class="clip">{a.name}</div><div class="tiny mist row wrap end hide-s" style="gap:2px 9px;font-weight:500;font-stretch:100%">{by(1)}</div></div><Crest club={a} size={40} /></div>
       </header>
-      <div class={pane === 'help' ? 'arena chatting' : 'arena'}>
+      <div class={`arena live ${narrow && pane ? 'opened' : ''} ${pane === 'help' ? 'chatting' : ''}`}>
         <div class="main">
           <div class="pitchbox">
             <canvas ref={cv} aria-label="The match from above" />
@@ -192,30 +198,50 @@ function Live({ s, h, a, side, kits, live, day, finish, busy, f, rewatch }: { s:
             {s.stage === 'half' ? <HalfTime s={s} side={side} open={setPane} /> : s.stage === 'full' ? <FullTime s={s} h={h} a={a} finish={finish} busy={busy} rewatch={rewatch} /> : top && !(fl && s.t - fl.n < 34 && s.t >= fl.n) ? <div class="shoutout"><span class="min">{top.label}'</span>{top.text}</div> : null}
           </div>
           <Momentum s={s} side={side} />
-          <div class="controls live">
-            <button class="btn main" style="min-width:92px" disabled={s.stage !== 'play' || (s.talking && s.playing)} onClick={() => s.pause()}>{s.playing ? 'Pause' : 'Play'}</button>
-            <button class="btn" disabled={s.stage !== 'play'} onClick={() => s.skip('clip')}>Next moment</button>
-            <button class="btn quiet" disabled={s.stage !== 'play'} onClick={() => s.skip('break')}>Skip to {s.t > s.half() ? 'full-time' : 'half-time'}</button>
-            <button class="btn quiet" disabled={s.stage !== 'play' || !s.outcome} onClick={() => s.replay()}>Watch again</button>
-            <span class="grow" />
-            <select class="slim" style="width:auto" aria-label="How much to watch" value={s.watch} onChange={(e) => { s.setWatch(e.currentTarget.value as Watch); localStorage.setItem('fergie-watch', s.watch); }}>{WATCH.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-            <select class="slim" style="width:auto" aria-label="Speed" value={s.pace} onChange={(e) => { s.pace = Number(e.currentTarget.value); s.beat.value++; }}><option value={0.5}>Half speed</option><option value={1}>Real speed</option><option value={1.6}>Brisk</option><option value={2.5}>Fast</option></select>
-            <button class="btn small quiet" aria-pressed={over === 'minds'} data-tip="Show what the player on the ball is weighing up" onClick={() => setOver(over === 'minds' ? null : 'minds')}>Minds</button>
-            <button class="btn small quiet" aria-pressed={over === 'legs'} data-tip="Show how much each player has left" onClick={() => setOver(over === 'legs' ? null : 'legs')}>Legs</button>
-          </div>
+          {narrow ? <nav class="matchbar" aria-label="Match">
+            <button class="go" disabled={s.stage !== 'play' || (s.talking && s.playing)} onClick={() => s.pause()}>{s.playing ? ICON.pause : ICON.play}<span>{s.playing ? 'Pause' : 'Play'}</span></button>
+            <button disabled={s.stage !== 'play'} aria-label="Next moment" onClick={() => s.skip('clip')}>{ICON.next}<span>Next</span></button>
+            {([['team', 'Players'], ['plan', 'Tactics'], ['more', 'More']] as const).map(([k, l]) => <button key={k} aria-pressed={pane === k || (k === 'more' && (pane === 'feed' || pane === 'stats' || pane === 'help'))} onClick={() => setPane(pane === k ? null : k)}>{ICON[k]}<span>{l}</span></button>)}
+          </nav> : <div class="controls">
+              <button class="btn main" style="min-width:92px" disabled={s.stage !== 'play' || (s.talking && s.playing)} onClick={() => s.pause()}>{s.playing ? 'Pause' : 'Play'}</button>
+              <button class="btn" disabled={s.stage !== 'play'} onClick={() => s.skip('clip')}>Next moment</button>
+              <button class="btn quiet" disabled={s.stage !== 'play'} onClick={() => s.skip('break')}>Skip to {s.t > s.half() ? 'full-time' : 'half-time'}</button>
+              <button class="btn quiet" disabled={s.stage !== 'play' || !s.outcome} onClick={() => s.replay()}>Watch again</button>
+              <span class="grow" />
+              <select class="slim" style="width:auto" aria-label="How much to watch" value={s.watch} onChange={(e) => { s.setWatch(e.currentTarget.value as Watch); localStorage.setItem('fergie-watch', s.watch); }}>{WATCH.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+              <select class="slim" style="width:auto" aria-label="Speed" value={s.pace} onChange={(e) => { s.pace = Number(e.currentTarget.value); s.beat.value++; }}>{PACE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+              <button class="btn small quiet" aria-pressed={over === 'minds'} data-tip="Show what the player on the ball is weighing up" onClick={() => setOver(over === 'minds' ? null : 'minds')}>Minds</button>
+              <button class="btn small quiet" aria-pressed={over === 'legs'} data-tip="Show how much each player has left" onClick={() => setOver(over === 'legs' ? null : 'legs')}>Legs</button>
+            </div>}
         </div>
-        <aside>
-          <div style="padding:4px 18px 0"><Tabs of={[['feed', 'Commentary'], ['team', 'Players'], ['plan', 'Tactics'], ['help', 'Assistant'], ['stats', 'Scores']]} value={pane} onPick={(k) => setPane(k as Pane)} /></div>
+        {pane && <aside>
+          {narrow ? <div class="panehead"><h2>{pane === 'more' ? 'More' : PANES.find(([k]) => k === pane)![1]}</h2><button class="shut" aria-label="Back to the match" onClick={() => setPane(null)}><Cross /></button></div>
+            : <div style="padding:4px 18px 0"><Tabs of={PANES} value={pane} onPick={(k) => setPane(k as Pane)} /></div>}
           <div class={pane === 'help' ? 'body chat' : 'body'}>
             {pane === 'feed' && <ul class="feed">{[...said].reverse().slice(0, 60).map((x, i) => <li key={`${x.t}${i}`} class={x.kind}><span class="m">{x.label}'</span><span>{x.text}</span></li>)}</ul>}
             {pane === 'stats' && sm && <><Numbers s={s} h={h} a={a} /><h3 style="margin:20px 0 4px">Elsewhere</h3><Elsewhere s={s} live={live} day={day} /></>}
             {pane === 'team' && sm && <Men s={s} side={side} />}
             {pane === 'plan' && sm && <Planner s={s} side={side} />}
             {pane === 'help' && <AskHim />}
+            {pane === 'more' && <More s={s} open={setPane} over={over} setOver={setOver} shut={() => setPane(null)} />}
           </div>
-        </aside>
+        </aside>}
       </div>
     </>
+  );
+}
+/** What a small screen has no room to keep on show during a match. */
+function More({ s, open, over, setOver, shut }: { s: Session; open: (p: Pane) => void; over: 'minds' | 'legs' | null; setOver: (o: 'minds' | 'legs' | null) => void; shut: () => void }): JSX.Element {
+  void s.beat.value;
+  const done = s.stage !== 'play', then = (f: () => void) => (): void => { f(); shut(); };
+  return (
+    <div class="morelist">
+      <div class="cols three pairs" style="gap:8px"><button class="btn" onClick={() => open('help')}>Ask {assistantOf(W()).first}</button><button class="btn" onClick={() => open('stats')}>Scores</button><button class="btn" onClick={() => open('feed')}>Commentary</button></div>
+      <div class="cols even pairs" style="gap:8px"><button class="btn" disabled={done || !s.outcome} onClick={then(() => s.replay())}>Watch again</button><button class="btn" disabled={done} onClick={then(() => s.skip('break'))}>Skip to {s.t > s.half() ? 'full-time' : 'half-time'}</button></div>
+      <div class="field"><span>Watch</span><Seg label="How much to watch" of={WATCH} value={s.watch} onPick={(k) => { s.setWatch(k); localStorage.setItem('fergie-watch', k); }} /></div>
+      <div class="field"><span>Speed</span><Seg label="Speed" of={PACE.map(([v, , l]) => [String(v), l])} value={String(s.pace)} onPick={(k) => { s.pace = Number(k); s.beat.value++; }} /></div>
+      <div class="field"><span>Show on the pitch<Info about="what is shown on the pitch" text={'Minds | what the player on the ball is weighing up\nLegs | how much each player has left'} /></span><Seg label="Show on the pitch" of={[['minds', 'Minds'], ['legs', 'Legs'], ['', 'Neither']]} value={over ?? ''} onPick={(k) => setOver(k || null)} /></div>
+    </div>
   );
 }
 const nameOf = (s: Session, id: string): string => { for (const t of [s.setup.home, s.setup.away]) for (const q of [...t.xi, ...t.bench]) if (q.id === id) return q.name; return ''; };
@@ -226,14 +252,14 @@ function Momentum({ s, side }: { s: Session; side: Side }): JSX.Element {
   const pts = s.tape.samples.filter((x) => x.t <= s.seen && x.t % 600 === 0), sgn = side === 0 ? 1 : -1, n = 96;
   const goals = s.tape.events.filter((e) => e.t <= s.seen && (e.kind === 'goal' || e.kind === 'ownGoal'));
   return (
-    <div style="padding:7px 16px 4px;background:var(--stand);border-top:1px solid var(--seat)">
+    <div class="momentum">
       <svg viewBox={`0 0 ${n} 16`} preserveAspectRatio="none" width="100%" height="34" role="img" aria-label="Who has been on top, minute by minute">
         <path d={`M0 8H${n}`} stroke="var(--seat-2)" stroke-width="1" vector-effect="non-scaling-stroke" />
         {pts.map((x) => { const v = Math.max(-1, Math.min(1, x.flow * sgn * 1.6)), hh = Math.abs(v) * 7.4; return <rect key={x.t} x={x.t / 600 - 0.88} width="0.76" y={v > 0 ? 8 - hh : 8} height={Math.max(0.1, hh)} fill={v > 0 ? 'var(--us)' : 'var(--them)'} data-tip={`${s.clock(x.t)}'`} />; })}
         {goals.map((g) => <path key={g.t} d={`M${g.t / 600} ${g.side === side ? 0 : 16}V8`} stroke="#fff" stroke-width="2.5" vector-effect="non-scaling-stroke" />)}
         <path d={`M${s.t / 600} 0V16`} stroke="var(--amber)" stroke-width="1.5" vector-effect="non-scaling-stroke" />
       </svg>
-      <div class="row between tiny haze"><span>Above the line: you on top. White marks: goals.</span></div>
+      <div class="row between tiny haze hide-s"><span>Above the line: you on top. White marks: goals.</span></div>
     </div>
   );
 }
@@ -289,11 +315,11 @@ function HalfTime({ s, side, open }: { s: Session; side: Side; open: (p: Pane) =
   const sm = s.sample(), men = sm?.men.slice(side * 11, side * 11 + 11).filter((m) => !m.off) ?? [], [said, setSaid] = useState<Talk | null>(null), low = men.filter((m) => m.conf < -0.22).map((m) => m.name), hot = men.filter((m) => m.frus > 0.5).map((m) => m.name), dead = men.filter((m) => m.energy < SPENT).map((m) => m.name), fly = men.filter((m) => m.conf > 0.4).map((m) => m.name);
   const T: Array<[Talk, string, string]> = [['encourage', 'Pick them up', 'Good for those who have lost belief'], ['demand', 'Read the riot act', 'Fires up the strong, frightens the nervous'], ['calm', 'Take the heat out', 'Settles tempers, takes the edge off too'], ['praise', 'Tell them they were superb', 'Only works if it is true']];
   return (
-    <div style="position:absolute;inset:0;background:rgba(6,10,28,.9);overflow:auto;display:grid;place-items:center;padding:18px"><div class="col" style="width:min(560px,100%);gap:14px">
+    <div class="break" style="background:rgba(6,10,28,.9)"><div class="col" style="width:min(560px,100%);gap:14px">
       <h2 style="font-size:1.7rem">Half-time</h2>
       <ul class="list small">{low.length > 0 && <li><b>{list(low)}</b> <span class="mist">{low.length > 1 ? 'have' : 'has'} gone quiet.</span></li>}{hot.length > 0 && <li><b>{list(hot)}</b> <span class="mist">{hot.length > 1 ? 'are' : 'is'} close to losing it.</span></li>}{dead.length > 0 && <li><b>{list(dead)}</b> <span class="mist">{dead.length > 1 ? 'are' : 'is'} running on empty.</span></li>}{fly.length > 0 && <li><b>{list(fly)}</b> <span class="mist">{fly.length > 1 ? 'think' : 'thinks'} anything is possible.</span></li>}{!low.length && !hot.length && !dead.length && !fly.length && <li class="mist">Heads are clear. Nobody stands out.</li>}</ul>
-      <div class="cols even" style="gap:8px">{T.map(([k, l, d]) => <button key={k} class="btn" style="display:block;white-space:normal;text-align:left;padding:10px 12px" disabled={said !== null} aria-pressed={said === k} onClick={() => { setSaid(k); s.say(k, 1); }}>{l}<br /><span class="tiny mist" style="font-weight:450">{d}</span></button>)}</div>
-      <div class="row wrap"><button class="btn main" disabled={!s.outcome} onClick={() => s.secondHalf()}>Second half</button><button class="btn" onClick={() => open('plan')}>Change tactics</button><button class="btn" onClick={() => open('team')}>Change players</button><button class="btn" onClick={() => open('help')}>Ask {assistantOf(W()).first}</button><button class="btn quiet" onClick={() => open('stats')}>See the stats</button></div>
+      <div class="cols even pairs" style="gap:8px">{T.map(([k, l, d]) => <button key={k} class="btn" style="display:block;white-space:normal;text-align:left;padding:10px 12px" disabled={said !== null} aria-pressed={said === k} onClick={() => { setSaid(k); s.say(k, 1); }}>{l}<br /><span class="tiny mist" style="font-weight:450">{d}</span></button>)}</div>
+      <div class="row wrap goon"><button class="btn main" disabled={!s.outcome} onClick={() => s.secondHalf()}>Second half</button><button class="btn" onClick={() => open('plan')}>Change tactics</button><button class="btn" onClick={() => open('team')}>Change players</button><button class="btn" onClick={() => open('help')}>Ask {assistantOf(W()).first}</button><button class="btn quiet" onClick={() => open('stats')}>See the stats</button></div>
     </div></div>
   );
 }
@@ -304,7 +330,7 @@ function FullTime({ s, h, a, finish, busy, rewatch }: { s: Session; h: Club; a: 
   useEffect(() => { if (!pens || over) return undefined; const id = setTimeout(() => setK(k + 1), k === 0 ? 1400 : 1150); return () => clearTimeout(id); }, [k]);
   const shown = r.kicks.slice(0, k), sc = [0, 1].map((x) => shown.filter((q) => q.side === x && q.scored).length);
   return (
-    <div style="position:absolute;inset:0;background:rgba(6,10,28,.86);overflow:auto;display:grid;place-items:center;padding:18px;text-align:center"><div class="col" style="align-items:center;gap:16px;width:min(560px,100%)">
+    <div class="break" style="background:rgba(6,10,28,.86);text-align:center"><div class="col" style="align-items:center;gap:16px;width:min(560px,100%)">
       <h2 style="font-size:1.6rem">{pens ? 'Penalties' : 'Full-time'}</h2>
       <div class="row" style="gap:20px"><Crest club={h} size={60} /><span class="big num" style="font-size:3.6rem">{pens ? `${sc[0]} - ${sc[1]}` : `${r.score[0]} - ${r.score[1]}`}</span><Crest club={a} size={60} /></div>
       {pens && <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 26px;width:100%" aria-live="polite">{[0, 1].map((x) => <div key={x} class="col" style={`gap:4px;text-align:${x ? 'left' : 'right'}`}>{shown.filter((q) => q.side === x).map((q, i) => <span key={i} class={q.scored ? 'good' : 'bad'}>{q.name}: {q.how === 'in' ? 'scores' : q.how === 'saved' ? 'saved' : q.how === 'post' ? 'hits the post' : q.how === 'over' ? 'over the bar' : 'wide'}</span>)}</div>)}</div>}
