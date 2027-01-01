@@ -14,7 +14,7 @@ import { staffFace } from './faces.ts';
 import { money } from './market.ts';
 import { fullName, makeName, settleName } from './names.ts';
 import { aSeason, giveRecord, payFor, thoughtOf } from './records.ts';
-import { feelsOn, marks, walksOut } from './aides.ts';
+import { feelsOn, marks, settled, walksOut } from './aides.ts';
 import { news } from './news.ts';
 import { ageOf, coachesOf, coachOf, inOrder, LIMIT, MANNERS, scoutsOf, type Job, type Staff } from './staff.ts';
 import type { Club, World } from './types.ts';
@@ -77,7 +77,7 @@ export function backroomWeek(w: World): void {
 export function backroomSummer(w: World): void {
   if (!club(w, w.me) || !w.hands) return;
   const r = dice(w, 'summer');
-  for (const s of walksOut(w)) { const alone = s.job !== 'scout' && onBooks(w, s.job).length === 1; departs(w, s, { leftBy: w.me }); news(w, 'coach', `${s.first} ${s.last} has resigned`, `He told you he had had enough, and nothing changed.${alone ? ' Somebody from the youth side is helping out until you find a new man.' : ''} You can look for one on the Market page, under Staff.`); }
+  for (const s of walksOut(w)) { const alone = s.job !== 'scout' && onBooks(w, s.job).length === 1; departs(w, s, { leftBy: w.me }); news(w, 'coach', `${s.first} ${s.last} has resigned`, `He told you he had had enough, and nothing changed.${alone ? ' Somebody from the youth side is helping out until you find a new man.' : ''} You can look for one on the Market page, under Staff.`, { desk: 'left' }); }
   for (const s of w.hands) {
     const c = club(w, s.club);
     if (c) s.record = [...(s.record ?? []), aSeason(r, s, w.season - 1, c.id)];
@@ -166,6 +166,7 @@ export function letGo(w: World, id: string): { ok: boolean; say: string } {
 /** He clears his desk, and somebody picks up his work. */
 function departs(w: World, s: Staff, how: Pick<Staff, 'sackedBy' | 'leftBy'>): void {
   const led = s.job === 'coach' && coachOf(w) === s;
+  settled(w, s);
   if (s.job === 'scout') handOver(w, scoutsOf(w).indexOf(s));
   w.staff = w.staff!.filter((x) => x !== s);
   // there is always somebody beside you and somebody to take training

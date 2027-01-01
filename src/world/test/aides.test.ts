@@ -3,6 +3,7 @@ import { bent, factOf, feelsOn, goesWith, HEART, knownOf, MEANT, marks, natureOf
 import { backroomSummer, declines, hire, letGo, openBackroom, putInCharge } from '../backroom.ts';
 import { clubOf, squadOf } from '../brains.ts';
 import { assistantOf, coachOf, effort, scoutNo, scoutsOf, type Staff } from '../staff.ts';
+import { sorted } from '../news.ts';
 import type { Report } from '../report.ts';
 import type { World } from '../types.ts';
 import { createWorld, landFriendlies, takeCharge } from '../world.ts';
@@ -45,8 +46,9 @@ describe('the minds of the staff', () => {
     const w = start(), s = scoutsOf(w)[2]!, n = w.staff!.length, hard = (): void => { s.inner!.mem = [{ k: 'passed', s: w.season, md: w.md, v: -1, x: 'Hill' }, { k: 'misfit', s: w.season, md: w.md, v: -0.9, x: 'Hill' }]; };
     match(w, 1, 1); const eye = effort(s); hard(); match(w, 1, 1);
     expect(s.inner!.warned).toBe(true); expect(w.inbox[0]).toMatchObject({ from: s.id, title: `${s.first} ${s.last} is thinking of leaving` }); expect(effort(s)).toBeLessThan(eye); expect(eye - effort(s)).toBeLessThan(HEART);
+    expect(sorted(w).now.map((m) => m.from)).toContain(s.id);
     // he can be won round
-    const t = structuredClone(w), x = t.staff!.find((y) => y.id === s.id)!; x.inner!.mem = []; match(t, 1, 1); expect(x.inner!.warned).toBeUndefined(); backroomSummer(t); expect(t.staff).toHaveLength(n);
+    const t = structuredClone(w), x = t.staff!.find((y) => y.id === s.id)!; x.inner!.mem = []; match(t, 1, 1); expect(x.inner!.warned).toBeUndefined(); expect(sorted(t).now.map((m) => m.from)).not.toContain(s.id); backroomSummer(t); expect(t.staff).toHaveLength(n);
     hard(); w.season++; w.md = 0; backroomSummer(w); expect(w.staff).toHaveLength(n - 1); expect(w.inbox.some((m) => m.title.endsWith('has resigned'))).toBe(true);
     const gone = w.hands!.find((y) => y.id === s.id); if (gone) expect(declines(w, gone)).toContain('had enough');
   });

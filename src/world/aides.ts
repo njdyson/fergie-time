@@ -157,12 +157,14 @@ export function staffAfterMatch(w: World, f: Fixture, rep: Report): void {
     takeStock(w, s);
   }
 }
+/** His warning wants nothing more from me: he has come round, or he has gone. */
+export function settled(w: World, s: Staff): void { for (const m of w.inbox) if (m.from === s.id && m.desk === 'now') m.read = true; }
 /** Where all of it leaves him, and whether it is time to say so. */
 function takeStock(w: World, s: Staff): void {
   const I = within(s), v = spirits(s, w);
   s.heart = r3(HEART * v);
-  if (!I.warned && v < tooMuch(s)) { I.warned = true; news(w, 'coach', `${s.first} ${s.last} is thinking of leaving`, `${why(s, w)} If nothing changes, this will be my last season here.`, { from: s.id }); }
-  else if (I.warned && v > BETTER) { delete I.warned; news(w, 'coach', `${s.first} ${s.last} is staying`, 'I said some things when I was angry. I am glad to be here, and I want to get on with it.', { from: s.id }); }
+  if (!I.warned && v < tooMuch(s)) { I.warned = true; news(w, 'coach', `${s.first} ${s.last} is thinking of leaving`, `${why(s, w)} If nothing changes, this will be my last season here.`, { from: s.id, desk: 'now' }); }
+  else if (I.warned && v > BETTER) { delete I.warned; settled(w, s); news(w, 'coach', `${s.first} ${s.last} is staying`, 'I said some things when I was angry. I am glad to be here, and I want to get on with it.', { from: s.id }); }
 }
 /** Those who have had enough by the summer. */
 export const walksOut = (w: World): Staff[] => (w.staff ?? []).filter((s) => !s.standIn && s.inner?.warned && spirits(s, w) < BETTER);
