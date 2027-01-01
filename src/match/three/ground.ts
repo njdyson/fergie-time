@@ -65,7 +65,7 @@ export class Ground {
 
   constructor(home: Club, away: Club, seed: number, few: boolean) {
     const g = this.root;
-    g.add(new T.HemisphereLight('#b9ccff', '#2a6a44', 1.1));
+    g.add(new T.HemisphereLight('#b9ccff', '#2f7049', 1.3));
     this.sun = new T.DirectionalLight('#f6f4ff', 2.9); this.sun.position.set(-30, 48, 26); g.add(this.sun, this.sun.target);
     for (const [x, z, c, p] of [[40, -30, '#8fe9ff', 1.5], [20, 40, '#ffb3e6', 0.5]] as const) { const l = new T.DirectionalLight(c, p); l.position.set(x, 26, z); g.add(l); }
     this.sky();
@@ -77,7 +77,7 @@ export class Ground {
   }
 
   private sky(): void {
-    const dome = new T.Mesh(new T.SphereGeometry(330, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec3 p; void main(){ float h = clamp(p.y, 0., 1.); vec3 c = mix(vec3(.10,.05,.20), vec3(.02,.03,.11), smoothstep(0., .5, h)); gl_FragColor = vec4(c, 1.); }' }));
+    const dome = new T.Mesh(new T.SphereGeometry(330, 24, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec3 p; void main(){ float h = clamp(p.y, 0., 1.); vec3 c = mix(vec3(.022,.008,.055), vec3(.003,.005,.022), smoothstep(0., .5, h)); gl_FragColor = vec4(c, 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
     dome.position.set(W / 2, 0, CY); this.root.add(dome);
   }
 
@@ -216,7 +216,7 @@ export class Ground {
 
   private lamps(at: ReturnType<typeof plan>): void {
     const soft = new T.CanvasTexture(canvas(128, 128, (c) => { const q = c.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.12, 'rgba(235,246,255,0.75)'); q.addColorStop(0.4, 'rgba(150,200,255,0.16)'); q.addColorStop(1, 'rgba(120,170,255,0)'); c.fillStyle = q; c.fillRect(0, 0, 128, 128); }));
-    const glare = new T.SpriteMaterial({ map: soft, blending: T.AdditiveBlending, depthWrite: false, transparent: true, fog: false }), lamp = new T.MeshBasicMaterial({ color: '#ffffff' }), bulbs: T.BufferGeometry[] = [];
+    const glare = new T.SpriteMaterial({ map: soft, blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.4, fog: false }), lamp = new T.MeshBasicMaterial({ color: new T.Color(3.2, 3.6, 4.4), fog: false }), bulbs: T.BufferGeometry[] = [];
     const shine = (x: number, y: number, z: number, big: number): void => { const s = new T.Sprite(glare); s.position.set(x, y, z); s.scale.setScalar(big); this.root.add(s); };
     if (at.corners) {
       const y = at.roof - 1.4, o = at.lip + 0.5, put = (x: number, z: number, long: boolean): void => { shine(x, y, z, 10); for (let i = -2; i <= 2; i++) { const b = new T.BoxGeometry(0.7, 0.5, 0.7); b.translate(x + (long ? i : 0), y - 0.4, z + (long ? 0 : i)); bulbs.push(b); } };
@@ -229,7 +229,7 @@ export class Ground {
         const turn = Math.atan2(W / 2 - x, CY - z), p = new T.CylinderGeometry(0.28, 0.55, top, 8); p.translate(x, top / 2, z); steel.push(p);
         const frame = new T.BoxGeometry(5.4, 3.6, 0.3); frame.rotateY(turn); frame.translate(x, top, z); steel.push(frame);
         for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) { const b = new T.BoxGeometry(1, 0.8, 0.3); b.translate(-1.95 + i * 1.3, top - 1.15 + k * 1.15, 0.25); b.rotateY(turn); b.translate(x - 0, 0, z); bulbs.push(b); }
-        shine(x + Math.sin(turn), top, z + Math.cos(turn), 17);
+        shine(x + Math.sin(turn), top, z + Math.cos(turn), 11);
       }
       this.root.add(new T.Mesh(merge(steel), new T.MeshStandardMaterial({ color: '#39436f', roughness: 0.7 })));
     }

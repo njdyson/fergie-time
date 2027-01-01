@@ -39,10 +39,13 @@ The viewer can show any passage in a 3D stadium (`src/match/three`), including f
 **What is made up:** how bodies move, the last half metre to the ball, where the ball goes once it is dead (the tape moves it straight to the restart), and celebrations. None of it is stored or used for anything else, so it can change freely without touching old film.
 
 - `motion.ts` reads the tape for who kicked, headed, trapped, tackled or saved, and works out everybody's path, facing and stride. It needs no screen.
-- `body.ts` turns that into joints. A foot on the ground goes back exactly as fast as the man goes forward, which is what stops boots sliding.
+- `recorded.ts` has real people walking, running, standing, kicking and jumping, blended by how fast a man is going. `tools/moves` made the recordings fit, and its README has the licence and the credit that goes with them.
+- `body.ts` turns all that into joints, adds what was not recorded (dives, tackles, throws, celebrations), and takes the boot, head or glove to the ball. A foot on the ground goes back exactly as fast as the man goes forward, which is what stops boots sliding.
 - `figure.ts` loads the one body everybody shares (`player.bin`) and bends it to those joints. The file is made ahead of time by `tools/body`, whose README says where the body came from and how the kit was cut.
 - `men.ts` makes that body into 22 different men: kit, name and number, and a head whose face, skin and outline of hair are read from the man's portrait. That works because the portraits are all square on and lined up alike. Players far from the camera are drawn from a simpler copy.
 - `ground.ts` is the stadium. `plan` turns the home club's number of seats into stands: four separate ones with floodlights on poles up to 24,000, a closed bowl up to 34,000, and two tiers above that. The crowd is kept dark on purpose, so that the eye stays on the pitch.
-- `stage.ts` has the cameras, and lowers the resolution and then drops shadows if a device cannot keep up.
+- `shade.ts` draws the soft shadows from three of the four floodlights and the dark patch under each man. The fourth light uses an ordinary shadow map, so that men shade each other.
+- `lens.ts` makes bright lights glow and blurs what is far behind the man in focus.
+- `stage.ts` has the cameras. If a device cannot keep up it lowers the resolution, then does without `lens.ts`, then lowers the resolution again, then drops the shadow map.
 
 The tape does not say who was fouled, which man of two won a header, or how a goalkeeper dived, so those are guesses from who was nearest and where the ball went.

@@ -13,6 +13,7 @@ import { Act, type Side } from '../../engine/types.ts';
 import { clamp, FULL_H as H, FULL_W as W } from '../../engine/pitch.ts';
 import { META, POS } from '../live.ts';
 import type { Passage } from '../film.ts';
+import { cycle } from './recorded.ts';
 
 export type MoveKind = 'kick' | 'head' | 'trap' | 'chest' | 'lunge' | 'throw' | 'dive' | 'gather' | 'fall';
 export interface Move {
@@ -33,11 +34,9 @@ export interface Move {
 }
 export type Mood = 0 | 1 | 2; // nothing, delighted, dejected
 
-const N = 22, LEAD = 90, TAIL = 34, WINDOW = 600, PARTY = 62;
+const N = 22, LEAD = 90, TAIL = 34, WINDOW = 600, PARTY = 64;
 const angle = (a: number): number => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const ease = (k: number): number => { const x = clamp(k, 0, 1); return x * x * (3 - 2 * x); };
-/** Seconds for two steps at a given speed. */
-export const cycle = (v: number): number => 0.46 + 0.85 * Math.exp(-v / 2.6);
 
 /** One stretch of film, worked out. */
 class Reach {
@@ -90,7 +89,8 @@ export class Motion {
     };
     o.x = curve(r.x, r.vx); o.y = curve(r.y, r.vy); o.phase = mix(r.phase); o.v = mix(r.v); o.vx = mix(r.vx); o.vy = mix(r.vy);
     o.face = r.face[A]! + angle(r.face[B]! - r.face[A]!) * u;
-    const P = Math.max(0, k - 1) * N + i, Q = Math.min(r.n - 1, k + 2) * N + i, ax = clamp((r.vx[Q]! - r.vx[P]!) / 0.3, -8, 8), ay = clamp((r.vy[Q]! - r.vy[P]!) / 0.3, -8, 8), c = Math.cos(o.face), s = Math.sin(o.face);
+    const gain = (s: Float32Array, j: number): number => clamp((s[Math.min(r.n - 1, j + 1) * N + i]! - s[Math.max(0, j - 1) * N + i]!) / 0.2, -8, 8);
+    const ax = gain(r.vx, k) * (1 - u) + gain(r.vx, q) * u, ay = gain(r.vy, k) * (1 - u) + gain(r.vy, q) * u, c = Math.cos(o.face), s = Math.sin(o.face);
     o.af = ax * c + ay * s; o.ar = -ax * s + ay * c;
     return o;
   }
@@ -100,16 +100,19 @@ export class Motion {
     for (let c = 0; c < 3; c++) o[c] = r.ball[k * 3 + c]! + (r.ball[q * 3 + c]! - r.ball[k * 3 + c]!) * u;
     return o;
   }
+  /** How much the last answer from `move` has him to itself: nothing at the moment one thing gives way to the next. */
+  sure = 1;
   /** What he is in the middle of: the move nearest to now, if it is near enough to show. */
   move(i: number, t: number): Move | null {
-    let best: Move | null = null, d = 1e9;
+    let best: Move | null = null, d = 1e9, next = 1e9;
     for (const m of this.at(t).moves[i]!) {
       const s = (t - m.t) / 10, [lo, hi] = SPAN[m.kind];
       if (s < lo || s > hi) continue;
       // a contact still to come matters more than one just gone
       const far = s < 0 ? -s * 0.8 : s;
-      if (far < d) { d = far; best = m; }
+      if (far < d) { next = d; d = far; best = m; } else if (far < next) next = far;
     }
+    this.sure = ease((next - d) / 0.15);
     return best;
   }
   moves(i: number, t: number): readonly Move[] { return this.at(t).moves[i]!; }
@@ -204,6 +207,7 @@ export class Motion {
     const add = (i: number, k: number, kind: MoveKind, more: Partial<Move> = {}): void => {
       const list = r.moves[i]!, t = r.a + k;
       if (list.some((m) => Math.abs(m.t - t) < 2)) return;
+      if (kind === 'head' && i % 11 === 0) kind = 'gather'; // a keeper uses his hands
       const face = Math.atan2(raw(k, 1) - raw(k, 4 + i * 2), raw(k, 0) - raw(k, 3 + i * 2));
       list.push({ t, kind, x: raw(k, 0), y: raw(k, 1), z: raw(k, 2), face, power: 0, side: this.feet[i]!, tilt: 0, got: true, ...more });
       list.sort((p, q) => p.t - q.t);
@@ -371,7 +375,7 @@ export class Motion {
 }
 
 /** Seconds before and after contact that a move shows for. */
-export const SPAN: Record<MoveKind, [number, number]> = { kick: [-0.36, 0.45], head: [-0.5, 0.5], trap: [-0.25, 0.25], chest: [-0.3, 0.35], lunge: [-0.25, 0.45], throw: [-1.6, 0.4], dive: [-0.42, 2.3], gather: [-0.4, 0.6], fall: [-0.1, 3.2] };
+export const SPAN: Record<MoveKind, [number, number]> = { kick: [-0.45, 0.6], head: [-0.5, 0.5], trap: [-0.25, 0.25], chest: [-0.3, 0.35], lunge: [-0.25, 0.45], throw: [-1.6, 0.4], dive: [-0.42, 2.3], gather: [-0.4, 0.6], fall: [-0.1, 3.2] };
 
 /** A quarter, a half, a quarter, leaving jumps as jumps. */
 function smooth(s: Float32Array, here: Uint8Array, n: number): void {
