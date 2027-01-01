@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { mergeGeometries as merge } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, FULL_H as H, FULL_W as W } from '../../engine/pitch.ts';
+import { TURF } from './turf.ts';
 
 const SKY = '#070b20', CY = H / 2;
 export interface Club { name: string; colours: [string, string]; /** how many his ground holds */ seats?: number }
@@ -85,18 +86,12 @@ export class Ground {
     const r = dice(5), blades = picture(canvas(256, 256, (c) => { c.fillStyle = '#8f8f8f'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 9000; i++) { const v = Math.floor(105 + r() * 80); c.strokeStyle = `rgba(${v},${v},${v},0.5)`; const x = r() * 256, y = r() * 256; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - 0.5) * 4, y - 2 - r() * 5); c.stroke(); } }));
     blades.wrapS = blades.wrapT = T.RepeatWrapping; blades.anisotropy = 8;
     const m = new T.MeshStandardMaterial({ map: blades, color: '#ffffff', roughness: 0.95 });
-    // mown one way and then the other, and brightest where the lights meet
     m.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.)).xz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <map_fragment>', `#include <map_fragment>
-        float on = step(0., vAt.x) * step(vAt.x, ${W}.) * step(0., vAt.y) * step(vAt.y, ${H}.);
-        float row = smoothstep(-.06, .06, sin(vAt.x * ${(Math.PI / (W / 18)).toFixed(5)}));
-        vec3 turf = mix(vec3(.022,.135,.030), vec3(.036,.19,.042), mix(.35, row, on));
-        float far = length((vAt - vec2(${W / 2}, ${CY}.)) / vec2(64., 46.));
-        // up close there is a finer nap to it, and a season's wear down the middle and in front of goal
-        float nap = texture2D(map, vAt * 1.9).r, patchy = texture2D(map, vAt * .021).r - .5, worn = on * (.5 + patchy * 5.) * max(exp(-pow((vAt.y - 34.) / 7., 2.)) * .35, exp(-pow((vAt.y - 34.) / 4.5, 2.) - pow((52.5 - abs(vAt.x - 52.5) - 3.5) / 3.5, 2.)));
-        turf = mix(turf, vec3(.105,.125,.04), clamp(worn, 0., .55)) * (1. + patchy * .5);
-        diffuseColor.rgb = turf * (mix(diffuseColor.r, nap, .5 * smoothstep(40., 8., length(vViewPosition))) * 2.7 + .1) * mix(1.22, .72, smoothstep(.1, 1.15, far));`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vAt;\n${TURF}`).replace('#include <map_fragment>', `#include <map_fragment>
+        // up close there is a finer nap to it
+        float nap = texture2D(map, vAt * 1.9).r, patchy = texture2D(map, vAt * .021).r - .5;
+        diffuseColor.rgb = turfAt(vAt, patchy) * (mix(diffuseColor.r, nap, .5 * smoothstep(40., 8., length(vViewPosition))) * 2.7 + .1) * lightAt(vAt);`);
     };
     const p = new T.PlaneGeometry(W + 24, H + 24), uv = p.attributes.uv!; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 50, uv.getY(i) * 36);
     const mesh = new T.Mesh(p, m); mesh.rotation.x = -Math.PI / 2; mesh.position.set(W / 2, 0, CY); mesh.receiveShadow = true; this.root.add(mesh);

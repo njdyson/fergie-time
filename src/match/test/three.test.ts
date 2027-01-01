@@ -8,6 +8,7 @@ import { commentate } from '../words.ts';
 import { openReel, packReel, passages, wholeMatch, type Passage, type Played } from '../film.ts';
 import { J, makeBody, pose } from '../three/body.ts';
 import { Bones, BONES, read } from '../three/figure.ts';
+import { features } from '../three/men.ts';
 import { plan } from '../three/ground.ts';
 import { Motion, type Move, type Where } from '../three/motion.ts';
 
@@ -125,6 +126,19 @@ describe('the match in 3D', () => {
     });
     expect(seen).toBeGreaterThan(30);
     expect(worst).toBeLessThan(0.27);
+  });
+
+  it('finds eyes and a mouth wherever a portrait has them', () => {
+    const w = 200, h = 240, draw = (eyes: number, lips: number): Uint8ClampedArray => {
+      const p = new Uint8ClampedArray(w * h * 4).fill(170), dot = (x: number, y: number, v: number): void => { p.fill(v, (y * w + x) * 4, (y * w + x) * 4 + 3); };
+      for (let y = -3; y <= 3; y++) for (const c of [72, 128]) for (let x = -9; x <= 9; x++) dot(c + x, eyes + y, Math.abs(x) < 4 ? 30 : 235);
+      for (const c of [72, 128]) for (let x = -14; x <= 14; x++) for (let y = -17; y < -13; y++) dot(c + x, eyes + y, 60); // eyebrows are not eyes
+      for (let x = 84; x < 117; x++) for (let y = -1; y <= 1; y++) dot(x, lips + y, 70);
+      return p;
+    };
+    for (const [e, l] of [[97, 151], [84, 136], [103, 160]] as const) { const f = features(draw(e, l), w); expect(Math.abs(f.eyes - e)).toBeLessThan(4); expect(Math.abs(f.lips - l)).toBeLessThan(4); }
+    // no mouth to be found: where one usually is
+    expect(features(draw(97, 100), w).lips - 97).toBeCloseTo(54, -1);
   });
 
   it('builds a ground to fit the number of seats', () => {
