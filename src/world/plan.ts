@@ -136,6 +136,24 @@ export function coachThinks(w: World, c: Club, g: Pending): Thinking {
   return { week, sit, legs: legs(), first: his.map((i) => week[i]!.drill).find((d) => d !== 'rest' && d !== 'matchPrep') ?? null, needs };
 }
 
+const list = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+/** What he calls them. */
+export const SAID: Record<Drill, string> = { balanced: 'a bit of everything', possession: 'passing', finishing: 'finishing', defending: 'one against one', fitness: 'sprints', running: 'a long run', gym: 'gym work', smallSided: 'small-sided games', crossing: 'crosses and headers', setPieces: 'set pieces', penalties: 'penalties', matchPrep: 'a practice match', rest: 'rest' };
+/** What the coach has to say about his plan. */
+export function coachSays(w: World, t: Thinking): string[] {
+  const g = w.ground!, sq = squadOf(w, clubOf(w, w.me)).filter((p) => p.injury <= 0), eleven = clubOf(w, w.me).xi.map((id) => w.players[id]!).filter((p) => p && p.injury <= 0), weary = eleven.filter((p) => (p.now ?? p.energy) < 0.55), free = g.days - 1, own = (g.mine ?? w.standing?.[free] ?? []).filter(Boolean).length, out: string[] = [];
+  const work = t.week.filter((d) => d.drill !== 'rest'), theme = t.first ? SAID[t.first] : '';
+  if (own >= free) out.push('This is your week, boss. I will run it as you want it.');
+  else if (free <= 3) out.push(work.length ? 'It is a quick turnaround, so the ones who are tired rest and the others train.' : 'It is a quick turnaround. I would give them all the time off.');
+  else if (weary.length > 5) out.push('There are a lot of tired legs in there. I would start slowly.');
+  else out.push('Their legs are fine, so we can get some work done.');
+  if (own < free && theme && free > 3) out.push(w.steer?.aim === t.first ? `You asked for ${theme}, so that comes first.` : `I would start with ${theme}${t.first !== 'balanced' ? ', because I think that is where we are short' : ''}.`);
+  const low = eleven.filter((p) => p.energy < 0.7);
+  if (low.length) out.push(`${list(low.slice(0, 3).map((p) => p.last))}${low.length > 3 ? ' and a few others' : ''} will still be tired for the match${low.length > 3 ? '. I would think about changing the side' : ''}.`);
+  else if (sq.length) out.push('They should be ready for the match.');
+  return out;
+}
+
 // ── Mine ────────────────────────────────────────────────────────────────────
 
 export const myWeek = (w: World): Thinking | null => (w.ground && w.me ? coachThinks(w, clubOf(w, w.me), w.ground) : null);

@@ -1,7 +1,7 @@
 /** The small pieces every screen is made of. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren, JSX } from 'preact';
-import type { Pos, RoleId, SkillKey } from '../engine/types.ts';
+import type { Pos, RoleId } from '../engine/types.ts';
 import type { Club } from '../world/types.ts';
 import type { Player } from '../world/player.ts';
 import { guess } from '../world/player.ts';
@@ -134,10 +134,7 @@ export function promise(p: Player): string {
 
 export const ROLE_NAME = (r: RoleId): string => ROLES[r].name;
 export const ROLE_SAY = (r: RoleId): string => ROLES[r].blurb;
-export const SKILL_NAME: Record<SkillKey, string> = {
-  pace: 'Top speed', accel: 'Quickness', agility: 'Agility', strength: 'Strength', stamina: 'Stamina', jumping: 'Leap', passing: 'Passing', technique: 'Touch', dribbling: 'Dribbling', finishing: 'Finishing', longShots: 'Long shots', crossing: 'Crossing', heading: 'Heading', tackling: 'Tackling', marking: 'Marking',
-  vision: 'Vision', anticipation: 'Reading the game', positioning: 'Positioning', concentration: 'Concentration', reflexes: 'Reflexes', handling: 'Handling', command: 'Command of the box', oneOnOne: 'One on ones', kicking: 'Kicking',
-};
+export { SKILL_NAME } from '../world/player.ts';
 export const chip = (c: Club): { background: string; color: string } => ({ background: c.colours[0], color: inkOn(c.colours[0]) });
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 export const list = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);

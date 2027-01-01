@@ -4,13 +4,13 @@ import type { JSX } from 'preact';
 import { act, go, me, nextFixture, say, tab, trained, W } from './store.ts';
 import { DAY, Face, list, Num, PlayerLink, plural, promise, Seg, SKILL_NAME, StaffFace, status, Tabs, useSort, type Sorter } from './kit.tsx';
 import { Info } from './hint.tsx';
-import { clock, Ground, Learns, Partner } from './ground.tsx';
+import { Ground, Learns, Partner } from './ground.tsx';
 import { HABIT_ASK } from './team.tsx';
 import { clubOf, squadOf } from '../world/brains.ts';
-import { drillFor, handBack, keepWeek, myWeek, setDay, SESSION, STEER, THEMES, toll, UNITS, unitOf, walk, type Day, type Load, type Steer, type Thinking, type Unit, type Walk } from '../world/plan.ts';
+import { coachSays, drillFor, handBack, keepWeek, myWeek, setDay, SESSION, STEER, THEMES, toll, UNITS, unitOf, walk, type Day, type Load, type Steer, type Thinking, type Unit, type Walk } from '../world/plan.ts';
 import { keySkills, type Player } from '../world/player.ts';
 import { dateOf } from '../world/season.ts';
-import { ENOUGH, readings, type Reading, type Test } from '../world/marks.ts';
+import { clock, ENOUGH, readings, type Reading, type Test } from '../world/marks.ts';
 import { FAIR, likely, onPens, spotKicks, type Spot } from '../world/pens.ts';
 import { coachOf } from '../world/staff.ts';
 import { DRILL_NAMES } from '../world/week.ts';
@@ -32,23 +32,6 @@ export function Training(): JSX.Element {
       {t === 'week' ? plan ? <Week w={w} plan={plan} /> : <Done w={w} /> : t === 'men' ? <Men plan={plan} /> : t === 'results' ? <Results w={w} plan={plan} /> : <Ground />}
     </>
   );
-}
-
-/** What he calls them. */
-const SAID: Record<Drill, string> = { balanced: 'a bit of everything', possession: 'passing', finishing: 'finishing', defending: 'one against one', fitness: 'sprints', running: 'a long run', gym: 'gym work', smallSided: 'small-sided games', crossing: 'crosses and headers', setPieces: 'set pieces', penalties: 'penalties', matchPrep: 'a practice match', rest: 'rest' };
-/** What the coach has to say about his plan. */
-export function coachSays(w: World, t: Thinking): string[] {
-  const g = w.ground!, sq = squadOf(w, me()).filter((p) => p.injury <= 0), eleven = me().xi.map((id) => w.players[id]!).filter((p) => p && p.injury <= 0), weary = eleven.filter((p) => (p.now ?? p.energy) < 0.55), free = g.days - 1, own = (g.mine ?? w.standing?.[free] ?? []).filter(Boolean).length, out: string[] = [];
-  const work = t.week.filter((d) => d.drill !== 'rest'), theme = t.first ? SAID[t.first] : '';
-  if (own >= free) out.push('This is your week, boss. I will run it as you want it.');
-  else if (free <= 3) out.push(work.length ? 'It is a quick turnaround, so the ones who are tired rest and the others train.' : 'It is a quick turnaround. I would give them all the time off.');
-  else if (weary.length > 5) out.push('There are a lot of tired legs in there. I would start slowly.');
-  else out.push('Their legs are fine, so we can get some work done.');
-  if (own < free && theme && free > 3) out.push(w.steer?.aim === t.first ? `You asked for ${theme}, so that comes first.` : `I would start with ${theme}${t.first !== 'balanced' ? ', because I think that is where we are short' : ''}.`);
-  const low = eleven.filter((p) => p.energy < 0.7);
-  if (low.length) out.push(`${list(low.slice(0, 3).map((p) => p.last))}${low.length > 3 ? ' and a few others' : ''} will still be tired for the match${low.length > 3 ? '. I would think about changing the side' : ''}.`);
-  else if (sq.length) out.push('They should be ready for the match.');
-  return out;
 }
 
 function Week({ w, plan }: { w: World; plan: Thinking }): JSX.Element {
