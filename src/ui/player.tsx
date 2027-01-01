@@ -1,3 +1,5 @@
+import { ALL_POS } from '../engine/roles.ts';
+import { comfort } from '../world/places.ts';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren, JSX } from 'preact';
 import { act, me, say, tab, theNorms, W } from './store.ts';
@@ -46,6 +48,7 @@ export function PlayerSheet({ id }: { id: string }): JSX.Element {
           {!mine && <Scout p={p} />}
           <Scores p={p} />
           {mine && <CoachView p={p} />}
+          {mine && p.pos[0] !== 'GK' && <Places p={p} />}
           <section class="panel"><header><h2>What he is like</h2></header>
             {seen === 0 && !rd.length ? <p class="empty">We have barely seen him. Send a scout, or play against him.</p> : <ul class="list">
               {rd.slice(0, 4).map((r) => <li key={r.key}>{r.text}<span class="tiny haze"> {Math.abs(r.z) > 1.7 ? ', more than almost anyone in his position' : ''}</span></li>)}
@@ -72,6 +75,12 @@ export function PlayerSheet({ id }: { id: string }): JSX.Element {
       </Panes>
     </div>
   );
+}
+
+/** Where he is at home, and where he is on his way to being. */
+function Places({ p }: { p: Player }): JSX.Element {
+  const all = ALL_POS.filter((x) => x !== 'GK').map((pos) => ({ pos, c: comfort(p, pos) })).filter(({ c }) => c.v >= 0.6).sort((a, b) => b.c.v - a.c.v).slice(0, 5);
+  return <section class="panel"><header><h2>Where he can play</h2></header><ul class="list">{all.map(({ pos, c }, i) => <li key={pos} class="row"><PosTag pos={pos} off={!p.pos.includes(pos)} /><span class="grow">{i === 0 ? 'His best position' : c.word}</span></li>)}</ul><p class="small mist" style="margin-top:8px">He settles into a position by playing matches there, and slowly loses what he no longer plays.</p></section>;
 }
 
 /** The tabs, which stay in reach while you scroll, and whatever is under the one you picked. */

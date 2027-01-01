@@ -2,7 +2,7 @@
 import { chance, gauss, pickWeighted, rand } from './rng.ts';
 import { Act, type MatchState, type MP, type RestartKind, type Side } from './types.ts';
 import { BOX_HALF, CY, GOAL_HALF, H, LX, TPS, W, c01, clamp, dist, from, fx, fy, hyp, offsideLine } from './pitch.ts';
-import { annoy, ef, lift, occasion, teamLift } from './mind.ts';
+import { annoy, ef, lift, occasion, takeUp, teamLift } from './mind.ts';
 import { homeSpot, put } from './offball.ts';
 import { decide } from './onball.ts';
 import { strikeClear, strikePass, strikeShot } from './kick.ts';
@@ -292,7 +292,7 @@ function sendOff(S: MatchState, p: MP): void {
   if (p.pos === 'GK') {
     const mates = S.P.slice(from(p.side), from(p.side) + 11).filter((q) => !q.off);
     const v = pickWeighted(S.rng, mates, (q) => 1 / (0.1 + q.sk.finishing));
-    v.slot = p.slot; v.pos = 'GK'; v.fit = 0.2;
+    v.slot = p.slot; takeUp(v, 'GK');
   }
 }
 

@@ -38,7 +38,7 @@ export const WHERE: Partial<Record<SkillKey, Work>> = {
 };
 const ATTACK: Pos[] = ['ST', 'LW', 'RW', 'AM', 'LM', 'RM'], DEFEND: Pos[] = ['CB', 'LB', 'RB', 'DM'], WIDE: Pos[] = ['LB', 'RB', 'LM', 'RM', 'LW', 'RW'];
 const mix = <T>(r: Rng, xs: T[]): T[] => { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand(r) * (i + 1)); [a[i], a[j]] = [a[j]!, a[i]!]; } return a; };
-const asSent = (p: Player): Squaddie => ({ id: p.id, name: p.last, num: p.num, pos: p.pos, skills: { ...p.skills }, mind: { ...p.mind }, habits: [...p.habits], foot: p.foot, weakFoot: p.weakFoot, height: p.height, energy: 1, morale: 0, bonds: { ...p.bonds } });
+const asSent = (p: Player): Squaddie => ({ id: p.id, name: p.last, num: p.num, pos: p.pos, ...(p.feel ? { feel: p.feel } : {}), skills: { ...p.skills }, mind: { ...p.mind }, habits: [...p.habits], foot: p.foot, weakFoot: p.weakFoot, height: p.height, energy: 1, morale: 0, bonds: { ...p.bonds } });
 
 /** Everything one squad does this week. It depends only on the squad, the plan and the date. */
 export function turnsFor(w: World, c: Club, g: Pending, plan = coachThinks(w, c, g)): Turn[] {

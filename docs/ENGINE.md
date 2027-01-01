@@ -45,6 +45,7 @@ Choosing a pass and hitting it are separate. The strike has error in direction a
 | **Skills** (24) | What he can do: passing, pace, heading, reflexes. | Slowly, with age, training and minutes |
 | **Mind** (12) | What he is like: risk, ego, directness, nerve, temper, work rate. | Barely |
 | **Habits** (12) | What he has learned works for him: the through ball, the shot from range, the run behind. | Every match |
+| **Places** | How at home he is in each position. | Every match |
 | **Bonds** | How well he knows each team-mate. He sees a friend's run sooner. | Every match together |
 | **Scars** | Opponents who got the better of him, or whom he got the better of. | Fades, but carries into the next meeting |
 
@@ -55,6 +56,32 @@ During a match he also carries confidence, frustration, tired legs and a running
 Frustration builds from being robbed, fouled, flagged, denied and scored against. A short fuse means it hurts more and lasts longer, and an angry man dives in, strikes the ball worse and stops minding whether he loses it. Nerve is about moments: the last minutes of a close game, or simply a chance he ought to score.
 
 Tired legs go first. Pace, strength, tackling and dribbling suffer more from tiredness than passing or finishing.
+
+## Playing him somewhere else
+
+`takeUp` in `src/engine/mind.ts`, `src/world/places.ts`
+
+Nobody kicks the ball worse for being out of position. Each player carries a map of how at home he is in every position, and in one he does not know three things happen:
+
+- **He reads it late.** Anticipation, positioning, marking, concentration and vision are worth up to 40% less to him. Those feed most decisions, so he sees less, judges worse and reacts later.
+- **His feet remember the old job.** He drifts part of the way back to where his best position stands, less so if he is disciplined. A striker in midfield ends up too far forward.
+- **On the wrong flank he goes the way he always went.** He is slow to go round the outside or to cross with the other foot, and less sure of everything he does with the ball.
+
+A change of position during a match counts from that moment, and the minutes in each are kept.
+
+**How he settles.** Ninety minutes somewhere teach him 3% of what he still has to learn about it, more if he is young and less if he is old. What a job shares with another (`NEAR` in `roles.ts`) comes with it. What he no longer plays fades, much more slowly, and only down to what his new job keeps alive. At 92% it becomes a position he is known for; below 86% it stops being one; and when another has reached 97% and passed his old one, it is his main position. That also changes who he is compared with. For a man of 27 playing every match:
+
+| Move | Second position after | Main position after |
+|---|---|---|
+| Left midfield to left wing | 8 matches | 62 |
+| Left wing to right wing | 23 | 60 |
+| Central to attacking midfield | 29 | 63 |
+| Left back to centre back | 55 | 90 |
+| Striker to central midfield | 78 | 112 |
+
+**What it costs** (`npm run lab:places -- 200 wingers`, the same sheets and seeds with the men settled and not). Swapped wingers cross a third less (7.1 a match between them, not 10.6) and cut inside. No cost in expected goals could be measured: 0.04 a match, give or take 0.18. Swapped full backs cost 0.25, give or take 0.21.
+
+Other managers allow for it when they pick a side (`useIn` in `src/world/brains.ts`). Over two seasons of 32 clubs, men spent under 1% of their minutes somewhere they hardly knew and about 12% somewhere close to their own. 36 second positions were gained and 6 men changed their main one, all between neighbouring jobs. No club ran short anywhere. Training in a position does not count, only matches.
 
 ## Without the ball
 

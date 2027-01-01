@@ -2,7 +2,8 @@
 import { rand } from './rng.ts';
 import { Act, type Focus, type MatchState, type MP, type PlayerStats, type Pos, type Side, type Squaddie } from './types.ts';
 import { active, clamp, from, H } from './pitch.ts';
-import { fitFor } from './roles.ts';
+import { ALL_POS, atHome } from './roles.ts';
+import { takeUp } from './mind.ts';
 import { emit } from './log.ts';
 import { refreshLegs } from './move.ts';
 
@@ -19,14 +20,15 @@ export function blankStats(): PlayerStats {
 
 export function toPlayer(q: Squaddie, idx: number, side: Side, slot: number, pos: Pos): MP {
   const p: MP = {
-    idx, id: q.id, name: q.name, num: q.num, side, slot, pos, fit: fitFor(q.pos, pos),
-    sk: { ...q.skills }, md: { ...q.mind }, hab: [...q.habits], habStart: [...q.habits], foot: q.foot, weak: q.weakFoot, height: q.height, bonds: { ...q.bonds }, foes: { ...(q.foes ?? {}) },
+    idx, id: q.id, name: q.name, num: q.num, side, slot, pos, fit: 1, feel: Object.fromEntries(ALL_POS.map((x) => [x, atHome(q, x)])), base: q.pos[0]!, spells: {},
+    sk: { ...q.skills }, own: q.skills, md: { ...q.mind }, hab: [...q.habits], habStart: [...q.habits], foot: q.foot, weak: q.weakFoot, height: q.height, bonds: { ...q.bonds }, foes: { ...(q.foes ?? {}) },
     x: 0, y: 0, vx: 0, vy: 0, face: 0, vmax: 8, tx: 0, ty: 0, urg: 0.4,
     energy: q.energy, wind: 1, conf: clamp(q.morale * 0.5, -0.6, 0.6), morale: q.morale, frus: 0, respect: new Array<number>(11).fill(0),
     line: 30, act: Act.SHAPE, who: -1,
     think: 0, busy: 0, down: 0, runUntil: 0, gotAt: -99, kickAt: -99, kick: null, ax: -1, ay: 0,
     yellow: 0, off: false, hurt: 0, since: 0, st: blankStats(),
   };
+  takeUp(p, pos);
   refreshLegs(p);
   return p;
 }
@@ -72,7 +74,8 @@ export function applySubs(S: MatchState): void {
 }
 
 export function shelve(p: MP): MatchState['benched'][number] {
-  return { id: p.id, side: p.side, energy: p.energy, conf: p.conf, hurt: p.hurt, yellow: p.yellow, off: p.off, hab: p.hab, st: p.st, name: p.name, num: p.num, pos: p.pos, bonds: p.bonds, foes: p.foes, from: p.since };
+  takeUp(p, p.pos);
+  return { id: p.id, side: p.side, energy: p.energy, conf: p.conf, hurt: p.hurt, yellow: p.yellow, off: p.off, hab: p.hab, st: p.st, spells: p.spells, name: p.name, num: p.num, pos: p.pos, bonds: p.bonds, foes: p.foes, from: p.since };
 }
 
 /** Grudges and scars. Only the ones that left a mark are kept. */
@@ -83,8 +86,7 @@ export function remember(p: MP, foe: MP): void {
 }
 export function meetFor(p: MP, foe: MP): void { p.respect[foe.idx % 11] = 0.6 * (p.foes[foe.id] ?? 0); }
 
-const worth = (q: Squaddie, pos: Pos): number => {
-  const s = q.skills, f = fitFor(q.pos, pos);
+const worth = (s: Squaddie['skills'], home: number, energy: number, pos: Pos): number => {
   const v = pos === 'GK' ? (s.reflexes + s.handling + s.oneOnOne) / 3
     : pos === 'CB' ? (s.tackling + s.marking + s.heading + s.positioning) / 4
       : pos === 'ST' ? (s.finishing * 1.5 + s.pace + s.heading * 0.5 + s.technique) / 4
@@ -92,7 +94,7 @@ const worth = (q: Squaddie, pos: Pos): number => {
           : pos === 'DM' ? (s.tackling + s.passing + s.positioning + s.stamina) / 4
             : pos === 'LW' || pos === 'RW' || pos === 'LM' || pos === 'RM' ? (s.dribbling + s.pace + s.crossing + s.technique) / 4
               : (s.passing + s.technique + s.vision + s.stamina) / 4;
-  return v * (0.35 + 0.65 * f) * (0.7 + 0.3 * q.energy);
+  return v * (0.7 + 0.3 * home) * (0.7 + 0.3 * energy);
 };
 
 const attacking: Record<Pos, number> = { GK: 0, CB: 0.05, LB: 0.25, RB: 0.25, DM: 0.2, CM: 0.4, LM: 0.6, RM: 0.6, AM: 0.8, LW: 0.9, RW: 0.9, ST: 1 };
@@ -146,8 +148,8 @@ export function manage(S: MatchState, side: Side): void {
     for (const q of T.bench) {
       if (T.used.includes(q.id) || T.pendingSubs.some((s) => s.on === q.id)) continue;
       const slotPos = p.pos;
-      const cur = worth({ pos: [slotPos], skills: p.sk, energy: p.energy } as unknown as Squaddie, slotPos) * (0.72 + 0.28 * p.fit);
-      let gain = (worth(q, slotPos) - cur) * 1.9;
+      const cur = worth(p.own, p.fit, p.energy, slotPos);
+      let gain = (worth(q.skills, atHome(q, slotPos), q.energy, slotPos) - cur) * 1.9;
       const lean = attacking[q.pos[0]!] - attacking[slotPos];
       gain += lean * (lead < 0 ? 0.5 * late : lead > 0 ? -0.4 * late : 0);
       const v = need + gain + rand(R) * 0.1;

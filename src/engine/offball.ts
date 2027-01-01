@@ -1,8 +1,8 @@
 /** Life without the ball when your side has it. */
 import { chance, gauss, rand } from './rng.ts';
-import { Act, HABIT_INDEX, type MatchState, type MP, type Side } from './types.ts';
+import { Act, HABIT_INDEX, type MatchState, type MP, type Side, type Slot } from './types.ts';
 import { CY, FULL_H, FULL_W, H, LX, LY, W, c01, clamp, from, fx, fy, hyp, offsideLine, reachTime, sig, threatF, xgFrom } from './pitch.ts';
-import { ROLES } from './roles.ts';
+import { ROLES, USUAL_SPOT } from './roles.ts';
 import { learn } from './mind.ts';
 
 /** Slots this deep belong to the back line. */
@@ -31,9 +31,22 @@ function keeperSpot(S: MatchState, p: MP, inPoss: boolean): Pt {
   return out;
 }
 
+const at: Slot = { pos: 'CM', role: 'boxToBox', x: 0, y: 0, ox: 0, oy: 0 };
+/** The place he was given, as he remembers it: in a job he does not know, his feet take him part of the way back to the one he does. */
+function pulled(p: MP, s: Slot): Slot {
+  if (p.fit >= 0.99 || p.base === s.pos || p.base === 'GK') return s;
+  const u = USUAL_SPOT[p.base], k = 0.35 * (1 - p.fit) * (1.3 - 0.6 * p.md.discipline);
+  at.pos = s.pos; at.role = s.role;
+  at.x = s.x + (u.x - s.x) * k; at.y = s.y + (u.y - s.y) * k;
+  at.ox = s.ox + (u.ox - s.ox) * k; at.oy = s.oy + (u.oy - s.oy) * k;
+  // he still knows whether he is in the back line or not
+  if (s.ox < BACK) at.ox = Math.min(at.ox, BACK - 0.01); else at.ox = Math.max(at.ox, BACK);
+  return at;
+}
+
 /** The same in the metres of a full-size pitch. */
 function shapeSpot(S: MatchState, p: MP, inPoss: boolean): Pt {
-  const T = S.teams[p.side], t = T.tactic, slot = t.slots[p.slot]!, r = ROLES[slot.role];
+  const T = S.teams[p.side], t = T.tactic, slot = pulled(p, t.slots[p.slot]!), r = ROLES[slot.role];
   const bx = clamp(fx(S, p.side, S.ball.x), 0, W) / LX, by = clamp(fy(S, p.side, S.ball.y), 0, H) / LY;
   const ment = clamp(t.mentality + T.push, 0, 1);
   if (inPoss) {

@@ -1,0 +1,58 @@
+/**
+ * Where a man is at home.
+ *
+ * Nobody is given a position for life. Every match makes him a little more at
+ * home where he played it, and whatever that job shares with another comes with
+ * it. What he no longer does slips away, slowly, as far as his new job keeps it
+ * alive. Do it long enough and people start to call him something else.
+ */
+import { clamp } from '../engine/pitch.ts';
+import { ALL_POS, atHome, carriesOver } from '../engine/roles.ts';
+import type { Feel, Pos } from '../engine/types.ts';
+import type { Player } from './player.ts';
+
+/** How much of what he still has to learn about a job ninety minutes teach him, and how much of what he is not using they cost him. */
+const LEARN = 0.03, FADE = 0.005;
+/** At home enough to be known for it, and no longer so. To be known for it first he has to be all but born to it. */
+export const SECOND = 0.92, GONE = 0.86, FIRST = 0.97;
+
+const r4 = (v: number): number => Math.round(v * 1e4) / 1e4;
+/** The young pick it up quicker. */
+const quick = (age: number): number => clamp(1.25 - (age - 18) * 0.035, 0.7, 1.25);
+
+export interface Changed { gained: Pos[]; lost: Pos[]; main: Pos | null }
+
+/** What a match does to where he is at home. Says what he is known as now, if that has changed. */
+export function playThere(p: Player, places: Feel): Changed | null {
+  const f = {} as Record<Pos, number>;
+  for (const x of ALL_POS) f[x] = atHome(p, x);
+  for (const [pos, mins] of Object.entries(places) as Array<[Pos, number]>) {
+    const n = Math.min(1.35, mins / 90);
+    f[pos] += (1 - f[pos]) * (1 - Math.pow(1 - LEARN * quick(p.age), n));
+    for (const x of ALL_POS) {
+      if (x === pos) continue;
+      let kept = 0;
+      for (const y of ALL_POS) if (y !== x) kept = Math.max(kept, f[y] * carriesOver(y, x));
+      f[x] = f[x] <= kept ? kept : f[x] + (kept - f[x]) * (1 - Math.pow(1 - FADE, n));
+    }
+  }
+  for (const x of ALL_POS) f[x] = r4(f[x]);
+  p.feel = f;
+  const was = p.pos, top = was[0]!;
+  const known = ALL_POS.filter((x) => (was.includes(x) ? f[x] >= GONE : f[x] >= SECOND));
+  let main = top;
+  for (const x of known) if (f[x] >= FIRST && f[x] > f[top] + 0.02 && (main === top || f[x] > f[main])) main = x;
+  const now = [main, ...known.filter((x) => x !== main).sort((a, b) => f[b] - f[a])];
+  const out: Changed = { gained: now.filter((x) => !was.includes(x)), lost: was.filter((x) => !now.includes(x)), main: main === top ? null : main };
+  p.pos = now;
+  return out.gained.length || out.lost.length || out.main ? out : null;
+}
+
+/** In a word, how he feels about playing there. */
+export function comfort(p: Player, pos: Pos): { word: string; tone: 'good' | '' | 'warn'; v: number } {
+  const v = atHome(p, pos);
+  return { v, ...(v >= SECOND ? { word: 'At home', tone: 'good' as const } : v >= 0.8 ? { word: 'Nearly there', tone: '' as const } : v >= 0.5 ? { word: 'Finding his way', tone: '' as const } : { word: 'Out of position', tone: 'warn' as const }) };
+}
+const NAMES: Record<Pos, string> = { GK: 'goalkeeper', CB: 'centre back', LB: 'left back', RB: 'right back', DM: 'holding midfielder', CM: 'central midfielder', AM: 'attacking midfielder', LM: 'left midfielder', RM: 'right midfielder', LW: 'left winger', RW: 'right winger', ST: 'striker' };
+/** With its article: a striker, an attacking midfielder. */
+export const aJob = (pos: Pos): string => `${pos === 'AM' ? 'an' : 'a'} ${NAMES[pos]}`;
