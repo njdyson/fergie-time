@@ -16,6 +16,7 @@ import type { Club, World } from '../src/world/types.ts';
 import { assistantOf } from '../src/world/staff.ts';
 import { giveBrief, landTests, landTrials, testsFor, trialsFor } from '../src/world/scouting.ts';
 import { NEEDS } from '../src/world/brief.ts';
+import { ABROAD, BELOW } from '../src/world/elsewhere.ts';
 import { cameOff, runDrill } from '../src/world/drills.ts';
 import { runMatch } from '../src/world/run.ts';
 import { headOps, imagine, judge, type Plan, type Scene } from '../src/match/advice.ts';
@@ -241,6 +242,31 @@ const expert: Eye = (w) => {
   return (p) => out.get(p.id) ?? cost(p) - 0.02;
 };
 Object.assign(MANAGERS, { expert: { buy: expert, pick: nudge(expert) } });
+
+// ── Reading his record as well ──────────────────────────────────────────────
+const REPS = new Map([...BELOW, ...Object.values(ABROAD).flat()].map((e) => [e!.id, e!.rep]));
+/** What the table of past seasons on his page says, last season left out: the nearer years count for more. */
+function record(w: World, p: Player): number[] {
+  const ls = p.lines.filter((l) => l.season < w.season - 1 && l.mins >= 450), n = ls.map((l) => (l.mins / 90) * 0.75 ** (w.season - 2 - l.season)), all = n.reduce((a, b) => a + b, 0);
+  const per = (f: (l: Player['lines'][number]) => number): number => (all < 5 ? NaN : ls.reduce((a, l, i) => a + f(l) * n[i]!, 0) / all), each = (k: 'goals' | 'assists' | 'xg' | 'keyPasses' | 'tackles' | 'takeOnsOk' | 'cleanSheets' | 'saves'): number => per((l) => l[k] / (l.mins / 90));
+  return [all, per((l) => l.rating), ...(['goals', 'assists', 'xg', 'keyPasses', 'tackles', 'takeOnsOk', 'cleanSheets', 'saves'] as const).map(each), per((l) => l.passesOk / Math.max(1, l.passes)),
+    per((l) => w.clubs.find((c) => c.id === l.club)?.rep ?? REPS.get(l.club) ?? NaN), p.age];
+}
+/** Everything there is to read about everybody: last season's figures, his price, his club, and with `past` his record. */
+export function columns(w: World, past: boolean): Array<{ p: Player; x: number[] }> {
+  const s = w.numbers!.last!;
+  return w.clubs.flatMap((c) => { const q = squadOf(w, c), k = mean(q.map(cost)); return q.flatMap((p) => { const t = tallyOf(s, p.id, ''), ok = !!t && cell(t.n, 'mins') >= 900; return ok || past ? [{ p, x: [...FIGS.map((f) => (ok ? valueOf(f, t!.n) ?? NaN : NaN)), cost(p), k, ...(past ? record(w, p) : [])] }] : []; }); });
+}
+/** The expert once more, who also reads the years before. */
+const veteran: Eye = (w) => {
+  const every = JSON.parse(readFileSync(process.env.WEIGHTS!, 'utf8')) as Record<string, Record<string, number[]>>, B = every[`${w.seed}+`] ?? every['all+']!, out = new Map<string, number>(), all = columns(w, true);
+  for (const g of Object.keys(B) as Group[]) {
+    const men = all.filter((a) => groupOf(a.p.pos[0]!) === g), z = men[0]!.x.map((_, j) => { const c = men.map((r) => r.x[j]!).filter((v) => !Number.isNaN(v)), m = c.length ? mean(c) : 0; return [m, Math.sqrt(mean(c.map((v) => (v - m) ** 2))) || 1] as const; }), mid = mean(men.map((a) => cost(a.p)));
+    for (const a of men) out.set(a.p.id, mid + a.x.reduce((t, v, j) => t + (Number.isNaN(v) ? 0 : ((v - z[j]![0]) / z[j]![1]) * B[g]![j]!), 0));
+  }
+  return (p) => out.get(p.id) ?? cost(p) - 0.02;
+};
+Object.assign(MANAGERS, { veteran: { buy: veteran, pick: nudge(veteran) } });
 
 // ── Nick's overall scores: the plain average of his places on the figures of each kind, among men in his position ──
 type ScoreKey = Broad;

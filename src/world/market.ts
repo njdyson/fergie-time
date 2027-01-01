@@ -106,10 +106,11 @@ export function marketWeek(w: World, apart?: ReadonlySet<string>): void {
     const L = levelOf(w, c);
     let best: Player | null = null, bv = 0;
     // look at a sample of the market, as scouts do
-    for (let i = 0; i < 130; i++) {
-      const o = pick(R, w.clubs);
-      if (o.id === c.id || o.squad.length < 20 || apart?.has(o.id)) continue;
-      const p = w.players[pick(R, o.squad)]!;
+    const open = (o: Club): boolean => o.id !== c.id && o.squad.length >= 20 && !apart?.has(o.id), look: Array<[Club, Player]> = [];
+    for (let i = 0; i < 130; i++) { const o = pick(R, w.clubs); if (open(o)) look.push([o, w.players[pick(R, o.squad)]!]); }
+    // and everybody hears about a man who is for sale
+    for (const o of w.clubs) if (open(o)) for (const p of squadOf(w, o)) if (p.listed) look.push([o, p]);
+    for (const [o, p] of look) {
       if (groupOf(p.pos[0]!) !== groupOf(pos) || p.injury > 3 || refuses(w, p, c)) continue;
       // they believe half of what they see and half of what they hear
       const q = rate(p, pos) + 0.5 * (opinion(p) - rate(p));
