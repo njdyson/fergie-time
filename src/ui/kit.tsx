@@ -60,8 +60,8 @@ export function Meter({ v, colour, label }: { v: number; colour?: string; label:
 export const PlayerLink = ({ p, full }: { p: Player; full?: boolean }): JSX.Element => <button class="link" onClick={(e) => { e.stopPropagation(); openPlayer(p.id); }}>{full ? `${p.first} ${p.last}` : p.last}</button>;
 export const ClubLink = ({ c }: { c: Club }): JSX.Element => <button class="link" onClick={(e) => { e.stopPropagation(); openClub(c.id); }}>{c.name}</button>;
 
-export function Tabs({ of, value, onPick }: { of: Array<[string, string, number?]>; value: string; onPick: (k: string) => void }): JSX.Element {
-  return <div class="subnav" role="tablist">{of.map(([k, l, n]) => <button key={k} role="tab" aria-selected={k === value} onClick={() => onPick(k)}>{l}{n ? <span class="dot">{n}</span> : null}</button>)}</div>;
+export function Tabs({ of, value, onPick, off = [] }: { of: Array<[string, string, number?]>; value: string; onPick: (k: string) => void; /** not open yet */ off?: string[] }): JSX.Element {
+  return <div class="subnav" role="tablist">{of.map(([k, l, n]) => <button key={k} role="tab" aria-selected={k === value} disabled={off.includes(k)} onClick={() => onPick(k)}>{l}{n ? <span class="dot">{n}</span> : null}</button>)}</div>;
 }
 export function Seg<T extends string>({ of, value, onPick, label }: { of: Array<[T, string]>; value: T; onPick: (k: T) => void; label: string }): JSX.Element {
   return <div class="seg" role="group" aria-label={label}>{of.map(([k, l]) => <button key={k} aria-pressed={k === value} onClick={() => onPick(k)}>{l}</button>)}</div>;

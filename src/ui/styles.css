@@ -78,7 +78,7 @@ h3 { font-size: 1.02rem; }
 .page > * + * { margin-top: var(--gap); }
 .subnav { display: flex; gap: 22px; border-bottom: 1px solid var(--seat); overflow-x: auto; scrollbar-width: none; }
 .subnav button { padding: 9px 0 10px; color: var(--haze); font-weight: 620; border-bottom: 2px solid transparent; white-space: nowrap; }
-.subnav button:hover { color: var(--ink); } .subnav button[aria-selected="true"] { color: var(--ink); border-color: var(--lamp); }
+.subnav button:disabled { opacity: .55; cursor: default; } .subnav button:not(:disabled):hover { color: var(--ink); } .subnav button[aria-selected="true"] { color: var(--ink); border-color: var(--lamp); }
 
 /* ── Controls ───────────────────────────────────────────── */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 15px; border-radius: var(--r); background: var(--steel); font-weight: 640; min-height: 38px; border: 1px solid var(--seat); white-space: nowrap; }

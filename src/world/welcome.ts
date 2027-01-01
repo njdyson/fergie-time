@@ -1,14 +1,8 @@
 /** Before the first day: what the board and the staff say to a new manager while the old season plays itself out. */
 import { makeRng } from '../engine/rng.ts';
-import { squadOf } from './brains.ts';
 import { makeName } from './names.ts';
-import { playedAs } from './numbers.ts';
-import type { Player, SeasonLine } from './player.ts';
-import { place } from './season.ts';
 import type { Staff } from './staff.ts';
-import { groupOf } from './style.ts';
 import type { Club, World } from './types.ts';
-import { ordinal, seasonTotal } from './week.ts';
 
 /** Who you talk to upstairs. Always the same man at the same club. */
 export function chairman(w: World, c: Club): string { const n = makeName(makeRng(`${w.seed}|chair|${c.id}`), 2); return `${n.first} ${n.last}`; }
@@ -18,10 +12,9 @@ export function chairman(w: World, c: Club): string { const n = makeName(makeRng
 /** What a board can ask for, hardest first. */
 const RUNGS: Array<[place: number, first: string, second: string]> = [[1, 'Win the league', 'Win the league'], [3, 'Challenge for the title', 'Win promotion'], [7, 'Finish in the top half', 'Finish in the top half'], [11, 'Finish in mid-table', 'Finish in mid-table'], [13, 'Avoid relegation', 'Keep off the bottom']];
 export type Aim = -1 | 0 | 1;
-export type Pot = 'players' | 'coaching' | 'youth' | 'scouting';
 /** What you and the board agreed. */
-export interface Deal { aim: Aim; pot: Pot }
-export const USUAL_DEAL: Deal = { aim: 0, pot: 'players' };
+export interface Deal { aim: Aim }
+export const USUAL_DEAL: Deal = { aim: 0 };
 const rungOf = (w: World, c: Club): number => { const rank = w.clubs.filter((x) => x.div === c.div).sort((a, b) => b.rep - a.rep).indexOf(c) + 1; return rank <= 1 ? 0 : rank <= 3 ? 1 : rank <= 7 ? 2 : rank <= 11 ? 3 : 4; };
 /** Whether there is anything further to ask for, or less to promise. */
 export const canAim = (w: World, c: Club, aim: Aim): boolean => RUNGS[rungOf(w, c) - aim] !== undefined;
@@ -30,49 +23,37 @@ export function goal(w: World, c: Club, aim: Aim = 0): World['board'] {
   return { text: r[c.div + 1] as string, target: c.div === 1 && r[0] === 13 ? 14 : r[0], confidence: 55, warned: false };
 }
 const round50 = (v: number): number => Math.round(v / 50) * 50;
-/** What is left over to spend on one thing, in thousands, and what a bigger or smaller promise does to the transfer money. */
-export const spare = (c: Club): number => Math.max(100, round50(0.12 * Math.max(0, c.cash)));
+/** In thousands, what a bigger or smaller promise does to the transfer money. */
 export const moneyFor = (c: Club, aim: Aim): number => round50(Math.max(0, c.cash) * (aim === 1 ? 0.25 : aim === -1 ? -0.2 : 0));
 export function shake(w: World, c: Club, d: Deal): void {
-  const aim: Aim = canAim(w, c, d.aim) ? d.aim : 0, left = spare(c);
+  const aim: Aim = canAim(w, c, d.aim) ? d.aim : 0;
   w.board = goal(w, c, aim);
   w.board.confidence += aim * 5;
   c.cash += moneyFor(c, aim);
-  if (d.pot === 'players') c.cash += left; else c[d.pot] = Math.round(Math.min(1, c[d.pot] + 0.08) * 100) / 100;
 }
 
 // ── The staff ───────────────────────────────────────────────────────────────
 
-const ENOUGH = 5;
-type Man = { p: Player; t: SeasonLine; c: Club };
-const nm = (p: Player): string => `${p.first} ${p.last}`;
-const matches = (n: number): string => `${n} ${n === 1 ? 'match' : 'matches'}`;
-/** The year that is being played, or has just been. */
-const yearOf = (w: World): number => (w.began ? w.season : w.season - 1);
-const men = (w: World, cs: Club[]): Man[] => cs.flatMap((c) => squadOf(w, c).map((p) => ({ p, c, t: seasonTotal(p, yearOf(w)) }))).filter((x) => x.t.apps >= ENOUGH);
-const best = (xs: Man[], k: (x: Man) => number): Man | undefined => [...xs].sort((a, b) => k(b) - k(a) || (a.p.id < b.p.id ? -1 : 1))[0];
-const HELLO: Record<Staff['manner'], string> = { warm: 'Good to have you here.', blunt: 'Let me get straight to it.', dry: 'Well. Here we are.', keen: 'I can\'t wait to get going.' };
-
-/** What he has to say for himself. It goes only by what anyone could have seen, and changes as the season does. */
-export function introduces(w: World, c: Club, s: Staff): string {
-  const over = !w.began, ours = men(w, [c]), i = Number(s.id.split('-').pop());
-  const say = (x: string): string => `${HELLO[s.manner]} ${x}`;
-  if (!ours.length) return say({ assistant: 'I\'ll tell you about the lads once I\'ve seen a few matches.', coach: 'Give me a few weeks with the young ones and I\'ll tell you who to watch.', scout: ['I\'m out at matches most nights. I\'ll have a name for you soon.', 'I like the young ones. Ask me again when they\'ve played a bit.', 'Let me see where we\'re short first, then I\'ll go looking.'][i - 2] ?? '' }[s.job]);
-  if (s.job === 'assistant') {
-    const m = best(ours, (x) => x.t.rating)!, t = best(ours, (x) => x.t.goals)!, at = place(w, c.id);
-    const stand = over ? (w.past[w.past.length - 1]!.up.includes(c.id) ? 'We went up, so it gets harder from here.' : w.past[w.past.length - 1]!.down.includes(c.id) ? 'We went down, and it hurt.' : `We finished ${ordinal(c.history[c.history.length - 1]?.pos ?? at)}.`) : `We're ${ordinal(at)} as it stands.`;
-    return say(`${stand} ${nm(m.p)} ${over ? 'was' : 'has been'} our best man, averaging ${m.t.rating.toFixed(1)} over ${matches(m.t.apps)}.${t.t.goals > 2 && t !== m ? ` ${nm(t.p)} ${over ? 'got' : 'has'} ${t.t.goals} goals.` : ''}`);
-  }
-  if (s.job === 'coach') {
-    const kid = best(ours.filter((x) => x.p.age <= 21), (x) => x.t.mins), old = best(ours.filter((x) => x.p.age >= 31), (x) => x.t.mins);
-    if (kid) return say(`Keep an eye on ${nm(kid.p)}. ${kid.p.age} years old, and he's had ${matches(kid.t.apps)}${over ? ' already' : ' this season'}.${old ? ` ${nm(old.p)} is ${old.p.age} now, so think about who comes after him.` : ''}`);
-    return say(`Nobody under 22 has had much of a chance here.${old ? ` ${nm(old.p)} is ${old.p.age} and still playing every week, so there's work to do.` : ''}`);
-  }
-  const rest = men(w, w.clubs.filter((x) => x !== c)), same = rest.filter((x) => x.c.div === c.div);
-  if (i === 2) { const m = best(same.filter((x) => x.p.contract <= 1 + (over ? 0 : 1)), (x) => x.t.rating); if (m) return say(`${nm(m.p)} at ${m.c.name} is near the end of his contract, and he's averaged ${m.t.rating.toFixed(1)}. Worth a look.`); }
-  if (i === 3) { const m = best(same.filter((x) => x.p.age <= 23 && x.p.pos[0] !== 'GK'), (x) => x.t.goals + x.t.assists); if (m) return say(`The young one I like is ${nm(m.p)} at ${m.c.name}. ${m.p.age}, with ${m.t.goals} goals and ${m.t.assists} assists.`); }
-  const thin = (['GK', 'CB', 'FB', 'CM', 'W', 'ST'] as const).map((g) => ({ g, m: best(ours.filter((x) => (w.numbers?.now && playedAs(w.numbers.now, x.p.id)) === g || groupOf(x.p.pos[0]!) === g), (x) => x.t.rating) })).filter((x) => x.m).sort((a, b) => a.m!.t.rating - b.m!.t.rating)[0];
-  const WORD = { GK: 'in goal', CB: 'at centre back', FB: 'at full back', CM: 'in the middle', W: 'out wide', ST: 'up front' };
-  return say(thin ? `If you ask me, we need help ${WORD[thin.g]}. Nobody there ${over ? 'did' : 'has done'} better than ${thin.m!.t.rating.toFixed(1)} a match.` : 'Tell me what you need and I\'ll go and find him.');
+/** Two each, because one of the five shares his manner with another. */
+const HELLO: Record<Staff['manner'], [string, string]> = { warm: ['Good to have you here.', 'Welcome. My door\'s always open.'], blunt: ['I\'ll keep this short.', 'I say what I think, so you know.'], dry: ['Well. Here we are.', 'I\'m not one for speeches.'], keen: ['I can\'t wait to get going.', 'I love this job.'] };
+/** What he believes in, from cautious to bold. Each is something he really does: see `bold` in advice.ts, plan.ts and scouting.ts. */
+const BELIEF: Record<Staff['job'], [string[], string[], string[]]> = {
+  assistant: [['I like a side that\'s hard to beat, and I\'d sooner keep it tight than chase a game.'], ['I don\'t have one way of playing. I\'ll back whatever suits the day.'], ['I like attacking football. If it\'s close, I\'ll always tell you to go for it.']],
+  coach: [['I don\'t believe in running players into the ground. I like them fresh.'], ['I like a balanced week, with hard work and proper rest.'], ['I work them hard. You get better by doing more.']],
+  scout: [
+    ['I only put a name forward when I\'m sure of him.', 'I like players who have already proved it.', 'I\'d rather miss a good player than sell you a bad one.'],
+    ['I like a young player, but I want to see some proof too.', 'I weigh up what he is now against what he could be.', 'I\'ll take a chance on someone, if it\'s a sensible one.'],
+    ['I like to find them young, before everyone else does.', 'Give me a young player with something about him over a safe pair of hands.', 'I\'ll take a gamble on talent, and I love a young player.'],
+  ],
+};
+/** How long he has been at it and how good he is, which are not the same thing. */
+const YEARS: Record<'old' | 'young', [string[], string[], string[]]> = {
+  old: [['I\'ve been in the game a long time, though I still get some wrong.', 'I came to this late, so I\'m still learning.', 'Plenty of years behind me, and I\'ve made my share of mistakes.', 'I\'ve been around a while, but I\'m not always right.', 'I\'m no expert, even at my age, but I work at it.'], ['I\'ve been in the game a long time, and I know this league well.', 'I\'ve been doing this for years, and I know my way around.', 'I\'ve worked up and down this league for most of my life.', 'I\'ve been around long enough to know the game.', 'You\'ll find most people in this league know me.'], ['I\'ve been in the game a long time, and not much gets past me.', 'I\'ve seen most things by now, and I trust my eye.', 'After all these years I don\'t miss a lot.', 'I\'ve got a lot of years behind me, and I\'ve used them well.', 'I\'ve been around long enough to spot things early.']],
+  young: [['I\'m still learning the job, so bear with me.', 'I\'m fairly new to this, and I won\'t always be right.', 'I haven\'t been at it long, but I\'ll put the hours in.', 'I\'ve got plenty to learn, and I know it.', 'These are early days for me, so check my work.'], ['I haven\'t been at it as long as some, but I know the game.', 'I\'ve done a few years of this now, and I know what I\'m about.', 'I know this league, and I do my homework.', 'I know the game well enough to be useful.', 'I\'ve learned a lot in a short time.'], ['I haven\'t been doing this for ever, but I don\'t miss much.', 'I got here early because I\'m good at it.', 'I notice things other people don\'t.', 'I\'ve got a good eye, and I trust it.', 'I\'m thorough, and I\'m usually right.']],
+};
+/** What he says about himself when you meet. Nothing in it is about the team, so it stays the same while the season goes on behind. */
+export function introduces(s: Staff): string {
+  const i = Number(s.id.split('-').pop()), nerve = s.bold < 0.38 ? 0 : s.bold > 0.62 ? 2 : 1, good = s.eye <= 0.32 ? 0 : s.eye > 0.72 ? 2 : 1, said = BELIEF[s.job][nerve];
+  return `${HELLO[s.manner][i < 4 ? 0 : 1]} ${said[Math.max(0, i - 2) % said.length]} ${YEARS[s.age >= 50 ? 'old' : 'young'][good][i]}`;
 }
 export const staffOf = (w: World, club: string): Staff[] => (w.staff?.[0]?.id.includes(`-${club}-`) ? w.staff : []);

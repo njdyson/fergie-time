@@ -11,9 +11,9 @@ Two things are not the same as in a season of your own:
 - Training is not acted out, because it would make the wait half as long again. Everyone gets an ordinary week's worth of practice at the skills of his position instead. Over a matchday that comes to about the same growth as real drills.
 - No film or match by match figures of your own men are kept.
 
-It plays in the background, all the while you choose a club, meet your staff and talk to the board (`src/ui/lobby.tsx`, `src/world/welcome.ts`). Nothing is saved until you start work, so closing the page in the lobby loses the world. In a browser on a four core machine it took 2 minutes 17 seconds, and at the pace of two cores it would take about four and a half. It has not been timed on a real phone. What the staff say uses only figures anybody could look up.
+It plays in the background, all the while you choose a club, meet your staff (`src/ui/lobby.tsx`, `src/world/welcome.ts`). Nothing is saved until you start work, so closing the page in the lobby loses the world. In a browser on a four core machine it took 2 minutes 17 seconds, and at the pace of two cores it would take about four and a half. It has not been timed on a real phone. The staff introduce themselves and say nothing about the team, so there is no need to read them twice. What they say about themselves is true of how they work (`introduces`).
 
-What you promise the board changes the first season only: aim one step higher and there is a quarter more to spend, one step lower and there is a fifth less. The money put aside goes on transfers, or adds 0.08 to the club's coaching, academy or scouting.
+What you promise the board changes the first season only: aim one step higher and there is a quarter more to spend, one step lower and there is a fifth less. They see you once the season is over, and that is the only thing they ask.
 
 ## The years before that (`src/world/past.ts`)
 

@@ -6,7 +6,7 @@ import { rate, type Player } from '../player.ts';
 import { endYear, meetStaff, playDay, yearBefore, yearOver } from '../prologue.ts';
 import { runMatch } from '../run.ts';
 import { closeMatchday, openMatchday } from '../week.ts';
-import { canAim, goal, introduces, spare } from '../welcome.ts';
+import { canAim, goal, introduces } from '../welcome.ts';
 import { takeCharge } from '../world.ts';
 import type { MatchSetup } from '../../engine/types.ts';
 import type { Line, Report } from '../report.ts';
@@ -42,15 +42,16 @@ describe('the year before a career', () => {
   });
   it('hands over to a manager who can play on', () => {
     const x = structuredClone(w), c = x.clubs.find((q) => q.div === 1)!; meetStaff(x, c.id);
-    const staff = x.staff!.map((s) => s.id), cash = c.cash, left = spare(c), youth = c.youth;
-    for (const s of x.staff!) expect(introduces(x, c, s)).not.toMatch(/NaN|undefined/);
-    takeCharge(x, c.id, undefined, { aim: 0, pot: 'youth' });
-    expect(x.staff!.map((s) => s.id)).toEqual(staff); expect(c.cash).toBe(cash); expect(c.youth).toBeGreaterThan(youth); expect(left).toBeGreaterThan(0);
+    const staff = x.staff!.map((s) => s.id), cash = c.cash;
+    const hellos = x.staff!.map(introduces);
+    expect(new Set(hellos.flatMap((h) => h.split(/(?<=[.]) /))).size).toBe(hellos.join(' ').split(/(?<=[.]) /).length); expect(hellos.join()).not.toMatch(/undefined/);
+    takeCharge(x, c.id, undefined, { aim: 0 });
+    expect(x.staff!.map((s) => s.id)).toEqual(staff); expect(c.cash).toBe(cash);
     const d = openMatchday(x); closeMatchday(x, d.setups.map((s, i) => ({ id: s.id, report: again(s.setup, i) }))); expect(x.md).toBe(1);
   });
   it('lets a bigger promise buy more money and a harder target', () => {
     const x = structuredClone(w), c = x.clubs.find((q) => canAim(x, q, 1) && canAim(x, q, -1))!, cash = c.cash, easy = goal(x, c).target;
-    takeCharge(x, c.id, undefined, { aim: 1, pot: 'coaching' });
+    takeCharge(x, c.id, undefined, { aim: 1 });
     expect(x.board.target).toBeLessThan(easy); expect(c.cash).toBeGreaterThan(cash);
   });
 });
