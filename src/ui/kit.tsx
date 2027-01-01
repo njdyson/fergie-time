@@ -40,8 +40,8 @@ export function Face({ p, size = 34, big }: { p: Player; size?: number; big?: bo
 }
 
 /** Somebody on the staff. He wears a dark training top with a hint of the club in it, so nobody takes him for a player. */
-export function StaffFace({ s, size = 44 }: { s: Staff; size?: number }): JSX.Element {
-  const top = `color-mix(in oklab, ${W().clubs.find((c) => c.id === W().me)?.colours[0] ?? '#5a6796'} 30%, #0d1430)`;
+export function StaffFace({ s, size = 44, club }: { s: Staff; size?: number; club?: Club }): JSX.Element {
+  const top = `color-mix(in oklab, ${(club ?? W().clubs.find((c) => c.id === W().me))?.colours[0] ?? '#5a6796'} 30%, #0d1430)`;
   return <img class="face" key={s.face} src={staffPortrait(s.face)} style={{ backgroundColor: top }} width={size} height={Math.round(size * 1.2)} alt="" title={character(s)} decoding="async" />;
 }
 

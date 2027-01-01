@@ -131,7 +131,7 @@ export function marketWeek(w: World): void {
     }
     if (fee > c.cash) continue;
     transfer(w, best, c, fee, demand(w, best, c));
-    if (fee > 9000 || w.shortlist.includes(best.id) || c.div === clubOf(w, w.me).div && fee > 4000) news(w, 'market', `${best.first} ${best.last} joins ${c.name}`, `${money(fee)} from ${seller.name}.`, { player: best.id, club: c.id });
+    if (fee > 9000 || w.shortlist.includes(best.id) || c.div === clubOf(w, w.me)?.div && fee > 4000) news(w, 'market', `${best.first} ${best.last} joins ${c.name}`, `${money(fee)} from ${seller.name}.`, { player: best.id, club: c.id });
   }
   w.offers = w.offers.filter((o) => o.until >= w.md);
 }

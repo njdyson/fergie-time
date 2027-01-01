@@ -31,15 +31,16 @@ const TEAM: Job[] = ['assistant', 'coach', 'scout', 'scout', 'scout'];
 const round = (v: number): number => Math.round(v * 100) / 100;
 
 /** Bring in a new staff. It has dice of its own, so the rest of the career plays out the same. */
-export function hireStaff(w: World, c: Club): void {
-  const r = makeRng(`${w.seed}-staff-${c.id}-${w.season}`), taken = new Set([...Object.values(w.players).map(fullName), ...w.clubs.map((x) => x.boss.name), ...w.refs.map((x) => x.name)]);
+export const staffId = (season: number, club: string, i: number): string => `s${season}-${club}-${i}`;
+export function hireStaff(w: World, c: Club, season = w.season): void {
+  const r = makeRng(`${w.seed}-staff-${c.id}-${season}`), taken = new Set([...Object.values(w.players).map(fullName), ...w.clubs.map((x) => x.boss.name), ...w.refs.map((x) => x.name)]);
   const mates = new Set<string>(), firsts = new Set<string>(), turn = int(r, 0, 3);
   w.staff = TEAM.map((job, i): Staff => {
     let n = { ...makeName(r, 2), name: '' };
     for (let k = 0; k < 20 && firsts.has(n.first); k++) n = { ...makeName(r, 2), name: '' };
     settleName(r, n, taken, mates); mates.add(n.last); firsts.add(n.first);
     const look = Math.floor(rand(r) * 1e9);
-    return { id: `s${w.season}-${c.id}-${i}`, job, ...n, ...staffFace(w, { ...n, look }), since: w.season, look, manner: MANNERS[(turn + i) % 4]!, bold: round(clamp(0.5 + gauss(r) * 0.24, 0.05, 0.95)), eye: round(clamp((job === 'scout' ? c.scouting : c.coaching) + gauss(r) * 0.12, 0.1, 0.98)) };
+    return { id: staffId(season, c.id, i), job, ...n, ...staffFace(w, { ...n, look }), since: season, look, manner: MANNERS[(turn + i) % 4]!, bold: round(clamp(0.5 + gauss(r) * 0.24, 0.05, 0.95)), eye: round(clamp((job === 'scout' ? c.scouting : c.coaching) + gauss(r) * 0.12, 0.1, 0.98)) };
   });
 }
 /** For a career saved before anybody worked there. */
