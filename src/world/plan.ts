@@ -53,7 +53,7 @@ export const goesOf = (drill: Drill, load: Load, k: Work): number => (SESSION[dr
 /** One go in a drill stands for a few on the real training ground. */
 export const HEAVY = 1.5;
 /** Energy one go takes from the first man in it and the second, before his stamina is counted. */
-const TIRES: Record<Work, [number, number]> = { duel: [0.0008, 0.0014], finish: [0.00011, 0.00007], range: [0.00019, 0.00011], pen: [0.00011, 0.00008], cross: [0.0018, 0.0008], pass: [0.0003, 0.0003], race: [0.007, 0.007], small: [0.0082, 0.0082], game: [0.0068, 0.0068], setPiece: [0.001, 0.001] };
+const TIRES: Record<Work, [number, number]> = { duel: [0.00098, 0.00164], finish: [0.00011, 0.00007], range: [0.00019, 0.00011], pen: [0.00011, 0.00008], cross: [0.0018, 0.0008], pass: [0.0003, 0.0003], race: [0.007, 0.007], small: [0.0082, 0.0082], game: [0.0068, 0.0068], setPiece: [0.001, 0.001] };
 const thirst = (p: Player): number => 1.4 - 0.72 * p.skills.stamina;
 /** Extra goes for a man with something of his own to work on, once a week. */
 export const EXTRA = 12;
