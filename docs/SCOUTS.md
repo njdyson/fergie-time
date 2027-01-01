@@ -70,7 +70,6 @@ The scout with the best eye writes a report on the next opponent (`src/world/riv
 - **Where he says little.** What a side does settles in a few matches. What it gives away mostly does not: how many goals they let in, or which flank they let them in from, says next to nothing about the next match after sixteen of them (agreement 0.0 for goals let in, 0.1 for the flank, one world). So there is no "attack down their left". He names the man instead.
 - **Men.** At most one line about each, and nothing said twice. Attackers are mentioned for what they are good at, defenders for what they are not. He adds who of ours is likely to meet him, from both shapes.
 - **No advice.** He does not say what team or tactics to pick.
-- Each finding names the training that has to do with it (`work`). Nothing uses that yet: it is there for the training page.
 
 How often is he right? `npm run lab:rivals -- claims <world>...` splits each side's first 16 matches into odd and even ones, lets him speak from one half and looks at the other. In two worlds, each thing he would have said was still true of the side, compared with the usual one, 191 times out of 205. Guessing would manage about half. `settles` comes from the same run:
 
@@ -86,4 +85,21 @@ How often is he right? `npm run lab:rivals -- claims <world>...` splits each sid
 | Attacks down one side | 0.46 left, 0.64 right | 7 |
 | Opponents caught offside | 0.42 | 10 |
 
-PAYS
+### Does it pay to change tactics for them?
+
+Hardly, on the engine as of January 2027. 7,000 matches in two worlds (`npm run lab:rivals -- orders` and `read`) gave one side random orders against an opponent playing its own way. The figures are expected goals, for moving an order from 10 to 90:
+
+| Order | Against anybody | How much that differs from one opponent to the next |
+|---|---|---|
+| Mentality | +0.33 | 0.06 |
+| Pressing | +0.24 | 0.11 |
+| Defensive line | +0.21 | 0.15 |
+| Marking | +0.18 | 0.00 |
+| Compactness | +0.09 | 0.16 |
+| Tempo | +0.04 | 0.12 |
+| Directness, width, counter-pressing | about 0 | 0.00 |
+| Attack down the left rather than the right | 0.00 | 0.00 |
+
+Each is give or take 0.04. The last column has the luck taken out, and its true value could be anything up to about 0.1 more. So the best plan is nearly the same whoever you play: knowing an opponent perfectly and setting every order to suit would be worth a few hundredths of a goal a match. Nothing on the report says which order to change either. The best candidate, a high line against a side that gets beaten one against one, showed in the first world and not in the second. Attacking the weaker full back's side gained nothing in the world where that was tried.
+
+That is why the scout gives no advice on tactics. If the engine changes so that a high line suffers against quick forwards, or a weak flank can be picked on, measure this again: the last column is the one to watch.

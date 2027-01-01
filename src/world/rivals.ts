@@ -13,7 +13,7 @@ import { judged, type Judged } from './scouting.ts';
 import { figuresOf, LOOKS, usualFigures, type Trait } from './seen.ts';
 import { scoutsOf, type Staff } from './staff.ts';
 import { groupOf } from './style.ts';
-import type { Drill, Fixture, World } from './types.ts';
+import type { Fixture, World } from './types.ts';
 
 export type Part = 'plays' | 'watch' | 'hurt';
 /** Something said about them, and the figure it rests on. */
@@ -25,8 +25,6 @@ export interface Finding {
   figs: Array<{ name: string; them: string; usual: string }>;
   /** the man it is about, and whoever of ours he is likely to meet */
   who?: string; meets?: string;
-  /** training that has to do with it */
-  work?: Drill;
 }
 export interface RivalReport { scout: Staff; club: string; /** matches he has watched, and how many of them were last season */ seen: number; old: number; found: Finding[]; /** everything he counted, said or not */ all: Tell[] }
 export interface Tell { key: string; name: string; them: string; usual: string; z: number }
@@ -34,7 +32,7 @@ export interface Tell { key: string; name: string; them: string; usual: string; 
 // ── How they play ───────────────────────────────────────────────────────────
 
 type Pair = (v: View) => [number, number];
-interface Sign { key: string; name: string; of: Pair; show: (v: number) => string; settles: number; hi?: [Part, string, Drill?]; lo?: [Part, string, Drill?] }
+interface Sign { key: string; name: string; of: Pair; show: (v: number) => string; settles: number; hi?: [Part, string]; lo?: [Part, string] }
 const d1 = (v: number): string => v.toFixed(1), pct = (v: number): string => `${Math.round(100 * v)}%`, whole = (v: number): string => String(Math.round(v));
 const time = (v: View): number => cell(v.own, 'mins') / 90;
 const own = (c: Col): Pair => (v) => [cell(v.own, c), time(v)], opp = (c: Col): Pair => (v) => [cell(v.opp, c), time(v)];
@@ -43,21 +41,21 @@ const share = (a: Col, b: Col, who: 'own' | 'opp' = 'own'): Pair => (v) => [cell
 const lane = (ys: number[]): Pair => (v) => { let a = 0, n = 0; if (v.g.zone[v.side]) zoneOf(v.g.zone[v.side]!).forEach((x, i) => { if (i >= 64) { n += x; if (ys.includes(i % 8)) a += x; } }); return [a, n]; };
 const headed: Pair = (v) => [v.g.shots.reduce((a, s) => a + (s[0] === v.side && s[7] === 'header' ? s[5] / 100 : 0), 0), v.g.shots.length ? time(v) : 0];
 export const SIGNS: Sign[] = [
-  { key: 'length', name: 'Average pass', of: share('len', 'kept'), show: (v) => `${v.toFixed(1)}m`, settles: 1.5, hi: ['plays', 'They go long, and early.', 'crossing'], lo: ['plays', 'They pass it short and keep it on the floor.', 'defending'] },
-  { key: 'poss', name: 'Possession', of: (v) => [v.g.poss[v.side], 100], show: pct, settles: 3, hi: ['plays', 'They like to have the ball.'], lo: ['plays', 'They are happy to let you have the ball.', 'possession'] },
-  { key: 'crosses', name: 'Crosses', of: own('crosses'), show: d1, settles: 1.5, hi: ['plays', 'They get a lot of crosses in.', 'crossing'] },
-  { key: 'through', name: 'Through balls', of: own('through'), show: d1, settles: 1.5, hi: ['plays', 'They are always looking for the ball in behind you.', 'defending'] },
-  { key: 'beat', name: 'Men beaten', of: own('takeOnsOk'), show: d1, settles: 2, hi: ['plays', 'They run at people.', 'defending'] },
-  { key: 'middle', name: 'Attacks through the middle', of: lane([3, 4]), show: pct, settles: 3, hi: ['plays', 'They come through the middle.'], lo: ['plays', 'They go round the outside.', 'crossing'] },
+  { key: 'length', name: 'Average pass', of: share('len', 'kept'), show: (v) => `${v.toFixed(1)}m`, settles: 1.5, hi: ['plays', 'They go long, and early.'], lo: ['plays', 'They pass it short and keep it on the floor.'] },
+  { key: 'poss', name: 'Possession', of: (v) => [v.g.poss[v.side], 100], show: pct, settles: 3, hi: ['plays', 'They like to have the ball.'], lo: ['plays', 'They are happy to let you have the ball.'] },
+  { key: 'crosses', name: 'Crosses', of: own('crosses'), show: d1, settles: 1.5, hi: ['plays', 'They get a lot of crosses in.'] },
+  { key: 'through', name: 'Through balls', of: own('through'), show: d1, settles: 1.5, hi: ['plays', 'They are always looking for the ball in behind you.'] },
+  { key: 'beat', name: 'Men beaten', of: own('takeOnsOk'), show: d1, settles: 2, hi: ['plays', 'They run at people.'] },
+  { key: 'middle', name: 'Attacks through the middle', of: lane([3, 4]), show: pct, settles: 3, hi: ['plays', 'They come through the middle.'], lo: ['plays', 'They go round the outside.'] },
   { key: 'left', name: 'Attacks down their left', of: lane([0, 1, 2]), show: pct, settles: 7, hi: ['plays', 'They favour their left, so your right side will be busy.'] },
   { key: 'right', name: 'Attacks down their right', of: lane([5, 6, 7]), show: pct, settles: 7, hi: ['plays', 'They favour their right, so your left side will be busy.'] },
-  { key: 'headers', name: 'Expected goals from headers', of: headed, show: (v) => v.toFixed(2), settles: 4.5, hi: ['plays', 'A lot of their danger comes from headers.', 'crossing'] },
-  { key: 'won', name: 'Won it back', of: own('won'), show: whole, settles: 4, hi: ['plays', 'They win the ball back quickly, so you will not get long on it.', 'possession'] },
-  { key: 'offside', name: 'Opponents caught offside', of: opp('offsides'), show: d1, settles: 10, hi: ['hurt', 'Their back line plays high. There is room behind it if you time the run.', 'finishing'] },
-  { key: 'beaten', name: 'Opponents who got past their man', of: share('takeOnsOk', 'takeOns', 'opp'), show: pct, settles: 6, hi: ['hurt', 'You can get past them one against one.', 'defending'] },
-  { key: 'tackles', name: 'Tackles won', of: share('tacklesOk', 'tackles'), show: pct, settles: 4, lo: ['hurt', 'They lose tackles they should win.', 'defending'] },
-  { key: 'lost', name: 'Lost it, every hundred touches', of: (v) => [100 * cell(v.own, 'lost'), cell(v.own, 'touches')], show: d1, settles: 3.5, hi: ['hurt', 'They give the ball away.', 'smallSided'] },
-  { key: 'air', name: 'Headers won', of: (v) => [cell(v.own, 'aerialsOk'), cell(v.own, 'aerialsOk') + cell(v.opp, 'aerialsOk')], show: pct, settles: 4.5, hi: ['plays', 'They win most things in the air.', 'crossing'], lo: ['hurt', 'They can be beaten in the air.', 'crossing'] },
+  { key: 'headers', name: 'Expected goals from headers', of: headed, show: (v) => v.toFixed(2), settles: 4.5, hi: ['plays', 'A lot of their danger comes from headers.'] },
+  { key: 'won', name: 'Won it back', of: own('won'), show: whole, settles: 4, hi: ['plays', 'They win the ball back quickly, so you will not get long on it.'] },
+  { key: 'offside', name: 'Opponents caught offside', of: opp('offsides'), show: d1, settles: 10, hi: ['hurt', 'Their back line plays high. There is room behind it if you time the run.'] },
+  { key: 'beaten', name: 'Opponents who got past their man', of: share('takeOnsOk', 'takeOns', 'opp'), show: pct, settles: 6, hi: ['hurt', 'You can get past them one against one.'] },
+  { key: 'tackles', name: 'Tackles won', of: share('tacklesOk', 'tackles'), show: pct, settles: 4, lo: ['hurt', 'They lose tackles they should win.'] },
+  { key: 'lost', name: 'Lost it, every hundred touches', of: (v) => [100 * cell(v.own, 'lost'), cell(v.own, 'touches')], show: d1, settles: 3.5, hi: ['hurt', 'They give the ball away.'] },
+  { key: 'air', name: 'Headers won', of: (v) => [cell(v.own, 'aerialsOk'), cell(v.own, 'aerialsOk') + cell(v.opp, 'aerialsOk')], show: pct, settles: 4.5, hi: ['plays', 'They win most things in the air.'], lo: ['hurt', 'They can be beaten in the air.'] },
 ];
 
 /** Matches he manages to watch before we play them. */
@@ -82,12 +80,12 @@ function tells(w: World, id: string, vs: View[]): Array<Tell & { s: Sign; raw: n
 // ── Who they have ───────────────────────────────────────────────────────────
 
 /** The last figure is the least it takes, by the first number a scout writes down for it: a midfielder with more crosses than most midfielders may still hardly cross it. */
-const GOOD: Partial<Record<Trait, [string, Drill, number?]>> = {
-  quick: ['is quick. Do not give him grass to run into.', 'fitness'], beats: ['will take his man on, and he usually gets past.', 'defending', 1.5], creates: ['makes the chances for everybody else.', 'defending', 1.5], crosses: ['gets crosses in all afternoon.', 'crossing', 3],
-  chances: ['gets on the end of things.', 'defending', 0.25], air: ['is strong in the air.', 'crossing'], farShot: ['will shoot from anywhere.', 'defending', 2], forward: ['starts most of what they do.', 'smallSided', 4], carries: ['runs a long way with the ball.', 'defending'],
+const GOOD: Partial<Record<Trait, [string, number?]>> = {
+  quick: ['is quick. Do not give him grass to run into.'], beats: ['will take his man on, and he usually gets past.', 1.5], creates: ['makes the chances for everybody else.', 1.5], crosses: ['gets crosses in all afternoon.', 3],
+  chances: ['gets on the end of things.', 0.25], air: ['is strong in the air.'], farShot: ['will shoot from anywhere.', 2], forward: ['starts most of what they do.', 4], carries: ['runs a long way with the ball.'],
 };
-const POOR: Partial<Record<Trait, [string, Drill]>> = {
-  quick: ['is short of pace.', 'fitness'], wins: ['does not win many tackles.', 'defending'], air: ['can be beaten in the air.', 'crossing'], safe: ['gives the ball away.', 'smallSided'], lasts: ['tires late on.', 'running'], reads: ['does not read the danger.', 'finishing'],
+const POOR: Partial<Record<Trait, [string]>> = {
+  quick: ['is short of pace.'], wins: ['does not win many tackles.'], air: ['can be beaten in the air.'], safe: ['gives the ball away.'], lasts: ['tires late on.'], reads: ['does not read the danger.'],
 };
 /** Who of ours he will see most of, nearest first. */
 const MEETS: Record<string, string[]> = { GK: [], CB: ['ST'], LB: ['RW', 'RM', 'RB'], RB: ['LW', 'LM', 'LB'], LM: ['RB', 'RM', 'RW'], LW: ['RB', 'RM', 'CB'], RM: ['LB', 'LM', 'LW'], RW: ['LB', 'LM', 'CB'], ST: ['CB'], AM: ['DM', 'CM', 'CB'], CM: ['CM', 'DM', 'AM'], DM: ['AM', 'CM'] };
@@ -106,18 +104,18 @@ function figsOf(w: World, p: Player, k: Trait): Finding['figs'] {
 }
 /** The plainest thing about each of their men, and nothing twice: three who all make chances is not news. */
 function men(w: World, id: string): Finding[] {
-  const o = clubOf(w, id), all: Array<{ p: Player; m: Judged; part: Part; say: string; work: Drill; meets?: string }> = [];
+  const o = clubOf(w, id), all: Array<{ p: Player; m: Judged; part: Part; say: string; meets?: string }> = [];
   o.tactic.slots.forEach((s, i) => {
     const p = w.players[o.xi[i]!];
     if (!p || !available(p) || s.pos === 'GK') return;
     const back = BACK.includes(s.pos), of: typeof GOOD = back ? POOR : GOOD, meets = meeting(w, s.pos, s.y);
-    for (const m of judged(w, p)) { const x = of[m.k]; if (x && m.sure >= SURE && (back ? -m.z : m.z) > MATTERS && (figuresOf(m.k, p.seen)[0] ?? 0) >= (x[2] ?? 0)) all.push({ p, m, part: back ? 'hurt' : 'watch', say: x[0], work: x[1], ...(meets ? { meets } : {}) }); }
+    for (const m of judged(w, p)) { const x = of[m.k]; if (x && m.sure >= SURE && (back ? -m.z : m.z) > MATTERS && (figuresOf(m.k, p.seen)[0] ?? 0) >= (x[1] ?? 0)) all.push({ p, m, part: back ? 'hurt' : 'watch', say: x[0], ...(meets ? { meets } : {}) }); }
   });
   const out: Finding[] = [], had = new Set<string>();
   for (const x of all.sort((a, b) => Math.abs(b.m.z) - Math.abs(a.m.z))) {
     if (had.has(x.p.id) || had.has(x.part + x.m.k)) continue;
     had.add(x.p.id).add(x.part + x.m.k);
-    out.push({ key: `${x.p.id}.${x.m.k}`, part: x.part, say: x.say, z: x.m.z, figs: figsOf(w, x.p, x.m.k), who: x.p.id, ...(x.meets ? { meets: x.meets } : {}), work: x.work });
+    out.push({ key: `${x.p.id}.${x.m.k}`, part: x.part, say: x.say, z: x.m.z, figs: figsOf(w, x.p, x.m.k), who: x.p.id, ...(x.meets ? { meets: x.meets } : {}) });
   }
   return out;
 }
@@ -131,7 +129,7 @@ export function rivalReport(w: World, f: Fixture): RivalReport | null {
   if (!scout) return null;
   const { vs, old } = latest(w, id, watches(scout.eye));
   if (!vs.length) return { scout, club: id, seen: 0, old: 0, found: [], all: [] };
-  const ts = tells(w, id, vs), found: Finding[] = ts.flatMap(({ s, ...t }) => { const x = t.z > MATTERS ? s.hi : t.z < -MATTERS ? s.lo : undefined; return x ? [{ key: t.key, part: x[0], say: x[1], z: t.z, figs: [{ name: t.name, them: t.them, usual: t.usual }], ...(x[2] ? { work: x[2] } : {}) }] : []; });
+  const ts = tells(w, id, vs), found: Finding[] = ts.flatMap(({ s, ...t }) => { const x = t.z > MATTERS ? s.hi : t.z < -MATTERS ? s.lo : undefined; return x ? [{ key: t.key, part: x[0], say: x[1], z: t.z, figs: [{ name: t.name, them: t.them, usual: t.usual }] }] : []; });
   const some = [...found, ...men(w, id)].sort((a, b) => Math.abs(b.z) - Math.abs(a.z));
   return { scout, club: id, seen: vs.length, old, found: (['plays', 'watch', 'hurt'] as const).flatMap((k) => some.filter((x) => x.part === k).slice(0, MOST[k])), all: ts.map(({ key, name, them, usual, z }) => ({ key, name, them, usual, z })) };
 }
