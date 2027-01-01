@@ -9,11 +9,11 @@
  */
 import { FORMATIONS, makeTactic } from '../engine/roles.ts';
 import type { MatchSetup, Pos, Slot, Squaddie, TeamSheet } from '../engine/types.ts';
-import { available, clubOf, levelOf, pickEleven, sheet, squadOf } from './brains.ts';
+import { available, clubOf, pickEleven, sheet, squadOf } from './brains.ts';
 import type { Limits, Wish } from './brief.ts';
 import { asking, clubOfPlayer, demand, refuses } from './market.ts';
 import { news } from './news.ts';
-import { guess, type Player } from './player.ts';
+import { opinion, type Player } from './player.ts';
 import type { Report } from './report.ts';
 import type { DrillKind } from './drills.ts';
 import { addRows, figuresOf, LOOKS, mark, matchesIn, rank, rowOf, shiftsOf, traitsFor, usual, usualFigures, type Mark, type Row, type Shift, type Trait, type Usual } from './seen.ts';
@@ -110,7 +110,8 @@ export function giveBrief(w: World, wish: Wish): Brief | null {
 }
 export function endBrief(w: World, id: number): void { w.briefs = (w.briefs ?? []).filter((b) => b.id !== id); }
 
-const level = (p: Player): number => guess(p, 'level').mid;
+const level = (p: Player): number => opinion(p);
+const mid14 = (xs: number[]): number => { const top = xs.sort((a, b) => b - a).slice(0, 14); return top.reduce((a, b) => a + b, 0) / Math.max(1, top.length); };
 /** Our best man, or men, for the job. */
 export function ourMen(w: World, b: Wish): Player[] {
   const c = clubOf(w, w.me), fits = (p: Pos): boolean => (b.pos ? b.pos.includes(p) : groupOf(p) === b.group);
@@ -133,7 +134,7 @@ export function inLimits(w: World, p: Player, L: Limits, c: Club | null = clubOf
 }
 /** Everyone he could be asked to look at: right position, would come, inside the limits and the budget, and not plainly below us. */
 export function field(w: World, b: Wish): Player[] {
-  const me = clubOf(w, w.me), ours = ourMen(w, b), bar = Math.min(levelOf(w, me), ...ours.map(level)) - 0.05;
+  const me = clubOf(w, w.me), ours = ourMen(w, b), bar = Math.min(mid14(squadOf(w, me).map(level)), ...ours.map(level)) - 0.05;
   const home = new Map<string, Club>(); for (const c of w.clubs) for (const id of c.squad) home.set(id, c);
   return Object.values(w.players).filter((p) => {
     const c = home.get(p.id) ?? null;
@@ -181,7 +182,7 @@ export function rankFinds(w: World, b: Brief, keep = TRIED): void {
   const bar = Math.max(0.01, ...ourMen(w, b).map(level)), bold = scoutNo(w, b.scout).bold;
   b.finds = field(w, b).filter((p) => matchesIn(p.seen) >= 1 || b.trials[p.id]).map((p): Find & { by: number } => {
     const ms = b.want.map((k) => ({ k, ...markOf(w, b, u, shifts, k, p) }));
-    const fit = fitOf(ms), sure = ms.reduce((a, m) => a + m.sure, 0) / ms.length, gap = Math.min(0.2, Math.max(0, guess(p, 'ceiling').mid - level(p)));
+    const fit = fitOf(ms), sure = ms.reduce((a, m) => a + m.sure, 0) / ms.length, gap = Math.min(0.14, Math.max(0, (26 - p.age) * 0.018));
     // some scouts like a gamble on talent, some want to be sure
     const taste = 1.5 * bold * gap - 0.6 * (1 - bold) * (1 - sure);
     return { player: p.id, fit: Math.round(fit * 100) / 100, marks: ms.map((m) => ({ k: m.k, z: Math.round(m.z * 100) / 100, sure: Math.round(m.sure * 100) / 100 })), by: fit + taste + Math.max(-0.5, Math.min(0.5, (level(p) - bar) * 6)) };

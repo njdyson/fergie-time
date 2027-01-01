@@ -35,10 +35,18 @@ Nobody's true qualities are used, only what the shot did. What most men make of 
 
 `src/world/luck.ts` takes two sets of my league matches. Each match is first set against what that opponent usually allows and what playing at home is usually worth. Then the matches are shuffled 2,000 times to see how often a gap as big turns up by chance. Under 5 in 100 is called hard to put down to luck, under 20 a hint. Fewer than four matches on either side gets no verdict.
 
+## Overall scores
+
+Attacking, passing, defending and physical, out of 100, with goalkeeping for keepers (`scoresOf` in `src/world/numbers.ts`). Each is the plain average of a man's places among everybody in his kind of position, on a handful of figures (`GOES_IN`), so 50 is ordinary. The figures are ones that say how well he does a thing. How often he tackles or clears says more about his team, and averaging those in made the defending score worthless.
+
+They come from this season once he has played 450 minutes, from last season until then, and from the three friendlies when a career has only just begun. The page says which.
+
 ## What is never shown
 
-A rating is a band. It narrows as we get to know a man, down to 8 points for a skill and 5 for his level, and stops there, for our own players too. The truth is inside the band but as likely to be near an end as in the middle, and the band narrows on to its final place and not on to the truth, so watching it shrink gives nothing away (`guess` in `src/world/player.ts`).
+No rating is shown, for anybody, in any form.
 
-Prices and wages follow what football thinks of a man, which is up to 4 points out either way, for good (`talk`). Otherwise his price could be worked back to his exact level. It also means there are bargains to be found.
+Prices and wages go by what football thinks of a man, kept as `fame` (`src/world/repute.ts`). Four fifths of that is the size of his club and how last season went beside others in his position and division: goals and assists, or clean sheets for those who keep them. One fifth is how good he is, give or take a fixed 4 points. Most of it moves in the summer, and a little every four matchdays as this season takes over from the last. So a good player after a poor year goes cheap. Rival clubs shop half by what they see and half by reputation, so a man who has been lucky can be sold for more than he is worth.
 
-"Pick for me", the suggested roles and the player to watch out for work from the middle of the bands, because that is all our own people have.
+"Assistant Picks", the suggested roles and the player to watch out for work from that reputation and the overall scores (`asJudged`). For our own men the staff add a rough view of their own, as people who work with them every day. They are good at it, not perfect, and nothing built on it may show a number.
+
+Staff may still put things in words: what the coaches think of a young player's future, what a scout says stands out about a man once he knows him, and the two words under every name. Those come from rough bands (`guess` in `src/world/player.ts`) and say nothing about how good he is overall.

@@ -1,6 +1,6 @@
 # How the scouts work
 
-A scout never reads a player's ratings, apart from the rough level any profile shows. He goes by what players do in matches.
+A scout never reads a player's ratings. He goes by what players do in matches, and by reputation when he decides who is worth a look.
 
 1. **Notes.** Every match in both divisions runs in full. `src/world/watch.ts` adds what a man in the stand with a stopwatch would write: top speed, journeys up and back, running before and after the 65th minute. `src/world/seen.ts` keeps the totals on each player (`Player.seen`). Last season counts for a little under half.
 2. **The brief.** `src/world/brief.ts` finds the position, qualities and limits in plain words by pattern matching. It says what it cannot judge and what it did not follow. The manager can change what it understood before anyone is sent.

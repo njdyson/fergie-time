@@ -3,7 +3,7 @@ import { chance, gauss, int, makeRng, pick, rand } from '../engine/rng.ts';
 import type { MatchSetup, Pos } from '../engine/types.ts';
 import { clamp } from '../engine/pitch.ts';
 import { dealFaces } from './faces.ts';
-import { asSeen, blankTrace, makePlayer, price, rate, resetSerial, serialNow, wageFor, type Player } from './player.ts';
+import { blankTrace, makePlayer, price, rate, resetSerial, serialNow, wageFor, type Player } from './player.ts';
 import { makeBoss, makeClubs, levelFor, schoolTactic, shirt, blankBooks } from './clubs.ts';
 import { chooseFormation, clubOf, pickBench, pickEleven, selectSide, sheet, squadOf, bestRole } from './brains.ts';
 import { makeCalendar, makeLeague, seasonName, table, winnerOf } from './season.ts';
@@ -12,7 +12,8 @@ import { fullName, makeName, settleName } from './names.ts';
 import { trainNow } from './growing.ts';
 import { news } from './news.ts';
 import { fade, noteDown } from './seen.ts';
-import { turnPage } from './numbers.ts';
+import { keepFriendlies, turnPage } from './numbers.ts';
+import { asJudged, firstWord, wordOfSeason } from './repute.ts';
 import { coachOf, hireStaff } from './staff.ts';
 import { commonLesson, takeHome } from './learning.ts';
 import { story, transfer } from './market.ts';
@@ -36,6 +37,7 @@ export function createWorld(seed: string, manager: string): World {
     board: { text: '', target: 8, confidence: 55, warned: false }, offers: [], scouts: [], shortlist: [], inbox: [], past: [], reports: [], state: 'playing', jobs: [], summary: null,
     career: { p: 0, w: 0, d: 0, l: 0, honours: [] }, settings: { autoSubs: false },
   };
+  firstWord(w, true);
   for (const c of clubs) { const f = chooseFormation(r, w, c); c.tactic = schoolTactic(r, c.boss, f); selectSide(w, c); }
   fixtures(w);
   w.serial = serialNow();
@@ -71,6 +73,7 @@ export function friendlies(w: World): MatchSetup[] {
 }
 export function landFriendlies(w: World, reps: Report[]): void {
   const common = commonLesson(w.players, reps);
+  keepFriendlies(w, reps);
   for (const rep of reps) for (const l of rep.lines) {
     const p = w.players[l.id];
     if (!p) continue;
@@ -91,7 +94,7 @@ export function takeCharge(w: World, clubId: string, rename?: { name: string; sh
   c.tactic = makeTactic(f);
   for (const p of squadOf(w, c)) p.known = Math.max(p.known, 0.45);
   // picked by people who can only judge what they see
-  const seen = squadOf(w, c).map(asSeen);
+  const seen = squadOf(w, c).map((p) => asJudged(w, p));
   c.xi = pickEleven(seen, c.tactic.slots);
   c.bench = pickBench(seen, c.xi);
   c.tactic.slots.forEach((s, i) => { s.role = bestRole(seen.find((p) => p.id === c.xi[i])!, s.pos); });
@@ -156,6 +159,7 @@ export function nextSeason(w: World): void {
   w.inbox = w.inbox.filter((m) => m.season >= w.season - 1).slice(0, 40);
 
   // people
+  wordOfSeason(w, w.season - 1);
   const retired: string[] = [];
   for (const p of Object.values(w.players)) {
     const c = w.clubs.find((x) => x.squad.includes(p.id));

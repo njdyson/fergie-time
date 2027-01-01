@@ -16,19 +16,19 @@ npm run lab:bands -- /tmp/skill/skill-a.world     # seconds: how much the rating
 
 24 clubs in 3 worlds. The points are what the chances in each match were worth, which is steadier than the results. "Give or take" is one standard error, over clubs. Rows marked * were played twice with different luck.
 
-| Manager | Points more than "Pick for me" | Give or take |
+| Manager | Points more than "Assistant Picks" | Give or take |
 |---|---|---|
 | Analyst: figures and bands to buy and pick, a plan for each opponent * | +5.6 | 0.7 |
 | Sorts the market by level, buys from the top, pressing at 95 * | +5.2 | 0.7 |
 | Knows every true level, buys and picks by it | +3.3 | 0.9 |
 | Sorts the market by level, nothing else * | +3.3 | 0.6 |
-| "Pick for me", pressing at 95 * | +2.3 | 0.5 |
+| "Assistant Picks", pressing at 95 * | +2.3 | 0.5 |
 | Plan for each opponent, nothing else | +2.2 | 0.7 |
 | Buys by figures and bands, nothing else | +2.1 | 1.0 |
 | Signs the first name from his scouts | +1.0 | 0.9 |
 | Picks the side by figures, nothing else | -0.9 | 0.8 |
 
-"Pick for me" averages 44 points. **Doing something beats doing nothing, but the analyst is level with somebody who sorts one column and pushes one slider** (+0.4 between them, give or take 0.7).
+"Assistant Picks" averages 44 points. **Doing something beats doing nothing, but the analyst is level with somebody who sorts one column and pushes one slider** (+0.4 between them, give or take 0.7).
 
 ## Where the skill goes
 
@@ -70,9 +70,9 @@ What an idea is worth hardly changes from one opponent to the next, so there is 
 
 The same four clubs, with the fix, on the engine as of PR 30 but against the rivals' results from the older one: following him earned 1.3 points fewer than ignoring him, give or take 2.7. So the large loss is gone, and whatever is left is too small for four clubs to show.
 
-## Hiding the ratings (January 2027, a prototype that is not in this repository)
+## Hiding the ratings (January 2027)
 
-Nick's ideas: show no ratings at all, and let prices follow reputation, age and last season's goals, assists and clean sheets. Nothing in the game does this yet.
+Nick's ideas: show no ratings at all, and let prices follow reputation, age and last season's goals, assists and clean sheets. The game now does this (`src/world/repute.ts`). The numbers in this section come from the prototype it was built from, on an older engine.
 
 In the prototype, a price is 80% what people think (the club's reputation, then last season's goals, assists and clean sheets against others in the same kind of position and division) and 20% ability, then shaped by age, position and contract as now. Within a kind of position, agreement with the true level, averaged over four worlds, for players with 900 minutes or more:
 
@@ -112,6 +112,26 @@ Then full seasons, as in the first test: 24 clubs, one summer and one season eac
 The expert beats the dearest-man manager at 21 clubs of 24, and average rating by 2.9 (give or take 1.0). He is not proven better than somebody who reads prices shrewdly: +0.8, give or take 1.0. Knowing the truth is itself worth only 2.1 more than that, so one summer leaves little room to show it.
 
 Prices that lean more on last season, or half as much on the club, made little difference on paper: the expert stayed 1.2 to 1.4 short of the truth and the shrewd price reader 2.5 to 2.7.
+
+### The same on the finished build
+
+Three fresh worlds and 24 clubs on the version in the game (engine as of PR 31), played the same way. Commands as above, with `npm run lab:skill-weights -- <folder> weights.json skill-a,skill-b,skill-c` first and `WEIGHTS=weights.json` set for the expert.
+
+| Manager | Points a season | More than "Assistant Picks" | Give or take | Rating points added to the best eleven |
+|---|---|---|---|---|
+| Knows the truth | 51.1 | +5.0 | 1.1 | 2.6 |
+| Expert: figures, price and club, weighed by what worked in other worlds | 49.2 | +3.1 | 1.1 | 1.9 |
+| Price, allowing for age, position and contract | 49.1 | +3.0 | 1.1 | 1.1 |
+| Average match rating | 47.9 | +1.8 | 1.0 | 0.8 |
+| The dearest man he can get | 46.6 | +0.5 | 0.9 | 0.4 |
+| Overall score for the job | 46.6 | +0.5 | 0.9 | 0.8 |
+| "Assistant Picks", buys nobody | 46.1 | | | |
+
+- **The easy ways no longer work.** Sorting by price or by an overall score earned about the same as doing nothing. The expert beat the scores by 2.5 (give or take 0.8) and the dearest man by 2.6 (1.2).
+- **The expert is not ahead of a shrewd price reader** in points: +0.1, give or take 0.9. He did build the stronger side (by 0.8 rating points, give or take 0.1), but it did not show in the points. That price reader undoes the age, position and contract parts of a price with the game's own formula, which a person could only do roughly.
+- The expert's lead over average match rating, +1.3, give or take 1.2, is not proven either.
+
+Agreement with the true level within a position, players with 900 minutes or more, three worlds: expert 0.81, overall score and price together 0.72, price allowing for age and the rest 0.69, price alone 0.58, overall score for the job 0.51, average match rating 0.47.
 
 ### Overall scores
 
