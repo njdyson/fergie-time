@@ -129,6 +129,6 @@ Over two whole seasons the average first division side went from 68.9 to 70.4 an
 
 `npm run lab:growth` shows what people try and how long training takes. When the engine changes how often things come off, check this table again.
 
-## Known weak spot
+## Who he trains against
 
-A better training partner in one on ones helps, but not by much. On the engine after its fourth round (PR 23), 15 attackers from five clubs got past their club's best defender 68% of the time and its weakest 81%, and learned about 9% more dribbling from a session against the best one. Before that round it was 84%, 87% and 6%.
+On the engine after its seventh round (PR 31), 15 attackers from five clubs got past their club's best tackler 65% of the time and its weakest 85%, and learned about 16% more dribbling from six goes against the best one. After the fourth round it was 68%, 81% and about 9%.
