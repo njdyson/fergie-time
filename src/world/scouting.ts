@@ -17,7 +17,7 @@ import { opinion, type Player } from './player.ts';
 import type { Report } from './report.ts';
 import type { DrillKind } from './drills.ts';
 import { addRows, figuresOf, LOOKS, mark, matchesIn, rank, rowOf, shiftsOf, traitsFor, usual, usualFigures, type Mark, type Row, type Shift, type Trait, type Usual } from './seen.ts';
-import { LIMIT, scoutNo, scoutsOf } from './staff.ts';
+import { effort, LIMIT, scoutNo, scoutsOf } from './staff.ts';
 import { groupOf } from './style.ts';
 import type { Club, World } from './types.ts';
 
@@ -87,7 +87,7 @@ export function scoutingWeek(w: World, days: number, mins: Map<string, number>):
   for (const j of w.scouts) {
     const p = w.players[j.player];
     if (!p) { done.push(j.player); continue; }
-    p.known = Math.max(p.known, Math.min(0.92, r3(p.known + learned(scoutNo(w, j.scout ?? 0).eye, days, mins.get(p.id) ?? 0))));
+    p.known = Math.max(p.known, Math.min(0.92, r3(p.known + learned(effort(scoutNo(w, j.scout ?? 0)), days, mins.get(p.id) ?? 0))));
     j.weeks++;
     if (p.known >= 0.85) { done.push(j.player); file(w, p.id, scoutNo(w, j.scout ?? 0).last); news(w, 'coach', `Scout report ready: ${p.first} ${p.last}`, '', { player: p.id, from: scoutNo(w, j.scout ?? 0).id, at: 'scouts' }); }
   }

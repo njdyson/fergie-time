@@ -33,3 +33,21 @@ Those last two are the only ways a mind reaches a match, and neither needed a ch
 ## Checking it
 
 `npm run lab:minds -- 1` plays a season in charge of one club (about ten minutes) and prints moods, what happened and how it was taken.
+
+# The staff's minds
+
+The people who work for me have the same thing, about their jobs (`src/world/aides.ts`). Stand-ins do not.
+
+- **Nature** (`natureOf`): two or three words out of pride, patience, loyalty, ambition, warmth and curiosity. His manner hints at it, and the rest comes out in how he takes things (`knownOf`), mostly over a season or so.
+- **Memories** (`MEANT`): whether I go with what he suggests, whether it came off, players signed on his word and how they turn out, training left alone or changed every week, who is in charge of it, youngsters making their debuts, who joins and leaves the staff, and how the club is doing. An idea is settled by the next match: passing on one is nothing, passing on three in a row is not. An idea during a match is judged from the score at the time.
+- **Feelings** (`feelsOn`): about me, his work and the club, never stored.
+
+What his mood does:
+
+- **How he talks.** It goes into every prompt (`lifeOf` in `src/talk/view.ts`), and he is told that it never changes what is true.
+- **How well he works.** Up to `HEART` (0.06) is added to or taken off `eye` in teaching, in what a scout learns each week and in how the assistant picks a side (`effort`). Nothing of it goes into a match directly.
+- **Whether he stays.** When he has had enough he says so. If he still feels that way in the summer he resigns, and costs nothing. Most things fade, so leaving him alone for a couple of months is often enough. One who liked working for me will come back, or follow me to another club, when others would not.
+
+On screen it is under Market, Staff, "How he is getting on". Without a key he speaks in built-in lines.
+
+`npm run lab:aides` runs seasons of made-up results under four kinds of manager in a few seconds. A manager who ignores everybody, loses often and changes every week of training loses about one of his five a season. An ordinary one gets a warning about one season in four and loses nobody.

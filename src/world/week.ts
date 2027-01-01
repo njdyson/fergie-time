@@ -6,6 +6,7 @@ import { rate, type Player, type SeasonLine } from './player.ts';
 import { wordOfMonth } from './repute.ts';
 import type { Report } from './report.ts';
 import { available, clubOf, levelOf, patchSide, pickedSide, reflect, selectSide, setupFor, squadOf } from './brains.ts';
+import { staffAfterMatch } from './aides.ts';
 import { marketWeek, story } from './market.ts';
 import { makeBoss, SCHOOLS, schoolTactic } from './clubs.ts';
 import { drawCup, place, table, winnerOf } from './season.ts';
@@ -219,7 +220,7 @@ export function closeMatchday(w: World, results: Array<{ id: number; report: Rep
     for (const l of report.lines) mins.set(l.id, l.mins);
     played.push(f);
     if (mine) { w.reports.push({ fixture: f.id, season: w.season, report, taught: taughtBy(was, squadOf(w, clubOf(w, w.me)), new Set(report.lines.map((l) => l.id))) }); if (w.reports.length > 3) w.reports.shift(); }
-    if (mine) afterMatch(w, f, report, out);
+    if (mine) { afterMatch(w, f, report, out); staffAfterMatch(w, f, report); }
     meetAgain(w, f, report);
   }
   paperRound(w, played);

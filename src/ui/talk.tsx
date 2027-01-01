@@ -10,6 +10,7 @@ import { forgetKey, keepKey, key } from './key.ts';
 import { clubOf, trade } from '../world/brains.ts';
 import type { Reading } from '../world/brief.ts';
 import { follow, giveBrief, rankFinds } from '../world/scouting.ts';
+import { goesWith, suggests } from '../world/aides.ts';
 import { assistantOf, staffById, titleOf, type Staff } from '../world/staff.ts';
 import type { World } from '../world/types.ts';
 import type { Op } from '../match/live.ts';
@@ -84,6 +85,9 @@ function seat(s: Staff, c: Chat, text: string, puts: Put[], heard: Heard): { kno
   return { knows: whereWeAre(here()), desk: deskOf(briefFor(w), here, (o) => { const n = here(); offer({ name: o.name, terms: terms(n, o), ...(onlyToday(n, o) ? { note: 'How we play changes for this match only.' } : {}), done: 'The players know.', take: () => takeChange(o) }); }) };
 }
 
+/** How far ahead we are, which is what a suggestion during a match is measured from. */
+const lead = (): number => { const m = atMatch.value; return m ? m.score()[m.side] - m.score()[1 - m.side]! : 0; };
+
 async function ask(s: Staff, said: string): Promise<void> {
   const c = chatOf(s), stop = new AbortController(), puts: Put[] = [], heard: Heard = {}, text = said.trim(), live = here().live;
   if (c.busy || !text) return;
@@ -98,6 +102,7 @@ async function ask(s: Staff, said: string): Promise<void> {
   try {
     const r = await converse(await MODEL.open(key.value), desk, [...c.turns, turn], { signal: stop.signal, text: (x) => change(s, c.at, (y) => ({ busy: y.busy && { ...y.busy, text: x } })) });
     change(s, c.at, (y) => ({ turns: [...c.turns, turn, ...r.add], busy: null, news: y.news.slice(c.news.length), lines: [...y.lines, { who: 'him', text: r.text, when: '', puts }] }));
+    if (puts.length && W().staff?.some((x) => x.id === s.id)) act((w) => suggests(w, staffById(w, s.id) ?? s, puts[0]!.name, lead()));
     settle();
   } catch (e) {
     const why = stop.signal.aborted ? 'stopped' : e instanceof Trouble ? e.why : 'other';
@@ -128,6 +133,7 @@ function takeChange(o: Offer): string | null {
 function take(s: Staff, p: Put): void {
   const at = chatOf(s).at, bad = p.take();
   if (bad) { say(bad, true); return; }
+  act((w) => goesWith(w, staffById(w, s.id) ?? s, p.name, lead()));
   change(s, at, (y) => ({ news: [...y.news, `The manager went with your suggestion, "${p.name}".`], lines: y.lines.map((x) => (x.puts.includes(p) ? { ...x, puts: x.puts.map((q) => (q === p ? { ...q, taken: true } : q)) } : x)) }));
 }
 

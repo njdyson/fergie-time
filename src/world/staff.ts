@@ -10,6 +10,7 @@ import type { SkillKey } from '../engine/types.ts';
 import { staffFace } from './faces.ts';
 import { fullName, makeName, settleName, type Nation } from './names.ts';
 import type { Club, World } from './types.ts';
+import type { Within } from './aides.ts';
 
 export type Job = 'assistant' | 'coach' | 'scout';
 export type Manner = 'warm' | 'blunt' | 'dry' | 'keen';
@@ -48,6 +49,12 @@ export interface Staff {
   club?: string | null;
   /** the club that let him go */
   sackedBy?: string;
+  /** a club he left because he had had enough */
+  leftBy?: string;
+  /** what he remembers and what we know of him: see aides.ts */
+  inner?: Within;
+  /** what his mood adds to his work or takes off it */
+  heart?: number;
 }
 
 /** The scouts come last and keep their order: scout 0, 1 and 2. */
@@ -115,14 +122,16 @@ const FIELDS: Record<Field, SkillKey[]> = {
 const FIELD_OF = Object.fromEntries((Object.keys(FIELDS) as Field[]).flatMap((f) => FIELDS[f].map((k) => [k, f]))) as Record<SkillKey, Field>;
 /** How much better he is at what he knows, how much worse at the rest, and what another pair of eyes on the pitch adds. */
 const OWN = 0.2, OTHER = -0.08, HELP = 0.05;
+/** How good his work is at the moment: a man who feels valued does a little more. */
+export const effort = (s: Staff): number => clamp(s.eye + (s.heart ?? 0), 0.05, 1);
 /** How well a skill is taught at a club, 0 to about 1. With us, whoever is best at it takes it, and with more coaches everyone gets more of their time. */
 export function teaching(w: World, c: Club, k: SkillKey): number {
   if (c.id !== w.me) return c.coaching;
   const cs = coachesOf(w);
-  return clamp(Math.max(...cs.map((s) => s.eye + (s.field ? (s.field === FIELD_OF[k] ? OWN : OTHER) : 0))) + HELP * (cs.length - 1), 0.05, 1.25);
+  return clamp(Math.max(...cs.map((s) => effort(s) + (s.field ? (s.field === FIELD_OF[k] ? OWN : OTHER) : 0))) + HELP * (cs.length - 1), 0.05, 1.25);
 }
 /** The same for the way a man plays, which is nobody's field. */
-export const guidance = (w: World, c: Club): number => { if (c.id !== w.me) return c.coaching; const cs = coachesOf(w); return Math.max(...cs.map((s) => s.eye)) + HELP * (cs.length - 1); };
+export const guidance = (w: World, c: Club): number => { if (c.id !== w.me) return c.coaching; const cs = coachesOf(w); return Math.max(...cs.map(effort)) + HELP * (cs.length - 1); };
 /** How far an assistant goes by what he sees of a player every day, and not by his name, when he picks a side. */
-export const trustOf = (s: Staff): number => clamp(0.1 + 0.8 * s.eye, 0.1, 0.9);
+export const trustOf = (s: Staff): number => clamp(0.1 + 0.8 * effort(s), 0.1, 0.9);
 export const staffWages = (w: World): number => (w.staff ?? []).reduce((a, s) => a + (s.wage ?? 0), 0);

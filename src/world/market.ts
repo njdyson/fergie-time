@@ -8,6 +8,7 @@ import { opinion, price, rate, wageFor, type Player } from './player.ts';
 import { clubOf, levelOf, squadOf, useIn } from './brains.ts';
 import { levelFor, shirt } from './clubs.ts';
 import { groupOf, type Group } from './style.ts';
+import { signedOn } from './aides.ts';
 import { news } from './news.ts';
 import { staffWages } from './staff.ts';
 import { blankBooks, settle } from './money.ts';
@@ -99,7 +100,7 @@ export function transfer(w: World, p: Player, to: Club, fee: number, wage: numbe
   price(p);
   w.offers = w.offers.filter((o) => o.player !== p.id);
   w.shortlist = w.shortlist.filter((id) => id !== p.id);
-  if (to.id === w.me) { p.known = Math.max(p.known, 0.5); story(w, p, from ? `Signed from ${from.name}` : 'Signed on a free'); makesRoom(w, p); }
+  if (to.id === w.me) { p.known = Math.max(p.known, 0.5); story(w, p, from ? `Signed from ${from.name}` : 'Signed on a free'); makesRoom(w, p); signedOn(w, p); }
 }
 export function story(w: World, p: Player, text: string): void {
   (p.story ??= []).push({ s: w.season, md: w.md, text });
