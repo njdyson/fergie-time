@@ -35,7 +35,7 @@ export function claude(key: string, more: { fetch?: typeof fetch } = {}): Model 
       try {
         const s = api.messages.stream({
           model: NAME, max_tokens: ROOM, system: a.system, messages: asMessages(a.turns), output_config: { effort: 'low' }, cache_control: { type: 'ephemeral' },
-          tools: a.tools.map((t) => ({ name: t.name, description: t.about, input_schema: t.takes })),
+          ...(a.tools.length ? { tools: a.tools.map((t) => ({ name: t.name, description: t.about, input_schema: t.takes })) } : {}),
         }, { signal: a.signal });
         if (a.onText) s.on('text', a.onText);
         const m = await s.finalMessage();

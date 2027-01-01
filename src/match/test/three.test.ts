@@ -117,6 +117,24 @@ describe('the match in 3D', () => {
     quick.sort((x, y) => x - y); expect(quick[Math.floor(quick.length * 0.998)]!).toBeLessThan(13);
   });
 
+  it('keeps his arms out of his own shirt, and out of everybody else', () => {
+    const b = makeBody(), men = Array.from({ length: 22 }, where); let poses = 0, through = 0, pictures = 0, shared = 0;
+    for (const x of film) {
+      const mo = new Motion(x);
+      for (let t = x.a; t < x.b; t += 9) {
+        let close = false; men.forEach((m, i) => { mo.man(i, t, m); for (let j = 0; j < i; j++) if (m.here && men[j]!.here && Math.hypot(m.x - men[j]!.x, m.y - men[j]!.y) < 0.4) close = true; }); pictures++; if (close) shared++;
+        for (let i = 1; i < 22; i += 2) {
+          if (mo.move(i, t)?.kind === 'dive') continue;
+          pose(mo, i, t, TALL, i, b); if (!b.here) continue;
+          const at = (j: number): Vector3 => new Vector3(b.at[j * 3], b.at[j * 3 + 1], b.at[j * 3 + 2]), hips = at(J.hips), up = at(J.neck).sub(hips).normalize(), F = new Vector3(...b.chest), R = new Vector3().crossVectors(F, up);
+          // a shirt is about 26 cm from front to back and 36 across
+          for (const q of [0, 1]) { poses++; if ([at(J.elbow + q), at(J.hand + q), at(J.elbow + q).lerp(at(J.hand + q), 0.5)].some((p) => { p.sub(hips); const h = p.dot(up); return h > 0 && h < 0.45 && Math.hypot((p.dot(F) - 0.024) / 0.13, p.dot(R) / 0.18) < 1; })) through++; }
+        }
+      }
+    }
+    expect(poses).toBeGreaterThan(1000); expect(through / poses).toBeLessThan(0.01); expect(shared / pictures).toBeLessThan(0.05);
+  });
+
   it('runs through a whole match without a stumble', () => {
     const x = wholeMatch(p), mo = new Motion(x), b = makeBody(), c = makeBody();
     for (let t = 595; t < 7000; t += 600) for (const i of [3, 9, 15, 20]) {
