@@ -71,7 +71,7 @@ export async function job(a: Ask): Promise<Out> {
     const today = openMatchday(w), own = today.mine && today.setups.find((s) => s.id === today.mine!.id)!, mine = new Set(c.squad), results: Array<{ id: number; report: Report }> = [];
     if (own) {
       const side = today.mine!.home === w.me ? 0 : 1, sheet = side === 0 ? own.setup.home : own.setup.away;
-      if (m.assistant) { c.tactic = await staffAdvice(w, own.setup, side, c.tactic, false); sheet.tactic = structuredClone(c.tactic); }
+      if (m.assistant) sheet.tactic = structuredClone(await staffAdvice(w, own.setup, side, c.tactic, false));
       if (a.luck) own.setup.seed += `~${a.luck}`;
       const report = runMatch(own.setup), x = report.xg;
       xpts += worth(0, x[side], x[1 - side]!, false); xgd += x[side] - x[1 - side]!; energy += sheet.xi.reduce((s, q) => s + q.energy, 0) / 11; n++;

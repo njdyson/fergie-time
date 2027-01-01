@@ -144,10 +144,23 @@ export function sheet(w: World, c: Club, tactic: Tactic, auto: boolean): TeamShe
   };
 }
 
-/** Everything the engine needs to play a fixture. AI sides must already be selected. */
-export function setupFor(w: World, f: Fixture): MatchSetup {
+/** How a tactic plays, whoever lines up in it. */
+const dials = ({ slots: _s, name: _n, ...rest }: Tactic): string => JSON.stringify(rest);
+/** Is the plan the assistant talked me into still on for this match? Changing my own tactics since then calls it off. */
+export function planFor(w: World, f: Fixture): NonNullable<World['forToday']> | null {
+  const t = w.forToday;
+  return t && t.fixture === f.id && t.season === w.season && dials(t.usual) === dials(clubOf(w, w.me).tactic) ? t : null;
+}
+/** How my side goes out for this match: my own tactics, unless I took the assistant's advice for the day. */
+export function tacticFor(w: World, f: Fixture): Tactic {
+  const t = clubOf(w, w.me).tactic, p = planFor(w, f);
+  return structuredClone(p ? { ...p.tactic, name: t.name, slots: t.slots } : t);
+}
+
+/** Everything the engine needs to play a fixture. AI sides must already be selected. `usual` leaves out any plan for the day. */
+export function setupFor(w: World, f: Fixture, usual = false): MatchSetup {
   const h = clubOf(w, f.home), a = clubOf(w, f.away);
-  const side = (c: Club, o: Club, home: boolean): TeamSheet => (c.id === w.me ? sheet(w, c, structuredClone(c.tactic), w.settings.autoSubs) : sheet(w, c, prepare(w, c, o, home).tactic, true));
+  const side = (c: Club, o: Club, home: boolean): TeamSheet => (c.id === w.me ? sheet(w, c, usual ? structuredClone(c.tactic) : tacticFor(w, f), w.settings.autoSubs) : sheet(w, c, prepare(w, c, o, home).tactic, true));
   const final = f.comp === 'cup' && f.round === 4;
   return {
     seed: `${w.seed}-${w.season}-${f.id}`, home: side(h, a, true), away: side(a, h, false),

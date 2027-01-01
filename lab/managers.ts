@@ -173,7 +173,7 @@ export function staffShop(w: World): Signed {
 const c01 = (v: number): number => Math.min(0.95, Math.max(0.05, Math.round(v * 100) / 100));
 const bend = (t: Tactic, d: Dials, focus?: Tactic['focus']): Tactic => { const o = structuredClone(t); for (const [k, v] of Object.entries(d)) { const q = k as 'mentality'; o[q] = c01(o[q] + v!); } if (focus) o.focus = focus; return o; };
 /** The plans he weighs up before a match, as in src/ui/advice.tsx, which needs a browser. */
-const before = (t: Tactic): Plan[] => [
+export const before = (t: Tactic): Plan[] => [
   { key: 'now', name: 'Stay as we are', dir: 0, tactic: null },
   { key: 'deep', name: 'Sit in and break', dir: -0.8, tactic: bend(t, { mentality: -0.2, line: -0.25, compact: 0.2, direct: 0.15 }) },
   { key: 'press', name: 'Go and hunt them', dir: 0.8, tactic: bend(t, { press: 0.3, line: 0.2, counterPress: 0.3, mentality: 0.08 }) },

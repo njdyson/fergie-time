@@ -48,13 +48,25 @@ The skill bands and the price would have to become vaguer too: the price alone a
 
 ## Taking the assistant's advice
 
-A manager who signs whoever the scouts put first, and then does what the assistant says before every match, played a season at four of the 24 clubs. He earned 9.8 points fewer than one who signs the same way and ignores the assistant (give or take 0.7, behind at all four), and 6.0 fewer than "Pick for me".
+Before the fix (engine as of PR 26), a manager who signed whoever the scouts put first, and then did what the assistant said before every match, played a season at four of the 24 clubs. He earned 9.8 points fewer than one who signed the same way and ignored the assistant, and was behind at all four. Four clubs is a small sample: going by how much such gaps vary over the 24 clubs, give or take about 2.3.
 
-To see why, four clubs followed ten weeks of advice. Each week's plan was tried in 16 fresh matches against the one it replaced:
+Two causes were found, by trying tactics in fresh matches:
 
-- He suggested a change 15 times in 39 weeks. On average it was worth 0.01 points a match, which is nothing. He picks the best of four ideas after a few imagined matches, so what he likes is mostly luck.
-- Each change is made on top of the last and nothing takes it back, so the tactic drifts. One side went from a width of 0.44 to 0.05 and from a mentality of 0.62 to 0.95 in nine weeks.
-- Over those ten weeks the drift cost about 0.05 points a match. That is less than the seasons lost (about 0.3 a match), so more drift later in the season, or something not found yet, accounts for the rest. Four clubs is a small sample.
+- **His changes piled up.** Each was made on top of the last, and nothing took it back. With changes like the ones he made added one after another, a side lost 0.06 points a match after four, 0.16 after eight and 0.14 after twelve (24 fixtures, give or take 0.04). He made about twelve a season, so this comes to three or four points.
+- **He was fooled by luck.** He picked the best of four ideas after six imagined matches, then counted those same six when he made up his mind. His changes were worth 0.01 points a match.
+
+The other six points or so are not explained. They may be partly luck.
+
+Since then a plan he suggests lasts for one match, and only the matches imagined after he settled on an idea count for it. Trying every idea 60 times at 18 fixtures on the engine as of PR 30:
+
+| Idea | Points a match against our own tactics | Give or take |
+|---|---|---|
+| Sit in and break | -0.32 | 0.03 |
+| Go and hunt them | +0.02 | 0.03 |
+| Keep the ball | -0.06 | 0.02 |
+| Go through the middle | +0.02 | 0.02 |
+
+What an idea is worth hardly changes from one opponent to the next, so there is little for him to find, however long he thinks. By the rule he now uses he would suggest a change before about a quarter of matches, worth about 0.05 points each time, or under half a point a season. Following him should no longer hurt, but he needs better ideas to be a real help.
 
 ## Hiding the ratings (January 2027, a prototype that is not in this repository)
 
