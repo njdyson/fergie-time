@@ -51,7 +51,7 @@ export const CLOSE: Record<Rite, number> = { huddle: 5, slide: 4, line: 4, leap:
 /** the most ticks somebody is shown waiting over a dead ball */
 const WAIT = 150;
 const N = 22, LEAD = 160, TAIL = 160, WINDOW = 600, PARTY = 64;
-const angle = (a: number): number => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+export const angle = (a: number): number => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const ease = (k: number): number => { const x = clamp(k, 0, 1); return x * x * (3 - 2 * x); };
 
 /** One stretch of film, worked out. */
@@ -61,16 +61,23 @@ class Reach {
   ball: Float32Array; here: Uint8Array;
   moves: Move[][] = Array.from({ length: N }, () => []);
   pangs: Pang[][] = Array.from({ length: N }, () => []);
+  jolts: Jolt[][] = Array.from({ length: N }, () => []);
+  /** for each man: how hard he is up against an opponent, and that much of the way to him */
+  rub: Float32Array;
   constructor(a: number, b: number) {
     this.a = a; this.n = b - a + 1;
     const f = (): Float32Array => new Float32Array(this.n * N);
     this.x = f(); this.y = f(); this.face = f(); this.phase = f(); this.v = f(); this.vx = f(); this.vy = f();
-    this.ball = new Float32Array(this.n * 3); this.here = new Uint8Array(this.n * N);
+    this.ball = new Float32Array(this.n * 3); this.here = new Uint8Array(this.n * N); this.rub = new Float32Array(this.n * N * 3);
   }
 }
 
 /** How somebody takes what has just happened: his own chance gone, a friend's, a foul on one of his, or a foul he gave away. */
 export interface Pang { t: number; to: number; kind: 'rue' | 'mate' | 'appeal' | 'plea' }
+/** Knocked off his stride: when, which way, and how hard. */
+export interface Jolt { t: number; x: number; y: number; hard: number }
+/** An opponent he is up against: how hard, from 0 to 1, and how far away along the pitch and across it. */
+export interface Rub { k: number; x: number; y: number }
 export interface Where { here: boolean; x: number; y: number; face: number; phase: number; v: number; vx: number; vy: number; /** how hard he is speeding up, forwards and to his right */ af: number; ar: number }
 
 export class Motion {
@@ -138,6 +145,13 @@ export class Motion {
     return best;
   }
   pang(i: number, t: number): Pang | null { return this.at(t).pangs[i]!.find((p) => t >= p.t && t < p.to) ?? null; }
+  /** The last knock he took, if he is still feeling it. */
+  jolt(i: number, t: number): Jolt | null { return this.at(t).jolts[i]!.find((j) => t >= j.t - 1 && t < j.t + JOLT) ?? null; }
+  /** Who he is up against, if anybody. */
+  rub(i: number, t: number, o: Rub): Rub {
+    const r = this.at(t), f = clamp(t - r.a, 0, r.n - 1), k = Math.floor(f), q = Math.min(r.n - 1, k + 1), u = f - k, at = (c: number): number => r.rub[(k * N + i) * 3 + c]! * (1 - u) + r.rub[(q * N + i) * 3 + c]! * u;
+    o.k = at(0); o.x = o.k > 1e-4 ? at(1) / o.k : 0; o.y = o.k > 1e-4 ? at(2) / o.k : 0; return o;
+  }
   moves(i: number, t: number): readonly Move[] { return this.at(t).moves[i]!; }
   /** The man with the ball in his hands, or -1. */
   hands(t: number): number {
@@ -210,6 +224,7 @@ export class Motion {
     this.spread(r);
     for (const g of this.p.goals) if (g.t < b && g.t + PARTY > a && g.t > a) this.celebrate(r, g);
     this.turn(r, raw);
+    this.tussle(r);
     this.dribble(r);
     return r;
   }
@@ -229,6 +244,28 @@ export class Motion {
       for (let q = 0; q < ox.length; q++) { ox[q] = ox[q]! + dx[q]!; oy[q] = oy[q]! + dy[q]!; }
     }
     for (let q = 0; q < ox.length; q++) { r.x[q] = r.x[q]! + ox[q]!; r.y[q] = r.y[q]! + oy[q]!; }
+  }
+
+  /** Opponents shoulder to shoulder near the ball lean on each other, and a man who runs into one, or has the ball taken off him, is knocked off his stride. */
+  private tussle(r: Reach): void {
+    const { tape } = this.p, jolt = (i: number, k: number, x: number, y: number, hard: number): void => { const t = r.a + k, d = Math.hypot(x, y) || 1, js = r.jolts[i]!; if (!js.some((j) => Math.abs(j.t - t) < JOLT + 2) && !r.moves[i]!.some((m) => m.t > t - 4 && m.t < t + 6 && m.kind !== 'trap')) js.push({ t, x: x / d, y: y / d, hard }); };
+    for (let i = 0; i < N; i++) for (const m of r.moves[i]!) {
+      const k = m.t - r.a, was = m.kind === 'lunge' && m.got && k > 0 && k < r.n ? tape.owner(clamp(m.t - 1, 1, tape.n)) : -1;
+      if (was >= 0 && (was < 11) !== (i < 11) && was % 11) jolt(was, k, r.x[k * N + was]! - r.x[k * N + i]!, r.y[k * N + was]! - r.y[k * N + i]!, 1);
+    }
+    for (let k = 1; k < r.n; k++) {
+      if (!tape.playing(clamp(r.a + k, 1, tape.n)) || this.hands(r.a + k) >= 0) continue;
+      const bx = r.ball[k * 3]!, by = r.ball[k * 3 + 1]!;
+      for (let i = 1; i < 11; i++) { const a = k * N + i; if (!r.here[a]) continue; for (let j = 12; j < N; j++) {
+        const b = k * N + j, x = r.x[b]! - r.x[a]!, y = r.y[b]! - r.y[a]!; if (!r.here[b] || Math.abs(x) > 1.2 || Math.abs(y) > 1.2) continue;
+        const d = Math.hypot(x, y), far = Math.min(Math.hypot(bx - r.x[a]!, by - r.y[a]!), Math.hypot(bx - r.x[b]!, by - r.y[b]!)), s = ease((1.2 - d) / 0.45) * ease((6 - far) / 3); if (s <= 0) continue;
+        for (const [o, g] of [[a, 1], [b, -1]] as const) if (s > r.rub[o * 3]!) { r.rub[o * 3] = s; r.rub[o * 3 + 1] = x * g * s; r.rub[o * 3 + 2] = y * g * s; }
+        const close = d > 0.05 ? -((r.vx[b - N]! - r.vx[a - N]!) * x + (r.vy[b - N]! - r.vy[a - N]!) * y) / d : 0;
+        if (d < 0.8 && close > 2.6) { const hard = clamp((close - 1.8) / 4, 0.25, 0.8); jolt(i, k, -x, -y, hard); jolt(j, k, x, y, hard); }
+      } }
+    }
+    // nobody is up against somebody one moment and not the next
+    for (let pass = 0; pass < 6; pass++) for (let c = 0; c < N * 3; c++) { let was = r.rub[c]!; for (let o = c + N * 3; o < r.rub.length - N * 3; o += N * 3) { const now = r.rub[o]!; r.rub[o] = was * 0.25 + now * 0.5 + r.rub[o + N * 3]! * 0.25; was = now; } }
   }
 
   /** The ball, and what becomes of it once it is out of play. */
@@ -570,6 +607,8 @@ const [ex, ey] = this.spot(m), z = k * N + i, cx = ex - x[z]!, cy = ey - y[z]!;
 /** how close two men can stand, in metres */
 const ROOM = 0.6;
 export const SLIDE = 20;
+/** how long a knock lasts */
+export const JOLT = 9;
 /** Seconds before and after contact that a move shows for. */
 export const SPAN: Record<MoveKind, [number, number]> = { kick: [-0.45, 0.6], head: [-0.5, 0.5], trap: [-0.25, 0.25], chest: [-0.3, 0.35], lunge: [-0.25, 0.45], throw: [-1.6, 0.4], dive: [-0.5, 2.7], gather: [-0.4, 0.6], fall: [-0.1, 3.2] };
 

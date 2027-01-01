@@ -318,6 +318,31 @@ describe('the match in 3D', () => {
     expect(n).toBeGreaterThan(10000); expect(worst.down).toBeLessThan(60); expect(worst.up).toBeLessThan(35); expect(worst.side).toBeLessThan(40); expect(worst.knee).toBeGreaterThan(0.6);
   });
 
+  it('leaves a boot where it came down while he turns or stops over it', () => {
+    const mo = new Motion(wholeMatch(p)), b = makeBody(), b2 = makeBody(), q = { here: false, x: 0, y: 0, phase: 0, v: 0, vx: 0, vy: 0, face: 0, af: 0, ar: 0 }, slid: number[] = [];
+    for (let t = 20; t < p.ticks - 20; t += 7) for (let i = 1; i < 11; i++) {
+      mo.man(i, t, q); if (!q.here || q.v < 2 || Math.hypot(q.af, q.ar) < 4 || mo.move(i, t) || mo.mood(i, t)) continue;
+      // the middle of a step, on the left and then the right
+      const at = (((q.phase % 1) + 1) % 1), leg = Math.abs(at - 0.09) < 0.04 ? 0 : Math.abs(at - 0.59) < 0.04 ? 1 : -1; if (leg < 0) continue;
+      pose(mo, i, t, TALL, 3, b); pose(mo, i, t + 0.2, TALL, 3, b2); const j = (J.ankle + leg) * 3; slid.push(Math.hypot(b.at[j]! - b2.at[j]!, b.at[j + 2]! - b2.at[j + 2]!) / 0.02);
+    }
+    slid.sort((x, y) => x - y); expect(slid.length).toBeGreaterThan(100); expect(slid[slid.length >> 1]!).toBeLessThan(0.3);
+  });
+
+  it('leans on a man he is up against, and is knocked back by one who takes the ball off him', () => {
+    const mo = new Motion(wholeMatch(p)), b = makeBody(), o = { k: 0, x: 0, y: 0 }, to: number[] = [], back: number[] = [], seen = new Set<string>();
+    // how far his neck is from over his hips, that way
+    const over = (x: number, y: number): number => ((b.at[3]! - b.at[0]!) * x + (b.at[5]! - b.at[2]!) * y) / (Math.hypot(x, y) || 1);
+    for (let t = 2; t < 18000; t += 3) for (let i = 0; i < 22; i++) {
+      const j = mo.jolt(i, t); mo.rub(i, t, o);
+      if (j && j.hard === 1 && !mo.move(i, j.t + 2) && !seen.has(`${i}:${j.t}`)) { seen.add(`${i}:${j.t}`); pose(mo, i, j.t + 2, TALL, i, b); back.push(over(j.x, j.y)); }
+      else if (!j && o.k > 0.6 && !mo.move(i, t)) { pose(mo, i, t, TALL, i, b); to.push(over(o.x, o.y)); }
+    }
+    const mean = (xs: number[]): number => xs.reduce((x, y) => x + y, 0) / xs.length;
+    expect(to.length).toBeGreaterThan(50); expect(mean(to)).toBeGreaterThan(0.02);
+    expect(back.length).toBeGreaterThan(3); expect(mean(back)).toBeGreaterThan(0.05);
+  });
+
   it('stands still with his feet apart', () => {
     const mo = new Motion(wholeMatch(p)), b = makeBody(), q = { here: false, x: 0, y: 0, phase: 0, v: 0, vx: 0, vy: 0, face: 0, af: 0, ar: 0 }; let n = 0;
     for (let t = 1; t < p.ticks; t += 53) for (let i = 0; i < 22; i++) {
