@@ -248,7 +248,7 @@ function stride(S: MatchState, c: MP): number {
   }
   return near + b.knock * Math.sin((Math.PI * (S.tick - b.touchAt)) / b.touchFor);
 }
-const HEAVY = 0.9;
+const HEAVY = Number(process.env.HV ?? 0.9);
 
 function knock(S: MatchState, p: MP): void {
   p.hurt = clamp(0.35 + rand(S.rng) * 0.6, 0, 1);

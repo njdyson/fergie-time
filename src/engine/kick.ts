@@ -43,6 +43,7 @@ export function footCost(p: MP, ang: number): number {
 }
 
 const DS = Number(process.env.DS ?? 0.09);
+const CX = Number(process.env.CX ?? 1.35);
 const PP = Number(process.env.PP ?? 0.8);
 const PS = 1.1;
 const LONG = Number(process.env.LG ?? 0.1);
@@ -57,7 +58,7 @@ export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty:
       : kind === 'throw' ? 0.75
         : air ? 0.55 * ef(p, 'passing') + 0.45 * ef(p, 'technique') : ef(p, 'passing');
   let s = (air ? 0.017 + 0.1 * Math.pow(1 - skill, 1.4) : 0.02 + 0.098 * Math.pow(1 - skill, 1.4)) * steadiness(S, p, press * PP);
-  if (kind === 'cross') s *= 1.35;
+  if (kind === 'cross') s *= CX;
   // the further it has to go, the more of himself he has to put into it
   else if (!deadBall) s *= 1 + LONG * Math.max(0, d - 18);
   if (first) s *= 1.45 - 0.35 * ef(p, 'technique');

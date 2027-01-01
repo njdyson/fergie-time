@@ -3,7 +3,8 @@ import { chance, gauss, rand } from './rng.ts';
 import { Act, type MatchState, type MP, type Side } from './types.ts';
 import { CY, DT, H, LX, W, c01, clamp, dist, from, fx, fy, hyp, pressureOn, reachTime, sig, threat, xgFrom, GOAL_HALF } from './pitch.ts';
 import { ROLES } from './roles.ts';
-import { BACK, homeSpot, put } from './offball.ts';
+import { BACK, LEGS, homeSpot, put } from './offball.ts';
+import { KEEP_AT, drill, type Offer } from './drill.ts';
 import { SAVES } from './worth.data.ts';
 
 /**
@@ -34,7 +35,7 @@ export function holdBack(S: MatchState, side: Side): void {
       const g = Math.exp(-Math.abs(m.y - p.y) / 14); near += g * m.line; w += g;
     }
     const obey = 0.6 + 0.4 * p.md.discipline;
-    let want = 7.6 + bx * 0.5 + (lever * 32 * obey) * c01(bx / 45) + (t.offsideTrap ? 3.5 * c01((bx - 20) / 25) : 0) + (1.4 - 1.7 * free - 1.4 * fear) * c01((bx - 18) / 25);
+    let want = L0 + bx * L1 + (lever * 32 * obey) * c01(bx / 45) + (t.offsideTrap ? 3.5 * c01((bx - 20) / 25) : 0) + (1.4 - 1.7 * free - 1.4 * fear) * c01((bx - 18) / 25);
     if (bx < 26) want = Math.min(want, Math.max(5.5, bx * 0.62));
     want = clamp(want, 4.5, 58);
     const listen = w > 0 ? 0.3 + 0.35 * p.sk.positioning + 0.25 * p.sk.concentration : 0;
@@ -86,17 +87,6 @@ function mine(S: MatchState, p: MP, q: MP, act: Act, x: number, y: number): numb
   return k;
 }
 
-/**
- * In practice matches a defender now and then does a job just to see, and keeps at it for a moment. It is the only fair
- * way to learn what each job saves: men go where the danger is, so the jobs they choose always look as if they fail.
- * Each job on offer comes with what it promised: what it might stop, and what leaving his place might let in.
- */
-export type Offer = [act: Act, who: number, parts: number[], hole: number];
-export const drill: { rate: number; log: { t: number; side: Side; did: number; on: Offer[]; now: number; x: number }[] } = { rate: 0, log: [] };
-/** What a metre costs in goals: an ordinary man with a quarter less in his legs from the start costs his side about a sixth of a goal (lab), and ten kilometres takes half of what he has. */
-const LEGS = 0.00003;
-/** Tenths of a second he keeps at it. */
-const STICK = 15;
 export function thinkDefend(S: MatchState, p: MP): void {
   const R = S.rng, side = p.side, att = (1 - side) as Side, b = S.ball, m = p.md, sk = p.sk;
   const T = S.teams[side], t = T.tactic, slot = t.slots[p.slot]!;
@@ -116,7 +106,7 @@ export function thinkDefend(S: MatchState, p: MP): void {
   const hole = (0.25 + 0.95 * c01(use)) * (threat(S, att, hx, hy) * 0.3 + 0.0011) * (0.45 + 1.1 * m.discipline) * (1.6 - 1.2 * t.marking);
   const effort = LEGS * (1.7 - 1.4 * m.workRate) * (1.7 - p.energy) * (1.5 - 0.5 * p.wind);
   const gap = (x: number, y: number): number => hole * Math.pow(hyp(x - hx, y - hy) / 13, 1.4), legs = (x: number, y: number): number => effort * hyp(x - p.x, y - p.y);
-  const trying = drill.rate > 0 && carrier !== null && b.hands === 0 && chance(R, drill.rate), on: Offer[] = [];
+  const trying = drill.rate > 0 && !drill.ball && carrier !== null && b.hands === 0 && chance(R, drill.rate), on: Offer[] = [];
   let act: Act = Act.SHAPE, who = -1, best = 0;
   const weigh = (a: Act, q: number, parts: number[], urge: number, x: number, y: number): void => {
     const k = SAVES[a === Act.PRESS ? 'press' : a === Act.COVER ? 'cover' : 'mark'], h = gap(x, y);
@@ -157,8 +147,8 @@ export function thinkDefend(S: MatchState, p: MP): void {
   if (trying && on.length) {
     // of the men he might pick up, the one who most needs it
     const marks = on.filter((o) => o[0] === Act.MARK).sort((a, c) => c[2][0]! - a[2][0]!).slice(0, 1), jobs = [...on.filter((o) => o[0] !== Act.MARK), ...marks], did = Math.floor(rand(R) * (jobs.length + 1));
-    act = jobs[did]?.[0] ?? Act.SHAPE; who = jobs[did]?.[1] ?? -1; p.think = S.tick + STICK;
-    drill.log.push({ t: S.tick, side, did: did < jobs.length ? did : -1, on: jobs, now: danger[carrier!.idx]!, x: fx(S, side, b.x) });
+    act = jobs[did]?.[0] ?? Act.SHAPE; who = jobs[did]?.[1] ?? -1; p.think = S.tick + KEEP_AT;
+    drill.log.push({ t: S.tick, side, did: did < jobs.length ? did : -1, on: jobs, now: danger[carrier!.idx]!, x: fx(S, side, b.x), ball: false });
   }
   p.act = act; p.who = who;
   steer(S, p);
@@ -249,13 +239,17 @@ export function steer(S: MatchState, p: MP): void {
   p.who = -1;
 }
 
+const L0 = Number(process.env.L0 ?? 7.6), L1 = Number(process.env.L1 ?? 0.5);
+const RC = Number(process.env.RC ?? 0);
 /** How badly he is needed back. */
 function deepness(S: MatchState, p: MP): number { return c01((62 - fx(S, p.side, S.ball.x) / LX) / 30); }
 
 function chaseUrg(S: MatchState, p: MP, x: number, y: number, floor: number): number {
   const gap = hyp(x - fx(S, p.side, p.x), y - fy(S, p.side, p.y));
   const recover = fx(S, p.side, p.x) > x + 6 ? 0.1 : 0;
-  return clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.5 + gap * (0.03 + 0.03 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy) * (0.87 + 0.26 * S.teams[p.side].tactic.press), 0.16, 0.68 + 0.2 * deepness(S, p) * c01((gap - 4) / 12));
+  // the wrong side of the ball, he runs
+  const out = c01((fx(S, p.side, p.x) - fx(S, p.side, S.ball.x) + 4) / 6) * c01((70 - fx(S, p.side, S.ball.x) / LX) / 20) * c01(gap / 6);
+  return Math.max(RC * out * (0.7 + 0.3 * p.md.workRate) * (0.7 + 0.3 * p.wind), clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.5 + gap * (0.03 + 0.03 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy) * (0.87 + 0.26 * S.teams[p.side].tactic.press), 0.16, 0.68 + 0.2 * deepness(S, p) * c01((gap - 4) / 12)));
 }
 
 /** When the ball is loose, the men who can get there first go. */

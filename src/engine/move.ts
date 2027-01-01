@@ -52,7 +52,7 @@ export function move(p: MP, holdBall: boolean, gx = 0, gy = 0): void {
 }
 
 /** Share of his own pace an ordinary man keeps with the ball at his feet, before his dribbling is added. */
-const CV = 0.5;
+const CV = Number(process.env.CV ?? 0.5);
 /** How close two men can get, chest to chest. */
 const ROOM = 0.65;
 /** Moved by somebody else, which makes the step he was taking longer or shorter. */
