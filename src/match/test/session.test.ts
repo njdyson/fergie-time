@@ -1,0 +1,43 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import type { MatchEvent, MatchSetup } from '../../engine/types.ts';
+import type { Outcome } from '../live.ts';
+import type { Watch } from '../highlights.ts';
+
+const hook = vi.hoisted(() => ({ done: (_: unknown): void => undefined }));
+vi.mock('../pool.ts', () => ({ pool: () => null, LiveLink: class { constructor(_s: unknown, _c: unknown, done: (o: unknown) => void) { hook.done = done; } change(): void { /* nobody listening */ } } }));
+vi.mock('../words.ts', () => ({ commentate: () => [] }));
+const { Session } = await import('../session.ts');
+
+const HALF = 27000, GOALS = [9000, 21000];
+const ev = (t: number, kind: MatchEvent['kind'], v = 0): MatchEvent => ({ t, kind, side: 0, id: 'a', to: '', x: 90, y: 34, tx: 0, ty: 0, v, note: '' }) as unknown as MatchEvent;
+const open = (watch: Watch): InstanceType<typeof Session> => {
+  const s = new Session({ home: { tactic: {} }, away: { tactic: {} } } as unknown as MatchSetup, 0, watch, []);
+  s.tape.events.push(...GOALS.flatMap((t) => [ev(t - 4, 'shot', 0.3), ev(t, 'goal', 0.3)]), ev(HALF, 'halfTime'));
+  s.tape.playing = () => true;
+  hook.done({ epoch: 0, ticks: 54000, half: HALF, report: { flow: [] } } as unknown as Outcome);
+  return s;
+};
+/** Press the button, then let it run until it settles back to normal speed. */
+const press = (s: InstanceType<typeof Session>): void => { s.skip('clip'); for (let i = 0, was = -1; i < 2000 && s.stage === 'play' && (was < 0 || s.t - was > 1); i++) { was = s.t; s.advance(1 / 60); } };
+beforeEach(() => { vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined }); });
+
+for (const watch of ['key', 'extended', 'full'] as const) {
+  it(`stops at each goal before half-time when watching ${watch}`, () => {
+    const s = open(watch); s.t = s.seen = 2400;
+    for (const g of GOALS) {
+      press(s);
+      expect(s.stage).toBe('play'); expect(s.t).toBeLessThan(g - 40); expect(s.t).toBeGreaterThan(g - 200);
+      // pressing again in the build-up must not lose the goal
+      press(s); press(s);
+      expect(s.t).toBeLessThan(g); expect(s.t).toBeGreaterThan(g - 60);
+      while (s.t < g + 2) s.advance(1 / 60);
+      expect(s.flash.value?.n).toBe(g);
+    }
+    press(s);
+    expect(s.stage).toBe('half');
+  });
+}
+it('can show the last goal again when watching every minute', () => {
+  const s = open('full'); s.t = s.seen = 12000; s.replay();
+  expect(s.t).toBeLessThan(9000); expect(s.t).toBeGreaterThan(8800);
+});
