@@ -21,7 +21,7 @@ export type Deed = [sort: string, look: number, gain: number, risk: number, kept
 const TAKES: Record<string, number> = { carry: 12, hold: 6, trap: 4 };
 export const go = (i: number): Row[] => both(i).rows;
 /** The same, with men now and then trying something to see what comes of it. */
-export function trying(i: number): { rows: Row[]; deeds: Deed[] } { practice.rate = 0.07; try { return both(i); } finally { practice.rate = 0; } }
+export function trying(i: number): { rows: Row[]; deeds: Deed[] } { practice.rate = 0.1; try { return both(i); } finally { practice.rate = 0; } }
 export function both(i: number): { rows: Row[]; deeds: Deed[] } {
   const deeds: Deed[] = [];
   let doing: [Deed, number][] = [], undone: Deed[] = [], last: Deed | null = null, by = -1, at = 0, gone = false, told = 0, keeping: [Deed, number, number][] = [];
@@ -44,6 +44,8 @@ export function both(i: number): { rows: Row[]; deeds: Deed[] } {
     if (b.own < 0) gone = true;
     const has = b.own >= 0 ? S.P[b.own]!.side : -1;
     if (S.phase !== 'play') {
+      // given away for a throw, a goal kick or a free kick is given away
+      if (S.restart && holder >= 0 && S.restart.side !== holder) turn(S.restart.side);
       const ok = S.restart && S.restart.side === by ? 1 : 0;
       if (last && last[4] < 0) last[4] = ok; last = null;
       for (const k of keeping) k[0][4] = S.restart && S.restart.side === k[2] ? 1 : 0; keeping = [];
@@ -56,8 +58,8 @@ export function both(i: number): { rows: Row[]; deeds: Deed[] } {
       told = S.thoughts.length; const q = S.P[S.thoughts[told - 1]!.p]!;
       if (last && last[4] < 0) last[4] = q.side === by ? 1 : 0;
       last = null;
+      if (q.side !== holder) turn(q.side);
       if (q.pos !== 'GK') {
-        if (q.side !== holder) turn(q.side);
         const e = S.events[n - 1]; last = [weighed.sort, weighed.look, weighed.gain, weighed.risk, -1, 0, 0, +weighed.tried, fx(S, q.side, q.x), Math.abs(q.y - CY)]; by = q.side; at = S.tick; gone = false;
         deeds.push(last); const need = TAKES[last[0]]; doing.push([last, xg - (e && e.kind === 'shot' && e.t === S.tick && e.id === q.id ? hot : 0)]);
         if (need) { keeping.push([last, S.tick + need, q.side]); last = null; }

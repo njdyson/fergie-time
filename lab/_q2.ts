@@ -1,0 +1,4 @@
+import { isMainThread } from 'node:worker_threads';
+import { runAll } from './pool.ts';
+if (isMainThread) { const A = await runAll<number, any>(new URL('./worth.ts', import.meta.url).href, 'trying', Array.from({ length: 64 }, (_, i) => i + 900)); const q = A.flatMap((a) => a.deeds).filter((d: any) => d[7] && d[0] === 'far'); const b: any = {}; for (const d of q) { const k = d[5] === 0 ? '0' : d[5] < 0 ? '<0' : d[5] < 0.02 ? '0-.02' : d[5] < 0.1 ? '.02-.1' : d[5] < 0.3 ? '.1-.3' : '.3+'; (b[k] ??= []).push(d); }
+  for (const k in b) console.log(k, b[k].length, 'adds', (b[k].reduce((s: number, d: any) => s + d[5], 0) / q.length).toFixed(4), 'look', (b[k].reduce((s: number, d: any) => s + d[1], 0) / b[k].length).toFixed(3)); console.log(q.length); console.log(q.filter((d: any) => d[5] > 0.2).map((d: any) => [d[5].toFixed(2), d[1].toFixed(3), d[8].toFixed(0), d[9].toFixed(0)].join('/')).slice(0, 30).join('  ')); }

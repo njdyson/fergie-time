@@ -58,7 +58,7 @@ if (isMainThread && process.argv[1]?.endsWith('learn.ts')) {
   // what each sort of idea came to: how often it came off, what it was worth when it did and what it cost when it did not
   const D = A.flatMap((a) => a.deeds), r3 = (v: number): number => Math.round(v * 1000) / 1000, mix2 = (was: number, now: number, know: number): number => r3(Math.exp(Math.log(was) + take * know * Math.log(Math.max(0.1, Math.min(4, now)) / was)));
   for (const k of Object.keys(TRUST) as Sort[]) {
-    const q = D.filter((d) => d[0] === k && d[7]), known = q.filter((d) => d[4] >= 0), shot = k === 'shot' || k === 'far' || k === 'header', know = q.length / (q.length + 60);
+    const shot = k === 'shot' || k === 'far' || k === 'header', q = D.filter((d) => d[0] === k && (d[7] || shot)), known = q.filter((d) => d[4] >= 0), know = q.length / (q.length + 60);
     if (!q.length) continue;
     const lg = (p: number): number => { const c = Math.max(0.01, Math.min(0.99, p)); return Math.log(c / (1 - c)); };
     let a = 0, b = 1;
