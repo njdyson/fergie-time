@@ -22,6 +22,8 @@ export type Stage = 'waiting' | 'play' | 'half' | 'full';
 const FPS = 10;
 /** How fast the clock runs between the parts worth seeing. */
 const RUN = 62;
+/** How long before a goal to pick the play up when hurrying on, in ticks. */
+const LEAD = 50;
 /** And how fast while I am talking to my staff, when the match does not wait: a question costs a minute or two. */
 const STROLL = 6, SLOW = 0.5;
 
@@ -32,6 +34,8 @@ export class Session {
   private link: LiveLink;
   outcome: Outcome | null = null;
   clips: Clip[] = [];
+  /** the parts worth skipping to, which when every minute is shown are not the same as the clips */
+  private moments: Clip[] = [];
   words: Words[] = [];
   /** the clock, in ticks */
   t = 1;
@@ -53,7 +57,6 @@ export class Session {
   private stopAt = 0;
   private halfDone = false;
   private hurry: 'clip' | 'break' | null = null;
-  private lastTalk = -99999;
   plan: Tactic;
   /** changes asked for, whether or not they have happened yet */
   asked: Array<{ out: string; on: string }> = [];
@@ -67,10 +70,14 @@ export class Session {
   private done(o: Outcome): void {
     if (o.epoch !== this.wanted) return;
     this.outcome = o;
-    this.clips = pickClips(this.tape.events, o.ticks, this.watch);
+    this.pick(o.ticks);
     this.words = commentate(this.tape.events, this.setup, o.half, o.report.flow, o.report);
     if (this.stage === 'waiting') { this.stage = 'play'; this.ready(); }
     this.beat.value++;
+  }
+  private pick(ticks: number): void {
+    this.clips = pickClips(this.tape.events, ticks, this.watch);
+    this.moments = this.watch === 'full' ? pickClips(this.tape.events, ticks, 'extended') : this.clips;
   }
   private wanted = 0;
   /** called once, when the first telling of the match is on tape */
@@ -78,7 +85,7 @@ export class Session {
 
   setWatch(w: Watch): void {
     this.watch = w;
-    if (this.outcome) this.clips = pickClips(this.tape.events, this.outcome.ticks, w);
+    if (this.outcome) this.pick(this.outcome.ticks);
     if (w === 'full' || (this.cur && this.cur.b - this.cur.a > 20000)) this.cur = null;
     this.beat.value++;
   }
@@ -98,31 +105,35 @@ export class Session {
     this.outcome = null;
     this.tape.cut(at);
     this.stopAt = at;
-    this.clips = this.clips.filter((c) => c.a < at).map((c) => ({ ...c, b: Math.min(c.b, at) }));
+    const upTo = (cs: Clip[]): Clip[] => cs.filter((c) => c.a < at).map((c) => ({ ...c, b: Math.min(c.b, at) }));
+    this.clips = upTo(this.clips); this.moments = upTo(this.moments);
     this.words = this.words.filter((w) => w.t <= at);
     this.link.change(at, ops);
     this.beat.value++;
   }
 
-  /** Minutes before they will listen again. */
-  talkWait(): number { return this.stage === 'half' ? 0 : Math.max(0, Math.ceil((this.lastTalk + 6000 - this.t) / 600)); }
-  say(talk: Talk, weight: number): void { this.lastTalk = this.t; this.send([{ kind: 'talk', side: this.side, talk, weight }]); }
+  say(talk: Talk, weight: number): void { this.send([{ kind: 'talk', side: this.side, talk, weight }]); }
 
   sub(out: string, on: string): void { this.asked.push({ out, on }); this.send([{ kind: 'sub', side: this.side, out, on }]); }
 
-  secondHalf(): void { this.halfDone = true; this.stage = 'play'; this.playing = true; this.t += 1; this.lastTalk = this.t - 3000; this.beat.value++; }
+  secondHalf(): void { this.halfDone = true; this.stage = 'play'; this.playing = true; this.t += 1; this.beat.value++; }
 
   /** Watch the last passage again. */
   replay(): void {
-    const c = [...this.clips].reverse().find((x) => x.a < this.seen && x.kind !== 'flow') ?? null;
+    const c = [...this.moments].reverse().find((x) => x.a < this.seen) ?? null;
     if (!c || !this.outcome) return;
     this.t = c.a; this.cur = c; this.playing = true; this.hurry = null; this.beat.value++;
   }
   get replaying(): boolean { return this.t < this.seen - 2; }
   skip(to: 'clip' | 'break'): void {
     if (this.replaying) { this.t = this.seen; this.cur = null; }
-    this.hurry = to; if (this.cur && to === 'clip') { this.t = this.cur.b; this.cur = null; }
+    this.hurry = to; this.cur = null;
     this.playing = true; this.beat.value++;
+  }
+  /** Where "next moment" leads: the start of the next one, but never past a goal nobody has seen yet. */
+  private upNext(): number {
+    const next = this.moments.find((c) => c.a > this.t)?.a ?? Infinity, goal = this.tape.events.find((e) => e.t > this.t && (e.kind === 'goal' || e.kind === 'ownGoal'));
+    return goal ? Math.min(next, Math.max(this.t, goal.t - LEAD)) : next;
   }
   jump(t: number): void { this.t = Math.max(1, Math.min(t, this.seen)); this.cur = this.clips.find((c) => this.t >= c.a && this.t < c.b) ?? null; this.beat.value++; }
 
@@ -148,15 +159,16 @@ export class Session {
     const before = this.t, was = this.cur;
     if (!this.outcome && this.t >= this.stopAt - 1) return this.nudge();
     const half = this.half(), end = this.outcome?.ticks ?? this.tape.n;
-    if (!this.cur) this.cur = this.clips.find((c) => this.t >= c.a && this.t < c.b) ?? null;
-    if (this.cur && this.hurry !== 'break') {
+    if (this.hurry === 'clip' && this.upNext() <= this.t) this.hurry = null;
+    if (!this.cur && !this.hurry) this.cur = this.clips.find((c) => this.t >= c.a && this.t < c.b) ?? null;
+    if (this.cur && !this.hurry) {
       const dull = this.watch === 'full' && this.dull(Math.floor(this.t));
       this.t += dt * FPS * (this.talking ? Math.min(SLOW, this.pace) : this.pace) * (dull ? 9 : 1);
       if (this.t >= this.cur.b) { this.t = Math.max(this.t, this.cur.b); this.cur = null; }
     } else {
-      const next = this.clips.find((c) => c.a > this.t), v = FPS * (this.hurry ? RUN * Math.max(0.6, this.pace) * 14 : this.talking ? STROLL : RUN * Math.max(0.6, this.pace));
+      const next = this.hurry === 'break' ? Infinity : this.hurry ? this.upNext() : this.clips.find((c) => c.a > this.t)?.a ?? Infinity, v = FPS * (this.hurry ? RUN * Math.max(0.6, this.pace) * 14 : this.talking ? STROLL : RUN * Math.max(0.6, this.pace));
       this.t += dt * v;
-      if (this.hurry !== 'break' && next && this.t >= next.a) { this.t = next.a; this.cur = next; if (this.hurry === 'clip') this.hurry = null; }
+      if (this.t >= next) { this.t = next; this.hurry = null; this.cur = this.clips.find((c) => next >= c.a && next < c.b) ?? null; }
     }
     if (!this.outcome) this.t = Math.min(this.t, this.stopAt - 1);
     if (!this.halfDone && this.t >= half) { this.t = half; this.stage = 'half'; this.playing = false; this.cur = null; this.hurry = null; }
