@@ -47,7 +47,7 @@ export const SESSION: Record<Drill, Record<Work, number>> = {
   penalties: { ...NONE, pass: 2, pen: 20 },
   fitness: { ...NONE, duel: 1, pass: 2, race: 6 },
   running: { ...NONE, run: 1 },
-  gym: { ...NONE, gym: 6, pass: 2 },
+  gym: { ...NONE, gym: 6, pass: 4, duel: 2, finish: 2, range: 1, cross: 2 },
   matchPrep: { ...NONE, pass: 2, game: 8 },
   rest: NONE,
 };
@@ -93,7 +93,7 @@ export function walk(p: Player, week: Day[], sit: number, real?: number[]): Walk
 
 // ── The coach ───────────────────────────────────────────────────────────────
 
-const WORKS_ON: Partial<Record<Drill, SkillKey[]>> = { possession: ['passing', 'technique', 'vision'], smallSided: ['passing', 'anticipation', 'positioning'], finishing: ['finishing', 'longShots'], defending: ['tackling', 'marking', 'dribbling'], fitness: ['stamina', 'pace', 'accel'], crossing: ['crossing', 'heading', 'jumping'], setPieces: ['heading', 'marking', 'crossing'] };
+const WORKS_ON: Partial<Record<Drill, SkillKey[]>> = { possession: ['passing', 'technique', 'vision'], smallSided: ['passing', 'anticipation', 'positioning'], finishing: ['finishing', 'longShots'], defending: ['tackling', 'marking', 'dribbling'], fitness: ['pace', 'accel'], running: ['stamina'], gym: ['strength'], crossing: ['crossing', 'heading', 'jumping'], setPieces: ['heading', 'marking', 'crossing'] };
 export const THEMES = Object.keys(WORKS_ON) as Drill[];
 /** When legs are short, only those above this train. */
 const SPARE = 0.88;

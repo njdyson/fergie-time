@@ -73,7 +73,7 @@ function Week({ w, plan }: { w: World; plan: Thinking }): JSX.Element {
         <Legs men={men} />
         <section class="panel"><header><div><h2>What you want from {s.first}</h2><p class="small mist">He keeps to this every week.</p></div></header>
           <div class="col" style="gap:16px">
-            <label class="field"><span>Work most on</span><select value={steer.aim ?? ''} onChange={(e) => set({ aim: (e.currentTarget.value || null) as Drill | null })}><option value="">Whatever he thinks we need</option>{[...THEMES, 'running' as const, 'gym' as const].map((k) => <option key={k} value={k}>{DRILL_NAMES[k][0]}</option>)}</select></label>
+            <label class="field"><span>Work most on</span><select value={steer.aim ?? ''} onChange={(e) => set({ aim: (e.currentTarget.value || null) as Drill | null })}><option value="">Whatever he thinks we need</option>{THEMES.map((k) => <option key={k} value={k}>{DRILL_NAMES[k][0]}</option>)}</select></label>
             <div class="field"><span>How hard to work them</span><div><Seg label="How hard to work them" of={[['easy', 'Keep them fresh'], ['normal', 'Normal'], ['hard', 'Hard']]} value={steer.push} onPick={(k) => set({ push: k })} /></div></div>
             <label class="field"><span>Who misses a session</span><select value={steer.sit === null ? '' : String(steer.sit)} onChange={(e) => set({ sit: e.currentTarget.value === '' ? null : Number(e.currentTarget.value) })}><option value="">Let him decide</option><option value="0">Nobody</option><option value="0.6">Only the very tired</option><option value="0.8">Anyone who is a little tired</option></select></label>
           </div>
