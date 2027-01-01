@@ -12,7 +12,7 @@ import { clubOf, squadOf } from '../world/brains.ts';
 import { NATIONS, nationName } from '../world/names.ts';
 import { asking, clubOfPlayer, demand, refuses, windowNote } from '../world/market.ts';
 import type { Player } from '../world/player.ts';
-import { beingWatched, cheapFor, field, GOES, modestFor, ourMen, verdict, wanted, type Find } from '../world/scouting.ts';
+import { beingWatched, cheapFor, field, GOES, inBrief, judged, modestFor, ourMen, verdict, wanted, type Find } from '../world/scouting.ts';
 import { LOOKS, rank, TRAITS, traitsFor, type Trait } from '../world/seen.ts';
 import { character, scoutNo, scoutsOf, type Staff } from '../world/staff.ts';
 import type { Group } from '../world/style.ts';
@@ -48,6 +48,7 @@ How to take a brief
 
 What the scouts have found
 - Use findings for who has been found or is being watched, and other_player for one man at another club. Look before you answer, and never make up a figure, a name or something that happened.
+- Your judgement of a man comes with the look up. Give it in your own words, and where it says you have not seen enough, say that instead of guessing.
 - Say how sure you are. If a player has hardly been watched, say so, and offer to go and watch him. Once the manager agrees, or if they ask you to, call watch_him. It takes weeks, so say you will send a report, and do not guess what it will say.
 - You can do one job at a time. What you are on now is in the note before each message. While you are busy you cannot take a brief or watch somebody else, so say what you are on, and who is free if anybody is.
 - You cannot tell how good a player will become. What a club asks for is only what you expect, until somebody makes an offer.
@@ -82,8 +83,8 @@ export const SCOUT_TOOLS: Tool[] = [
     },
   },
   { name: 'set_off', about: 'Go and look for the player you have written down. Only when the manager has told you to go.', takes: { type: 'object', properties: {} } },
-  { name: 'findings', about: 'What all the scouts are on, and everything they have found so far: for each brief the names in order with what was made of them, and every player being followed.', takes: { type: 'object', properties: {} } },
-  { name: 'other_player', about: 'What is known about one player who is not ours: his club, age, scores, season in figures, what he might cost, how well we know him, and what a scout has said about him.', takes: { type: 'object', properties: { name: txt('His surname, or his full name.') }, required: ['name'] } },
+  { name: 'findings', about: 'What all the scouts are on, and everything they have found so far: for each brief the names in order with what was made of them, every player being followed, and the finished reports on single players.', takes: { type: 'object', properties: {} } },
+  { name: 'other_player', about: 'What is known about one player who is not ours: his club, age, scores, season in figures, what he might cost, how well we know him, what you make of each side of his game, and what a scout has said about him.', takes: { type: 'object', properties: { name: txt('His surname, or his full name.') }, required: ['name'] } },
   { name: 'watch_him', about: 'Go and watch one player at another club for some weeks, and report when you know him. Only when the manager has asked for it or agreed to it.', takes: { type: 'object', properties: { name: txt('His surname, or his full name.') }, required: ['name'] } },
   { name: 'our_player', about: 'What is on record about one of our own players: where he plays, his scores and his figures against others in his position.', takes: { type: 'object', properties: { name: txt('His surname, or his full name.') }, required: ['name'] } },
 ];
@@ -173,18 +174,25 @@ function findings(w: World): string {
     return `${s.first} ${s.last} is looking for ${aMan(b)}, to judge on ${b.want.map((k) => LOOKS[k].noun).join(', ')}. ${b.goes >= GOES ? 'He has seen enough, and keeps the list up to date.' : 'He is still looking.'}\n${b.finds.map(him).filter(Boolean).join('\n') || 'No names yet.'}`;
   });
   const followed = w.scouts.flatMap((f, i) => { const p = w.players[f.player], s = scoutNo(w, f.scout ?? i); return p ? [`${s.first} ${s.last} is watching ${p.first} ${p.last}, ${p.pos.join('/')}, ${p.age}, of ${clubOfPlayer(w, p.id)?.name ?? 'no club'}: ${f.weeks} weeks so far, ${known(p)}.`] : []; });
-  return [...out, ...followed].join('\n\n') || 'Nobody is out looking, and nothing has been found.';
+  const filed = [...(w.dossiers ?? [])].reverse().flatMap((d) => { const p = w.players[d.player]; return p ? [`${d.by} has finished a report on ${p.first} ${p.last}, ${p.pos.join('/')}, ${p.age}, of ${clubOfPlayer(w, p.id)?.name ?? 'no club'}. ${inBrief(judged(w, p))}`] : []; });
+  return [...out, ...followed, ...filed].join('\n\n') || 'Nobody is out looking, and nothing has been found.';
 }
 const others = (w: World): Player[] => { const mine = new Set(clubOf(w, w.me).squad); return Object.values(w.players).filter((p) => !mine.has(p.id)); };
 /** The men the scouts are on come first, so that a common surname finds the right one. */
 const theirs = (w: World, name: unknown): Player => { const on = beingWatched(w).map((id) => w.players[id]!); try { return find([on, others(w)], name); } catch (e) { throw e instanceof Error && e.message.startsWith('Nobody') ? new Error('Nobody of that name at another club. Ask the manager for his full name or his club.') : e; } };
+/** What a scout makes of him from his matches, as the scouting page has it. */
+function judgement(w: World, p: Player): string {
+  // the same line that inBrief draws, so that he never doubts what he has just said
+  const ms = judged(w, p), seen = ms.filter((m) => m.sure >= 0.4), not = ms.filter((m) => m.sure < 0.4).map((m) => LOOKS[m.k].noun);
+  return `What you make of him from his matches: ${inBrief(ms)}${seen.length ? ` ${seen.map((m) => `${LOOKS[m.k].name}: ${rank(m.z, m.k)}${m.sure < 0.5 ? ', not sure yet' : ''}`).join('; ')}.` : ''}${seen.length && not.length ? ` You have not seen enough to judge ${not.join(', ')}.` : ''}`;
+}
 function other(w: World, name: unknown): string {
   const p = theirs(w, name), c = clubOfPlayer(w, p.id), no = refuses(w, p, clubOf(w, w.me));
   const said = (w.briefs ?? []).flatMap((b) => { const f = b.finds.find((x) => x.player === p.id); return f && b.trials[p.id] ? [`${scoutNo(w, b.scout).last} on him, looking for ${aMan(b)}: ${verdict(w, b, f)}`] : []; });
   return [
     man({ w, f: null, live: null }, `${p.first} ${p.last}`, [p]), `How well we know him: ${known(p)}.${c ? ` He is on ${pounds(p.wage)} a week, and his contract ${p.contract <= 1 ? 'ends this summer' : `has ${p.contract} years left`}.` : ''}`,
     no ? `He would not come: he ${no}.` : `${c ? `They might ask about ${pounds(guess(asking(w, c, p)))}, and he` : 'He has no club, and he'} would want about ${pounds(demand(w, p, clubOf(w, w.me)))} a week. ${windowNote(w)}.`,
-    ...said,
+    judgement(w, p), ...said,
   ].join('\n\n');
 }
 
