@@ -4,6 +4,7 @@ import { Act, type MatchState, type MP, type Side } from './types.ts';
 import { CY, DT, H, LX, W, c01, clamp, dist, from, fx, fy, hyp, pressureOn, reachTime, sig, threat, xgFrom, GOAL_HALF } from './pitch.ts';
 import { ROLES } from './roles.ts';
 import { BACK, homeSpot, put } from './offball.ts';
+import { SAVES } from './worth.data.ts';
 
 /**
  * The back line. Nobody draws it: every defender has his own idea of how far up
@@ -85,7 +86,17 @@ function mine(S: MatchState, p: MP, q: MP, act: Act, x: number, y: number): numb
   return k;
 }
 
-const E = { ho: 0.6, pr: 1, co: 1, ma: 1, bi: 0, ur: 1 };
+/**
+ * In practice matches a defender now and then does a job just to see, and keeps at it for a moment. It is the only fair
+ * way to learn what each job saves: men go where the danger is, so the jobs they choose always look as if they fail.
+ * Each job on offer comes with what it promised: what it might stop, and what leaving his place might let in.
+ */
+export type Offer = [act: Act, who: number, parts: number[], hole: number];
+export const drill: { rate: number; log: { t: number; side: Side; did: number; on: Offer[]; now: number; x: number }[] } = { rate: 0, log: [] };
+/** What a metre costs in goals: an ordinary man with a quarter less in his legs from the start costs his side about a sixth of a goal (lab), and ten kilometres takes half of what he has. */
+const LEGS = 0.00003;
+/** Tenths of a second he keeps at it. */
+const STICK = 15;
 export function thinkDefend(S: MatchState, p: MP): void {
   const R = S.rng, side = p.side, att = (1 - side) as Side, b = S.ball, m = p.md, sk = p.sk;
   const T = S.teams[side], t = T.tactic, slot = t.slots[p.slot]!;
@@ -103,10 +114,15 @@ export function thinkDefend(S: MatchState, p: MP): void {
   let use = 0;
   for (let i = from(att), e = i + 11; i < e; i++) { const q = S.P[i]!; if (!q.off && q.pos !== 'GK' && q !== carrier) use += Math.exp(-hyp(q.x - hx, q.y - hy) / 12); }
   const hole = (0.25 + 0.95 * c01(use)) * (threat(S, att, hx, hy) * 0.3 + 0.0011) * (0.45 + 1.1 * m.discipline) * (1.6 - 1.2 * t.marking);
-  const effort = 0.00022 * (1.7 - 1.4 * m.workRate) * (1.7 - p.energy) * (1.5 - 0.5 * p.wind);
-  const price = (x: number, y: number): number => E.ho * hole * Math.pow(hyp(x - hx, y - hy) / 13, 1.4) + effort * hyp(x - p.x, y - p.y);
+  const effort = LEGS * (1.7 - 1.4 * m.workRate) * (1.7 - p.energy) * (1.5 - 0.5 * p.wind);
+  const gap = (x: number, y: number): number => hole * Math.pow(hyp(x - hx, y - hy) / 13, 1.4), legs = (x: number, y: number): number => effort * hyp(x - p.x, y - p.y);
+  const trying = drill.rate > 0 && carrier !== null && b.hands === 0 && chance(R, drill.rate), on: Offer[] = [];
   let act: Act = Act.SHAPE, who = -1, best = 0;
-  const weigh = (a: Act, q: number, u: number): void => {
+  const weigh = (a: Act, q: number, parts: number[], urge: number, x: number, y: number): void => {
+    const k = SAVES[a === Act.PRESS ? 'press' : a === Act.COVER ? 'cover' : 'mark'], h = gap(x, y);
+    if (trying) on.push([a, q, parts, h]);
+    let u = 0; for (let i = 0; i < parts.length; i++) u += k[i + 1]! * parts[i]!;
+    u = u * urge - k[0]! * h - legs(x, y);
     // seeing a job through beats changing your mind
     if (p.act === a && p.who === q) u += 0.2 * Math.abs(u) + 0.0006;
     if (u > best) { best = u; act = a; who = q; }
@@ -120,15 +136,15 @@ export function thinkDefend(S: MatchState, p: MP): void {
     const fresh = c01(1 - (S.tick - S.turnover) / 60);
     // however patient the plan, nobody stands off a man in front of their own goal
     const go = t.press + (Math.max(t.press, 0.7) - t.press) * c01((44 - fx(S, side, b.x) / LX) / 18);
-    const told = Math.exp((1.4 * (go + 0.45) + 1.4 * (t.counterPress + 0.05) * fresh + 2 * ROLES[slot.role].press) * obey);
+    const told = Math.exp((1.4 * (go - 0.5) + 1.4 * (t.counterPress + 0.05) * fresh + 2 * ROLES[slot.role].press) * obey);
     const keen = Math.exp(1.1 * (m.aggression - 0.5) + 0.5 * (m.workRate - 0.5) - 0.8 * Math.max(0, p.respect[carrier.idx % 11]!) - (p.yellow ? 0.25 : 0));
     // stop them there, and have it ourselves this close to their goal
     // and if nobody else is there to meet him, he will not stop where he is
-    const prize = danger[carrier.idx]! * 0.9 + threat(S, side, cx, cy) * 0.12 + loose(S, p, carrier) * 0.5;
     const see = Math.exp(blur * gauss(R));
-    weigh(Act.PRESS, carrier.idx, E.pr * prize * near * mine(S, p, carrier, Act.PRESS, mx, my) * told * keen * see - price(cx, cy));
+    const me = near * mine(S, p, carrier, Act.PRESS, mx, my);
+    weigh(Act.PRESS, carrier.idx, [danger[carrier.idx]! * me, threat(S, side, cx, cy) * me, loose(S, p, carrier) * me], told * keen * see, cx, cy);
     const sx = cx + ((goal - cx) / d) * 5, sy = cy + ((CY - cy) / d) * 5;
-    if (p.act !== Act.PRESS) weigh(Act.COVER, carrier.idx, E.co * danger[carrier.idx]! * 0.5 * near * mine(S, p, carrier, Act.COVER, sx, sy) * Math.sqrt(told) * see - price(sx, sy));
+    if (p.act !== Act.PRESS || trying) weigh(Act.COVER, carrier.idx, [danger[carrier.idx]! * near * mine(S, p, carrier, Act.COVER, sx, sy)], Math.sqrt(told) * see, sx, sy);
   }
   for (let i = from(att), e = i + 11; i < e; i++) {
     const q = S.P[i]!;
@@ -136,7 +152,13 @@ export function thinkDefend(S: MatchState, p: MP): void {
     if (hyp(q.x - p.x, q.y - p.y) > 26) continue;
     const near = Math.exp(-Math.max(0, reachTime(p, q.x, q.y) - 0.6) / 1.6);
     const told = Math.exp(2.8 * (t.marking - 0.5) * obey);
-    weigh(Act.MARK, i, E.ma * danger[i]! * 0.95 * near * mine(S, p, q, Act.MARK, q.x, q.y) * told * Math.exp(1.2 * (1.1 - sk.marking) * gauss(R)) - price(q.x, q.y));
+    weigh(Act.MARK, i, [danger[i]! * near * mine(S, p, q, Act.MARK, q.x, q.y)], told * Math.exp(1.2 * (1.1 - sk.marking) * gauss(R)), q.x, q.y);
+  }
+  if (trying && on.length) {
+    // of the men he might pick up, the one who most needs it
+    const marks = on.filter((o) => o[0] === Act.MARK).sort((a, c) => c[2][0]! - a[2][0]!).slice(0, 1), jobs = [...on.filter((o) => o[0] !== Act.MARK), ...marks], did = Math.floor(rand(R) * (jobs.length + 1));
+    act = jobs[did]?.[0] ?? Act.SHAPE; who = jobs[did]?.[1] ?? -1; p.think = S.tick + STICK;
+    drill.log.push({ t: S.tick, side, did: did < jobs.length ? did : -1, on: jobs, now: danger[carrier!.idx]!, x: fx(S, side, b.x) });
   }
   p.act = act; p.who = who;
   steer(S, p);
@@ -181,7 +203,7 @@ export function steer(S: MatchState, p: MP): void {
     if (p.act === Act.PRESS) {
       // a man who has been beaten gives him a yard, and so does a man on a booking
       const wary = 0.6 + 1.3 * Math.max(0, p.respect[q.idx % 11]!) + 0.7 * (0.5 - p.md.aggression) + (p.yellow ? 0.4 : 0);
-      const bite = clamp(0.34 + 0.24 * t.press + 0.35 * (p.md.aggression - 0.5) + c01((60 - bx / LX) / 20) * 0.7 + E.bi, 0, 1);
+      const bite = clamp(0.34 + 0.24 * t.press + 0.35 * (p.md.aggression - 0.5) + c01((60 - bx / LX) / 20) * 0.7, 0, 1);
       const away = dist(p, q), stand = clamp(away > 7 ? 2.2 : 0.3 + 0.5 * read + wary * 0.35 + 2.4 * (1 - bite) * (1 - 0.6 * deepness(S, p)), 0.3, 3.6);
       p.tx = cx + ux * stand; p.ty = cy + uy * stand;
       // the last few yards are taken under control, by men who know how
@@ -233,7 +255,7 @@ function deepness(S: MatchState, p: MP): number { return c01((62 - fx(S, p.side,
 function chaseUrg(S: MatchState, p: MP, x: number, y: number, floor: number): number {
   const gap = hyp(x - fx(S, p.side, p.x), y - fy(S, p.side, p.y));
   const recover = fx(S, p.side, p.x) > x + 6 ? 0.1 : 0;
-  return E.ur * clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.5 + gap * (0.03 + 0.03 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy) * (0.87 + 0.26 * S.teams[p.side].tactic.press), 0.16, 0.68 + 0.2 * deepness(S, p) * c01((gap - 4) / 12));
+  return clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.5 + gap * (0.03 + 0.03 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy) * (0.87 + 0.26 * S.teams[p.side].tactic.press), 0.16, 0.68 + 0.2 * deepness(S, p) * c01((gap - 4) / 12));
 }
 
 /** When the ball is loose, the men who can get there first go. */

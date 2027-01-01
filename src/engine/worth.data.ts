@@ -12,3 +12,5 @@ export const TRUST: Record<Sort, readonly [number, number]> = {"short":[-0.952,0
 export const ODDS: Record<Sort, readonly [number, number]> = {"short":[1.387,0.319],"long":[1.18,0.288],"switch":[0.807,0.185],"through":[0.474,0.118],"cross":[0.412,0.857],"throw":[1.201,0.541],"carry":[2.803,0.453],"takeOn":[0.161,1.214],"hold":[1.772,1.204],"trap":[1.498,1.087],"shot":[0,1],"far":[0,1],"header":[0,1],"headerPass":[1.163,0.754],"clear":[-0.586,1.083]};
 /** What failing has cost, for every goal it was feared to. */
 export const COST: Record<Sort, number> = {"short":0.792,"long":0.801,"switch":0.651,"through":0.588,"cross":0.579,"throw":0.241,"carry":0.505,"takeOn":0.751,"hold":1.136,"trap":0.338,"shot":0.808,"far":0.727,"header":0.27,"headerPass":0.303,"clear":1.393};
+/** What a defender's jobs save, learned by lab/guard.ts: [what leaving his place lets in, then what each part of the danger he goes to is cut by]. */
+export const SAVES: Record<'press' | 'cover' | 'mark', readonly number[]> = {"press":[0.1,0.34,0.05,0.18],"cover":[0.1,0.15],"mark":[0.1,0.13]};

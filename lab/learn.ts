@@ -6,7 +6,7 @@
 import { isMainThread } from 'node:worker_threads';
 import { writeFileSync } from 'node:fs';
 import { c01, hats } from '../src/engine/pitch.ts';
-import { BARE, COST, FEEL, ODDS, SPOT, TRUST, XS, YS, type Sort } from '../src/engine/worth.data.ts';
+import { BARE, COST, FEEL, ODDS, SAVES, SPOT, TRUST, XS, YS, type Sort } from '../src/engine/worth.data.ts';
 import { runAll } from './pool.ts';
 import type { Deed, Row } from './worth.ts';
 
@@ -84,5 +84,7 @@ export const TRUST: Record<Sort, readonly [number, number]> = ${JSON.stringify(t
 export const ODDS: Record<Sort, readonly [number, number]> = ${JSON.stringify(odds)};
 /** What failing has cost, for every goal it was feared to. */
 export const COST: Record<Sort, number> = ${JSON.stringify(cost)};
+/** What a defender's jobs save, learned by lab/guard.ts: [what leaving his place lets in, then what each part of the danger he goes to is cut by]. */
+export const SAVES: Record<'press' | 'cover' | 'mark', readonly number[]> = ${JSON.stringify(SAVES)};
 `);
 }
