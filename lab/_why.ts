@@ -1,6 +1,8 @@
 import { isMainThread } from 'node:worker_threads';
 import { runAll } from './pool.ts';
 import { labMatch, labTeam } from './setup.ts';
+import { BODY } from '../src/engine/body.ts';
+Object.assign(BODY, JSON.parse(process.env.B ?? '{}'));
 import { createMatch, step } from '../src/engine/match.ts';
 export function go(i: number) { const S: any = createMatch(labMatch('w' + i, labTeam('wa' + i, 0.5 + (i % 5) * 0.05), labTeam('wb' + i, 0.5 + (i % 7) * 0.035))), o: any = {}; let cur: any = null, at = -1;
   const inc = (k: string) => { o[k] = (o[k] ?? 0) + 1; };
