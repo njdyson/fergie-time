@@ -150,7 +150,10 @@ def along(S): a, b = J[f'{S}-shoulder'], J[f'{S}-elbow']; u = b - a; return ((c 
 arm = is_('foL', 'foR', 'haL', 'haR') | (is_('upL') & (along('l') > .62)) | (is_('upR') & (along('r') > .62))
 knee = (c[:, 1] < .70) & (c[:, 1] > .43) & is_('thL', 'thR', 'shL', 'shR')
 bare = trimesh.Trimesh(V, TRI['body'][arm | knee], process=False); bare.remove_unreferenced_vertices()
-head = trimesh.util.concatenate([trimesh.Trimesh(V, TRI['body'][headish], process=False), trimesh.Trimesh(V, TRI['helper-l-eye'], process=False), trimesh.Trimesh(V, TRI['helper-r-eye'], process=False)]); head.remove_unreferenced_vertices()
+# his head, with eyes and teeth of its own; HEAD says which corner of the whole man each of its corners is
+tris = np.concatenate([TRI['body'][headish]] + [TRI[k] for k in ('helper-l-eye', 'helper-r-eye', 'helper-upper-teeth', 'helper-lower-teeth')])
+V[np.unique(TRI['helper-upper-teeth']), 1] -= .005   # so that they show when he smiles
+HEAD, back = np.unique(tris, return_inverse=True); head = trimesh.Trimesh(V[HEAD], back.reshape(-1, 3), process=False)
 
 world = trimesh.util.concatenate([shirt, shorts, sock, boot, bare, head])
 def sky(p, n, rays=64, seed=1):
@@ -158,10 +161,32 @@ def sky(p, n, rays=64, seed=1):
     for q in r:
         k = n @ q; d = np.where(k[:, None] < 0, -q, q); w = np.abs(k); blocked = world.ray.intersects_any(p + n * .0015 + d * .001, d); got += w * ~blocked; tot += w
     return got / np.maximum(tot, 1e-9)
-def seen(m):
-    """leave out the inside of his mouth and whatever else nobody will ever see"""
-    k = (sky(m.triangles_center, m.face_normals, 40) > .02) | (m.triangles_center[:, 1] < 1.56); m.update_faces(k); m.remove_unreferenced_vertices(); return m
-head = seen(head); head.vertices = head.vertices - head.vertex_normals * .012 * np.clip((1.49 - head.vertices[:, 1]) / .02, 0, 1)[:, None]   # well inside his collar
+# leave out the back of his eyes and whatever else nobody will ever see, but keep his mouth, which opens
+c = head.triangles_center; k = (sky(c, head.face_normals, 40) > .02) | (c[:, 1] < 1.56) | ((c[:, 1] < 1.65) & (np.abs(c[:, 2]) < .045) & (c[:, 0] > .04))
+kept, back = np.unique(head.faces[k], return_inverse=True); HEAD = HEAD[kept]; head = trimesh.Trimesh(head.vertices[kept], back.reshape(-1, 3), process=False)
+head.vertices = head.vertices - head.vertex_normals * .012 * np.clip((1.49 - head.vertices[:, 1]) / .02, 0, 1)[:, None]   # well inside his collar
+KIND = np.zeros(len(V))   # skin 0, eye 1, teeth 2
+for g, n in (('eye', 1), ('teeth', 2)):
+    for t in TRI:
+        if t.endswith(g): KIND[TRI[t].ravel()] = n
+LID = np.clip((.0042 - cKDTree(V[KIND == 1]).query(V)[0]) / .003, 0, 1)   # the edges of his eyelids, which are dark
+# ways for one man's face to differ from another's, each of which can go either way, and ways for a face to move
+def both(*ns): return [(n, k) for m in ns for n, k in ((m.format('incr'), .5), (m.format('decr'), -.5))]
+def sides(*ns): return [(n.replace('*', q), k) for q in 'lr' for n, k in both(*ns)]
+face = lambda *ns: [(f'expression/units/caucasian/{n}', k) for n, k in ns]
+MORPH = {
+    'wide': both('head/head-scale-horiz-{}'), 'long': both('head/head-scale-vert-{}'), 'deep': both('head/head-scale-depth-{}'), 'full': both('head/head-fat-{}'), 'older': both('head/head-age-{}'),
+    'square': [('head/head-square', 1)], 'oval': [('head/head-oval', 1)], 'jaw': both('chin/chin-width-{}', 'chin/chin-bones-{}'), 'chin': both('chin/chin-prominent-{}'), 'chinlong': both('chin/chin-height-{}'),
+    'cheekbone': sides('cheek/*-cheek-bones-{}'), 'cheek': sides('cheek/*-cheek-volume-{}'), 'nosewide': both('nose/nose-scale-horiz-{}', 'nose/nose-nostrils-width-{}'), 'nosebridge': both('nose/nose-width2-{}'), 'nosehump': both('nose/nose-hump-{}'),
+    'nosetip': [('nose/nose-point-up', .5), ('nose/nose-point-down', -.5)], 'noselong': both('nose/nose-scale-vert-{}'), 'mouthwide': both('mouth/mouth-scale-horiz-{}'), 'lips': both('mouth/mouth-upperlip-volume-{}', 'mouth/mouth-lowerlip-volume-{}', 'mouth/mouth-upperlip-height-{}', 'mouth/mouth-lowerlip-height-{}'),
+    'eyesize': sides('eyes/*-eye-scale-{}'), 'eyeslant': [(f'eyes/{q}-eye-corner2-{w}', k) for q in 'lr' for w, k in (('up', .5), ('down', -.5))], 'eyefold': [(f'eyes/{q}-eye-eyefold-{w}', k) for q in 'lr' for w, k in (('convex', .5), ('concave', -.5))],
+    'brow': [('eyebrows/eyebrows-trans-forward', .5), ('eyebrows/eyebrows-trans-backward', -.5)], 'browhigh': [('eyebrows/eyebrows-trans-up', .5), ('eyebrows/eyebrows-trans-down', -.5)], 'forehead': [('forehead/forehead-trans-forward', .5), ('forehead/forehead-trans-backward', -.5)],
+    'earwing': sides('ears/*-ear-wing-{}'), 'earsize': sides('ears/*-ear-scale-{}'), 'neckwide': both('neck/neck-scale-horiz-{}'),
+    'blink': face(('eye-left-closure', 1), ('eye-right-closure', 1)), 'smile': face(('mouth-corner-puller', 1), ('mouth-retraction', .5), ('mouth-upward-retraction', .5)), 'open': face(('mouth-open', 1)), 'frown': face(('eyebrows-left-down', 1), ('eyebrows-right-down', 1))}
+def moved(parts_):
+    d = np.zeros_like(V)
+    for n, k in parts_: at, by = human.target(sys.argv[1], n); d[at] += by * k
+    return d[HEAD]
 parts = {'shirt': shirt, 'shorts': shorts, 'sock': sock, 'boot': boot, 'bare': bare}
 
 # ── Written down ────────────────────────────────────────────────────────────
@@ -182,14 +207,19 @@ def simple(m, n):
 def finish(name, full, n):
     m = simple(full, n); p = m.vertices
     # the creases of the full cloth, on fewer corners
-    nr = full.vertex_normals[cKDTree(full.vertices).query(p, k=4)[1]].mean(1); nr /= np.linalg.norm(nr, axis=1, keepdims=True) + 1e-9; own = m.vertex_normals; nr = np.where((nr * own).sum(1, keepdims=True) < .3, own, nr)
+    nr = full.vertex_normals[cKDTree(full.vertices).query(p, k=4)[1]].mean(1); nr /= np.linalg.norm(nr, axis=1, keepdims=True) + 1e-9; own = m.vertex_normals; nr = own if m is full else np.where((nr * own).sum(1, keepdims=True) < .3, own, nr)
     sk = smooth(m, weights(p, ALLOW[name]), SMOOTH[name]); ao = sky(p, nr); reg = np.full(len(p), ID[name])
     if name == 'bare': h = sk[:, B['haL']] + sk[:, B['haR']]; reg[h > .55] = ID['hand']
     s = nd.map_coordinates(SOLID, ((p - LO) / H - .5).T, order=1, mode='nearest'); loose = np.clip((s - .008) / .05, 0, 1) if name in ('shirt', 'shorts') else np.zeros(len(p))
     if name == 'shirt': loose = np.maximum(loose, np.clip((1.05 - p[:, 1]) / .2, 0, 1) * .8) * np.clip((1.44 - p[:, 1]) / .1, 0, 1)
     if name == 'shorts': loose = np.maximum(loose, np.clip((.80 - p[:, 1]) / .2, 0, 1) * .8) * np.clip((.92 - p[:, 1]) / .08, 0, 1)
     d, i = cKDTree(full.vertices).query(p, k=3); w = 1 / (d + 1e-5); edge = (EDGE[name][i] * w).sum(1) / w.sum(1) if name in EDGE else np.full(len(p), 9.)
-    return dict(edge=edge, p=p, n=nr, f=m.faces, sk=sk, ao=ao, reg=reg, loose=loose)
+    r = dict(edge=edge, p=p, n=nr, f=m.faces, sk=sk, ao=ao, reg=reg, loose=loose)
+    if name == 'head':
+        # which corner of the whole head each one is nearest to, which is the one it moves like
+        d, i = cKDTree(head.vertices).query(p, k=12); facing = np.einsum('ijk,ik->ij', head.vertex_normals[i], own)   # where his lips meet, top and bottom are in the same place but face opposite ways
+        r['like'] = like = np.take_along_axis(i, np.argmin(d + .006 * (1 - facing), 1)[:, None], 1)[:, 0]; kind = KIND[HEAD[like]]; r['loose'] = np.where(kind == 0, LID[HEAD[like]], 0); r['edge'] = kind * .03 - .02; r['ao'] = np.where(kind >= 2, 1, ao)
+    return r
 def join(ps):
     o = 0; r = {k: [] for k in ('p', 'n', 'f', 'sk', 'ao', 'reg', 'loose', 'edge')}
     for q in ps:
@@ -197,7 +227,8 @@ def join(ps):
         o += len(q['p'])
     return {k: np.concatenate(v) for k, v in r.items()}
 NEAR = {'shirt': 4200, 'shorts': 2200, 'sock': 1000, 'boot': 1600, 'bare': 3800}; MID = {'shirt': 1900, 'shorts': 900, 'sock': 460, 'boot': 620, 'bare': 1500}; FAR = {'shirt': 700, 'shorts': 360, 'sock': 260, 'boot': 300, 'bare': 560}
-meshes = {'near': join([finish(k, m, NEAR[k]) for k, m in parts.items()]), 'mid': join([finish(k, m, MID[k]) for k, m in parts.items()]), 'far': join([finish(k, m, FAR[k]) for k, m in parts.items()]), 'head': finish('head', head, 4200), 'headfar': finish('head', head, 1100)}
+plain = trimesh.Trimesh(head.vertices, head.faces[KIND[HEAD[head.faces[:, 0]]] < 2], process=False); plain.remove_unreferenced_vertices()
+meshes = {'near': join([finish(k, m, NEAR[k]) for k, m in parts.items()]), 'mid': join([finish(k, m, MID[k]) for k, m in parts.items()]), 'far': join([finish(k, m, FAR[k]) for k, m in parts.items()]), 'head': finish('head', head, 99999), 'headmid': finish('head', plain, 3600), 'headfar': finish('head', plain, 1000)}
 
 blob, desc = b'', {}
 def put(a):
@@ -207,7 +238,12 @@ def put(a):
 for name, m in meshes.items():
     top = np.argsort(-m['sk'], 1)[:, :4]; w = np.take_along_axis(m['sk'], top, 1); w = np.round(w / w.sum(1, keepdims=True) * 255); w[:, 0] += 255 - w.sum(1)
     desc[name] = {'count': len(m['p']), 'tris': len(m['f']), 'p': put(np.round(m['p'] * 16000).astype(np.int16)), 'n': put(np.round(m['n'] * 127).astype(np.int8)), 'b': put(top.astype(np.uint8)), 'w': put(w.astype(np.uint8)), 'm': put(np.stack([m['reg'] * 20, np.round(m['ao'] * 255), np.round(m['loose'] * 255), np.round(np.clip((m['edge'] + .02) / .12, 0, 1) * 255)], 1).astype(np.uint8)), 'f': put(m['f'].astype(np.uint16))}
+    if 'like' in m: desc[name]['like'] = put(m['like'].astype(np.uint16))
     print(name, desc[name]['count'], desc[name]['tris'])
+morphs = {}
+for name, ps in MORPH.items():
+    d = moved(ps); size = np.linalg.norm(d, axis=1); at = np.nonzero(size > 5e-5)[0]; top = np.abs(d).max()
+    morphs[name] = {'count': len(at), 'top': round(float(top), 6), 'i': put(at.astype(np.uint16)), 'd': put(np.round(d[at] / top * 127).astype(np.int8))}
 joints = {k: J[v].round(4).tolist() for k, v in {'shoulderL': 'l-shoulder', 'shoulderR': 'r-shoulder', 'elbowL': 'l-elbow', 'elbowR': 'r-elbow', 'handL': 'l-hand', 'handR': 'r-hand', 'hipL': 'l-upper-leg', 'hipR': 'r-upper-leg', 'kneeL': 'l-knee', 'kneeR': 'r-knee', 'ankleL': 'l-ankle', 'ankleR': 'r-ankle', 'fingerL': 'l-finger-3-1', 'fingerR': 'r-finger-3-1', 'toeL': 'l-toe-2-1', 'toeR': 'r-toe-2-1', 'eye': 'r-eye', 'neck': 'neck', 'head': 'head', 'crown': 'head-2'}.items()}
-js = json.dumps({'joints': joints, 'meshes': desc}).encode(); js += b' ' * (-len(js) % 4)
+js = json.dumps({'joints': joints, 'meshes': desc, 'morphs': morphs}).encode(); js += b' ' * (-len(js) % 4)
 open(OUT, 'wb').write(struct.pack('<I', len(js)) + js + blob); print('bytes', 4 + len(js) + len(blob))
