@@ -4,6 +4,11 @@ on:
     branches:
       - main
   workflow_dispatch:
+# One at a time: two at once trip over each other on the server. A deploy takes
+# whatever is on main when it starts, so if several are waiting only the last is run.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
 jobs:
   deploy:
     runs-on: ubuntu-latest
