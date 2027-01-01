@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { apart, type Kit } from '../pitchview.ts';
 import type { Body } from './body.ts';
-import { BUMP, cloth } from './cloth.ts';
+import { BUMP, cloth, GRAIN, grain } from './cloth.ts';
 import { Bones, HEADS, PART, SHAPES, type Figure, type Shape } from './figure.ts';
 import { Hair } from './hair.ts';
 import type { Mood } from './motion.ts';
@@ -129,7 +129,7 @@ export function study(px: Uint8ClampedArray, w: number): Look {
   // and a beard is whatever makes his chin and his lip darker than his cheeks
   const jaw = [at(88, lips + 24, 3), at(112, lips + 24, 3), at(74, lips + 10, 3), at(126, lips + 10, 3)], lip = [at(88, lips - 11, 2), at(112, lips - 11, 2)], dark = (c: RGB): number => (bright(skin) - bright(c)) / Math.max(30, bright(skin) - bright(brow));
   const shade = [...jaw.map(dark).sort((a, b) => a - b).slice(0, 3), ...lip.map(dark)].reduce((a, v) => a + v, 0) / 5;
-  return { skin, hair, brow, cut: bald ? 'none' : wide ? 'big' : 'short', curl: curls(px, w, y0), beard: clamp((shade - 0.16) / 0.5, 0, 1), long: clamp((lips - eyes - 54) / 12, -1, 1) };
+  return { skin, hair, brow, cut: bald ? 'none' : wide ? 'big' : 'short', curl: curls(px, w, y0), beard: clamp((shade - 0.2) / 0.5, 0, 1), long: clamp((lips - eyes - 54) / 12, -1, 1) };
 }
 /** Straight hair runs one way, a patch at a time; curls run every way at once. */
 function curls(px: Uint8ClampedArray, w: number, y0: number): number {
@@ -182,24 +182,23 @@ export function build(seed: number, look: Look): Shape {
   s.long = s.long! * 0.3 + look.long * 0.45; s.older = 0.15 + roll() * 0.45; s.wide! *= 0.6; s.deep! *= 0.5; s.neckwide! *= 0.4; s.full = s.full! * 0.5 - 0.35; s.cheek! -= 0.2; s.cheekbone! += 0.25; s.jaw! += 0.15; s.brow! += 0.35; s.nosewide = s.nosewide! * 0.7 - 0.15; s.square = roll() ** 2 * 0.7; s.oval = roll() ** 2 * 0.6; s.eyesize = s.eyesize! * 0.5 + 0.2; s.browhigh = s.browhigh! * 0.6 + 0.1; s.eyeslant! *= 0.7; s.forehead! *= 0.6; s.earsize! *= 0.6;
   return s;
 }
-interface Feel { /** smile (or the other thing), mouth open, eyes shut, frown */ feel: T.IUniform<T.Vector4>; /** where his eyes are turned */ gaze: T.IUniform<T.Vector2>; skin: T.IUniform<T.Color>; hair: T.IUniform<T.Color>; brow: T.IUniform<T.Color>; iris: T.IUniform<T.Color>; /** beard, thickness of his eyebrows, how straight his hair is */ hairy: T.IUniform<T.Vector3> }
+interface Feel { /** smile (or the other thing), mouth open, eyes shut, frown */ feel: T.IUniform<T.Vector4>; /** where his eyes are turned */ gaze: T.IUniform<T.Vector2>; skin: T.IUniform<T.Color>; hair: T.IUniform<T.Color>; brow: T.IUniform<T.Color>; iris: T.IUniform<T.Color>; /** beard, thickness of his eyebrows, how straight his hair is */ hairy: T.IUniform<T.Vector3>; /** how high his hairline is, how low it goes at the back, and how much is there */ scalp: T.IUniform<T.Vector3>; grain: T.IUniform<T.Texture> }
 /**
  * Everything on a face is painted by where it is on the head everybody started
  * from, so it stays in place whatever shape his own has become.
  */
 function visage(): { m: T.MeshStandardMaterial; u: Feel } {
-  const m = new T.MeshStandardMaterial({ roughness: 0.6 }), tone = (): T.IUniform<T.Color> => ({ value: new T.Color('#a87') }), u: Feel = { feel: { value: new T.Vector4() }, gaze: { value: new T.Vector2() }, skin: tone(), hair: tone(), brow: tone(), iris: tone(), hairy: { value: new T.Vector3(0, 1, 1) } };
+  const m = new T.MeshStandardMaterial({ roughness: 0.6 }), tone = (): T.IUniform<T.Color> => ({ value: new T.Color('#a87') }), u: Feel = { feel: { value: new T.Vector4() }, gaze: { value: new T.Vector2() }, skin: tone(), hair: tone(), brow: tone(), iris: tone(), hairy: { value: new T.Vector3(0, 1, 1) }, scalp: { value: new T.Vector3(1.757, 1.612, 1) }, grain: { value: grain() } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 meta; attribute vec3 rest, blink, smile, open, frown; attribute float grow; uniform vec4 feel; varying vec4 vIs; varying vec3 vRest;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 meta; attribute vec3 rest, blink, smile, open, frown; uniform vec4 feel; varying vec3 vIs, vRest;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-      // his sky, the edge of his eyelids, what it is (skin, eye, teeth) and where hair grows
-      vIs = vec4(meta.y / 255., meta.z / 255., meta.w / 255. * 4., grow); vRest = rest;
+      // his sky, the edge of his eyelids, and what it is (skin, eye, teeth)
+      vIs = vec3(meta.y / 255., meta.z / 255., meta.w / 255. * 4.); vRest = rest;
       transformed += smile * feel.x + open * feel.y + blink * feel.z + frown * feel.w + normal * .0012 * sin(feel.z * 3.14159) * step(1.668, rest.y) * step(rest.y, 1.71) * step(vIs.z, .5) * step(.13, rest.x);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform vec4 feel; uniform vec2 gaze; uniform vec3 skin, hair, brow, iris, hairy; varying vec4 vIs; varying vec3 vRest; float rough, bump, inner; ${BUMP} ${SQ}
-      float dice(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
-      float cloud(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(dice(i), dice(i + vec3(1,0,0)), f.x), mix(dice(i + vec3(0,1,0)), dice(i + vec3(1,1,0)), f.x), f.y), mix(mix(dice(i + vec3(0,0,1)), dice(i + vec3(1,0,1)), f.x), mix(dice(i + vec3(0,1,1)), dice(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      uniform vec4 feel; uniform vec2 gaze; uniform vec3 skin, hair, brow, iris, hairy, scalp; varying vec3 vIs, vRest; float rough, bump, inner; ${BUMP} ${SQ}
+      ${GRAIN}
       float spot(vec2 p, vec2 at, vec2 size){ vec2 d = (p - at) / size; return exp(-dot(d, d)); }`)
       .replace('#include <map_fragment>', `
       vec3 r = vRest, c = skin; float az = abs(r.z), sky = max(vIs.x, 0.), fine = smoothstep(.0016, .0004, length(fwidth(r))), front = smoothstep(.07, .11, r.x); vec2 f = vec2(az, r.y); bump = 0.; rough = .58; inner = 0.;
@@ -207,32 +206,34 @@ function visage(): { m: T.MeshStandardMaterial; u: Feel } {
       if (r.y < 1.545 && length(vec2((r.x - .024) / .079, r.z / .085)) > 1.02) discard;
       if (vIs.z > .5 && vIs.z < 1.5) {
         vec2 l = (vec2(r.z - sign(r.z) * .0305, r.y - 1.6874)) / .0165 - gaze; float d = length(l), soft_ = max(fwidth(d), .02);
-        vec3 ring = iris * (.55 + .8 * smoothstep(.12, .33, d)) * (.8 + .4 * cloud(vec3(atan(l.y, l.x + 1e-5) * 9., d * 3., 1.)) * fine);
+        vec3 ring = iris * (.55 + .8 * smoothstep(.12, .33, d)) * (.8 + .4 * cloud(vec2(atan(l.y, l.x + 1e-5) * 9., d * 3.)) * fine);
         c = mix(ring, vec3(.64, .59, .55) * mix(vec3(1.), vec3(1., .82, .78), smoothstep(.5, .95, d)), smoothstep(.37 - soft_, .37 + soft_, d)); c *= mix(1., .35, smoothstep(.09, .0, abs(d - .37)) * .8); c = mix(vec3(.006), c, smoothstep(.155 - soft_, .155 + soft_, d));
         // his upper lid shades it
         c *= mix(1., .45, smoothstep(.02, .45, l.y + gaze.y)) * .9; rough = .12; sky = 1.;
       } else if (vIs.z > 1.5) { c = vec3(.66, .58, .46) * smoothstep(.05, .3, feel.y + feel.x * .15) * smoothstep(.036, .016, az); sky = .7; rough = .6; inner = .45; }
       else {
         // skin is never all one colour: blood near the surface, thin and dark round the eyes, rough all over
-        float blotch = cloud(r * 48.) * .6 + cloud(r * 130.) * .4, ear = step(.0765, az) * step(1.6, r.y) * step(r.y, 1.722);
+        vec2 on = vec2(az - .8 * r.x, r.y); float blotch = cloud(on * 48.) * .6 + cloud(on * 130.) * .4, ear = step(.0765, az) * step(1.6, r.y) * step(r.y, 1.722);
         float warm = .8 * spot(f, vec2(.044, 1.648), vec2(.017, .016)) * front + .7 * spot(f, vec2(0., 1.647), vec2(.014, .011)) * front + .6 * ear;
         c *= .92 + .16 * blotch; c *= mix(vec3(1.), vec3(1.05, .86, .82), warm * .7); c *= mix(vec3(1.), vec3(.80, .74, .76), .6 * front * spot(f, vec2(.029, 1.684), vec2(.021, .013)));
-        bump = (cloud(r * 620.) * .00010 + cloud(r * 260.) * .00016) * fine;
+        bump = cloud(on * 480.) * .0002 * fine;
         float oil = front * (.16 * spot(f, vec2(0., 1.75), vec2(.045, .025)) + .2 * spot(f, vec2(0., 1.66), vec2(.009, .03)) + .1 * spot(f, vec2(.045, 1.665), vec2(.014, .01)));
         // lips, with a darker line where they meet and little creases down them
-        float u_ = min(az / .0262, 1.), half_ = sqrt(max(0., 1. - u_ * u_)), lip = smoothstep(-.0012, .0012, min(1.6138 + .0094 * mix(half_, 1. - u_, .45) + .0014 * spot(f, vec2(.0055, 1.622), vec2(.004, .02)) - r.y, r.y - 1.6132 + .0128 * half_)) * smoothstep(1., .9, u_) * front; c = mix(c, c * vec3(.88, .64, .64) * (.94 + .12 * cloud(vec3(r.z * 900., r.y * 60., 2.))), lip * .85); oil += lip * .16; rough = .6 - oil;
+        float u_ = min(az / .0262, 1.), half_ = sqrt(max(0., 1. - u_ * u_)), lip = smoothstep(-.0012, .0012, min(1.6138 + .0094 * mix(half_, 1. - u_, .45) + .0014 * spot(f, vec2(.0055, 1.622), vec2(.004, .02)) - r.y, r.y - 1.6132 + .0128 * half_)) * smoothstep(1., .9, u_) * front; c = mix(c, c * vec3(.88, .64, .64) * (.94 + .12 * cloud(vec2(r.z * 900., r.y * 60.))), lip * .85); oil += lip * .16; rough = .6 - oil;
         c *= mix(1., mix(.72, .28, smoothstep(1.683, 1.689, r.y)), vIs.y * front);
         // inside his mouth
         float in_ = smoothstep(.2, .05, sky) * step(1.583, r.y) * step(r.y, 1.645) * step(az, .045) * step(.03, r.x); c = mix(c, vec3(.035, .006, .006), in_); inner = in_;
         // eyebrows: thick by his nose, arched, and thin at the end
-        float t = (az - .0115) / .0365, arch = 1.7045 + .0062 * sin(clamp(t, 0., 1.15) * 2.2), thick = .0060 * hairy.y * (1. - .5 * clamp(t * t, 0., 1.)) , hairs = mix(.72, smoothstep(.1, .7, cloud(vec3((r.y - az * .5) * 1500., (az + r.y * .5) * 190., 5.))), fine);
+        float t = (az - .0115) / .0365, arch = 1.7045 + .0062 * sin(clamp(t, 0., 1.15) * 2.2), thick = .0060 * hairy.y * (1. - .5 * clamp(t * t, 0., 1.)) , hairs = mix(.72, smoothstep(.1, .7, cloud(vec2((r.y - az * .5) * 1500., (az + r.y * .5) * 190.))), fine);
         float b = smoothstep(1.1, .2, abs(r.y - arch) / thick) * smoothstep(-.06, .10, t) * smoothstep(1.12, .8, t) * front; c = mix(c, brow * .62, clamp(b * (.35 + .8 * hairs), 0., .94));
         // beard: along his jaw, over his chin and round his mouth
-        float cheek = mix(1.606, 1.668, smoothstep(.030, .074, az)) - .002 + .004 * cloud(r * 90.), under = mix(1.552, 1.592, smoothstep(.02, .085, .125 - r.x)), chin = smoothstep(cheek + .007, cheek - .007, r.y) * smoothstep(under - .008, under + .008, r.y) * smoothstep(.018, .046, r.x);
-        float tash = spot(f, vec2(.012, 1.6325), vec2(.022, .0062)) * front * 1.5 + spot(f, vec2(.0335, 1.613), vec2(.007, .016)) * front; float grows = clamp(max(chin, tash), 0., 1.) * (1. - lip) * (1. - in_), bristle = mix(.6, smoothstep(.1, .8, cloud(vec3(r.z * 1300., r.y * 900., r.x * 1300.))), fine);
-        c = mix(c, brow * .7, grows * clamp(hairy.x * 1.25 * (.45 + .75 * bristle), 0., .93)); rough += grows * hairy.x * .25; bump += bristle * grows * hairy.x * .0006 * fine;
+        float cheek = mix(1.606, 1.668, smoothstep(.030, .074, az)) - .002 + .010 * (cloud(on * 90.) - .3), under = mix(1.552, 1.592, smoothstep(.02, .085, .125 - r.x)), chin = smoothstep(cheek + .011, cheek - .015, r.y) * smoothstep(under - .008, under + .008, r.y) * smoothstep(.018, .046, r.x);
+        float tash = spot(f, vec2(.012, 1.6325), vec2(.022, .0062)) * front * 1.5 + spot(f, vec2(.0335, 1.613), vec2(.007, .016)) * front; float grows = clamp(max(chin, tash), 0., 1.) * (1. - lip) * (1. - in_), bristle = mix(.6, smoothstep(.1, .8, cloud(on * vec2(1300., 900.))), fine);
+        c = mix(c, brow * .7, grows * clamp(hairy.x * (.35 + .85 * bristle) * mix(.72, 1.1, max(hairy.x * hairy.x, smoothstep(.055, .03, az))), 0., .9)); rough += grows * hairy.x * .25; bump += bristle * grows * hairy.x * .0006 * fine;
         // the hair on his head, for when it is not being drawn strand by strand
-        float strand = mix(.5, cloud(mix(r * vec3(500.), vec3(r.x * 60., atan(r.z, r.y - 1.68501) * 75., 3.), hairy.z)), fine); float h = smoothstep(.03, .24, vIs.w + (strand - .5) * .12) * (.62 + .38 * smoothstep(.1, .5, vIs.w)); c = mix(c, hair * (.6 + .6 * strand), h * .96); rough = mix(rough, .85, h); bump *= 1. - h; rough = mix(rough, 1., in_);
+        float round_ = atan(r.z, r.y - 1.68501), strand = mix(.5, cloud(mix(on * 500., vec2(r.x * 60., round_ * 75.), hairy.z)), fine) * .6 + .4 * cloud(mix(on * 110., vec2(r.x * 26., round_ * 11.), hairy.z));
+        float line = r.x > .08 ? mix(1.738, scalp.x + .006 * (cloud(vec2(r.z * 130., scalp.x * 900.)) - .5), smoothstep(.08, .115, r.x)) : r.x > .062 ? mix(1.672, 1.738, (r.x - .062) / .018) : r.x > .02 ? mix(1.66, 1.672, (r.x - .02) / .042) : mix(scalp.y, 1.66, clamp((r.x + .02) / .04, 0., 1.));
+        float h = smoothstep(-.005, .013, r.y - line + (strand - .5) * .012) * (1. - ear) * mix(.72, 1., smoothstep(1.66, 1.72, r.y)) * scalp.z; c = mix(c, hair * (.6 + .6 * strand), h * .96); rough = mix(rough, .85, h); bump *= 1. - h; rough = mix(rough, 1., in_);
       }
       diffuseColor.rgb = c * 1.2 * mix(.5, 1., pow(max(sky, 0.), .7));`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (fine > 0.) normal = tipped(-vViewPosition, normal, vec2(dFdx(bump), dFdy(bump)));')
@@ -310,7 +311,7 @@ export class Men {
       pal[PART.bare]!.set(keeper ? k.body : skin); pal[PART.hand]!.set(keeper ? GLOVES[i % 3]! : skin);
       f.skin.value.set(skin); f.hair.value.set(css(look.hair)); f.brow.value.set(css(look.brow)); f.iris.value.set(IRIS[(hash >>> 4) % (pale ? IRIS.length : 3)]!); f.hairy.value.set(look.beard, 0.8 + ((hash >>> 9) % 100) / 180, 1 - look.curl);
       for (const g of man.heads) g.dispose(); this.fresh++;
-      const own = this.fig.shape(build(hash, look)), line = ((hash >>> 13) % 100) / 100 * 0.012 - 0.005;
+      const own = this.fig.shape(build(hash, look)), line = ((hash >>> 13) % 100) / 100 * 0.012 - 0.005; f.scalp.value.set(1.757 + line, cut.long ? 1.592 : 1.612, look.cut === 'none' ? 0.5 : 1);
       man.heads = HEADS.map((h, q) => crop(this.fig.mesh[h], own[q]!, look, cut, line)); man.head.geometry = man.heads[0]!;
       man.hair.wear(man.heads[1]!, css(look.hair, 1.3), look.cut === 'big', look.curl); if (look.cut === 'none') man.hair.any = false;
     };
