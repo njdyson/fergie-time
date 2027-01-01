@@ -27,7 +27,7 @@ export function StaffMenu(): JSX.Element {
       <button ref={button} class="cog" aria-label="Talk to your staff" aria-expanded={open} data-tip={open ? undefined : 'Talk to your staff'} onClick={() => setOpen(!open)}><Bubble /></button>
       {open && <ul aria-label="Your staff">{(W().staff ?? []).map((s) => {
         const job = s.job === 'scout' ? jobOf(W(), (W().staff ?? []).filter((x) => x.job === 'scout').indexOf(s)) : null;
-        return <li key={s.id}><button onClick={() => { setOpen(false); talkTo(s.id); }}><StaffFace s={s} size={64} plain /><span><b>{s.first} {s.last}</b><span class="small mist">{titleOf(W(), s)}{job ? `, ${job}` : ''}</span><span class="small does">Talk to him</span></span></button></li>;
+        return <li key={s.id}><button onClick={() => { setOpen(false); talkTo(s.id); }}><StaffFace s={s} size={64} plain /><span><b>{s.first} {s.last}</b><span class="small mist">{titleOf(W(), s)}{job ? `, ${job}` : ''}</span>{s.inner?.warned && <span class="small amber">Thinking of leaving</span>}<span class="small does">Talk to him</span></span></button></li>;
       })}</ul>}
     </div>
   );

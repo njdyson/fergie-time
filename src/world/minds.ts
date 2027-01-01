@@ -1,5 +1,6 @@
 /** What happens to my players, and what they make of it. Only mine: nobody sees inside anybody else's. */
 import { clamp } from '../engine/pitch.ts';
+import { allOfThem } from './aides.ts';
 import { atHome } from '../engine/roles.ts';
 import { clubOf, squadOf } from './brains.ts';
 import { allInAll, feelings, lean, learned, MEANS, takes, traitsOf, type Happening, type Inner, type Memory, type Trait } from './character.ts';
@@ -48,8 +49,8 @@ export function letGo(p: Player, ...ks: Happening[]): void {
   I.mem = I.mem.filter((m) => !ks.includes(m.k) || m.v >= 0);
 }
 const everybody = (w: World, k: Happening, o: { x?: string; much?: number } = {}): void => { for (const p of squadOf(w, clubOf(w, w.me))) remember(w, p, k, o); };
-export const weWon = (w: World, what: string): void => { if (w.me) everybody(w, 'trophy', { x: what }); };
-export const weMoved = (w: World, up: boolean): void => everybody(w, up ? 'up' : 'down');
+export const weWon = (w: World, what: string): void => { if (w.me) { everybody(w, 'trophy', { x: what }); allOfThem(w, 'trophy', what); } };
+export const weMoved = (w: World, up: boolean): void => { everybody(w, up ? 'up' : 'down'); allOfThem(w, up ? 'up' : 'down'); };
 
 // ── What I do ───────────────────────────────────────────────────────────────
 

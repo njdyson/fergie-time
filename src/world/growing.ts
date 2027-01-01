@@ -15,6 +15,7 @@ import { HABIT_INDEX, HABITS, type Habit, type Pos, type SkillKey, type Slot, ty
 import { squadOf, useIn } from './brains.ts';
 import { addReps, GYM, hold, lad, SMALL, SMALL_SLOTS, type Held, type Reps, type Turn, type Work } from './ground.ts';
 import { keepGames, keepGoes, keepMarks } from './marks.ts';
+import { weekWas } from './aides.ts';
 import { news } from './news.ts';
 import { coachThinks, EXTRA, goesIn, recipeIn, unitOf, walk, weighs, type Day, type Pending, type Recipe } from './plan.ts';
 import { DRILLED, nowKnown, placeFor, PRACTICE, trainsAs, trainThere } from './places.ts';
@@ -213,6 +214,7 @@ export function landGround(w: World, held: Held[], turns: Turn[] = [], who: Who 
   const sum = new Map(Object.entries(g.others ?? {})), key = (work: Work, p: Player): string => work + groupOf(trainsAs(p));
   for (const t of held) for (const l of t.lessons) { const p = w.players[l.id]; if (!p) continue; const s = sum.get(key(t.work, p)) ?? { n: 0, h: HABITS.map(() => 0) }; s.n += l.n; l.hab.forEach((d, i) => { s.h[i]! += d; }); sum.set(key(t.work, p), s); }
   if (who === 'them') g.others = Object.fromEntries([...sum].map(([k, s]) => [k, { n: s.n, h: s.h.map(r3) }])); else w.ground = null;
+  if (who !== 'them' && w.me) weekWas(w, !!g.mine?.some(Boolean));
   const by = new Map<string, Held[]>();
   for (const t of held) by.set(t.club, [...(by.get(t.club) ?? []), t]);
   for (const c of clubs) {
