@@ -38,7 +38,7 @@ export interface Game {
   plan?: Plan;
 }
 export interface Season { season: number; /** the first matchday that was kept */ from: number; men: Record<string, Partial<Record<Group, Tally>>>; games: Game[]; /** my own men, match by match: fixture, kind of position, figures */ mine: Record<string, Array<[number, Group, Row]>> }
-export interface Numbers { now: Season; last: Season | null }
+export interface Numbers { now: Season; last: Season | null; /** the friendlies before a career began, when there is nothing else to go on */ pre?: Season }
 
 // ── Keeping ─────────────────────────────────────────────────────────────────
 
@@ -70,8 +70,7 @@ export function keepNumbers(w: World, f: Fixture, rep: Report): void {
   const row: [Row, Row] = [sumRows([]), sumRows([])], zone: [number[], number[]] = [new Array<number>(96).fill(0), new Array<number>(96).fill(0)];
   for (const l of rep.lines) {
     if (l.mins <= 0) continue;
-    const r = rowFor(l), g = groupOf(l.pos), t = ((S.men[l.id] ??= {})[g] ??= { n: [], q: [] }), m = Math.max(5, r[0]!);
-    t.n = add(t.n, r); t.q = COLS.map((_, i) => r2((t.q[i] ?? 0) + (r[i]! * r[i]!) / m));
+    const [r, g] = tallyUp(S, l);
     row[l.side] = add(row[l.side], r);
     l.heat.forEach((v, i) => { zone[l.side][i]! += v; });
     if (l.side === side) (S.mine[l.id] ??= []).push([f.id, g, r]);
@@ -88,6 +87,17 @@ export function keepNumbers(w: World, f: Fixture, rep: Report): void {
     g.plan = { by: w.me, dials: DIALS.map((k) => Math.round(t[k] * 100)), focus: t.focus, xi: rep.lines.filter((l) => l.side === side && l.started).map((l) => l.id), told: rep.told?.[side as Side] ?? 0 };
   }
   S.games.push(g);
+}
+/** The friendlies, for a first look at everybody. They count towards nothing. */
+export function keepFriendlies(w: World, reps: Report[]): void {
+  seasonOf(w);
+  const S = (w.numbers!.pre = blank(w));
+  for (const rep of reps) for (const l of rep.lines) if (l.mins > 0) tallyUp(S, l);
+}
+function tallyUp(S: Season, l: Line): [Row, Group] {
+  const r = rowFor(l), g = groupOf(l.pos), t = ((S.men[l.id] ??= {})[g] ??= { n: [], q: [] }), m = Math.max(5, r[0]!);
+  t.n = add(t.n, r); t.q = COLS.map((_, i) => r2((t.q[i] ?? 0) + (r[i]! * r[i]!) / m));
+  return [r, g];
 }
 /** A new season: the one just gone is kept without its shots and maps, and the one before that is let go. */
 export function turnPage(w: World): void {
@@ -160,6 +170,52 @@ export function tallyOf(s: Season, id: string, g: Group | ''): Tally | null {
 }
 /** What he has mostly played as. */
 export const playedAs = (s: Season, id: string): Group | null => (Object.entries(s.men[id] ?? {}) as Array<[Group, Tally]>).sort((a, b) => cell(b[1].n, 'mins') - cell(a[1].n, 'mins'))[0]?.[0] ?? null;
+
+// ── Overall scores ──────────────────────────────────────────────────────────
+
+export type Broad = 'att' | 'pas' | 'def' | 'phy' | 'gk';
+export const BROAD: Record<Broad, { name: string; short: string }> = { gk: { name: 'Goalkeeping', short: 'Gk' }, att: { name: 'Attacking', short: 'Att' }, pas: { name: 'Passing', short: 'Pas' }, def: { name: 'Defending', short: 'Def' }, phy: { name: 'Physical', short: 'Phy' } };
+/** Only figures that say how well he does a thing. How often he does it says more about his team. */
+export const GOES_IN: Record<Broad, string[]> = {
+  att: ['goals', 'xg', 'onTarget', 'close/closed', 'threat', 'takeOns', 'takeOnsOk/takeOns'], pas: ['fwd', 'progressive', 'far', 'through', 'switches', 'passesOk/passes'],
+  def: ['tacklesOk/tackles', 'interceptions', 'won', 'aerialsOk/aerials'], phy: ['dist', 'sprint', 'top/topN'], gk: ['stopped/tested', 'goalsKept', 'claims'],
+};
+/** Minutes before a man's figures are worth averaging. The friendlies are all there is at the start, so less will do. */
+const ENOUGH = 450, FRIENDLY = 150, FEW = 12;
+/** His scores out of 100, where 50 is ordinary for the position, and where they come from. */
+export interface Scores { at: Partial<Record<Broad, number>>; g: Group; mins: number; season: Season; pre: boolean }
+const worked = new WeakMap<Season, { key: string; out: Map<string, Scores> }>();
+/** Everybody's scores in one season, each man beside the others who played where he did. The plain average of his places, and never anything to do with a rating. */
+function scoresIn(s: Season, pre: boolean): Map<string, Scores> {
+  const key = `${s.games.length}.${Object.keys(s.men).length}`, had = worked.get(s);
+  if (had?.key === key) return had.out;
+  const out = new Map<string, Scores>(), by = new Map<Group, Array<{ id: string; t: Tally; mins: number }>>(), most = new Map<string, number>();
+  for (const [id, gs] of Object.entries(s.men)) for (const [g, t] of Object.entries(gs) as Array<[Group, Tally]>) { const mins = cell(t.n, 'mins'); if (mins >= (pre ? FRIENDLY : ENOUGH)) { const a = by.get(g) ?? []; a.push({ id, t, mins }); by.set(g, a); } }
+  for (const [g, men] of by) {
+    if (men.length < FEW) continue;
+    const sums = men.map((): Partial<Record<Broad, number[]>> => ({}));
+    for (const k of g === 'GK' ? (['gk', 'pas'] as const) : (['att', 'pas', 'def', 'phy'] as const)) for (const fk of GOES_IN[k]) {
+      const f = figBy(fk), vs = men.map((m) => valueOf(f, m.t.n)), all = vs.filter((v) => v !== null).sort((a, b) => a - b);
+      if (all.length < 5) continue;
+      vs.forEach((v, i) => { if (v !== null) (sums[i]![k] ??= []).push(placeOf(all, v, f.less)); });
+    }
+    men.forEach((m, i) => {
+      // a man who has played in two kinds of position is judged on the one he has played most
+      if ((most.get(m.id) ?? 0) >= m.mins) return;
+      most.set(m.id, m.mins);
+      out.set(m.id, { at: Object.fromEntries(Object.entries(sums[i]!).map(([k, v]) => [k, Math.round((100 * v.reduce((a, b) => a + b, 0)) / v.length)])), g, mins: m.mins, season: s, pre });
+    });
+  }
+  worked.set(s, { key, out });
+  return out;
+}
+/** Where a value falls among the others, 0 to 1, with 1 the best. */
+export function placeOf(all: number[], v: number, less = false): number { let k = 0; for (const x of all) k += x < v - 1e-9 ? 1 : x <= v + 1e-9 ? 0.5 : 0; const p = all.length ? k / all.length : 0.5; return less ? 1 - p : p; }
+/** This season once he has played enough of it, last season until then, and the friendlies when there is nothing else. */
+export function scoresOf(w: World, id: string): Scores | null {
+  const n = w.numbers;
+  return !n ? null : scoresIn(n.now, false).get(id) ?? (n.last && scoresIn(n.last, false).get(id)) ?? (n.pre && scoresIn(n.pre, true).get(id)) ?? null;
+}
 
 // ── Sides ───────────────────────────────────────────────────────────────────
 

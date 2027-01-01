@@ -5,10 +5,12 @@ import type { CornerPlan, Focus, Pos, RoleId, Slot, Tactic } from '../engine/typ
 import { fitFor, FORMATIONS, ROLES, ROLES_FOR } from '../engine/roles.ts';
 import { roleFit } from '../world/style.ts';
 import { bestRole } from '../world/brains.ts';
-import { asSeen, type Player } from '../world/player.ts';
+import type { Player } from '../world/player.ts';
+import { W } from './store.ts';
+import { asJudged } from '../world/repute.ts';
 import type { Club } from '../world/types.ts';
 import { inkOn } from '../match/pitchview.ts';
-import { Seg } from './kit.tsx';
+import { PosTag, Seg } from './kit.tsx';
 
 /** Which job a spot on the board amounts to. */
 export function posAt(x: number, y: number): Pos {
@@ -31,7 +33,7 @@ export function moveSlot(t: Tactic, i: number, x: number, y: number, p: Player |
     const front = t.slots.filter((q, k) => (k === i ? pos : q.pos) === 'ST').length;
     if (front > 3) return 'Three strikers is plenty.';
     s.pos = pos;
-    if (!ROLES_FOR[pos].includes(s.role)) s.role = p ? bestRole(asSeen(p), pos) : ROLES_FOR[pos][0]!;
+    if (!ROLES_FOR[pos].includes(s.role)) s.role = p ? bestRole(asJudged(W(), p), pos) : ROLES_FOR[pos][0]!;
     s.ox = OUT[pos];
   }
   s.x = x; s.y = y; s.oy = ['LB', 'LM', 'LW'].includes(pos) ? Math.max(y, 0.1) : ['RB', 'RM', 'RW'].includes(pos) ? Math.min(y, 0.9) : y;
@@ -55,10 +57,16 @@ export interface BoardProps {
   onMove?: (i: number, x: number, y: number) => void; onSwap?: (a: number, b: number) => void;
   bad?: (p: Player, i: number) => string | null;
   energy?: (id: string) => number;
+  /** he has been dragged off the pitch. Null once he is back on it or has been let go without an answer */
+  onOut?: (at: { id: string; x: number; y: number; end: boolean } | null) => void;
+  /** somebody being dragged from elsewhere is over this man */
+  hot?: string | null;
 }
-export function Board({ t, men, club, ball, sel, onPick, onMove, onSwap, bad, energy }: BoardProps): JSX.Element {
+export function Board({ t, men, club, ball, sel, onPick, onMove, onSwap, bad, energy, onOut, hot }: BoardProps): JSX.Element {
   const box = useRef<HTMLDivElement>(null), [drag, setDrag] = useState<{ i: number; x: number; y: number; over: number } | null>(null), from = useRef<{ i: number; x: number; y: number; dx: number; dy: number; moved: boolean } | null>(null), dragged = useRef(false);
   const pt = (e: PointerEvent): { x: number; y: number } => { const r = box.current!.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
+  /** well clear of the pitch, and not just a finger over the edge */
+  const outside = (e: PointerEvent): boolean => { const r = box.current!.getBoundingClientRect(), m = 20; return !!onOut && (e.clientX < r.left - m || e.clientX > r.right + m || e.clientY < r.top - m || e.clientY > r.bottom + m); };
   const near = (x: number, y: number, i: number): number => {
     let b = -1, d = Math.max(0.055, 25 / box.current!.offsetWidth);
     t.slots.forEach((s, k) => { if (k === i) return; const q = spot(s, ball, t.line), dd = Math.hypot(parseFloat(q.left) / 100 - x, (parseFloat(q.top) / 100 - y) * 1.15); if (dd < d) { d = dd; b = k; } });
@@ -80,11 +88,11 @@ export function Board({ t, men, club, ball, sel, onPick, onMove, onSwap, bad, en
       {t.slots.map((s, i) => {
         const p = men[i] ?? null, at = drag?.i === i ? { left: `${drag.x * 100}%`, top: `${drag.y * 100}%` } : spot(s, ball, t.line), why = p && bad ? bad(p, i) : null, e = p && energy ? energy(p.id) : p?.energy ?? 1;
         return (
-          <button key={i} class={`man ${p && p.id === sel ? 'sel' : ''} ${drag?.over === i ? 'drop' : ''} ${why || !p ? 'warn' : ''} ${drag?.i === i ? 'drag' : ''}`} style={at} title={why ?? undefined} aria-label={`${s.pos}, ${p ? `${p.first} ${p.last}` : 'nobody'}, ${ROLES[s.role].name}${why ? `. ${why}` : ''}`}
+          <button key={i} data-man={p?.id} class={`man ${p && p.id === sel ? 'sel' : ''} ${drag?.over === i || (p && hot === p.id) ? 'drop' : ''} ${why || !p ? 'warn' : ''} ${drag?.i === i ? 'drag' : ''}`} style={at} title={why ?? undefined} aria-label={`${s.pos}, ${p ? `${p.first} ${p.last}` : 'nobody'}, ${ROLES[s.role].name}${why ? `. ${why}` : ''}`}
             onPointerDown={(ev) => { if (!onMove && !onSwap) return; const q = pt(ev), h = spot(s, ball, t.line); dragged.current = false; from.current = { i, ...q, dx: parseFloat(h.left) / 100 - q.x, dy: parseFloat(h.top) / 100 - q.y, moved: false }; ev.currentTarget.setPointerCapture(ev.pointerId); }}
-            onPointerMove={(ev) => { const f = from.current; if (!f) return; const q = pt(ev); if (!f.moved && Math.hypot(q.x - f.x, q.y - f.y) * box.current!.offsetWidth < 6) return; f.moved = dragged.current = true; const x = q.x + f.dx, y = q.y + f.dy; setDrag({ i: f.i, x, y, over: onSwap ? near(x, y, f.i) : -1 }); }}
-            onPointerUp={() => { const f = from.current, d = drag; from.current = null; setDrag(null); if (!f?.moved || !d) return; if (d.over >= 0) onSwap?.(f.i, d.over); else if (ball) onMove?.(f.i, 0.06 + ((0.88 - d.y) / 0.79) * 0.72, (d.x - 0.07) / 0.86); }}
-            onPointerCancel={() => { from.current = null; dragged.current = false; setDrag(null); }}
+            onPointerMove={(ev) => { const f = from.current; if (!f) return; const q = pt(ev); if (!f.moved && Math.hypot(q.x - f.x, q.y - f.y) * box.current!.offsetWidth < 6) return; f.moved = dragged.current = true; const x = q.x + f.dx, y = q.y + f.dy, off = outside(ev); if (p) onOut?.(off ? { id: p.id, x: ev.clientX, y: ev.clientY, end: false } : null); setDrag({ i: f.i, x, y, over: onSwap && !off ? near(x, y, f.i) : -1 }); }}
+            onPointerUp={(ev) => { const f = from.current, d = drag; from.current = null; setDrag(null); if (!f?.moved || !d) return; if (outside(ev)) { if (p) onOut?.({ id: p.id, x: ev.clientX, y: ev.clientY, end: true }); } else if (d.over >= 0) onSwap?.(f.i, d.over); else if (ball) onMove?.(f.i, 0.06 + ((0.88 - d.y) / 0.79) * 0.72, (d.x - 0.07) / 0.86); }}
+            onPointerCancel={() => { from.current = null; dragged.current = false; setDrag(null); onOut?.(null); }}
             onClick={() => { if (dragged.current) { dragged.current = false; return; } if (p) onPick(p.id, i); }}>
             <span class="shirt" style={{ background: s.pos === 'GK' ? '#f4c430' : club.colours[0], color: s.pos === 'GK' ? '#0b1026' : inkOn(club.colours[0]), borderColor: s.pos === 'GK' ? '#0b1026' : club.colours[1] }}>{p ? p.num : '?'}</span>
             <span class="nm">{p ? p.last : 'Empty'}</span>
@@ -112,22 +120,41 @@ const DIALS: Array<{ k: Dial; name: string; lo: string; hi: string; say: (v: num
 const FOCUS: Array<[Focus, string]> = [['mixed', 'Anywhere'], ['left', 'Left'], ['centre', 'Middle'], ['right', 'Right']];
 const CORNERS: Array<[CornerPlan, string]> = [['near', 'Near post'], ['far', 'Far post'], ['crowd', 'Crowd the keeper'], ['short', 'Short']];
 
-export function Levers({ t, set }: { t: Tactic; set: (f: (t: Tactic) => void) => void }): JSX.Element {
+const WITHOUT: Dial[] = ['line', 'press', 'counterPress', 'compact', 'marking'], WITH: Dial[] = ['mentality', 'tempo', 'direct', 'width'];
+
+/** How the side plays, whoever is in it. Side by side on a page of its own, one under the other beside a match. */
+export function Levers({ t, set, page }: { t: Tactic; set: (f: (t: Tactic) => void) => void; page?: boolean }): JSX.Element {
+  const dials = (ks: Dial[]): JSX.Element[] => DIALS.filter((d) => ks.includes(d.k)).map((d) => <label key={d.k} class="lever"><span class="row between"><b>{d.name}</b></span>
+    <input type="range" min="0" max="100" step="5" value={Math.round(t[d.k] * 100)} aria-valuetext={d.say(t[d.k])} onInput={(e) => { const v = Number(e.currentTarget.value) / 100; set((x) => { x[d.k] = v; }); }} />
+    <span class="ends"><span>{d.lo}</span><span>{d.hi}</span></span><span class="small mist">{d.say(t[d.k])}</span></label>);
+  const box = page ? 'panel' : '';
   return (
-    <div>
-      {DIALS.map((d) => <label key={d.k} class="lever"><span class="row between"><b>{d.name}</b></span>
-        <input type="range" min="0" max="100" step="5" value={Math.round(t[d.k] * 100)} aria-valuetext={d.say(t[d.k])} onInput={(e) => { const v = Number(e.currentTarget.value) / 100; set((x) => { x[d.k] = v; }); }} />
-        <span class="ends"><span>{d.lo}</span><span>{d.hi}</span></span><span class="small mist">{d.say(t[d.k])}</span></label>)}
-      <div class="lever col" style="gap:7px"><b>Attack down</b><Seg label="Attack down" of={FOCUS} value={t.focus} onPick={(k) => set((x) => { x.focus = k; })} /></div>
-      <div class="lever col" style="gap:7px"><b>Corners</b><Seg label="Corners" of={CORNERS} value={t.corners} onPick={(k) => set((x) => { x.corners = k; })} /></div>
-      <div class="lever col" style="gap:9px"><label class="check"><input type="checkbox" checked={t.offsideTrap} onChange={(e) => { const v = e.currentTarget.checked; set((x) => { x.offsideTrap = v; }); }} /><span>Offside trap<br /><span class="small mist">The line steps up together. It only takes one man who is slow to read it.</span></span></label>
-        <label class="check"><input type="checkbox" checked={t.wasteTime} onChange={(e) => { const v = e.currentTarget.checked; set((x) => { x.wasteTime = v; }); }} /><span>Waste time<br /><span class="small mist">Every restart takes longer. The referee may add it all on again.</span></span></label></div>
+    <div class={page ? 'cols three' : 'col'}>
+      <section class={box}><h2>With the ball</h2>{dials(WITH)}</section>
+      <section class={box}><h2>Without the ball</h2>{dials(WITHOUT)}</section>
+      <section class={box}><h2>Focus and set pieces</h2>
+        <div class="lever col" style="gap:7px"><b>Attack down</b><Seg label="Attack down" of={FOCUS} value={t.focus} onPick={(k) => set((x) => { x.focus = k; })} /></div>
+        <div class="lever col" style="gap:7px"><b>Corners</b><Seg label="Corners" of={CORNERS} value={t.corners} onPick={(k) => set((x) => { x.corners = k; })} /></div>
+        <div class="lever col" style="gap:9px"><label class="check"><input type="checkbox" checked={t.offsideTrap} onChange={(e) => { const v = e.currentTarget.checked; set((x) => { x.offsideTrap = v; }); }} /><span>Offside trap<br /><span class="small mist">The line steps up together. It only takes one man who is slow to read it.</span></span></label>
+          <label class="check"><input type="checkbox" checked={t.wasteTime} onChange={(e) => { const v = e.currentTarget.checked; set((x) => { x.wasteTime = v; }); }} /><span>Waste time<br /><span class="small mist">Every restart takes longer. The referee may add it all on again.</span></span></label></div>
+      </section>
     </div>
   );
 }
 
+/** What each position is asked to do. It belongs to the position, so it stays put when the man in it changes. */
+export function Jobs({ t, men, open, onOpen, set }: { t: Tactic; men: Array<Player | null>; open: number; onOpen: (i: number) => void; set: (i: number, r: RoleId) => void }): JSX.Element {
+  return (
+    <ul class="list jobs">{t.slots.map((s, i) => {
+      const p = men[i] ?? null, seen = p && asJudged(W(), p), best = seen && bestRole(seen, s.pos), odd = seen && best && roleFit(seen, best) - roleFit(seen, s.role) > 0.06;
+      return <li key={i}><button class="row" aria-expanded={open === i} onClick={() => onOpen(open === i ? -1 : i)}><PosTag pos={s.pos} /><span class="grow" style="min-width:0"><b class="clip" style="display:block;font-weight:620">{ROLES[s.role].name}</b><span class="tiny haze">{p ? p.last : 'Nobody'}{odd && <span class="amber">, better as {ROLES[best].name.toLowerCase()}</span>}</span></span><span class="haze" aria-hidden="true">{open === i ? '▴' : '▾'}</span></button>
+        {open === i && p && <div style="padding:8px 0 10px"><RolePick p={p} slot={s} set={(r) => set(i, r)} /></div>}</li>;
+    })}</ul>
+  );
+}
+
 export function RolePick({ p, slot, set }: { p: Player; slot: Slot; set: (r: RoleId) => void }): JSX.Element {
-  const seen = asSeen(p), fits = ROLES_FOR[slot.pos].map((r) => ({ r, v: roleFit(seen, r) })), best = Math.max(...fits.map((f) => f.v)), comfy = fitFor(p.pos, slot.pos);
+  const seen = asJudged(W(), p), fits = ROLES_FOR[slot.pos].map((r) => ({ r, v: roleFit(seen, r) })), best = Math.max(...fits.map((f) => f.v)), comfy = fitFor(p.pos, slot.pos);
   return (
     <div class="col" style="gap:7px">
       {comfy < 0.8 && <p class="small amber">{comfy < 0.5 ? 'He is lost in this position.' : 'He can do a job here, but it is not his position.'}</p>}

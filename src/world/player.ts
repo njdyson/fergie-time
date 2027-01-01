@@ -26,6 +26,8 @@ export interface Player extends Squaddie {
   contract: number;
   wage: number;
   value: number;
+  /** how good football thinks he is, as a level. Prices, wages and gossip go by this, not by what he really is: see repute.ts */
+  fame?: number;
   /** weeks out */
   injury: number;
   injuryNote: string;
@@ -172,6 +174,8 @@ export function makePlayer(r: Rng, o: MakeOpts): Player {
     form: [], lines: [], trace: blankTrace(), focus: null, growth: {}, content: 0.6, homegrown: false, look: int(r, 0, 1e9), joined: o.season ?? 1, listed: false,
   };
   const now = rate(p);
+  // nobody has watched him yet, so people go by the sort of club he comes from
+  p.fame = 0.2 * (now + talk(p)) + 0.8 * (o.level - Math.max(0, 24 - age) * 0.011 + (lot(p, 'word') - 0.5) * 0.06);
   const room = age < 28 ? (28 - age) * 0.0145 * (0.25 + 1.4 * rand(r)) : 0;
   p.ceiling = clamp(now + room, now, 0.93);
   price(p);
@@ -204,26 +208,24 @@ export const keySkills = (pos: Pos): SkillKey[] => (Object.entries(WEIGHTS[pos])
 
 /** Money in thousands of pounds. */
 export function price(p: Player): void {
-  const q = rate(p) + talk(p);
-  const potential = Math.max(q, p.ceiling + talk(p));
-  const youth = p.age < 24 ? 0.6 : p.age < 28 ? 0.25 : 0;
-  const eff = q + (potential - q) * youth;
-  const base = Math.exp((eff - 0.45) * 13.5) * 900;
+  // people pay extra for youth, but nobody can see how far he will go
+  const eff = opinion(p) + (p.age < 24 ? 0.03 : 0);
+  const base = Math.exp((eff - 0.45) * 13.5) * 1250;
   const ageF = p.age <= 21 ? 1.1 : p.age <= 27 ? 1.15 : p.age <= 29 ? 0.9 : p.age <= 31 ? 0.55 : p.age <= 33 ? 0.28 : 0.12;
   p.value = Math.round(base * ageF * (p.pos[0] === 'GK' ? 0.7 : p.pos[0] === 'ST' ? 1.15 : 1) * (0.6 + 0.15 * Math.min(4, p.contract)));
 }
 /** What he would expect to be paid, thousands a week. */
-export const wageFor = (p: Player): number => Math.max(1, Math.round(Math.exp((rate(p) + talk(p) - 0.45) * 9) * 4.6));
+export const wageFor = (p: Player): number => Math.max(1, Math.round(Math.exp((opinion(p) - 0.45) * 9) * 4.6));
 
 const hash = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 /** 0 to 1, fixed for the man and the word, and different in every career. */
-const lot = (p: Player, k: string): number => {
+export const lot = (p: Player, k: string): number => {
   // stirred well, so that no two of a man's lots have anything to do with each other
   let h = hash(`${p.look}${k}`);
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
-/** How far the bidding is out about him, for good. Prices and wages follow what football thinks he is, so they cannot be worked back to what he really is. */
+/** How far people are out about him, for good. */
 export const talk = (p: Player): number => (lot(p, 'talk') - 0.5) * 0.08;
 
 /** The narrowest a band gets, however long we know him. Nobody is ever told the number itself. */
@@ -240,5 +242,13 @@ export function guess(p: Player, k: SkillKey | 'level' | 'ceiling'): { lo: numbe
   const lo = Math.min(0.99 - last - more, Math.max(0.01, v - last * lot(p, k) - more * (0.15 + 0.7 * lot(p, `${k}+`))));
   return { lo, hi: lo + last + more, mid: lo + (last + more) / 2 };
 }
-/** Him as our own people see him, for anything they work out on our behalf. */
+/** What football thinks he is. */
+export const opinion = (p: Player): number => p.fame ?? rate(p) + talk(p);
+/** An ordinary man for his position who would rate at this level. */
+export function typical(pos: Pos, level: number): Skills {
+  const s = Object.fromEntries(SKILL_KEYS.map((k) => [k, KEEPER_ONLY.has(k) && pos !== 'GK' ? 0.15 : PROFILE[pos][k] ?? 0])) as unknown as Skills, off = level - rate({ skills: s, pos: [pos] });
+  for (const k of SKILL_KEYS) if (!KEEPER_ONLY.has(k) || pos === 'GK') s[k] = clamp(s[k] + off, 0.03, 0.98);
+  return s;
+}
+/** Him as our own people see him from working with him every day. Nothing built on this may show a number. */
 export const asSeen = (p: Player): Player => ({ ...p, skills: Object.fromEntries(SKILL_KEYS.map((k) => [k, guess(p, k).mid])) as unknown as Skills });

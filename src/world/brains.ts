@@ -3,7 +3,8 @@ import { rand, type Rng } from '../engine/rng.ts';
 import { FORMATIONS, ROLES_FOR, fitFor } from '../engine/roles.ts';
 import type { MatchSetup, Pos, RoleId, Slot, Squaddie, Tactic, TeamSheet } from '../engine/types.ts';
 import { c01, clamp } from '../engine/pitch.ts';
-import { asSeen, rate, type Player } from './player.ts';
+import { rate, type Player } from './player.ts';
+import { asJudged } from './repute.ts';
 import { roleFit } from './style.ts';
 import { SCHOOLS, schoolTactic } from './clubs.ts';
 import type { Club, Fixture, World } from './types.ts';
@@ -55,6 +56,12 @@ export function pickBench(squad: Player[], xi: string[], n = 9): string[] {
   for (const ps of want) { const p = rest.find((q) => !out.includes(q) && ps.includes(q.pos[0]!)); if (p) out.push(p); }
   for (const p of rest) { if (out.length >= n) break; if (!out.includes(p) && p.pos[0] !== 'GK') out.push(p); }
   return out.slice(0, n).map((p) => p.id);
+}
+
+/** Two men change places, on the pitch, the bench or out of the squad for the day. What each position is asked to do stays as it was. */
+export function trade(c: Club, a: string, b: string): void {
+  const turn = (id: string): string => (id === a ? b : id === b ? a : id);
+  c.xi = c.xi.map(turn); c.bench = c.bench.map(turn);
 }
 
 export function bestRole(p: Player, pos: Pos, school = ''): RoleId {
@@ -116,7 +123,7 @@ export function selectSide(w: World, c: Club): void {
 /** Patch holes in a side the user has not looked at. Never moves a fit man. */
 export function patchSide(w: World, c: Club): string[] {
   const changed: string[] = [];
-  const squad = squadOf(w, c).map(asSeen);
+  const squad = squadOf(w, c).map((p) => asJudged(w, p));
   const ok = (id: string | undefined): boolean => !!id && c.squad.includes(id) && available(w.players[id]!);
   const taken = new Set(c.xi.filter((id, i) => ok(id) && c.xi.indexOf(id) === i));
   c.xi = c.tactic.slots.map((s, i) => {

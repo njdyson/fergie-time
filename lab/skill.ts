@@ -21,7 +21,7 @@ import { bestRole, clubOf, pickBench, pickEleven, squadOf } from '../src/world/b
 import { table } from '../src/world/season.ts';
 import { asking, bid, sign } from '../src/world/market.ts';
 import { rate, type Player } from '../src/world/player.ts';
-import { asSeen } from '../src/world/player.ts';
+import { asJudged } from '../src/world/repute.ts';
 import { worth } from '../src/match/advice.ts';
 import type { World } from '../src/world/types.ts';
 import type { Report } from '../src/world/report.ts';
@@ -63,7 +63,7 @@ export async function job(a: Ask): Promise<Out> {
     const c = clubOf(w, w.me);
     if (m.tactic) m.tactic(w, c);
     if (!same) {
-    const seen = squadOf(w, c).map(asSeen), est = m.pick ? m.pick(w) : null, bias = est ? (p: Player): number => est(p) : undefined;
+    const seen = squadOf(w, c).map((p) => asJudged(w, p)), est = m.pick ? m.pick(w) : null, bias = est ? (p: Player): number => est(p) : undefined;
     c.xi = pickEleven(seen, c.tactic.slots, bias);
     c.bench = pickBench(seen, c.xi);
     c.tactic.slots.forEach((s, i) => { s.role = bestRole(seen.find((p) => p.id === c.xi[i])!, s.pos); });
