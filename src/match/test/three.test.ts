@@ -11,6 +11,7 @@ import { Bones, BONES, read } from '../three/figure.ts';
 import { features } from '../three/men.ts';
 import { plan } from '../three/ground.ts';
 import { Motion, type Move, type Where } from '../three/motion.ts';
+import { Pace, STEPS } from '../three/pace.ts';
 
 const where = (): Where => ({ here: false, x: 0, y: 0, face: 0, phase: 0, v: 0, vx: 0, vy: 0, af: 0, ar: 0 });
 const TALL = 1.8;
@@ -154,6 +155,20 @@ describe('the match in 3D', () => {
     for (const [e, l] of [[97, 151], [84, 136], [103, 160]] as const) { const f = features(draw(e, l), w); expect(Math.abs(f.eyes - e)).toBeLessThan(4); expect(Math.abs(f.lips - l)).toBeLessThan(4); }
     // no mouth to be found: where one usually is
     expect(features(draw(97, 100), w).lips - 97).toBeCloseTo(54, -1);
+  });
+
+  it('gives a slow device less to draw, and lets it back up when it has time to spare', () => {
+    // what a picture takes on a device that can draw so many million dots in a 60th of a second
+    const run = (p: Pace, might: number, seconds: number, chip: boolean): number[] => { const seen: number[] = []; for (let s = 0; s < seconds;) { const d = STEPS[p.step]!, busy = (Math.min(3.4, d.dots) * (d.frills ? 1.25 : 1) * 16 / might), ms = Math.max(16.7, busy); if (p.tick(ms / 1000, chip ? busy : null, 3.4)) seen.push(p.step); s += ms / 1000; } return seen; };
+    for (const chip of [true, false]) {
+      const weak = new Pace(2); run(weak, 1, 30, chip); expect(STEPS[weak.step]!.dots).toBeLessThan(1.3); expect(STEPS[weak.step]!.fine).toBe(true);
+      const strong = new Pace(4); run(strong, 12, 60, chip); expect(strong.step).toBe(0);
+      // and does not go up and down for ever
+      const middling = new Pace(2); run(middling, 2, 60, chip); expect(run(middling, 2, 60, chip).length).toBeLessThan(5);
+    }
+    const crawling = new Pace(0); for (let i = 0; i < 400; i++) crawling.tick(0.1, null, 3.4); expect(crawling.step).toBe(STEPS.length - 1);
+    // one hitch is not a slow device
+    const p = new Pace(0); for (let i = 0; i < 400; i++) p.tick(i % 50 ? 0.0167 : 0.08, null, 3.4); expect(p.step).toBe(0);
   });
 
   it('builds a ground to fit the number of seats', () => {

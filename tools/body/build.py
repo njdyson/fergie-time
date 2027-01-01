@@ -114,22 +114,22 @@ shorts = drop(shorts, np.clip((v[:, 1] - .93) / .04, 0, 1) * .5, 1.03, steps=90)
 BARE = SOLID; SOLID = np.where(Y > .80, np.minimum(SOLID, nd.gaussian_filter(fs, 1.) - .003), SOLID)
 
 torso = part('pelvis', 'chest', 'neck') & (Y > .9) & (Y < 1.56); arms = part('upL', 'upR')
-f = hang(flat(torso | (part('thL', 'thR') & (Y > .9))), .05) - .013
+f = hang(flat(torso | (part('thL', 'thR') & (Y > .9))), .13) - .009
 d = dist(arms); g = d.copy()
 for k in range(1, 9): g = np.minimum(g, np.roll(d, -k, 1) + k * H * .35)
 for S, s in (('l', -1), ('r', 1)):
     a, b = J[f'{S}-shoulder'], J[f'{S}-elbow']; u = (b - a) / np.linalg.norm(b - a); along = (X - a[0]) * u[0] + (Y - a[1]) * u[1] + (Z - a[2]) * u[2]
-    g = np.where(Z * s > 0, g - .009 - .05 * np.clip(along, 0, .25), g)
+    g = np.where(Z * s > 0, g - .008 - .035 * np.clip(along, 0, .25), g)
 f = smin(f - .009 * np.clip((1.0 - Y) / .06, 0, 1), g, .010)
 def ring(p): return np.minimum(np.hypot((p[:, 0] - .024) / .082, p[:, 2] / .086), 1 + (1.535 - .32 * p[:, 0] - p[:, 1]) / .083)   # round his neck
 cuffs = [(s, a + (b - a) * .80, (a - b) / np.linalg.norm(a - b)) for s, a, b in ((-1, J['l-shoulder'], J['l-elbow']), (1, J['r-shoulder'], J['r-elbow']))]
-shirt = cut(even(skin(f), 10000), [0, .862 - OVER, 0], [0, 1, 0])
+shirt = cut(even(skin(f), 10000), [0, .885 - OVER, 0], [0, 1, 0])
 for s, o, n in cuffs: shirt = cuff(shirt, o - n * OVER, n, lambda c: (c[:, 2] * s > .2) & (c[:, 1] > 1.13))
 shirt.update_faces(~((shirt.triangles_center[:, 1] > 1.42) & (ring(shirt.triangles_center) < .66))); shirt.remove_unreferenced_vertices()
-v = shirt.vertices; e = v[:, 1] - .862; e = np.where(v[:, 1] > 1.40, np.minimum(e, (ring(v) - 1) * .083), e)
+v = shirt.vertices; e = v[:, 1] - .885; e = np.where(v[:, 1] > 1.40, np.minimum(e, (ring(v) - 1) * .083), e)
 for s, o, n in cuffs: e = np.where((v[:, 2] * s > .2) & (v[:, 1] > 1.13), np.minimum(e, (v - o) @ n), e)
 EDGE['shirt'] = e; collar = np.clip(1.5 - ring(v), 0, .5) * 2 * (v[:, 1] > 1.4)
-shirt = drop(shirt, np.clip(collar, 0, 1) * .5, 1.055, gap=lambda y: .007); SOLID = BARE
+shirt = drop(shirt, np.clip(collar, 0, 1) * .5, 1.04, gap=lambda y: .007); SOLID = BARE
 
 def shell(m, level, lo, hi, n, sm=1.3):
     v, t, *_ = marching_cubes(nd.gaussian_filter(dist(m), sm), level); q = trimesh.Trimesh(LO + (v + .5) * H, t, process=True)
@@ -196,8 +196,8 @@ def join(ps):
         for k in r: r[k].append(q[k] + o if k == 'f' else q[k])
         o += len(q['p'])
     return {k: np.concatenate(v) for k, v in r.items()}
-NEAR = {'shirt': 3400, 'shorts': 1900, 'sock': 900, 'boot': 1500, 'bare': 3600}; FAR = {'shirt': 700, 'shorts': 360, 'sock': 260, 'boot': 300, 'bare': 560}
-meshes = {'near': join([finish(k, m, NEAR[k]) for k, m in parts.items()]), 'far': join([finish(k, m, FAR[k]) for k, m in parts.items()]), 'head': finish('head', head, 4200), 'headfar': finish('head', head, 1100)}
+NEAR = {'shirt': 4200, 'shorts': 2200, 'sock': 1000, 'boot': 1600, 'bare': 3800}; MID = {'shirt': 1900, 'shorts': 900, 'sock': 460, 'boot': 620, 'bare': 1500}; FAR = {'shirt': 700, 'shorts': 360, 'sock': 260, 'boot': 300, 'bare': 560}
+meshes = {'near': join([finish(k, m, NEAR[k]) for k, m in parts.items()]), 'mid': join([finish(k, m, MID[k]) for k, m in parts.items()]), 'far': join([finish(k, m, FAR[k]) for k, m in parts.items()]), 'head': finish('head', head, 4200), 'headfar': finish('head', head, 1100)}
 
 blob, desc = b'', {}
 def put(a):

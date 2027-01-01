@@ -11,7 +11,7 @@ export const BONES = 18;
 const AT = { pelvis: 0, chest: 1, neck: 2, head: 3, up: 4, fore: 6, hand: 8, thigh: 10, shin: 12, foot: 14, toe: 16 } as const;
 /** What a corner belongs to, as it is numbered in the file. */
 export const PART = { shirt: 0, shorts: 1, sock: 2, boot: 3, bare: 4, hand: 5, head: 6 } as const;
-type Mesh = 'near' | 'far' | 'head' | 'headfar';
+type Mesh = 'near' | 'mid' | 'far' | 'head' | 'headfar';
 export interface Figure { mesh: Record<Mesh, T.BufferGeometry> }
 
 let got: Promise<Figure> | null = null;

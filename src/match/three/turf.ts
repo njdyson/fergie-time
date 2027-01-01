@@ -37,7 +37,7 @@ export class Turf {
     const many = few ? 6000 : 15000, g = new T.InstancedBufferGeometry(), seed = new Float32Array(many * 4);
     for (let i = 0; i < many; i++) seed.set([((i * 0.754877666) % 1) * ACROSS, ((i * 0.569840291) % 1) * ACROSS, r(i * 1.37) * 6.283, r(i * 2.11)], i * 4);
     g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('seed', new T.InstancedBufferAttribute(seed, 4)); g.instanceCount = many;
-    const m = new T.MeshStandardMaterial({ roughness: 0.85, side: T.DoubleSide });
+    const m = new T.MeshLambertMaterial({ side: T.DoubleSide });
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.u);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 seed; uniform vec2 mid; uniform float tall; varying vec2 vAt; varying vec2 vUp; varying float vChalk;\n${CHALK}`)
@@ -47,7 +47,7 @@ export class Turf {
         // one too short to see is folded away
         if (k < .2) transformed = vec3(o.x, -1., o.y);
         vAt = o; vUp = vec2(position.y / .034, seed.w); vChalk = chalkAt(transformed.xz);`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vAt; varying vec2 vUp; varying float vChalk;\n${TURF}`).replace('#include <map_fragment>', 'diffuseColor.rgb = mix(turfAt(vAt, 0.) * mix(.95, 2.5, vUp.x) * (.78 + .44 * vUp.y) * vec3(1.08, 1., .9), vec3(.9, 1., .88) * mix(.5, 1., vUp.x), vChalk * .9) * lightAt(vAt);')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vAt; varying vec2 vUp; varying float vChalk;\n${TURF}`).replace('#include <map_fragment>', 'diffuseColor.rgb = mix(turfAt(vAt, 0.) * mix(.95, 2.5, vUp.x) * (.78 + .44 * vUp.y) * vec3(1.08, 1., .9), vec3(.9, 1., .88) * mix(.5, 1., vUp.x), vChalk * .9) * lightAt(vAt); diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))), diffuseColor.rgb, .8);')
         // both sides of a blade face the sky, as far as the light is concerned
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
     };

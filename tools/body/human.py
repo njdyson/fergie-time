@@ -3,7 +3,7 @@ import gzip, json, os
 import numpy as np
 
 MIX = [('caucasian-male-young', .34), ('african-male-young', .33), ('asian-male-young', .33),
-       ('universal-male-young-maxmuscle-averageweight', .42), ('universal-male-young-averagemuscle-averageweight', .33), ('universal-male-young-averagemuscle-minweight', .25)]
+       ('universal-male-young-maxmuscle-averageweight', .66), ('universal-male-young-averagemuscle-averageweight', .14), ('universal-male-young-averagemuscle-minweight', .20)]
 
 def load(data):
     v, f, g, groups = [], [], None, {}

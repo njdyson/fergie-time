@@ -192,7 +192,7 @@ export function pose(mo: Motion, i: number, t: number, tall: number, id: number,
     if (held > 0) { lean = mix(lean, rite === 'line' ? 0.02 : 0.3, held); tip *= 1 - held; }
     if (v < 1.6 && !flat) hop += mix(Math.abs(Math.sin(t * 0.52 + id)) * 0.2 * solo, Math.abs(Math.sin(t * 0.5)) * (rite === 'slide' ? 0.03 : 0.15), held) * (1 - ease((v - 0.9) / 0.7));
     for (const q of [0, 1]) reach[q]![1] += hop;
-    lean -= 0.1 * k * (1 - held);
+    lean -= 0.05 * k * (1 - held);
   } else if (mood === 2 && !flat) {
     const k = ease((since - 4) / 8), kind = id % 3; lean += 0.1 * k;
     if (keeper) { // sat back on his heels, head down
