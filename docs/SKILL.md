@@ -89,6 +89,28 @@ The expert beats the dearest-man manager at 21 clubs of 24, and average rating b
 
 Prices that lean more on last season, or half as much on the club, made little difference on paper: the expert stayed 1.2 to 1.4 short of the truth and the shrewd price reader 2.5 to 2.7.
 
+### Overall scores
+
+Nick's idea: a few broad scores (attacking, passing, defending, physical; goalkeeping for keepers) for a quick read, with the detail left to dig for. Each is the plain average of a player's places, among men in his position, on a handful of recorded figures. None is worked out from a hidden rating.
+
+Averaging every related figure made the defending score for centre backs worthless (0.06 agreement with their real defending), because how often a man tackles and clears says more about his team than about him. So the scores use figures that say how well rather than how often: for defending, tackles won, passes cut out, balls won back and headers won. Agreement with the skills behind each score, average of four worlds:
+
+| | Attacking | Passing | Defending | Physical |
+|---|---|---|---|---|
+| Centre backs | 0.30 | 0.53 | 0.24 | 0.52 |
+| Full backs | 0.24 | 0.64 | 0.55 | 0.53 |
+| Holding midfielders | 0.36 | 0.69 | 0.56 | 0.69 |
+| Central midfielders | 0.41 | 0.66 | 0.59 | 0.70 |
+| Attacking midfielders | 0.32 | 0.72 | 0.41 | 0.29 |
+| Wide men | 0.49 | 0.60 | 0.71 | 0.52 |
+| Strikers | 0.37 | 0.64 | 0.41 | 0.52 |
+
+Goalkeepers: goalkeeping 0.51, passing 0.35. The figures were chosen after looking at these same four worlds, so expect slightly less from a new one. Centre backs are still poorly served.
+
+Sorting by the scores that matter for the job earned 47.0 points a season in the same 24 clubs: 2.5 more than buying the dearest (give or take 1.0), and 1.8 fewer than the expert (give or take 1.1). Mixing all the scores with a shrewd reading of price earned 47.8, no better than the price alone. The rough analyst earned 46.5. So the scores help, and are not a shortcut past the analysis, though one season at 24 clubs does not prove the expert's lead over them.
+
+### Vaguer bands instead
+
 Making the bands vaguer instead was tried on paper first and did little: knowing the truth then beat sorting by level by at most about half a point, and figures gained almost none of it.
 
 ## What it does not say
