@@ -46,6 +46,51 @@ If the band were vaguer, figures would matter. `lab/bands.ts`, average of four w
 
 The skill bands and the price would have to become vaguer too: the price alone agrees at about 0.92 over all positions (one world).
 
+## Hiding the ratings (January 2027, a prototype that is not in this repository)
+
+Nick's ideas: show no ratings at all, and let prices follow reputation, age and last season's goals, assists and clean sheets. Nothing in the game does this yet.
+
+In the prototype, a price is 80% what people think (the club's reputation, then last season's goals, assists and clean sheets against others in the same kind of position and division) and 20% ability, then shaped by age, position and contract as now. Within a kind of position, agreement with the true level, averaged over four worlds, for players with 900 minutes or more:
+
+| | Price alone, allowing for age, position and contract | Average match rating | Figures, price and club together |
+|---|---|---|---|
+| Goalkeepers | 0.61 | 0.44 | 0.76 |
+| Centre backs | 0.65 | 0.51 | 0.80 |
+| Full backs | 0.67 | 0.55 | 0.88 |
+| Holding midfielders | 0.58 | 0.32 | 0.79 |
+| Central midfielders | 0.60 | 0.27 | 0.83 |
+| Attacking midfielders | 0.43 | 0.23 | 0.77 |
+| Wide men | 0.65 | 0.43 | 0.81 |
+| Strikers | 0.70 | 0.61 | 0.80 |
+
+The last column uses weights learned in the other three worlds, against true levels a player of the game would never see. It is what a very good analyst might reach, not what a beginner would.
+
+On paper, five managers picked a side and did the summer's shopping at 40 clubs (ten in each world), with no ratings. Points of level their best eleven ended up short of a manager who knows the truth, with one standard error:
+
+| Manager | Short by | Give or take |
+|---|---|---|
+| Expert: the weights above | 1.2 | 0.1 |
+| Rough analyst: club, figures and price, weighed by hand | 2.2 | 0.2 |
+| Price, allowing for age, position and contract | 2.5 | 0.2 |
+| Average match rating | 2.6 | 0.2 |
+| The dearest man he can get | 4.0 | 0.3 |
+
+Then full seasons, as in the first test: 24 clubs, one summer and one season each, everybody on the same tactics. Points are what the chances were worth, and the last column is one standard error on the gap to the dearest-man manager.
+
+| Manager | Points a season | More than buying the dearest | Give or take |
+|---|---|---|---|
+| Knows the truth | 50.0 | +5.5 | 0.9 |
+| Expert | 48.8 | +4.3 | 0.8 |
+| Price, allowing for age, position and contract | 48.0 | +3.5 | 0.9 |
+| Average match rating | 45.9 | +1.5 | 1.1 |
+| The dearest man he can get | 44.5 | | |
+
+The expert beats the dearest-man manager at 21 clubs of 24, and average rating by 2.9 (give or take 1.0). He is not proven better than somebody who reads prices shrewdly: +0.8, give or take 1.0. Knowing the truth is itself worth only 2.1 more than that, so one summer leaves little room to show it.
+
+Prices that lean more on last season, or half as much on the club, made little difference on paper: the expert stayed 1.2 to 1.4 short of the truth and the shrewd price reader 2.5 to 2.7.
+
+Making the bands vaguer instead was tried on paper first and did little: knowing the truth then beat sorting by level by at most about half a point, and figures gained almost none of it.
+
 ## What it does not say
 
 - One summer and one season. Advantages may add up over a career, and selling, contracts, youth, training choices and changes during a match were not tried.
