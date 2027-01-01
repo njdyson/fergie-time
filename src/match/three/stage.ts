@@ -97,7 +97,7 @@ export class Stage {
     const same = `${t}|${view}|${focus}|${cw}|${ch}|${this.men.fresh}`; this.still = same === this.last && p === this.film ? this.still + dt : 0; this.last = same;
     if (this.still > 0.9) { if (this.rested) return; this.rested = true; } else this.rested = false;
     const dpr = Math.min(2, window.devicePixelRatio || 1), full = (cw * ch * dpr * dpr) / 1e6, chip = this.chip.read(); if (!this.still) this.pace.tick(dt, chip, full);
-    const fine = this.rested ? STEPS[0]! : STEPS[this.pace.step]!, scale = Math.min(1, Math.sqrt(fine.dots / full)); this.men.strands = fine.fine; this.ground.sun.castShadow = fine.fine; this.dots = [Math.round(cw * dpr * scale), Math.round(ch * dpr * scale)];
+    const fine = this.rested ? STEPS[0]! : STEPS[this.pace.step]!, scale = Math.min(1, Math.sqrt(fine.dots / full)); this.men.strands = fine.fine; this.ground.sun.castShadow = fine.fine; this.sharp = scale;
     const size = this.gl.getSize(SIZE);
     if (size.x !== cw || size.y !== ch || Math.abs(this.gl.getPixelRatio() - dpr) > 0.01) { this.gl.setPixelRatio(dpr); this.gl.setSize(cw, ch, false); this.cam.aspect = cw / ch; }
     this.clock += dt; this.dress(t);
@@ -130,9 +130,9 @@ export class Stage {
     this.chip.start(); this.lens.draw(this.gl, this.scene, this.cam, Math.max(1.5, this.eye.distanceTo(this.aim)), fine.frills ? this.soft : 0, this.clock, scale); this.chip.stop();
     this.lastT = t;
   }
-  private rested = false; private dots: [number, number] = [0, 0];
-  /** How it is getting on, for whoever wants to know. Detail is out of ten. */
-  get state(): { ms: number; chip: number; dots: [number, number]; detail: number; resting: boolean } { return { ms: this.pace.ms, chip: this.pace.chip, dots: this.dots, detail: Math.round(10 - (this.pace.step / (STEPS.length - 1)) * 9), resting: this.rested }; }
+  private rested = false; private sharp = 1;
+  /** How it is getting on, for whoever wants to know: `sharp` is how much of the page's own sharpness it is drawn at, 0 to 1. */
+  get state(): { ms: number; chip: number; sharp: number; frills: boolean; fine: boolean; resting: boolean } { const d = this.rested ? STEPS[0]! : STEPS[this.pace.step]!; return { ms: this.pace.ms, chip: this.pace.chip, sharp: this.sharp, frills: d.frills, fine: d.fine, resting: this.rested }; }
   private at = new T.Vector3();
   /** Somebody who has wandered right in front of a camera that is watching somebody else. */
   private near(i: number, far: number): boolean { return (this.shot === 'team' || this.shot === 'hero' || this.shot === 'beaten') && far < 3 && this.subject !== i; }

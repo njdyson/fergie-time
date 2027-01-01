@@ -90,8 +90,8 @@ export class Ground {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.)).xz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vAt;\n${TURF}`).replace('#include <map_fragment>', `#include <map_fragment>
         // up close there is a finer nap to it
-        float nap = texture2D(map, vAt * 1.9).r, patchy = texture2D(map, vAt * .021).r - .5;
-        diffuseColor.rgb = turfAt(vAt, patchy) * (mix(diffuseColor.r, nap, .5 * smoothstep(40., 8., length(vViewPosition))) * 2.7 + .1) * lightAt(vAt);
+        float off = length(vViewPosition), nap = texture2D(map, vAt * 1.9).r, patchy = textureLod(map, vAt * .021, 0.).r - .5;
+        diffuseColor.rgb = turfAt(vAt, patchy) * (mix(diffuseColor.r, nap, .5 * smoothstep(40., 8., off)) * 2.7 + .1) * lightAt(vAt);
         // a wet pitch under lights has a pale sheen to it
         diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))) * vec3(.95, 1.02, 1.12), diffuseColor.rgb, .78);`);
     };

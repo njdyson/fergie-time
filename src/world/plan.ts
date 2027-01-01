@@ -17,6 +17,7 @@ import type { Player } from './player.ts';
 import { trainsAs } from './places.ts';
 import { coachOf } from './staff.ts';
 import type { Club, Drill, World } from './types.ts';
+import { TIRED } from './fresh.ts';
 
 export type Load = 'light' | 'normal' | 'hard';
 export type Unit = 'gk' | 'def' | 'mid' | 'att';
@@ -148,7 +149,7 @@ export function coachSays(w: World, t: Thinking): string[] {
   else if (weary.length > 5) out.push('There are a lot of tired legs in there. I would start slowly.');
   else out.push('Their legs are fine, so we can get some work done.');
   if (own < free && theme && free > 3) out.push(w.steer?.aim === t.first ? `You asked for ${theme}, so that comes first.` : `I would start with ${theme}${t.first !== 'balanced' ? ', because I think that is where we are short' : ''}.`);
-  const low = eleven.filter((p) => p.energy < 0.7);
+  const low = eleven.filter((p) => p.energy < TIRED);
   if (low.length) out.push(`${list(low.slice(0, 3).map((p) => p.last))}${low.length > 3 ? ' and a few others' : ''} will still be tired for the match${low.length > 3 ? '. I would think about changing the side' : ''}.`);
   else if (sq.length) out.push('They should be ready for the match.');
   return out;

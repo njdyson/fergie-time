@@ -14,6 +14,7 @@ import type { Group } from '../world/style.ts';
 import { portrait, staffPortrait } from '../world/faces.ts';
 import { character, type Staff } from '../world/staff.ts';
 import { openClub, openPlayer, W } from './store.ts';
+import { fresh, TIRED } from '../world/fresh.ts';
 
 export { money };
 
@@ -61,7 +62,7 @@ export function Pips({ form }: { form: string }): JSX.Element {
 }
 export const Rate = ({ v }: { v: number }): JSX.Element => !v ? <span class="haze">-</span> : <span class={`rate ${v >= 8 ? 'top' : v >= 7.2 ? 'hi' : v < 6 ? 'lo' : ''}`}>{v.toFixed(1)}</span>;
 export function Meter({ v, colour, label }: { v: number; colour?: string; label: string }): JSX.Element {
-  const c = colour ?? (v > 0.66 ? 'var(--good)' : v > 0.4 ? 'var(--amber)' : 'var(--bad)');
+  const c = colour ?? `var(--${fresh(v)})`;
   return <div class="meter" role="img" aria-label={`${label} ${Math.round(v * 100)} percent`} data-tip={`${label} ${Math.round(v * 100)}%`}><i style={{ width: `${Math.round(v * 100)}%`, background: c }} /></div>;
 }
 export const PlayerLink = ({ p, full }: { p: Player; full?: boolean }): JSX.Element => <button class="link" onClick={(e) => { e.stopPropagation(); openPlayer(p.id); }}>{full ? `${p.first} ${p.last}` : p.last}</button>;
@@ -145,6 +146,6 @@ export function status(p: Player): { text: string; tone: 'bad' | 'warn' | 'good'
   if (p.injury > 0) return { text: `Injured, ${plural(Math.ceil(p.injury), 'week')}`, tone: 'bad' };
   if (p.ban > 0) return { text: `Banned, ${plural(p.ban, 'match', 'matches')}`, tone: 'bad' };
   if (p.unhappy) return { text: 'Unhappy', tone: 'warn' };
-  if (p.energy < 0.72) return { text: 'Tired', tone: 'warn' };
+  if (p.energy < TIRED) return { text: 'Tired', tone: 'warn' };
   return null;
 }
