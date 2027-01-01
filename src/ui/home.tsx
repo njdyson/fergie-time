@@ -21,8 +21,9 @@ export function Home(): JSX.Element {
   const w = W(), f = nextFixture(w);
   return (
     <>
-      <div class="cols two">
-        <div class="stack">{f ? <Next f={f} /> : <NoGame />}<LastTime /><Inbox /></div>
+      <div class="cols trio">
+        <div class="stack">{f ? <Next f={f} /> : <NoGame />}<LastTime /></div>
+        <div class="stack"><Inbox /></div>
         <div class="stack"><Around /><Board /><Week /></div>
       </div>
     </>
