@@ -95,3 +95,18 @@ export function placeOf<T>(him: T, all: T[], v: (x: T) => number | null, up = tr
   const his = v(him), others = all.filter((x) => x !== him).map(v).filter((x): x is number => x !== null);
   return his === null || others.length < 4 ? null : { at: 1 + others.filter((x) => (up ? x > his : x < his)).length, of: others.length + 1 };
 }
+
+// ── What they are called ────────────────────────────────────────────────────
+
+/** minutes and seconds */
+export const clock = (v: number): string => { const t = Math.round(v); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+const sec = (v: number): string => `${v.toFixed(2)} s`;
+export const TIMED: Array<{ name: string; g: Gauge; show: (v: number) => string }> = [
+  { name: 'Top sprint speed', g: GAUGES.top, show: (v) => `${v.toFixed(1)} km/h` }, { name: '10 metres', g: GAUGES.ten, show: sec }, { name: '30 metres', g: GAUGES.thirty, show: sec },
+  { name: 'Long run, kept going', g: GAUGES.lasts, show: clock }, { name: 'Long run, distance', g: GAUGES.far, show: (v) => `${Math.round(v).toLocaleString('en-GB')} m` }, { name: 'Squat', g: GAUGES.squat, show: (v) => `${Math.round(v)} kg` },
+];
+export const JOBS: Array<[Job, string, string]> = [
+  ['finish1', 'Shots saved, close in', 'On target, one on one'], ['range1', 'Long shots saved', 'On target, 18 to 30 metres'], ['pen1', 'Penalties saved', 'On target'],
+  ['finish0', 'Chance conversion', 'One on one with the keeper'], ['range0', 'Long shots on target', 'From 18 to 30 metres'], ['pen0', 'Penalties scored', ''], ['duel0', 'Getting past his man', 'One against one'], ['duel1', 'Stopping his man', 'One against one'],
+  ['pass', 'Passes to feet', '12 to 30 metres'], ['cross0', 'Crosses on the spot', ''], ['cross1', 'Crosses met', 'Scored or kept the ball'],
+];

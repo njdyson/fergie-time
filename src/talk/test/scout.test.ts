@@ -1,17 +1,18 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { clubOf, squadOf } from '../../world/brains.ts';
 import type { Reading } from '../../world/brief.ts';
-import { field, inLimits } from '../../world/scouting.ts';
+import { field, giveBrief, inLimits } from '../../world/scouting.ts';
+import { SKILL_KEYS } from '../../world/player.ts';
 import { scoutNo } from '../../world/staff.ts';
 import type { World } from '../../world/types.ts';
 import { createWorld, takeCharge } from '../../world/world.ts';
 import { converse } from '../converse.ts';
 import type { Answer, Model } from '../model.ts';
-import { asNoted, noteDown, SCOUT_TOOLS, scoutBrief, scoutDesk, scoutKnows } from '../scout.ts';
+import { asNoted, jobOf, noteDown, SCOUT_TOOLS, scoutBrief, scoutDesk, scoutKnows, scoutNow } from '../scout.ts';
 
 let w: World;
 beforeAll(() => { w = createWorld('tell', 'Tester'); takeCharge(w, w.clubs[4]!.id); });
-const desk = (heard: (r: Reading) => void = () => undefined, r: Reading | null = null, off = (): void => undefined) => scoutDesk(w, scoutNo(w, 0), 'text', { r, heard, off });
+const desk = (heard: (r: Reading) => void = () => undefined, r: Reading | null = null, off = (): void => undefined, watch: (id: string) => void = () => undefined) => scoutDesk(w, scoutNo(w, 0), 'text', { r, heard, off, watch });
 
 describe('telling a scout', () => {
   it('turns what he wrote down into a brief', () => {
@@ -63,5 +64,28 @@ describe('telling a scout', () => {
     expect(a.text).toMatch(/right back/); expect(got).toHaveLength(1); expect(got[0]!.pos).toEqual(['RB']);
     expect(a.add[1]).toMatchObject({ results: [{ bad: true }] });
     expect(scoutKnows(w, got[0]!)).toContain('"position":"right back"');
+  });
+
+  it('says what the scouts are on and what they found, and nobody does two jobs at once', () => {
+    const x = createWorld('two', 'Tester'); takeCharge(x, x.clubs[4]!.id);
+    const at = (n: number, watch: (id: string) => void = () => undefined) => scoutDesk(x, scoutNo(x, n), 'text', { r: null, heard: () => undefined, off: () => undefined, watch });
+    expect(at(0).use('findings', {})).toMatch(/Nobody is out/); expect(scoutNow(x, 0)).toMatch(/free/);
+    const b = giveBrief(x, noteDown('', { position: 'attacking midfielder' }))!;
+    expect(jobOf(x, 0)).toBe('looking for an attacking midfielder'); expect(at(1).use('findings', {})).toContain(scoutNo(x, 0).last);
+    for (const t of ['note_down', 'set_off', 'watch_him']) expect(() => at(0).use(t, { position: 'striker', name: 'x' })).toThrow(/looking for an attacking midfielder/);
+    const p = field(x, b)[0]!; b.finds = [{ player: p.id, fit: 1, marks: b.want.map((k) => ({ k, z: 1, sure: 0.3 })) }];
+    const full = `${p.first} ${p.last}`, went: string[] = [];
+    expect(at(1).use('findings', {})).toContain(full);
+    const said = at(1).use('other_player', { name: full }); expect(said).toContain(p.last); expect(said).not.toMatch(/undefined|NaN/);
+    at(1, (id) => went.push(id)).use('watch_him', { name: full }); expect(went).toEqual([p.id]);
+    expect(() => at(1).use('other_player', { name: 'Nobody Atall' })).toThrow(/Nobody of that name/);
+  });
+
+  it('reads nothing that comes from a true rating', () => {
+    const x = createWorld('two', 'Tester'); takeCharge(x, x.clubs[4]!.id);
+    const p = x.players[x.clubs.find((c) => c.id !== x.me)!.squad[3]!]!, look = (): string => scoutDesk(x, scoutNo(x, 0), '', { r: null, heard: () => undefined, off: () => undefined, watch: () => undefined }).use('other_player', { name: `${p.first} ${p.last}` }), before = look();
+    p.ceiling = 0.99; expect(look()).toBe(before);
+    for (const k of SKILL_KEYS) p.skills[k] = 0.97;
+    expect(look()).toBe(before);
   });
 });
