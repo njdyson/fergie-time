@@ -72,8 +72,8 @@ export function Selection(): JSX.Element {
     if (at.end && over) swap(at.id, over);
   };
 
-  const form = (f: string): void => act(() => { const { name: _n, slots: _s, ...style } = c.tactic; c.tactic = { ...makeTactic(f), ...style }; const ids = pickEleven(c.xi.map((id) => w.players[id]!).filter(Boolean).map((p) => asJudged(w, p)), c.tactic.slots); c.xi = ids.length === 11 ? ids : c.xi; c.tactic.slots.forEach((s, i) => { const p = w.players[c.xi[i]!]; if (p) s.role = bestRole(asJudged(w, p), s.pos); }); });
-  const auto = (): void => { act(() => { const sq = squadOf(w, c).map((p) => asJudged(w, p, trustOf(assistantOf(w)))); c.xi = pickEleven(sq, c.tactic.slots); c.bench = pickBench(sq, c.xi); }); setMoving(null); say(`${assistantOf(w).name} has picked the strongest side available. Your instructions are as you left them.`); };
+  const form = (f: string): void => act(() => { const { name: _n, slots: _s, ...style } = c.tactic; c.tactic = { ...makeTactic(f), ...style }; w.standIns = null; const ids = pickEleven(c.xi.map((id) => w.players[id]!).filter(Boolean).map((p) => asJudged(w, p)), c.tactic.slots); c.xi = ids.length === 11 ? ids : c.xi; c.tactic.slots.forEach((s, i) => { const p = w.players[c.xi[i]!]; if (p) s.role = bestRole(asJudged(w, p), s.pos); }); });
+  const auto = (): void => { act(() => { const sq = squadOf(w, c).map((p) => asJudged(w, p, trustOf(assistantOf(w)))); c.xi = pickEleven(sq, c.tactic.slots); c.bench = pickBench(sq, c.xi); w.standIns = null; }); setMoving(null); say(`${assistantOf(w).name} has picked the strongest side available. Your instructions are as you left them.`); };
   const row = (p: Player): JSX.Element => {
     const s = status(p);
     return <li key={p.id} data-man={p.id} class={`squaddie ${moving === p.id ? 'sel' : ''} ${carry?.over === p.id ? 'hot' : ''}`} onPointerDown={(e) => lift(e, p.id)} onDragStart={(e) => e.preventDefault()} onClickCapture={(e) => { if (dragged.current) { dragged.current = false; e.stopPropagation(); e.preventDefault(); } }}>
@@ -87,7 +87,7 @@ export function Selection(): JSX.Element {
           <Seg label="Show the shape" of={[['on', 'With the ball'], ['off', 'Without it']]} value={ball ? 'on' : 'off'} onPick={(k) => setBall(k === 'on')} /><Info about="the pitch" text={'Press a player for his profile.\nDrag him to change the shape, or on to somebody else to swap them.\nWhite lines join players who know each other\'s game.'} /></div>
         {mover && <div class="swapping" role="status"><span>Who changes places with <b>{mover.last}</b>?</span><button class="btn small" onClick={() => setMoving(null)}>Cancel</button></div>}
         <Board t={t} men={men} club={c} ball={ball} sel={moving ?? men[open]?.id ?? null} onPick={press} bad={(p, i) => trouble(p, t.slots[i]!.pos)} hot={carry?.over} onOut={off}
-          onMove={(i, x, y) => { const err = act(() => moveSlot(c.tactic, i, x, y, men[i] ?? undefined)); if (err) say(err, true); }} onSwap={(a, b) => { if (men[a] && men[b]) swap(men[a]!.id, men[b]!.id); }} />
+          fixed={!!moving} onMove={(i, x, y) => { const err = act(() => moveSlot(c.tactic, i, x, y, men[i] ?? undefined)); if (err) say(err, true); }} onSwap={(a, b) => { if (men[a] && men[b]) swap(men[a]!.id, men[b]!.id); }} />
       </section>
       <section class="panel">
         <header><h2>Bench<Info about="swapping players" text="To swap a player, drag him, or press his arrows and then the man he changes places with." /></h2><button class="btn small" onClick={auto}>Assistant Picks</button></header>

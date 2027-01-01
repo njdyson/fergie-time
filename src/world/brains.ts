@@ -121,10 +121,13 @@ export function selectSide(w: World, c: Club): void {
   c.tactic.slots.forEach((s, i) => { s.role = bestRole(w.players[c.xi[i]!]!, s.pos, c.boss.school); });
 }
 
-/** Patch holes in a side the user has not looked at. Never moves a fit man. */
-export function patchSide(w: World, c: Club): string[] {
-  const changed: string[] = [];
-  const squad = squadOf(w, c).map((p) => asJudged(w, p, trustOf(assistantOf(w))));
+/**
+ * Fill the holes in my side for one match. Never moves a fit man. Whoever makes way keeps
+ * his place in the side I picked, and has it back once the match is over: see pickedSide.
+ */
+export function patchSide(w: World, c: Club): void {
+  pickedSide(w, c);
+  const squad = squadOf(w, c).map((p) => asJudged(w, p, trustOf(assistantOf(w)))), bench0 = c.bench, subs: NonNullable<World['standIns']>['subs'] = [];
   const ok = (id: string | undefined): boolean => !!id && c.squad.includes(id) && available(w.players[id]!);
   const taken = new Set(c.xi.filter((id, i) => ok(id) && c.xi.indexOf(id) === i));
   c.xi = c.tactic.slots.map((s, i) => {
@@ -132,13 +135,24 @@ export function patchSide(w: World, c: Club): string[] {
     if (ok(id) && c.xi.indexOf(id!) === i) return id!;
     const best = squad.filter((p) => available(p) && !taken.has(p.id)).sort((a, b) => useIn(b, s.pos) - useIn(a, s.pos))[0] ?? squad.find((p) => !taken.has(p.id))!;
     taken.add(best.id);
-    changed.push(best.id);
+    subs.push({ slot: i, out: id ?? '', on: best.id });
     return best.id;
   });
   const bench = c.bench.filter((id, i) => ok(id) && !taken.has(id) && c.bench.indexOf(id) === i);
   if (bench.length < 9) for (const id of pickBench(squad, [...c.xi, ...bench], 9)) { if (bench.length >= 9) break; bench.push(id); }
   c.bench = bench.slice(0, 9);
-  return changed;
+  if (subs.length || c.bench.join() !== bench0.join()) w.standIns = { subs, bench: bench0, filled: [...c.bench] };
+}
+/** Back to the side I picked, apart from anything I have changed myself since it was patched. */
+export function pickedSide(w: World, c: Club): void {
+  const s = w.standIns;
+  w.standIns = null;
+  if (!s) return;
+  const back = s.subs.filter((x) => x.out !== x.on && c.xi[x.slot] === x.on && c.squad.includes(x.out) && !c.xi.includes(x.out) && !c.bench.includes(x.out));
+  for (const x of back) c.xi[x.slot] = x.out;
+  const mine = c.bench.join() !== s.filled.join(), on = back.map((x) => x.on).filter((id) => s.bench.includes(id));
+  // those who stood in from the bench go back to it
+  c.bench = (mine ? [...on, ...c.bench] : s.bench).filter((id, i, xs) => c.squad.includes(id) && !c.xi.includes(id) && xs.indexOf(id) === i).slice(0, 9);
 }
 
 const strip = (p: Player, num: number): Squaddie => ({

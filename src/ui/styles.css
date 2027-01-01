@@ -140,6 +140,7 @@ tr.line td { border-bottom: 1px solid var(--lamp); } tr.dangerline td { border-b
 .meter { height: 6px; border-radius: 3px; background: var(--seat); overflow: hidden; min-width: 40px; } .meter > i { display: block; height: 100%; border-radius: 3px; background: var(--good); }
 .tag { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border-radius: 3px; font-size: 0.79rem; font-weight: 650; background: var(--seat); white-space: nowrap; } .tag.bad { background: #5b1c35; color: #ffc2d0; } .tag.warn { background: #56400f; color: #ffe0a6; } .tag.good { background: #14502f; color: #bdf5d2; }
 .list { list-style: none; padding: 0; } .list > li { padding: 10px 0; border-bottom: 1px solid color-mix(in oklab, var(--seat) 55%, transparent); } .list > li:last-child { border-bottom: 0; }
+.list.away { margin-bottom: 12px; padding: 2px 12px; border-left: 3px solid var(--amber); background: color-mix(in oklab, var(--amber) 9%, transparent); } .list.away > li { gap: 4px 10px; }
 .big { font-size: 2.3rem; font-weight: 760; font-stretch: 104%; line-height: 1; }
 
 /* somebody on the staff, talking to you */
