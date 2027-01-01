@@ -204,8 +204,8 @@ export function landGround(w: World, held: Held[], turns: Turn[] = [], who: Who 
   if (!g) return;
   const clubs = clubsOf(w, who), plans = new Map(clubs.map((c) => [c, coachThinks(w, c, g)]));
   const R = makeRng(`${w.seed}|grow|${g.season}|${g.md}|${who}`);
-  // as after a match, what everyone in his position learned is nothing to do with him
-  const sum = new Map(Object.entries(g.others ?? {})), key = (work: Work, p: Player): string => work + groupOf(p.pos[0]!);
+  // as after a match, what everyone doing his job learned is nothing to do with him. A man learning a position is set beside those who play there
+  const sum = new Map(Object.entries(g.others ?? {})), key = (work: Work, p: Player): string => work + groupOf(trainsAs(p));
   for (const t of held) for (const l of t.lessons) { const p = w.players[l.id]; if (!p) continue; const s = sum.get(key(t.work, p)) ?? { n: 0, h: HABITS.map(() => 0) }; s.n += l.n; l.hab.forEach((d, i) => { s.h[i]! += d; }); sum.set(key(t.work, p), s); }
   if (who === 'them') g.others = Object.fromEntries([...sum].map(([k, s]) => [k, { n: s.n, h: s.h.map(r3) }])); else w.ground = null;
   const by = new Map<string, Held[]>();
