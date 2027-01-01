@@ -182,11 +182,11 @@ function fancy(S: MatchState, p: MP, h: Habit): number {
     case 'long': e += 0.7 * (m.directness - 0.5) + 0.3 * (m.risk - 0.5) + 1.5 * (t.direct - 0.5) * obey + r.long * obey; break;
     case 'through': e += -0.3 + 1.1 * (m.creativity - 0.5) + 0.6 * (m.risk - 0.5) + 0.5 * (t.direct - 0.5) * obey + r.through * obey; break;
     case 'switch': e += 0.6 * (m.creativity - 0.5) + 0.7 * (t.width - 0.5) * obey; break;
-    case 'cross': e += -0.6 - 0.8 * wrongWay(p) + r.cross * obey + 0.7 * (t.width - 0.5) * obey + 0.3 * (m.directness - 0.5); break;
+    case 'cross': e += -0.75 - 0.8 * wrongWay(p) + r.cross * obey + 0.7 * (t.width - 0.5) * obey + 0.3 * (m.directness - 0.5); break;
     case 'carry': e += 0.9 * (m.dribble - 0.5) + 0.3 * (m.directness - 0.5) - 0.5 * (t.tempo - 0.5) * obey + r.carry * obey; break;
     case 'takeOn': e += -1.6 + 1.7 * (m.dribble - 0.5) + 0.7 * (m.risk - 0.5) + r.carry * obey + 0.25 * p.conf; break;
     case 'shootBox': e += 0.7 * (m.ego - 0.5) + 0.5 * r.shoot * obey + 0.2 * p.conf; break;
-    case 'shootFar': e += -0.4 + 1.7 * (m.ego - 0.5) + 0.5 * (m.risk - 0.5) + r.shoot * obey + 0.3 * p.conf; break;
+    case 'shootFar': e += -0.2 + 1.7 * (m.ego - 0.5) + 0.5 * (m.risk - 0.5) + r.shoot * obey + 0.3 * p.conf; break;
     case 'hold': e += r.hold * obey - 0.8 * (m.tempo - 0.5) - 0.8 * (t.tempo - 0.5) * obey; break;
     default: break;
   }
@@ -351,11 +351,11 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     const box = ax > W - 17 && Math.abs(ay - CY) < 21;
     const mine = 0.7 + 0.6 * (box ? ef(p, 'finishing') : ef(p, 'longShots'));
     const facingGoal = ((gx - bx) * fdx + (CY - by) * fdy) / (gd || 1);
-    const turn = (facingGoal < 0 ? 0.55 : 1) / Math.sqrt(footCost(p, Math.atan2(CY - by, gx - bx)));
+    const turn = (1 - 0.3 * (1 - facingGoal)) / Math.sqrt(footCost(p, Math.atan2(CY - by, gx - bx)));
     const believed = c01(xg * mine * turn * (first ? 0.85 : 1) * Math.exp(gauss(R) * 0.25 * (1.3 - sk.anticipation)));
     const f = fancy(S, p, box ? 'shootBox' : 'shootFar');
     const urge = 1 + 0.45 * heat * (lead <= 0 ? 1 : 0) * (1 - m.composure);
-    add('shot', -1, gx, CY, true, believed, believed * f * urge * 0.7 - (1 - believed) * 0.024 * lossW);
+    add('shot', -1, gx, CY, true, believed, believed * f * urge * 0.7 - (1 - believed) * 0.018 * lossW);
   }
 
   // or simply bring it under control
@@ -438,7 +438,7 @@ export function decideHeader(S: MatchState, p: MP): Choice {
   const gd = hyp(W - ax, ay - CY);
   if (gd < 18 && ax < W - 0.8) {
     const xg = c01(xgFrom(ax, ay, shotBlockers(S, side, b.x, b.y) * 0.5, press, true, keeperOut(S, side, b.x, b.y)) * (0.5 + 0.9 * head));
-    add('header', -1, flip ? 0 : W, CY, true, xg, xg * fancy(S, p, 'shootBox') - (1 - xg) * 0.026);
+    add('header', -1, flip ? 0 : W, CY, true, xg, xg * fancy(S, p, 'shootBox') - (1 - xg) * 0.05);
   }
   for (let i = from(side), e = i + 11; i < e; i++) {
     const q = S.P[i]!;
