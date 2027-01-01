@@ -187,6 +187,11 @@ export async function watchCard(match: string, from?: { part: Card['part']; n: n
   } catch (e) { say((e as Error).message, true); }
 }
 
+/** Goes beside one of my results wherever it is listed, when there is something to watch. */
+export function WatchIcon({ match }: { match: string }): JSX.Element | null {
+  return ours().some((c) => c.match === match) ? <button class="watchit" aria-label="Watch the highlights" data-tip="Watch the highlights" onClick={() => void watchCard(match)}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M9.8 7.6v8.8l6.8-4.4z" fill="currentColor" /></svg></button> : null;
+}
+
 /** A row of goals to press. */
 function Goals({ c, only }: { c: Card; only?: string }): JSX.Element {
   return <span class="row wrap" style="gap:6px">{c.scenes.map((x, n) => (x.goals.length && (!only || x.goals.some((g) => g.id === only && !g.own)) ? <button key={n} class="btn small" data-tip={x.text} onClick={() => void watchCard(c.match, { part: 'goals', n })}>{x.goals.map((g) => `${last(g.name)}${g.own ? ' (og)' : ''}`).join(', ')} <span class="amber num">{x.label}'</span></button> : null))}</span>;

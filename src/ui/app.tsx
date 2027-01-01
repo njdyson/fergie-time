@@ -18,7 +18,7 @@ import { Market } from './market.tsx';
 import { Office } from './office.tsx';
 import { PlayerSheet } from './player.tsx';
 import { ClubSheet } from './clubsheet.tsx';
-import { Match, Review } from './match.tsx';
+import { Match } from './match.tsx';
 import { Film, showing } from './film.tsx';
 import { Sacked, Summer } from './summer.tsx';
 import { Newer } from './version.tsx';
@@ -30,7 +30,7 @@ export function App(): JSX.Element {
   return (
     <>
       {(m === 'title' || m === 'game' || m === 'summer' || m === 'sacked') && <Newer />}
-      {m === 'title' || !hasWorld() ? <Title /> : m === 'start' ? <Start /> : m === 'lobby' ? <Lobby /> : m === 'match' ? <Match /> : m === 'review' ? <Review /> : m === 'summer' ? <Summer /> : m === 'sacked' ? <Sacked /> : <Shell />}
+      {m === 'title' || !hasWorld() ? <Title /> : m === 'start' ? <Start /> : m === 'lobby' ? <Lobby /> : m === 'match' ? <Match /> : m === 'summer' ? <Summer /> : m === 'sacked' ? <Sacked /> : <Shell />}
       {m !== 'title' && hasWorld() && <Sheets />}
       {showing.value && hasWorld() && <Film s={showing.value} />}
       {working.value && <div class="busy" role="status"><h2>{working.value.text}</h2><div class="meter" style="width:260px"><i style={{ width: `${(100 * working.value.done) / Math.max(1, working.value.of)}%`, background: 'var(--lamp)', transition: 'width .2s' }} /></div><span class="mist num">{working.value.done} of {working.value.of} {working.value.what ?? 'matches'}</span></div>}

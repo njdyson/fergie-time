@@ -2,7 +2,7 @@ import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { coachSays } from './training.tsx';
 import { myWeek } from '../world/plan.ts';
-import { act, go, me, mode, nextFixture, openPlayer, say, theNorms, W } from './store.ts';
+import { act, go, me, nextFixture, openPlayer, say, theNorms, W } from './store.ts';
 import { ClubLink, Crest, Dialog, Face, list, money, Pips, PlayerLink, Rate, StaffFace, status } from './kit.tsx';
 import { assistantOf, JOB_NAME, coachOf, staffById } from '../world/staff.ts';
 import { clubOf, available, schoolOf, squadOf } from '../world/brains.ts';
@@ -40,7 +40,7 @@ function LastTime(): JSX.Element | null {
   const key = `${w.season}-${l.f.id}`, h = clubOf(w, l.f.home), a = clubOf(w, l.f.away);
   return (
     <section class="panel row between wrap"><div class="row"><Crest club={h} size={34} /><div><b>{h.name} <span class="num">{l.f.score![0]} - {l.f.score![1]}</span> {a.name}</b><div class="small mist">Your last match. {compName(l.f)}</div></div><Crest club={a} size={34} /></div>
-      <div class="row">{ours().some((c) => c.match === key) && <button class="btn" onClick={() => void watchCard(key)}>Watch it back</button>}<button class="btn quiet" onClick={() => { mode.value = 'review'; }}>The figures</button></div></section>
+      <div class="row">{ours().some((c) => c.match === key) && <button class="btn" onClick={() => void watchCard(key)}>Watch it back</button>}<button class="btn quiet" onClick={() => go('room', 'last')}>The figures</button></div></section>
   );
 }
 
