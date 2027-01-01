@@ -48,6 +48,7 @@ A match is a pure function of its two team sheets and a seed. The same input giv
 - [The money, and what players cost](docs/MONEY.md)
 - [The staff market](docs/STAFF.md)
 - [Talking to the staff](docs/TALK.md)
+- [Players' minds](docs/MINDS.md)
 - [Does good analysis win?](docs/SKILL.md)
 - [The season before, and everybody's past](docs/PAST.md)
 - [How film is kept](docs/FILM.md)

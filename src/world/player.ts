@@ -1,6 +1,7 @@
 import { chance, gauss, int, pick, pickWeighted, rand, range, type Rng } from '../engine/rng.ts';
 import { HABITS, type Mind, type MindKey, type Pos, type SkillKey, type Skills, type Squaddie } from '../engine/types.ts';
 import { clamp } from '../engine/pitch.ts';
+import type { Inner } from './character.ts';
 import type { Goes, Marks } from './marks.ts';
 import { makeName, type Nation } from './names.ts';
 
@@ -74,6 +75,8 @@ export interface Player extends Squaddie {
   partner?: string | null;
   /** the position he trains for, if he was asked to learn one: see places.ts */
   learning?: Pos | null;
+  /** what he remembers and what we have learnt of him, for those who have been mine: see character.ts */
+  inner?: Inner;
   /** what people have seen him do in matches; the columns are in seen.ts */
   seen?: number[];
 }

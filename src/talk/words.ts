@@ -6,29 +6,42 @@
  * only says it better, and differently from last time.
  */
 import type { Report } from '../world/report.ts';
-import { aloud, matchFigures, standing, type CoachReport } from '../world/coaching.ts';
+import { reportOn, type CoachReport } from '../world/coaching.ts';
 import { clubOf } from '../world/brains.ts';
 import type { oldScores } from '../world/opponents.ts';
+import { aJob } from '../world/places.ts';
 import { onPens, spotKicks } from '../world/pens.ts';
 import { coachSays, SAID, type Thinking } from '../world/plan.ts';
 import type { Player } from '../world/player.ts';
+import { onHisMind, traitsOf } from '../world/character.ts';
+import { moodOf } from '../world/mood.ts';
+import { fact, outlook } from '../world/voice.ts';
 import { inBrief, judged, verdict, wanted, type Brief, type Find } from '../world/scouting.ts';
 import { inWords, PARTS, type RivalReport } from '../world/rivals.ts';
 import { LOOKS, rank } from '../world/seen.ts';
-import { character, type Staff } from '../world/staff.ts';
+import { character, coachOf, type Staff } from '../world/staff.ts';
 import type { Msg, World } from '../world/types.ts';
 import type { Remark } from '../match/review.ts';
 import type { Side } from '../engine/types.ts';
 import { VOICE } from './assistant.ts';
 import { Trouble, type Model, type Turn } from './model.ts';
 import { judgement } from './scout.ts';
+import { believes, HEARD, shape, TONGUE, viewOf } from './view.ts';
 
 export interface Piece {
   /** what sort of thing it is, so that he does not repeat himself from one to the next */
   kind: string;
   /** what he is writing, and how long it should be */
   task: string;
-  /** the built-in lines, which hold everything that has to be said */
+  /** who it is about, so that he can pick up where he left off */
+  of?: string;
+  /** what makes it the same piece again, when the facts round it move on. He said it on the day, and it stays as he said it */
+  once?: string;
+  /** what he knows, as facts for him to choose from. With these he is never shown the built-in lines */
+  facts?: string[];
+  /** the one thing to build it round, and how */
+  lead?: string; shape?: string;
+  /** the built-in lines. Without `facts` they are everything that has to be said */
   plain: string[];
   /** what those lines rest on */
   more?: string[];
@@ -38,12 +51,13 @@ export interface Piece {
 
 // ── What there is to write ──────────────────────────────────────────────────
 
-const about = (p: Player): string => `${p.first} ${p.last}, ${p.pos.join('/')}, ${p.age}`;
+const about = (p: Player): string => `${p.first} ${p.last}, ${p.age}, ${aJob(p.pos[0]!)}`;
 /** The coach on one of ours, after a proper look at him. */
-export const onPlayer = (w: World, p: Player, r: CoachReport): Piece => ({
-  kind: 'player', task: `Your view of our player ${about(p)}, after putting him through the drills. Two to four short sentences.`, plain: r.say,
-  more: [...r.marks.map((m) => `${aloud(m)} (${standing(m, p.pos[0] === 'GK')})`), ...matchFigures(w, p).filter((m) => m.usual && !m.early).map((m) => `In matches, ${m.label.toLowerCase()}: ${m.him}, and the usual man in his position ${m.usual}`)],
-});
+export const onPlayer = (w: World, p: Player, r: CoachReport): Piece => ({ kind: 'player', of: p.id, once: `${p.id}${p.last}${r.season}.${r.md}`, task: `What you would say to the manager about our player ${about(p)}, after training. One to three short sentences.`, plain: r.say, ...viewOf(w, coachOf(w), p, r) });
+const MATCH = [
+  'Open with the man who decided it, one way or the other, then what it says about the side.', 'Open with the thing you would change before the next match, then what made you think so.', 'Say how it felt to sit through, in a sentence, then the one thing that explains the result.',
+  'Argue one point about the match and stop. Name at most two players.', 'Open with what went right, however small, then what did not.',
+];
 /** The assistant on the match just played. `name` turns a player's id into his name. */
 export function onMatch(r: Report, side: Side, said: Remark[][], opponent: string, name: (id: string) => string): Piece {
   const a = r.score[side], b = r.score[1 - side]!, how = r.pens ? `drew ${a}-${b} with ${opponent} and ${r.pens[side] > r.pens[1 - side]! ? 'won' : 'lost'} on penalties` : a > b ? `beat ${opponent} ${a}-${b}` : a < b ? `lost to ${opponent} ${b}-${a}` : `drew ${a}-${b} with ${opponent}`;
@@ -51,9 +65,10 @@ export function onMatch(r: Report, side: Side, said: Remark[][], opponent: strin
   // he knows who plays for whom, and the lines do not always say
   const ids = [...new Set(said.flat().flatMap((x) => [...x.text.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]!)))], of = (s: number): string => ids.filter((id) => r.lines.find((l) => l.id === id)?.side === s).map(name).join(', ');
   const sides = [[of(side), 'Ours'], [of(1 - side), 'Theirs']].flatMap(([who, what]) => (who ? [`${what}: ${who}`] : []));
+  const heard = said.flat().map((x) => `${named(x.text)} (${named(x.about)}: ${named(x.figure)})`), key = `${r.score.join()}${r.motm}${r.ticks}`;
   return {
-    kind: 'match', task: `Your comments on the match. We ${how}. Two or three short paragraphs: how it went, then who stood out, then what to think about next, if there is anything.`,
-    plain: said.map((p) => p.map((x) => named(x.text)).join(' ')), more: [...sides, ...said.flat().map((x) => `${named(x.about)}: ${named(x.figure)}`)],
+    kind: 'match', task: `What you say to the manager after the match. We ${how}. One or two short paragraphs.`, plain: said.map((p) => p.map((x) => named(x.text)).join(' ')),
+    shape: shape(key, MATCH), facts: [...sides, ...heard],
   };
 }
 /** The coach on the week ahead. */
@@ -66,14 +81,15 @@ export const onSpotKicks = (w: World): Piece => ({
   kind: 'pens', task: 'Who you would have taking our penalties. One to three short sentences.', plain: onPens(w),
   more: spotKicks(w).filter((r) => r.n > 0).slice(0, 5).map((r) => `${r.p.last} has scored ${r.ok} of ${r.n} in training`),
 });
+const SCOUT = ['Open with whether you would sign him, then the reason.', 'Describe the kind of player he is, as if to somebody who has never seen him, then your doubt.', 'Open with your doubt, then whether it would stop you.', 'Say it in one or two sentences and stop.'];
 /** A scout on a man he has followed. */
 export const onFollowed = (w: World, p: Player, done: boolean): Piece => ({
-  kind: 'followed', task: `${done ? 'Your report' : 'What you can say so far'} on ${about(p)}, a player at another club that you ${done ? 'have been watching' : 'are still watching'}. Two to four short sentences.`, plain: [inBrief(judged(w, p))], more: [judgement(w, p)],
+  kind: 'followed', of: p.id, shape: shape(`${p.id}${done}`, SCOUT), facts: judgement(w, p).split(/(?<=[.;]) /), task: `${done ? 'Your report' : 'What you can say so far'} on ${about(p)}, a player at another club that you ${done ? 'have been watching' : 'are still watching'}. One to three short sentences.`, plain: [inBrief(judged(w, p))],
 });
 /** A scout on a man he found for a brief. */
 export const onFind = (w: World, b: Brief, f: Find): Piece => ({
-  kind: 'find', task: `What you think of ${about(w.players[f.player]!)}, a player at another club that you found when the manager asked for ${/^[aeiou]/.test(wanted(b)) ? 'an' : 'a'} ${wanted(b)}. Two to four short sentences.`, plain: [verdict(w, b, f)],
-  more: f.marks.map((m) => `${LOOKS[m.k].name}: ${rank(m.z, m.k)}${m.sure < 0.5 ? ', but not seen enough to be sure' : ''}`),
+  kind: 'find', task: `What you think of ${about(w.players[f.player]!)}, a player at another club that you found when the manager asked for ${/^[aeiou]/.test(wanted(b)) ? 'an' : 'a'} ${wanted(b)}. One to three short sentences. Say whether you would go for him.`, plain: [verdict(w, b, f)], of: f.player, shape: shape(`${f.player}${b.id}`, SCOUT),
+  facts: [verdict(w, b, f), ...f.marks.map((m) => `${LOOKS[m.k].name}: ${rank(m.z, m.k)}${m.sure < 0.5 ? ', but not seen enough to be sure' : ''}`)],
 });
 /** A scout on the side we play next. */
 export function onRival(w: World, r: RivalReport): Piece {
@@ -91,9 +107,21 @@ export const onOldScores = (rows: ReturnType<typeof oldScores>): Piece => ({
 });
 /** A message one of them sent. Everybody he named has to be in it still. */
 export function onMessage(w: World, m: Msg): Piece {
+  // his word on a man is the same one that is on the man's page
+  const p = m.player ? w.players[m.player] : undefined, r = m.kind === 'coach' && p && m.title === `${coachOf(w).first} on ${p.last}` ? reportOn(w, p) : null;
+  if (p && r && r.season === m.season && r.md === m.md) return onPlayer(w, p, r);
   const has = (p: Player): boolean => new RegExp(`(^|[^\\p{L}])${p.last.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'u').test(m.body), near = [m.player, ...(w.me ? clubOf(w, w.me).squad : [])].map((id) => (id ? w.players[id] : undefined)).filter((p): p is Player => !!p);
   return { kind: 'message', task: `A short message to the manager. Its heading is "${m.title}", which they have read, so do not repeat it. Say everything in the facts, and if they say where to find something, say that too. One to four short sentences.`, plain: [m.body], must: [...new Set(near.filter(has).map((p) => p.last))] };
 }
+
+/** One of mine, on how things are going for him. */
+export const onLife = (w: World, p: Player): Piece => {
+  const top = onHisMind(p, w).slice(0, 4);
+  return {
+    kind: 'life', task: 'How things are going for you at the club, as you would say it to somebody you trust. One to three short sentences.', plain: outlook(p, w),
+    more: [`Your mood: ${moodOf(w, p).head.replace(/^He is/, 'you are').replace(/^He has/, 'you have').replace(/^He wants/, 'you want').replace(/^He would/, 'you would')}`, ...top.map((m) => `${fact(m)}: ${m.v <= -0.45 ? 'this hurt you badly' : m.v <= -0.15 ? 'this bothered you' : m.v < 0.15 ? 'you have let it go' : m.v < 0.45 ? 'this pleased you' : 'this meant a great deal to you'}`)],
+  };
+};
 
 // ── Putting it in his words ─────────────────────────────────────────────────
 
@@ -101,20 +129,39 @@ const JOB: Record<Staff['job'], string> = { assistant: 'assistant manager', coac
 export const whoWrites = (w: World, s: Staff): string => `You are ${s.first} ${s.last}, ${JOB[s.job]} at ${clubOf(w, w.me).name}, a football club. You are writing to ${w.manager}, the manager.
 
 Your character: ${character(s)} ${VOICE[s.manner]}
+How you talk: ${TONGUE[s.manner]} Somebody who knows you would recognise it from one line.
+You on other days, to show how you sound. Never use these lines or their wording:
+${HEARD[s.manner].map((x) => `"${x}"`).join('\n')}
+What you believe: ${believes(s)} It colours what you notice and what you make of it. Never state it as a rule.
 
-You are given what you know, and you put it in your own words.
-- Say only what the facts say. Never add a reason, an event, a name or an opinion of a player that is not in them. If they say you are not sure, or have not seen enough, you are not sure.
+You are given what you know, and you say what you make of it.
+- You have an opinion, and you commit to it. Pick what matters and leave the rest out. Never go through a player quality by quality.
+- Say only what the facts say. Never add a reason, an event, a name or a quality of a player that is not in them. What it means for the side, and what you would do about it, is yours to say. If they say you are not sure, or have not seen enough, you are not sure.
 - Keep the strength of it. Good is not brilliant, and a doubt is not a disaster.
 - No figures at all, in digits or as a count. The manager has the figures beside your words. Say what they mean.
-- Plain spoken English, as a real football man would put it to somebody he works with. Write as yourself and let your character show, but lightly. Say "I", and "we" for the club.
+- Plain spoken English, as a real football man would put it to somebody he works with. Say "I", and "we" for the club.
 - Start with what matters most, not with a greeting and not with a saying. No sign-off.
-- Do not copy the sentences you are given, and do not open or phrase things the way you did before.
+- Do not copy the sentences you are given, and do not open or phrase things the way you did before. Keep clear of stock lines such as in the picture, useful to us, stands out, holding him back, a work in progress or something to build on.
 - Use players' surnames. No lists, no headings, no markdown, no dashes as punctuation. Never talk about facts you were given, artificial intelligence, a game, a program or simulations.`;
 
-export function askFor(x: Piece, before: string[]): string {
+/** A player speaking for himself. His traits shape how he talks, and he never names them: hearing him is one way to find them out. */
+export const whoSpeaks = (w: World, p: Player): string => `You are ${p.first} ${p.last}, ${p.age}, a footballer at ${clubOf(w, w.me).name}. You are talking about how things are going for you. The manager is ${w.manager}.
+
+Your character, which shows in how you talk: ${traitsOf(p).map((x) => x.word).join(', ')}. Never describe yourself with these words.
+
+You are given what has happened and how you took it, and you put it in your own words.
+- Say only what the facts say. Never add an event, a reason, a name or a promise that is not in them.
+- Keep the strength of it. If it bothered you, do not rage. If it hurt you badly, do not shrug.
+- No figures at all, in digits or as a count.
+- Plain spoken English, the way a footballer talks when no cameras are on. Say "I". Call the manager "the manager" or "the gaffer", never "he" or "she".
+- Do not copy the sentences you are given. No greeting, no lists, no headings, no markdown, no quotation marks, no dashes as punctuation. Never talk about facts you were given, artificial intelligence, a game, a program or simulations.`;
+
+export function askFor(x: Piece, before: string[], last?: string): string {
+  const again = last ? `What you said about him last time. Do not say it again: say what you make of him now, from another side:\n"${last}"` : '', used = before.length ? `What you wrote the last few times, about other things. Use none of these openings, phrases or ways of building it:\n${before.map((b) => `"${b}"`).join('\n')}` : '';
+  if (x.facts) return [`Write this: ${x.task}`, x.lead ? `Your point: ${x.lead}${/[.?]$/.test(x.lead) ? '' : '.'} That is a note to yourself, so do not use its words.` : '', x.shape ? `How: ${x.shape}` : '', `What you know. Most of it should stay unsaid. Use only what bears on your point:\n${x.facts.map((f) => `- ${f}`).join('\n')}`, again, used, 'Reply with your words and nothing else.'].filter(Boolean).join('\n\n');
   return [
-    `Write this: ${x.task}`, `What has to come across:\n${x.plain.join('\n')}`, x.more?.length ? `What it rests on. Use it to judge how strongly to put things, and bring in anything in it that stands out:\n${x.more.join('\n')}` : '',
-    before.length ? `What you wrote the last few times, about other things. Sound like the same man, but use different openings and phrases:\n${before.map((b) => `"${b}"`).join('\n')}` : '', 'Reply with your words and nothing else.',
+    `Write this: ${x.task}`, x.shape ? `How: ${x.shape}` : '', `What has to come across:\n${x.plain.join('\n')}`, x.more?.length ? `What it rests on. Use it to judge how strongly to put things, and bring in anything in it that stands out:\n${x.more.join('\n')}` : '',
+    used, 'Reply with your words and nothing else.',
   ].filter(Boolean).join('\n\n');
 }
 
@@ -127,13 +174,16 @@ export function tidy(text: string, x: Piece): string[] | string {
   const lost = (x.must ?? []).filter((n) => !all.includes(n));
   return lost.length ? `You left out ${lost.join(' and ')}. Say it again with everybody in it.` : ps;
 }
+const opens = (t: string): string => t.toLowerCase().replace(/[^\p{L}' ]/gu, '').split(/\s+/).slice(0, 3).join(' ');
 /** One piece in his words. He gets a second go if the first will not do, and after that the built-in lines are better. */
-export async function write(m: Model, system: string, x: Piece, before: string[], signal?: AbortSignal): Promise<string[]> {
-  const turns: Turn[] = [{ who: 'me', text: askFor(x, before) }];
+export async function write(m: Model, system: string, x: Piece, before: string[], signal?: AbortSignal, last?: string): Promise<string[]> {
+  const turns: Turn[] = [{ who: 'me', text: askFor(x, before, last) }];
   for (let k = 0; k < 2; k++) {
     const a = await m.ask({ system, tools: [], turns, signal });
     if (a.end !== 'done') throw new Trouble('other', `ended with ${a.end}`);
-    const got = tidy(a.text, x);
+    let got = tidy(a.text, x);
+    // the same way in as last time is the first thing anybody notices
+    if (typeof got !== 'string' && k === 0 && [...before, last ?? ''].some((b) => b && opens(b) === opens((got as string[])[0]!))) got = 'You opened that way before. Say it again with a different opening.';
     if (typeof got !== 'string') return got;
     turns.push({ who: 'him', text: a.text || 'Nothing.', calls: [], kept: a.text ? a.kept : undefined }, { who: 'me', text: got });
   }

@@ -1,4 +1,6 @@
 /** Buying and selling. Rival clubs shop for what they lack, not for what is good. */
+import { feelings } from './character.ts';
+import { makesRoom, newDeal, remember, saysGoodbye } from './minds.ts';
 import { chance, pick, rand } from '../engine/rng.ts';
 import type { Pos } from '../engine/types.ts';
 import { clamp } from '../engine/pitch.ts';
@@ -87,6 +89,7 @@ export function transfer(w: World, p: Player, to: Club, fee: number, wage: numbe
     from.squad = from.squad.filter((id) => id !== p.id);
     from.xi = from.xi.map((id) => (id === p.id ? '' : id)); from.bench = from.bench.filter((id) => id !== p.id);
     from.cash += fee; from.books.sold += fee;
+    if (from.id === w.me) saysGoodbye(w, p);
     for (const q of squadOf(w, from)) delete q.bonds[p.id];
   }
   to.squad.push(p.id); to.cash -= fee; to.books.bought += fee;
@@ -96,7 +99,7 @@ export function transfer(w: World, p: Player, to: Club, fee: number, wage: numbe
   price(p);
   w.offers = w.offers.filter((o) => o.player !== p.id);
   w.shortlist = w.shortlist.filter((id) => id !== p.id);
-  if (to.id === w.me) { p.known = Math.max(p.known, 0.5); story(w, p, from ? `Signed from ${from.name}` : 'Signed on a free'); }
+  if (to.id === w.me) { p.known = Math.max(p.known, 0.5); story(w, p, from ? `Signed from ${from.name}` : 'Signed on a free'); makesRoom(w, p); }
 }
 export function story(w: World, p: Player, text: string): void {
   (p.story ??= []).push({ s: w.season, md: w.md, text });
@@ -194,7 +197,11 @@ export function answer(w: World, offerId: number, yes: boolean): string {
   const p = w.players[o.player]!, buyer = clubOf(w, o.from);
   w.offers = w.offers.filter((x) => x !== o);
   if (!yes) {
-    if (p.unhappy || buyer.rep > clubOf(w, w.me).rep + 0.15) { p.content = clamp(p.content - 0.12, 0, 1); return `${p.last} is disappointed. He fancied the move.`; }
+    if (p.unhappy || buyer.rep > clubOf(w, w.me).rep + 0.15) {
+      const m = remember(w, p, 'blocked', { x: buyer.name, much: p.unhappy ? 1.5 : 1 });
+      p.content = clamp(p.content + (p.unhappy || m.v < -0.1 ? -0.1 : 0), 0, 1);
+      return m.v < -0.1 ? `${p.last} is disappointed. He fancied the move.` : m.v > 0.1 ? `You turn ${buyer.name} away. ${p.last} is glad you want to keep him.` : `You turn ${buyer.name} away. ${p.last} says he understands.`;
+    }
     return `You turn ${buyer.name} away.`;
   }
   if (clubOf(w, w.me).squad.length <= 18) return 'You would be left with too few players.';
@@ -204,20 +211,21 @@ export function answer(w: World, offerId: number, yes: boolean): string {
 }
 export function renew(w: World, id: string): { wage: number; years: number } {
   const p = w.players[id]!;
-  return { wage: Math.max(p.wage, Math.round(Math.max(p.wage * 1.05, wageFor(p)) * (1.05 + 0.25 * p.mind.ego - 0.15 * p.content + (p.unhappy ? 0.35 : 0)))), years: p.age > 31 ? 1 : p.age > 28 ? 2 : 4 };
+  return { wage: Math.max(p.wage, Math.round(Math.max(p.wage * 1.05, wageFor(p)) * (1.05 + 0.25 * p.mind.ego - 0.15 * p.content + (p.unhappy ? 0.35 : 0) - 0.1 * feelings(p, w).boss))), years: p.age > 31 ? 1 : p.age > 28 ? 2 : 4 };
 }
 /** Past talking to. */
 export const willNotTalk = (p: Player): boolean => !!p.unhappy && p.content < 0.15;
 export function agree(w: World, id: string): string {
   const p = w.players[id]!, d = renew(w, id);
   if (willNotTalk(p)) return `${p.last} will not discuss it. He wants to leave.`;
-  p.wage = d.wage; p.contract = d.years; p.content = clamp(p.content + 0.12, 0, 1);
+  p.wage = d.wage; p.contract = d.years; p.content = clamp(p.content + 0.09, 0, 1); newDeal(w, p);
   price(p);
   return `${p.last} signs for ${d.years} more ${d.years === 1 ? 'season' : 'seasons'}.`;
 }
 export function release(w: World, id: string): string {
   const me = clubOf(w, w.me), p = w.players[id]!;
   if (me.squad.length <= 18) return 'You would be left with too few players.';
+  saysGoodbye(w, p);
   const pay = Math.round(p.wage * 8);
   me.cash -= pay; me.books.other -= pay;
   me.squad = me.squad.filter((x) => x !== id); me.xi = me.xi.map((x) => (x === id ? '' : x)); me.bench = me.bench.filter((x) => x !== id);
