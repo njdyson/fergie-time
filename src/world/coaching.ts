@@ -152,7 +152,7 @@ export function landSession(w: World, done: Array<{ id: string; ask: Pick<DrillA
 }
 
 export interface CoachMark { k: TestKey; /** spreads above the middle of our squad */ z: number; sure: number; /** 1 is the best of those who did it */ place: number; of: number; /** too many level with him to call him first or last */ level: boolean; score: Score }
-export interface CoachReport { marks: CoachMark[]; say: string[]; rounds: number; season: number; md: number }
+export interface CoachReport { marks: CoachMark[]; say: string[]; /** what matters most where he plays */ job: TestKey[]; /** what stands out in his matches, or nothing */ shows: string; rounds: number; season: number; md: number }
 
 function marksFor(w: World, t: Training, p: Player): CoachMark[] {
   const gk = p.pos[0] === 'GK', mates = squadOf(w, clubOf(w, w.me)).filter((q) => (q.pos[0] === 'GK') === gk && t.men[q.id]);
@@ -165,6 +165,14 @@ function marksFor(w: World, t: Training, p: Player): CoachMark[] {
     const m = mean(all), sd = Math.sqrt(mean(all.map((v) => (v - m) ** 2))) || 1, sure = s.n / (s.n + TEST[k].settles);
     return [{ k, z: Math.round(sure * ((s.v - m) / sd) * 100) / 100, sure: Math.round(sure * 100) / 100, place: 1 + all.filter((v) => v > s.v).length, of: all.length, level: all.filter((v) => v === s.v).length > 2, score: s }];
   });
+}
+
+/** Where one of ours has shown more or less than another in training, in spreads, the most in his favour first. Only what is sure. */
+export function compared(w: World, p: Player, q: Player): Array<{ k: TestKey; by: number }> {
+  const t = training(w);
+  if (!t || !t.men[p.id] || !t.men[q.id] || t.men[p.id]!.rounds !== t.men[q.id]!.rounds) return [];
+  const his = marksFor(w, t, q);
+  return marksFor(w, t, p).flatMap((m) => { const o = his.find((x) => x.k === m.k); return o && m.sure >= SURE && o.sure >= SURE ? [{ k: m.k, by: m.z - o.z }] : []; }).sort((a, b) => b.by - a.by);
 }
 
 /** The bare numbers, for a manager who would rather judge for himself. */
@@ -248,7 +256,7 @@ export function reportOn(w: World, p: Player): CoachReport | null {
   if (seen) say.push(seen);
   const dark = marks.filter((m) => m.sure < SURE && job.includes(m.k));
   if (dark.length) say.push(main.length ? `I've not seen enough of his ${listed(dark.map((m) => TEST[m.k].noun))} yet.` : "I've not seen enough of him yet.");
-  return { marks, say, rounds: t.men[p.id]!.rounds, season: t.season, md: t.asked[p.id]! };
+  return { marks, say, job, shows: seen, rounds: t.men[p.id]!.rounds, season: t.season, md: t.asked[p.id]! };
 }
 /** The thing that stands out most in his real matches, from the same notes the scouts keep. */
 function fromMatches(w: World, p: Player, g: Group): string {

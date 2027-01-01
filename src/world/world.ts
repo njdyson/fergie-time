@@ -19,6 +19,7 @@ import { assistantOf, coachOf, hireStaff, staffId, trustOf } from './staff.ts';
 import { backroomSummer, leaveBehind, openBackroom } from './backroom.ts';
 import { commonLesson, takeHome } from './learning.ts';
 import { story, transfer } from './market.ts';
+import { saysGoodbye, weMoved, weWon } from './minds.ts';
 import { ordinal, seasonTotal } from './week.ts';
 import type { Report } from './report.ts';
 import { CUP_NAME, LEAGUE_NAMES, type Club, type SeasonSummary, type World } from './types.ts';
@@ -147,13 +148,14 @@ export function nextSeason(w: World): void {
       c.history.push({ season: w.season, div, pos: i + 1, pts: row.pts });
       const prize = Math.round((div === 0 ? 6200 : 1900) * (1.25 - (i / 15) * 0.85));
       c.cash += prize;
-      if (i === 0) { c.honours.push(`${LEAGUE_NAMES[div]} ${seasonName(w.season)}`); if (c.id === w.me) w.career.honours.push(`${LEAGUE_NAMES[div]}, season ${w.season}`); }
+      if (i === 0) { c.honours.push(`${LEAGUE_NAMES[div]} ${seasonName(w.season)}`); if (c.id === w.me) { w.career.honours.push(`${LEAGUE_NAMES[div]}, season ${w.season}`); weWon(w, LEAGUE_NAMES[div]); } }
       const deserved = div === 0 ? 1 - 0.52 * (i / 15) : 0.56 - 0.44 * (i / 15);
       c.rep = Math.round(clamp(c.rep + (deserved - c.rep) * 0.16, 0.05, 1) * 1000) / 1000;
     });
   }
   for (const id of s.up) { const c = clubOf(w, id); c.div = 0; c.rep = clamp(c.rep + 0.04, 0, 1); }
   for (const id of s.down) { const c = clubOf(w, id); c.div = 1; c.rep = clamp(c.rep - 0.04, 0, 1); if (c.id !== w.me && chance(R, 0.55)) c.boss = makeBoss(R, w.season + 1); }
+  if (s.up.includes(w.me)) weMoved(w, true); else if (s.down.includes(w.me)) weMoved(w, false);
   w.season++;
   w.md = 0;
   turnPage(w);
@@ -178,7 +180,7 @@ export function nextSeason(w: World): void {
     }
     if (!c) { if (p.age > 22 && chance(R, 0.4)) { delete w.players[p.id]; } continue; }
     if (p.contract <= 0) {
-      if (c.id === w.me) { drop(c, p.id); p.contract = 0; news(w, 'player', `${p.first} ${p.last} leaves on a free`, 'His contract ran out.', { player: p.id }); }
+      if (c.id === w.me) { saysGoodbye(w, p); drop(c, p.id); p.contract = 0; news(w, 'player', `${p.first} ${p.last} leaves on a free`, 'His contract ran out.', { player: p.id }); }
       else if (chance(R, rate(p) > levelFor(c.rep) - 0.05 ? 0.92 : 0.5)) { p.contract = int(R, 2, 4); p.wage = Math.max(p.wage, wageFor(p)); } else { drop(c, p.id); p.contract = 0; }
     }
     price(p);
