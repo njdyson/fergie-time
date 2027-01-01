@@ -1,14 +1,16 @@
 /**
- * Reading what the manager asked for. Plain pattern matching: it finds the
+ * Reading what the manager asked for, for anyone whose scouts have no key to talk with (src/talk/scout.ts does it when
+ * they have) and for when nobody answers. Plain pattern matching: it finds the
  * position, the qualities a scout can judge and the limits, and it says which
  * parts it did not follow, so nobody is sent off on a guess.
  */
 import type { Pos } from '../engine/types.ts';
+import type { Nation } from './names.ts';
 import { LOOKS, traitsFor, type Trait } from './seen.ts';
 import type { Group } from './style.ts';
 
 export interface Limits { /** oldest and youngest he may be */
-  maxAge?: number; minAge?: number; fee?: number; wage?: number; tall?: number; foot?: -1 | 1; free?: boolean; sale?: boolean;
+  maxAge?: number; minAge?: number; fee?: number; wage?: number; tall?: number; /** no taller than this */ small?: number; /** from one of these countries */ nations?: Nation[]; foot?: -1 | 1; free?: boolean; sale?: boolean;
   /** good with either foot */ both?: boolean;
   /** his contract is nearly up */ ends?: boolean;
   /** a small part of what we have to spend, whatever that is */ cheap?: boolean;

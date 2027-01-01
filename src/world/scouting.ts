@@ -142,6 +142,8 @@ export function inLimits(w: World, p: Player, L: Limits, c: Club | null = clubOf
   if (L.maxAge !== undefined && p.age > L.maxAge) return false;
   if (L.minAge !== undefined && p.age < L.minAge) return false;
   if (L.tall !== undefined && p.height < L.tall) return false;
+  if (L.small !== undefined && p.height > L.small) return false;
+  if (L.nations?.length && !L.nations.includes(p.nation)) return false;
   if (L.foot !== undefined && p.foot !== L.foot) return false;
   if (L.free && c) return false;
   if (L.both && p.weakFoot <= 0.6) return false;
