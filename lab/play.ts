@@ -14,7 +14,7 @@ export interface Summary {
   players: Array<{ id: string; side: Side; pos: string; st: PlayerStats; hab: number[]; energy: number; conf: number }>;
 }
 
-export function playOut(m: MatchSetup, tweak?: (S: MatchState) => void): Summary {
+export function playOut(m: MatchSetup, tweak?: (S: MatchState) => void, hear?: (e: MatchState['events'][number], S: MatchState) => void): Summary {
   const t0 = performance.now();
   const S = createMatch(m);
   tweak?.(S);
@@ -25,6 +25,7 @@ export function playOut(m: MatchSetup, tweak?: (S: MatchState) => void): Summary
     if (S.phase === 'play') play++;
     if (S.turnover !== lastTurn) { chains.push((S.turnover - lastTurn) / 10); lastTurn = S.turnover; }
     for (const e of S.events) {
+      hear?.(e, S);
       ev[e.kind] = (ev[e.kind] ?? 0) + 1;
       if (e.kind === 'shot') shots.push({ d: Math.hypot(W - fx(S, e.side, e.x), fy(S, e.side, e.y) - CY), xg: e.v, goal: false, header: e.note === 'header', side: e.side, kind: e.note });
       if (e.kind === 'goal') { goalMins.push((S.half === 2 ? 45 : 0) + Math.min(S.clock / 60, 47)); const l = shots[shots.length - 1]; if (l) l.goal = true; }

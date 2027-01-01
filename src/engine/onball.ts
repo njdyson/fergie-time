@@ -5,6 +5,7 @@
  * goal, given how likely he thinks it is to come off. Skill decides what he
  * notices and how well he strikes it. Character bends what he fancies.
  */
+import { type Ways, ways } from './ways.ts';
 import { chance, gauss, rand } from './rng.ts';
 import {
   Act, HABIT_INDEX, type Habit, type KickKind, type MatchState, type MP, type Side, type Thought,
@@ -34,9 +35,11 @@ const pool: Option[] = [];
 let n = 0;
 export const comesOff = (sort: Sort, p: number): number => { const [a, b] = ODDS[sort], q = clamp(p, 0.01, 0.99); return sig(a + b * Math.log(q / (1 - q))); };
 /** And what such a promise has usually been worth. */
-export const brings = (sort: Sort, promise: number): number => Math.min(0.9, Math.exp(TRUST[sort][0] + TRUST[sort][1] * Math.log(Math.max(1e-5, promise)) + TRUST[sort][2] * stand));
+export const brings = (sort: Sort, promise: number): number => Math.min(0.9, Math.exp(TRUST[sort][0] + TRUST[sort][1] * Math.log(Math.max(1e-5, promise)) + TRUST[sort][2] * stand + lean[`like_${sort}`] + lean.bold * (Math.log(Math.max(1e-5, promise)) + 4.5) + lean.settle * (stand + 4.5)));
 /** What the ball is worth where he has it now, as a log: a promise made in front of goal is a better one. */
 let stand = 0;
+/** The leanings his side plays by. */
+let lean: Ways = ways[0];
 /** How much he minds losing it, while he is making up his mind. */
 let fear = 1;
 /**
@@ -240,6 +243,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
   const side = p.side, m = p.md, sk = p.sk;
   const T = S.teams[side], tac = T.tactic;
   const R = S.rng;
+  lean = ways[side];
   const obey = 0.35 + 0.65 * m.discipline;
   const press = restart ? 0 : pressureOn(S, p);
   const hands = S.ball.hands === 1;
@@ -250,8 +254,8 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
   const ment = clamp(tac.mentality + T.push, 0, 1);
   // How much he minds giving it away.
   // A man who has lost his temper stops caring.
-  fear = Math.exp(1.5 * (0.5 - m.risk) - 1.2 * p.frus + 0.8 * (0.5 - ment) * obey + (lead > 0 ? 0.35 : lead < 0 ? -0.3 : 0) * heat * obey + 0.25 * p.conf * -0.6);
-  const gainW = 1 + 0.6 * (m.directness - 0.5) + 0.2 * (tac.direct - 0.5) * obey + 0.45 * (ment - 0.5) * obey;
+  fear = Math.exp(lean.wary + 1.5 * (0.5 - m.risk) - 1.2 * p.frus + 0.8 * (0.5 - ment) * obey + (lead > 0 ? 0.35 : lead < 0 ? -0.3 : 0) * heat * obey + 0.25 * p.conf * -0.6);
+  const gainW = 1 + lean.forward + 0.6 * (m.directness - 0.5) + 0.2 * (tac.direct - 0.5) * obey + 0.45 * (ment - 0.5) * obey;
   const here = spotValue(S, side, p.x, p.y);
   stand = Math.log(Math.max(1e-4, here));
   // how much better it has to be to tempt him forward is a matter of taste
@@ -458,7 +462,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
 export function decideHeader(S: MatchState, p: MP): Choice {
   n = 0; trying = practice.rate > 0 && chance(S.rng, practice.rate);
   const side = p.side, b = S.ball, ax = fx(S, side, b.x), ay = fy(S, side, b.y), press = Math.min(1.2, pressureOn(S, p));
-  fear = Math.exp(1.5 * (0.5 - p.md.risk)); stand = Math.log(Math.max(1e-4, spotValue(S, side, b.x, b.y)));
+  lean = ways[side]; fear = Math.exp(lean.wary + 1.5 * (0.5 - p.md.risk)); stand = Math.log(Math.max(1e-4, spotValue(S, side, b.x, b.y)));
   const head = ef(p, 'heading'), flip = S.dir[side] < 0;
   const gd = hyp(W - ax, ay - CY);
   if (gd < 18 && ax < W - 0.8) {

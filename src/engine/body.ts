@@ -1,0 +1,46 @@
+/**
+ * What bodies can and cannot do. Nothing in here is anybody's choice: these are fitted by lab/evolve.ts until matches
+ * between players who know what they are doing look like real ones.
+ */
+export const BODY = {
+  /** How much a man on his toes spoils a pass. */
+  pressPass: 0.658,
+  /** How much wilder a pass gets for every metre past 18. */
+  farPass: 0.137,
+  /** And a shot, for every metre past 20. */
+  farShot: 0.064,
+  /** How much a man on his toes spoils a shot. */
+  pressShot: 1.1,
+  /** How much harder a cross is to place than a pass as long. */
+  cross: 1.19,
+  /** How much a man on his toes spoils a first touch. */
+  pressTouch: 0.432,
+  /** How much harder it is to bring down a ball out of the air. */
+  dropTouch: 0.35,
+  /** How often a man cuts out a ball that comes straight at him. */
+  read: 0.917,
+  /** How much less for every metre it is away. */
+  readReach: 0.666,
+  /** And for every metre a second it is moving. */
+  readPace: 0.04,
+  /** How often a man in the way of a shot stops it. */
+  block: 0.539,
+  /** How often he can, stood right on top of the shooter. */
+  blockNear: 0.5,
+  /** How readily a man goes in for the ball. */
+  goIn: 0.0022,
+  /** How often a tackle that misses the ball is a foul. */
+  foul: 0.243,
+  /** How much harder it is to go past a man than he thinks. */
+  beaten: 2.79,
+  /** How well a man does who just sticks a foot in. */
+  standing: -0.21,
+  /** How much it helps to be nearer the ball. */
+  nearer: 1.6,
+  /** How often a touch too far is punished. */
+  nick: 0.533,
+  /** How far a running man knocks it ahead of himself. */
+  heavy: 0.645,
+  /** Share of his own pace a man keeps with the ball at his feet, before his dribbling is added. */
+  withBall: 0.435,
+};

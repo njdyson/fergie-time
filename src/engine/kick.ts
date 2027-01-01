@@ -1,4 +1,5 @@
 /** Striking the ball. Intention goes in, reality comes out. */
+import { BODY } from './body.ts';
 import { chance, gauss, rand } from './rng.ts';
 import { Act, type Habit, type KickKind, type MatchState, type MP, type Side } from './types.ts';
 import {
@@ -42,11 +43,6 @@ export function footCost(p: MP, ang: number): number {
   return wrong ? 1 + (1 - p.weak) * 0.55 : 1;
 }
 
-const DS = Number(process.env.DS ?? 0.09);
-const CX = Number(process.env.CX ?? 1.35);
-const PP = Number(process.env.PP ?? 0.8);
-const PS = 1.1;
-const LONG = Number(process.env.LG ?? 0.1);
 export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty: number, who: number, air: boolean, believed: number, first: boolean, deadBall = false): void {
   const b = S.ball, R = S.rng;
   const press = deadBall ? 0 : Math.min(1.4, pressureOn(S, p));
@@ -57,10 +53,10 @@ export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty:
     : p.pos === 'GK' && d > 25 ? ef(p, 'kicking')
       : kind === 'throw' ? 0.75
         : air ? 0.55 * ef(p, 'passing') + 0.45 * ef(p, 'technique') : ef(p, 'passing');
-  let s = (air ? 0.017 + 0.1 * Math.pow(1 - skill, 1.4) : 0.02 + 0.098 * Math.pow(1 - skill, 1.4)) * steadiness(S, p, press * PP);
-  if (kind === 'cross') s *= CX;
+  let s = (air ? 0.017 + 0.1 * Math.pow(1 - skill, 1.4) : 0.02 + 0.098 * Math.pow(1 - skill, 1.4)) * steadiness(S, p, press * BODY.pressPass);
+  if (kind === 'cross') s *= BODY.cross;
   // the further it has to go, the more of himself he has to put into it
-  else if (!deadBall) s *= 1 + LONG * Math.max(0, d - 18);
+  else if (!deadBall) s *= 1 + BODY.farPass * Math.max(0, d - 18);
   if (first) s *= 1.45 - 0.35 * ef(p, 'technique');
   if (!deadBall) s *= footCost(p, ang) * behindHim(p, ang);
   if (deadBall) s *= 0.8;
@@ -131,7 +127,7 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
   const skill = header ? 0.65 * ef(p, 'heading') + 0.35 * ef(p, 'finishing')
     : mode === 'free' ? 0.5 * ef(p, 'longShots') + 0.5 * ef(p, 'technique')
       : boxy ? ef(p, 'finishing') : 0.75 * ef(p, 'longShots') + 0.25 * ef(p, 'technique');
-  const st = steadiness(S, p, press * PS, Math.min(0.9, 1.3 * xg));
+  const st = steadiness(S, p, press * BODY.pressShot, Math.min(0.9, 1.3 * xg));
   let s = (0.02 + 0.132 * Math.pow(1 - skill, 1.35)) * st;
   if (header) s *= 4.5;
   else if (first && b.z > 0.35) s *= 1.45 - 0.3 * ef(p, 'technique');
@@ -155,7 +151,7 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
   const away = mode || header ? 0 : 0.5 - 0.5 * Math.cos(ang - p.face);
   s *= 1 + TURNED * away;
   // from a long way out he has to go through it with everything
-  if (!mode) s *= 1 + DS * Math.max(0, d - 20);
+  if (!mode) s *= 1 + BODY.farShot * Math.max(0, d - 20);
   ang += gauss(R) * s;
   // a man who does not catch it clean loses pace as well as direction
   const clean = 1 - Math.min(0.5, Math.abs(gauss(R)) * s * (header ? 0.4 : 1.6));

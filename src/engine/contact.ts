@@ -1,4 +1,5 @@
 /** Bodies meeting the ball, and each other. */
+import { BODY } from './body.ts';
 import { chance, gauss, rand } from './rng.ts';
 import { Act, type BallState, type MatchState, type MP, type Side } from './types.ts';
 import { CY, W, c01, clamp, dist, from, fx, fy, hyp, nearestOpp, pressureOn, sig, threat, upfield, H } from './pitch.ts';
@@ -165,8 +166,8 @@ export function freeTouches(S: MatchState, x0: number, y0: number, z0: number): 
     for (const c of C) {
       // the man on his toes has no time to get anything in the way unless he is square in front of it
       const tight = hyp(c.p.x - b.fromX, c.p.y - b.fromY) < 0.7;
-      if (tight && !chance(R, BN)) { c.p.busy = S.tick + 5; continue; }
-      if (chance(R, BL + 0.25 * c.p.sk.positioning + 0.15 * c.p.md.aggression)) { block(S, c.p); return; }
+      if (tight && !chance(R, BODY.blockNear)) { c.p.busy = S.tick + 5; continue; }
+      if (chance(R, BODY.block + 0.25 * c.p.sk.positioning + 0.15 * c.p.md.aggression)) { block(S, c.p); return; }
       c.p.busy = S.tick + 5;
     }
     return;
@@ -208,11 +209,6 @@ function inOwnBox(S: MatchState, p: MP): boolean {
   return fx(S, p.side, p.x) < 17 && Math.abs(p.y - CY) < 20.5;
 }
 
-const BL = Number(process.env.BL ?? 0.5);
-const AC = Number(process.env.AC ?? 0.35);
-const TP = Number(process.env.TP ?? 0.55);
-const BN = 0.5;
-const RD = Number(process.env.RD ?? 0.88), RW = Number(process.env.RW ?? 0.55), VR = Number(process.env.VR ?? 0.04);
 /** One man, one ball along the floor or bouncing. Returns true if he changed its course. */
 function meet(S: MatchState, p: MP, d: number, z: number): boolean {
   const b = S.ball, R = S.rng;
@@ -267,14 +263,14 @@ function meet(S: MatchState, p: MP, d: number, z: number): boolean {
   }
   if (mine || b.kind === '' || b.kind === 'clear') {
     const tech = ef(p, 'technique');
-    const pc = clamp(1.035 - 0.021 * Math.max(0, vr - 6) * (1.35 - tech) - TP * press * (1 - tech) - (z > 0.35 || b.vz < -2.5 ? AC * (1.3 - tech) : 0), 0.25, 0.995);
+    const pc = clamp(1.035 - 0.021 * Math.max(0, vr - 6) * (1.35 - tech) - BODY.pressTouch * press * (1 - tech) - (z > 0.35 || b.vz < -2.5 ? BODY.dropTouch * (1.3 - tech) : 0), 0.25, 0.995);
     if (chance(R, pc)) { gain(S, p, 'control'); return true; }
     spill(S, p, 0.28, 0.8, z > 0.3 ? 1.6 : 0.4);
     lift(p, -0.03);
     return true;
   }
   // cutting out their pass
-  const read = clamp(RD + 0.75 * (0.55 * ef(p, 'anticipation') + 0.45 * ef(p, 'positioning') - 0.5) - VR * Math.max(0, vr - 6) - RW * d, 0.06, 0.95);
+  const read = clamp(BODY.read + 0.75 * (0.55 * ef(p, 'anticipation') + 0.45 * ef(p, 'positioning') - 0.5) - BODY.readPace * Math.max(0, vr - 6) - BODY.readReach * d, 0.06, 0.95);
   if (chance(R, read)) {
     if (chance(R, clamp(1.02 - 0.024 * Math.max(0, vr - 7) * (1.3 - p.sk.technique), 0.3, 0.98))) {
       gain(S, p, 'control');
@@ -521,7 +517,7 @@ export function duels(S: MatchState): void {
     }
     // knocked too far, or straight at him: it is at his feet before the other man gets back to it
     const bd = hyp(d.x - b.x, d.y - b.y), run = hyp(c.x - b.x, c.y - b.y);
-    if (run > LOOSE && bd < FEET && bd < run - 0.2 && chance(R, RB * (0.15 + 0.5 * ef(d, 'tackling') + 0.15 * ef(d, 'anticipation')))) { d.st.tackles++; robbed(S, d, c, false); return; }
+    if (run > LOOSE && bd < FEET && bd < run - 0.2 && chance(R, BODY.nick * (0.15 + 0.5 * ef(d, 'tackling') + 0.15 * ef(d, 'anticipation')))) { d.st.tackles++; robbed(S, d, c, false); return; }
     if (gap > 1.5) continue;
     const behind = Math.cos(Math.atan2(d.y - c.y, d.x - c.x) - c.face) < -0.2;
     // Going in is a bet. He weighs what he wins if he gets there against what it costs when he does not: a man out of the game and the other one running on.
@@ -536,7 +532,7 @@ export function duels(S: MatchState): void {
       // on a booking a sensible man stays on his feet; a man who has lost his head does not
       - (d.yellow ? Math.max(0, 1.5 * d.md.discipline - 1.2 * d.frus) : 0);
     // going past him, the last man has to try something. With a team-mate behind him there is less hurry.
-    const rate = GO_IN * (1 + (help ? 2.1 : 6.6) * going) * sig(6 * bet + nerve - 0.9);
+    const rate = BODY.goIn * (1 + (help ? 2.1 : 6.6) * going) * sig(6 * bet + nerve - 0.9);
     if (chance(R, rate) && challenge(S, d, c, false)) return;
   }
 }
@@ -554,23 +550,18 @@ function covered(S: MatchState, d: MP, c: MP): number {
 }
 
 const rushOf = (d: MP): number => c01((hyp(d.vx, d.vy) - 2) / 4.5);
-/** How often a man within reach makes up his mind to go in, ten times a second. */
-const GO_IN = Number(process.env.GO ?? 0.007);
 /** Who is nearer the ball, and by how much? */
 const nearer = (S: MatchState, d: MP, c: MP): number => clamp(hyp(c.x - S.ball.x, c.y - S.ball.y) - hyp(d.x - S.ball.x, d.y - S.ball.y), -1.2, 1.2);
 /** Nearer than this it is still under his control, and has to be won from him. */
 const LOOSE = 1;
 /** How near his feet a ball has to run for him to stop it without going to ground. */
 const FEET = 0.8;
-const FO = Number(process.env.FO ?? 0.26);
-const TK = Number(process.env.TK ?? 1.85);
-const OT = Number(process.env.OT ?? -0.5), REACH = 1.6, RB = Number(process.env.RB ?? 1);
 /** How likely he is to come away with it. */
 function odds(d: MP, c: MP, takeOn: boolean, first = 0): number {
   const att = 0.42 * ef(c, 'dribbling') + 0.2 * ef(c, 'technique') + 0.13 * ef(c, 'agility') + 0.12 * ef(c, 'accel') + 0.13 * ef(c, 'strength');
   const def = 0.45 * (ef(d, 'tackling') - 0.55) + 0.5 * ef(d, 'tackling') + 0.17 * ef(d, 'positioning') + 0.13 * ef(d, 'agility') + 0.12 * ef(d, 'strength') + 0.08 * ef(d, 'anticipation');
   // a man arriving at full tilt is easy to sidestep, and out of the game when he is
-  return sig((def - att) * 6.4 + (takeOn ? TK : OT) + REACH * first - 1.8 * rushOf(d) - 0.18 * (c.conf - d.conf));
+  return sig((def - att) * 6.4 + (takeOn ? BODY.beaten : BODY.standing) + BODY.nearer * first - 1.8 * rushOf(d) - 0.18 * (c.conf - d.conf));
 }
 
 /** He has taken it off him, cleanly or not so cleanly. */
@@ -602,7 +593,7 @@ function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
   d.st.tackles++;
   if (takeOn) c.st.takeOns++;
   // mistimed?
-  let dirty = (won ? 0.04 : FO) + 0.2 * (d.md.aggression - 0.35) + 0.3 * d.frus - 0.13 * ef(d, 'tackling') + 0.06 * (1 - d.energy) + 0.08 * (S.ref.strict - 0.5);
+  let dirty = (won ? 0.04 : BODY.foul) + 0.2 * (d.md.aggression - 0.35) + 0.3 * d.frus - 0.13 * ef(d, 'tackling') + 0.06 * (1 - d.energy) + 0.08 * (S.ref.strict - 0.5);
   if (box) dirty *= 0.1;
   if (d.yellow) dirty *= 0.5;
   if (chance(R, clamp(dirty, 0.006, 0.6))) {

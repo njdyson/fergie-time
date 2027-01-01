@@ -1,4 +1,5 @@
 /** Defending: a unit that shares one ball, one goal and eleven opinions. */
+import { ways } from './ways.ts';
 import { chance, gauss, rand } from './rng.ts';
 import { Act, type MatchState, type MP, type Side } from './types.ts';
 import { CY, DT, H, LX, W, c01, clamp, dist, from, fx, fy, hyp, pressureOn, reachTime, sig, threat, xgFrom, GOAL_HALF } from './pitch.ts';
@@ -19,6 +20,7 @@ export function holdBack(S: MatchState, side: Side): void {
   const c = b.own >= 0 && S.P[b.own]!.side === att ? S.P[b.own]! : null;
   const free = c ? c01(1 - pressureOn(S, c)) * c01(0.5 - 0.7 * Math.cos(c.face) * S.dir[side]) : 0.3;
   let sum = 0, k = 0;
+  const lean = ways[side];
   for (let i = from(side), e = i + 11; i < e; i++) {
     const p = S.P[i]!;
     if (p.off || p.pos === 'GK' || t.slots[p.slot]!.ox >= BACK) continue;
@@ -35,7 +37,7 @@ export function holdBack(S: MatchState, side: Side): void {
       const g = Math.exp(-Math.abs(m.y - p.y) / 14); near += g * m.line; w += g;
     }
     const obey = 0.6 + 0.4 * p.md.discipline;
-    let want = L0 + bx * L1 + (lever * 32 * obey) * c01(bx / 45) + (t.offsideTrap ? 3.5 * c01((bx - 20) / 25) : 0) + (1.4 - 1.7 * free - 1.4 * fear) * c01((bx - 18) / 25);
+    let want = lean.lineBase + bx * lean.lineRise + (lever * 32 * obey) * c01(bx / 45) + (t.offsideTrap ? 3.5 * c01((bx - 20) / 25) : 0) + (1.4 - 1.7 * free - 1.4 * fear) * c01((bx - 18) / 25);
     if (bx < 26) want = Math.min(want, Math.max(5.5, bx * 0.62));
     want = clamp(want, 4.5, 58);
     const listen = w > 0 ? 0.3 + 0.35 * p.sk.positioning + 0.25 * p.sk.concentration : 0;
@@ -108,11 +110,12 @@ export function thinkDefend(S: MatchState, p: MP): void {
   const gap = (x: number, y: number): number => hole * Math.pow(hyp(x - hx, y - hy) / 13, 1.4), legs = (x: number, y: number): number => effort * hyp(x - p.x, y - p.y);
   const trying = drill.rate > 0 && !drill.ball && carrier !== null && b.hands === 0 && chance(R, drill.rate), on: Offer[] = [];
   let act: Act = Act.SHAPE, who = -1, best = 0;
+  const lean = ways[side];
   const weigh = (a: Act, q: number, parts: number[], urge: number, x: number, y: number): void => {
     const k = SAVES[a === Act.PRESS ? 'press' : a === Act.COVER ? 'cover' : 'mark'], h = gap(x, y);
     if (trying) on.push([a, q, parts, h]);
     let u = 0; for (let i = 0; i < parts.length; i++) u += k[i + 1]! * parts[i]!;
-    u = u * urge - k[0]! * h - legs(x, y);
+    u = u * urge * Math.exp(a === Act.PRESS ? lean.press : a === Act.COVER ? lean.cover : lean.mark) - k[0]! * h * Math.exp(lean.hole) - legs(x, y);
     // seeing a job through beats changing your mind
     if (p.act === a && p.who === q) u += 0.2 * Math.abs(u) + 0.0006;
     if (u > best) { best = u; act = a; who = q; }
@@ -239,8 +242,6 @@ export function steer(S: MatchState, p: MP): void {
   p.who = -1;
 }
 
-const L0 = Number(process.env.L0 ?? 7.6), L1 = Number(process.env.L1 ?? 0.5);
-const RC = Number(process.env.RC ?? 0);
 /** How badly he is needed back. */
 function deepness(S: MatchState, p: MP): number { return c01((62 - fx(S, p.side, S.ball.x) / LX) / 30); }
 
@@ -249,7 +250,7 @@ function chaseUrg(S: MatchState, p: MP, x: number, y: number, floor: number): nu
   const recover = fx(S, p.side, p.x) > x + 6 ? 0.1 : 0;
   // the wrong side of the ball, he runs
   const out = c01((fx(S, p.side, p.x) - fx(S, p.side, S.ball.x) + 4) / 6) * c01((70 - fx(S, p.side, S.ball.x) / LX) / 20) * c01(gap / 6);
-  return Math.max(RC * out * (0.7 + 0.3 * p.md.workRate) * (0.7 + 0.3 * p.wind), clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.5 + gap * (0.03 + 0.03 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy) * (0.87 + 0.26 * S.teams[p.side].tactic.press), 0.16, 0.68 + 0.2 * deepness(S, p) * c01((gap - 4) / 12)));
+  return Math.max(ways[p.side].hurry * out * (0.7 + 0.3 * p.md.workRate) * (0.7 + 0.3 * p.wind), clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.5 + gap * (0.03 + 0.03 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy) * (0.87 + 0.26 * S.teams[p.side].tactic.press), 0.16, 0.68 + 0.2 * deepness(S, p) * c01((gap - 4) / 12)));
 }
 
 /** When the ball is loose, the men who can get there first go. */

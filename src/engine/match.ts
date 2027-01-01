@@ -1,4 +1,5 @@
 /** Kick-off to full time, one tenth of a second at a time. */
+import { BODY } from './body.ts';
 import { chance, gauss, makeRng, rand } from './rng.ts';
 import { Act, type MatchSetup, type MatchState, type MP, type Side, type Tactic, type TeamSheet, type TeamState } from './types.ts';
 import { CY, DT, H, W, active, c01, clamp, from, fx, hyp, nearestOpp, pressureOn, threat, upfield } from './pitch.ts';
@@ -244,11 +245,10 @@ function stride(S: MatchState, c: MP): number {
   if (S.tick >= b.touchAt + b.touchFor || b.toucher !== c.idx) {
     b.toucher = c.idx; b.touchAt = S.tick; b.touchDir = c.face;
     b.touchFor = Math.round(3 + 0.6 * v);
-    b.knock = HEAVY * Math.pow(v / 7, 1.5) * (1.45 - 0.55 * ef(c, 'dribbling') - 0.35 * ef(c, 'technique')) * Math.exp(0.35 * gauss(S.rng));
+    b.knock = BODY.heavy * Math.pow(v / 7, 1.5) * (1.45 - 0.55 * ef(c, 'dribbling') - 0.35 * ef(c, 'technique')) * Math.exp(0.35 * gauss(S.rng));
   }
   return near + b.knock * Math.sin((Math.PI * (S.tick - b.touchAt)) / b.touchFor);
 }
-const HEAVY = Number(process.env.HV ?? 0.9);
 
 function knock(S: MatchState, p: MP): void {
   p.hurt = clamp(0.35 + rand(S.rng) * 0.6, 0, 1);

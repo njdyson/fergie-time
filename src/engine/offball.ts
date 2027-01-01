@@ -1,4 +1,5 @@
 /** Life without the ball when your side has it. */
+import { ways } from './ways.ts';
 import { KEEP_AT, drill, type Offer } from './drill.ts';
 import { BRINGS } from './worth.data.ts';
 import { chance, gauss, rand } from './rng.ts';
@@ -50,12 +51,12 @@ function pulled(p: MP, s: Slot): Slot {
 function shapeSpot(S: MatchState, p: MP, inPoss: boolean): Pt {
   const T = S.teams[p.side], t = T.tactic, slot = pulled(p, t.slots[p.slot]!), r = ROLES[slot.role];
   const bx = clamp(fx(S, p.side, S.ball.x), 0, W) / LX, by = clamp(fy(S, p.side, S.ball.y), 0, H) / LY;
-  const ment = clamp(t.mentality + T.push, 0, 1);
+  const ment = clamp(t.mentality + T.push, 0, 1), lean = ways[p.side];
   if (inPoss) {
     const k = 0.66 - 0.3 * slot.x;
-    out.x = slot.x * FULL_W + (bx - 52) * k + r.up * (0.5 + 0.5 * p.md.workRate) + (ment - 0.45) * 30 * (slot.x + 0.2);
+    out.x = slot.x * FULL_W + (bx - 52) * k + r.up * (0.5 + 0.5 * p.md.workRate) + (ment - 0.45) * 30 * (slot.x + 0.2) + lean.up;
     const s = slot.y - 0.5;
-    out.y = MID + s * FULL_H * (0.84 + 0.3 * t.width) + Math.sign(s) * r.wide + (by - MID) * 0.16;
+    out.y = MID + s * FULL_H * (0.84 + lean.spread + 0.3 * t.width) + Math.sign(s) * r.wide + (by - MID) * 0.16;
     // where we want to play is where we put our men
     if (t.focus === 'centre') out.y = MID + (out.y - MID) * 0.84;
     else if (t.focus !== 'mixed') out.y += (t.focus === 'left' ? -8 : 8) * c01((slot.x - 0.15) / 0.25);
@@ -64,9 +65,9 @@ function shapeSpot(S: MatchState, p: MP, inPoss: boolean): Pt {
     return out;
   }
   // out of possession
-  const depth = DP - 8 * (t.compact - 0.5) + 26 * (t.press - 0.5);
+  const depth = lean.depth - 8 * (t.compact - 0.5) + 26 * (t.press - 0.5);
   const s = slot.oy - 0.5;
-  const wid = WD - 26 * (t.compact - 0.5) + (bx > 60 ? 6 : 0);
+  const wid = lean.width - 26 * (t.compact - 0.5) + (bx > 60 ? 6 : 0);
   // a defender stands on his own line, everyone else takes his bearings from the lot of them
   out.x = (slot.ox < BACK ? p.line : T.lineX) + slot.ox * depth * clamp(0.4 + bx / 84, 0.48, 1.12);
   if (slot.ox > 0.8) out.x = Math.max(out.x, Math.min(bx - 4 + 16 * (t.press - 0.5), T.lineX + depth + 16 * (ment - 0.3)));
@@ -74,10 +75,10 @@ function shapeSpot(S: MatchState, p: MP, inPoss: boolean): Pt {
   if (slot.ox > 0.8) out.x = Math.max(out.x, Math.min(48, bx + 9 + 40 * (0.55 - t.press)));
   // near their own goal the midfield gets goal-side of the ball
   if (slot.ox > 0.15 && slot.ox < 0.8 && bx < 55) {
-    const back = bx - MB + 9 * slot.ox + 34 * (ment - 0.5) + (bx > 34 ? (bx - 34) * MC : 0);
+    const back = bx - lean.behind + 9 * slot.ox + 34 * (ment - 0.5);
     out.x = Math.min(out.x, Math.max(T.lineX + 3.5, back));
   }
-  if (slot.ox > 0.8 && FB > 0) out.x = Math.min(out.x, Math.max(T.lineX + 12, bx - 2 + 30 * (t.press - 0.5) + (1 - FB) * 30));
+  if (slot.ox > 0.8) out.x = Math.min(out.x, Math.max(T.lineX + 12, bx - 2 + 30 * (t.press - 0.5) + (1 - lean.front) * 30));
   // the unit slides with the ball, but near its own goal the goal is the thing to stand in front of
   out.y = MID + s * wid + (by - MID) * (0.6 - 0.14 * slot.ox) * (0.55 + 0.45 * c01((bx - 6) / 26));
   out.x = clamp(out.x, 2, 88);
@@ -120,10 +121,7 @@ function laneClear(S: MatchState, side: Side, x: number, y: number): number {
 }
 
 /** What a metre a second the wrong way costs him, and how much better another idea must look before he drops this one. */
-const FB = Number(process.env.FB ?? 0);
-const MB = Number(process.env.MB ?? 1), MC = Number(process.env.MC ?? 0.5);
-const WD = 37, DP = 27.5;
-const SU = 0.013, BX = 0.02, BG = 1;
+const BX = 0.02;
 const TURN = 0.0015, STICK = 2;
 /** What it costs to burst. */
 const RUSH = 0.003;
@@ -163,11 +161,12 @@ export function thinkAttack(S: MatchState, p: MP): void {
   const forward = Math.exp((ment - 0.15) * obey);
   let best = -1e9, tx = hx, ty = hy, act = Act.SUPPORT as Act;
   const trying = drill.rate > 0 && drill.ball && c !== null && c !== p && c.side === side && b.hands === 0 && chance(R, drill.rate), on: Offer[] = [];
+  const lean = ways[side];
   const weigh = (kind: Act, x: number, y: number, get: number, worth: number, like: number, leave: number, legs: number): void => {
     const wx = flip ? W - x : x, wy = flip ? H - y : y, k = BRINGS[kind === Act.RUN ? 'run' : kind === Act.BOX ? 'box' : 'support'];
     const gain = get * worth * crowd(S, p, wx, wy);
     if (trying) on.push([kind, -1, [gain], leave, x, y]);
-    const u = k[1]! * gain * like * Math.exp(blur * gauss(R)) - k[0]! * leave - legs;
+    const u = k[1]! * gain * like * Math.exp((kind === Act.RUN ? lean.run : kind === Act.BOX ? lean.box : 0) + blur * gauss(R)) - k[0]! * leave * Math.exp(lean.leave) - legs;
     if (u > best) { best = u; tx = x; ty = y; act = kind; }
   };
   // stopping and setting off the other way takes more out of him than carrying on
@@ -198,7 +197,7 @@ export function thinkAttack(S: MatchState, p: MP): void {
     const get = open * (0.4 + 0.6 * lane) * (near < 26 && db > 6 && db < 24 ? 1.35 : 1)
       // seeing it through beats changing his mind
       * (k < 0 ? STICK : 1);
-    weigh(Act.SUPPORT, x, y, get, SU + threatF(x, y) * (t.slots[p.slot]!.x < 0.35 ? 0.35 : 1) * forward, 1,
+    weigh(Act.SUPPORT, x, y, get, lean.pocket + threatF(x, y) * (t.slots[p.slot]!.x < 0.35 ? 0.35 : 1) * forward, 1,
       leaving(x, y) * (k === 2 ? 0.7 - 0.5 * clamp(drop, 0, 1) : 1), legs * hyp(x - ax, y - ay) + back(x, y) + (db < 7 ? (7 - db) * 0.0014 : 0));
   }
 
@@ -218,7 +217,7 @@ export function thinkAttack(S: MatchState, p: MP): void {
       const x = k < 0 ? fx(S, side, p.tx) : W - 4 - rand(R) * 13 * LX, y = k < 0 ? fy(S, side, p.ty) : CY + (rand(R) - 0.5) * 18 * LY;
       const wx = flip ? W - x : x, wy = flip ? H - y : y;
       const flagged = x > line + 0.3 && x > bx ? 0.25 : 1;
-      weigh(Act.BOX, x, y, BG * (k < 0 ? STICK : 1) * (0.3 + openness(S, side, wx, wy)) * flagged * Math.exp(-hyp(x - ax, y - ay) / 25), threatF(x, y) + BX, like * forward, leaving(x, y) * 0.3, legs * hyp(x - ax, y - ay));
+      weigh(Act.BOX, x, y, (k < 0 ? STICK : 1) * (0.3 + openness(S, side, wx, wy)) * flagged * Math.exp(-hyp(x - ax, y - ay) / 25), threatF(x, y) + BX, like * forward, leaving(x, y) * 0.3, legs * hyp(x - ax, y - ay));
     }
   }
 

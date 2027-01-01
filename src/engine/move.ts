@@ -1,3 +1,4 @@
+import { BODY } from './body.ts';
 import { Act, type MatchState, type MP } from './types.ts';
 import { DT, W, clamp, hyp } from './pitch.ts';
 
@@ -21,7 +22,7 @@ export function move(p: MP, holdBall: boolean, gx = 0, gy = 0): void {
   const d = hyp(dx, dy);
   const acc = (4.5 + 1.55 * p.sk.accel) * (0.75 + 0.25 * p.energy);
   const brake = acc * 1.45;
-  let want = p.vmax * p.urg * (holdBall ? CV + 0.2 * p.sk.dribbling : 1);
+  let want = p.vmax * p.urg * (holdBall ? BODY.withBall + 0.2 * p.sk.dribbling : 1);
   let wx: number, wy: number;
   if (gx || gy) {
     const near = Math.min(Math.sqrt(2 * brake * 0.8 * d), d / DT);
@@ -51,8 +52,6 @@ export function move(p: MP, holdBall: boolean, gx = 0, gy = 0): void {
   p.wind = clamp(p.wind + (f > 0.78 ? -0.011 * (1.1 - 0.6 * p.sk.stamina) : 0.0052 * (0.74 + 0.6 * p.sk.stamina)), 0, 1);
 }
 
-/** Share of his own pace an ordinary man keeps with the ball at his feet, before his dribbling is added. */
-const CV = Number(process.env.CV ?? 0.5);
 /** How close two men can get, chest to chest. */
 const ROOM = 0.65;
 /** Moved by somebody else, which makes the step he was taking longer or shorter. */

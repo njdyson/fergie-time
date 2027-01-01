@@ -72,6 +72,8 @@ trust[k] = believe(q.map((d) => [Math.log(Math.max(1e-5, off(d) * d[2])), d[5], 
     cost[k] = mix2(COST[k], sum(lost, (d) => d[6]) / Math.max(1e-9, sum(lost, (d) => d[3])), lost.length / (lost.length + 100));
     console.log(k.padEnd(11), (q.length / N).toFixed(1).padStart(7), 'a match | looked', (sum(known, (d) => d[1]) / known.length).toFixed(2), 'came off', (sum(known, (d) => d[4]) / known.length).toFixed(2), '| promised', (sum(q, (d) => off(d) * d[2]) / q.length).toFixed(4), 'came to', (sum(q, (d) => d[5]) / q.length).toFixed(4), '| trust', trust[k].join(' '), '| cost', cost[k], '| odds', odds[k].join(' '));
   }
+  // only what the spots are worth and how often things come off: what each sort of idea is worth is left to lab/evolve.ts
+  if (process.argv[5] === 'maps') { Object.assign(trust, TRUST); Object.assign(cost, COST); }
   writeFileSync(new URL('../src/engine/worth.data.ts', import.meta.url), `/** What having the ball is worth, learned by lab/learn.ts from matches the engine played. Do not edit by hand. */
 export const XS = [${XS.join(', ')}] as const, YS = [${YS.join(', ')}] as const;
 /** By spot alone, as logs: for each of XS up the pitch, each of YS off centre. */
