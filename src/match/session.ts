@@ -11,11 +11,10 @@ import type { MatchSetup, Side, Tactic } from '../engine/types.ts';
 import type { Talk } from '../engine/manager.ts';
 import type { Report } from '../world/report.ts';
 import { minuteLabel } from '../world/report.ts';
-import { LiveLink, pool } from './pool.ts';
+import { LiveLink } from './pool.ts';
 import { Tape } from './tape.ts';
 import { pickClips, type Clip, type Watch } from './highlights.ts';
 import { commentate, type Words } from './words.ts';
-import { headOps, type Imagine } from './advice.ts';
 import type { Op, Outcome, Sample } from './live.ts';
 
 export type Stage = 'waiting' | 'play' | 'half' | 'full';
@@ -23,6 +22,8 @@ export type Stage = 'waiting' | 'play' | 'half' | 'full';
 const FPS = 10;
 /** How fast the clock runs between the parts worth seeing. */
 const RUN = 62;
+/** And how fast while I am talking to my staff, when the match does not wait: a question costs a minute or two. */
+const STROLL = 6, SLOW = 0.5;
 
 export class Session {
   readonly setup: MatchSetup;
@@ -40,6 +41,8 @@ export class Session {
   stage: Stage = 'waiting';
   playing = true;
   pace = 1;
+  /** I am talking to the assistant. The match goes on, slowly enough to follow, and cannot be paused. */
+  talking = false;
   watch: Watch;
   error = '';
   /** bumped a few times a second so panels redraw */
@@ -123,6 +126,12 @@ export class Session {
   }
   jump(t: number): void { this.t = Math.max(1, Math.min(t, this.seen)); this.cur = this.clips.find((c) => this.t >= c.a && this.t < c.b) ?? null; this.beat.value++; }
 
+  /** Turn to the assistant, or back to the match. */
+  talk(on: boolean): void { if (this.talking === on) return; this.talking = on; if (on && this.stage === 'play') this.playing = true; this.beat.value++; }
+  pause(): void { if (this.talking && this.playing) return; this.playing = !this.playing; this.beat.value++; }
+  /** How far the match has got, as far as anybody in the ground knows. Everything on tape after this has not happened yet. */
+  reached(): number { return Math.floor(Math.max(this.seen, this.t)); }
+
   score(at = this.t): [number, number] {
     const s: [number, number] = [0, 0];
     for (const e of this.tape.events) { if (e.t > at) break; if (e.kind === 'goal' || e.kind === 'ownGoal') s[e.side]++; }
@@ -142,10 +151,10 @@ export class Session {
     if (!this.cur) this.cur = this.clips.find((c) => this.t >= c.a && this.t < c.b) ?? null;
     if (this.cur && this.hurry !== 'break') {
       const dull = this.watch === 'full' && this.dull(Math.floor(this.t));
-      this.t += dt * FPS * this.pace * (dull ? 9 : 1);
+      this.t += dt * FPS * (this.talking ? Math.min(SLOW, this.pace) : this.pace) * (dull ? 9 : 1);
       if (this.t >= this.cur.b) { this.t = Math.max(this.t, this.cur.b); this.cur = null; }
     } else {
-      const next = this.clips.find((c) => c.a > this.t), v = RUN * FPS * Math.max(0.6, this.pace) * (this.hurry ? 14 : 1);
+      const next = this.clips.find((c) => c.a > this.t), v = FPS * (this.hurry ? RUN * Math.max(0.6, this.pace) * 14 : this.talking ? STROLL : RUN * Math.max(0.6, this.pace));
       this.t += dt * v;
       if (this.hurry !== 'break' && next && this.t >= next.a) { this.t = next.a; this.cur = next; if (this.hurry === 'clip') this.hurry = null; }
     }
@@ -164,11 +173,6 @@ export class Session {
   /** The ball has been dead a while and will be for a while yet. */
   private dull(t: number): boolean { return t > 30 && !this.tape.playing(t) && !this.tape.playing(t - 25) && !this.tape.playing(Math.min(this.tape.n, t + 18)); }
 
-  /** The match as it stands, ready to be played out in somebody's head. */
-  async ahead(): Promise<Imagine> {
-    const from = await this.link.state(Math.floor(Math.max(this.seen, this.t))), side = this.side;
-    return (seed, tactic) => pool().glimpse(from, seed, headOps(side, tactic));
-  }
   report(): Report | null { return this.outcome?.report ?? null; }
   close(): void { this.link.close(); }
 }

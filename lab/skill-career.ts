@@ -20,7 +20,7 @@ import { asJudged } from '../src/world/repute.ts';
 import { table } from '../src/world/season.ts';
 import { nextSeason } from '../src/world/world.ts';
 import { closeMatchday, openMatchday } from '../src/world/week.ts';
-import { worth } from '../src/match/advice.ts';
+import { worth } from './advice.ts';
 import type { Club, World } from '../src/world/types.ts';
 import { MANAGERS, shop } from './managers.ts';
 

@@ -22,7 +22,7 @@ import { table } from '../src/world/season.ts';
 import { asking, bid, sign } from '../src/world/market.ts';
 import { rate, type Player } from '../src/world/player.ts';
 import { asJudged } from '../src/world/repute.ts';
-import { worth } from '../src/match/advice.ts';
+import { worth } from './advice.ts';
 import type { World } from '../src/world/types.ts';
 import type { Report } from '../src/world/report.ts';
 import type { Pending } from '../src/world/plan.ts';

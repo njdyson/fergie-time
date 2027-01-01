@@ -158,7 +158,7 @@ export function planFor(w: World, f: Fixture): NonNullable<World['forToday']> | 
   const t = w.forToday;
   return t && t.fixture === f.id && t.season === w.season && dials(t.usual) === dials(clubOf(w, w.me).tactic) ? t : null;
 }
-/** How my side goes out for this match: my own tactics, unless I took the assistant's advice for the day. */
+/** How my side goes out for this match: my own tactics, unless I took a suggestion of the assistant's for the day. */
 export function tacticFor(w: World, f: Fixture): Tactic {
   const t = clubOf(w, w.me).tactic, p = planFor(w, f);
   return structuredClone(p ? { ...p.tactic, name: t.name, slots: t.slots } : t);
