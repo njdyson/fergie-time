@@ -2,23 +2,13 @@
 import type { JSX } from 'preact';
 import { go, me, W } from './store.ts';
 import { Info } from './hint.tsx';
-import { clock } from './ground.tsx';
 import { squadOf } from '../world/brains.ts';
-import { ENOUGH, FAIR_SEASON, FAIR_WEEK, formAt, GAUGES, measure, placeOf, type Gauge, type Job, type Measure } from '../world/marks.ts';
+import { ENOUGH, FAIR_SEASON, FAIR_WEEK, formAt, JOBS, measure, placeOf, type Gauge, type Job, type Measure, TIMED } from '../world/marks.ts';
 import type { Player } from '../world/player.ts';
 import { dateOf, seasonName } from '../world/season.ts';
 import { ordinal } from '../world/week.ts';
 
-const sec = (v: number): string => `${v.toFixed(2)} s`, pct = (ok: number, n: number): string => `${Math.round((100 * ok) / n)}%`;
-const TIMED: Array<{ name: string; g: Gauge; show: (v: number) => string }> = [
-  { name: 'Top sprint speed', g: GAUGES.top, show: (v) => `${v.toFixed(1)} km/h` }, { name: '10 metres', g: GAUGES.ten, show: sec }, { name: '30 metres', g: GAUGES.thirty, show: sec },
-  { name: 'Long run, kept going', g: GAUGES.lasts, show: clock }, { name: 'Long run, distance', g: GAUGES.far, show: (v) => `${Math.round(v).toLocaleString('en-GB')} m` }, { name: 'Squat', g: GAUGES.squat, show: (v) => `${Math.round(v)} kg` },
-];
-const JOBS: Array<[Job, string, string]> = [
-  ['finish1', 'Shots saved, close in', 'On target, one on one'], ['range1', 'Long shots saved', 'On target, 18 to 30 metres'], ['pen1', 'Penalties saved', 'On target'],
-  ['finish0', 'Chance conversion', 'One on one with the keeper'], ['range0', 'Long shots on target', 'From 18 to 30 metres'], ['pen0', 'Penalties scored', ''], ['duel0', 'Getting past his man', 'One against one'], ['duel1', 'Stopping his man', 'One against one'],
-  ['pass', 'Passes to feet', '12 to 30 metres'], ['cross0', 'Crosses on the spot', ''], ['cross1', 'Crosses met', 'Scored or kept the ball'],
-];
+const pct = (ok: number, n: number): string => `${Math.round((100 * ok) / n)}%`;
 /** The date of the match before that week's training. */
 const week = (when: number): string => { const day = W().calendar[when % 100]?.day; return day === undefined ? '' : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(dateOf(Math.floor(when / 100), day)); };
 

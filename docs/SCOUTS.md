@@ -9,6 +9,7 @@ A scout never reads a player's ratings. He goes by what players do in matches, a
    - To teach it another phrase, add it there and to the cases in `src/world/test/scouts.test.ts`.
 3. **The list.** `src/world/scouting.ts` compares everyone who would come and can be afforded with others in their position. Few matches means a mark near the middle.
 4. **Trying them.** The best six each play in our side, in the background, against the same opponents with the same luck as our own man. A scout with a better `eye` fits in more matches. A bold one leans towards talent, a careful one towards men he is sure of. This repeats after each of the next two matchdays, then the list only follows new real matches.
+5. **The grades.** What he thinks is shown as a letter (`grade`): the same bands as his words, with the middle ones split, and faded with a question mark until he is half sure. The exact figures are one tap away. Grades come from what he saw, never from a true rating. A man he follows gets a report of his own (`judged`, `World.dossiers`, the last 20), on what shows in matches only, because drills are for briefs.
 
 Trials never touch the career's own dice. Work still to do is saved with the career (`Brief.due`).
 

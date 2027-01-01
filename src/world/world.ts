@@ -99,7 +99,7 @@ export function takeCharge(w: World, clubId: string, rename?: { name: string; sh
   c.xi = pickEleven(seen, c.tactic.slots);
   c.bench = pickBench(seen, c.xi);
   c.tactic.slots.forEach((s, i) => { s.role = bestRole(seen.find((p) => p.id === c.xi[i])!, s.pos); });
-  w.offers = []; w.scouts = []; w.briefs = []; w.reports = [];
+  w.offers = []; w.scouts = []; w.briefs = []; w.dossiers = []; w.reports = [];
   // he may have met them already
   if (w.staff?.[0]?.id !== staffId(w.season, c.id, 0)) hireStaff(w, c);
   if (deal) shake(w, c, deal); else w.board = target(w, c);
