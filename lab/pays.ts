@@ -1,5 +1,5 @@
 /**
- * What does an idea bring that the next best thing would not? Every other time a man could do it he is made to, and what came
+ * What does an idea bring that the next best thing would not? Now and then when a man could do it he is made to, and what came
  * of it is set against the times he was left to choose. Thousandths of a goal, his side's chances less the other side's next.
  *   node --import tsx lab/pays.ts cross,shot 100
  */
@@ -9,7 +9,9 @@ import type { Sort } from '../src/engine/worth.data.ts';
 import { runAll } from './pool.ts';
 import { both, type Deed } from './worth.ts';
 
-export function go(j: { i: number; want: Sort }): Deed[] { practice.want = j.want; try { return both(j.i).deeds.filter((d) => d[11]); } finally { practice.want = ''; } }
+/** Ideas a man has all the time are tried only now and then, or it would be another game. */
+const OFTEN: Partial<Record<Sort, number>> = { short: 0.03, long: 0.06, switch: 0.1, through: 0.35, carry: 0.015, takeOn: 0.04, hold: 0.015, far: 0.35, clear: 0.1 };
+export function go(j: { i: number; want: Sort }): Deed[] { practice.want = j.want; practice.often = OFTEN[j.want] ?? 0.5; try { return both(j.i).deeds.filter((d) => d[11]); } finally { practice.want = ''; } }
 if (isMainThread && process.argv[1]?.endsWith('pays.ts')) {
   const N = Number(process.argv[3] ?? 100);
   for (const want of (process.argv[2] ?? 'cross').split(',') as Sort[]) {

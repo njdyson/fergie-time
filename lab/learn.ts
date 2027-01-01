@@ -35,7 +35,7 @@ export function fit(rows: Row[], feel: boolean): number[] {
   return [...B];
 }
 /** What a promise brings: log of what came of it against log of the promise and of what the ball was worth where he stood, leaning on what was thought before when there is little to go on. */
-function believe(D: [promise: number, got: number, stand: number][], was: readonly number[], take: number): [number, number, number] {
+export function believe(D: [promise: number, got: number, stand: number][], was: readonly number[], take: number): [number, number, number] {
   const n = D.length, avg = (k: 0 | 1 | 2): number => D.reduce((s, d) => s + d[k], 0) / n, mp = avg(0), ms = avg(2), mean = avg(1), lump = Math.max(0.02, D.reduce((s, d) => s + (d[1] - mean) ** 2, 0) / n / Math.max(1e-4, mean));
   const A0 = was[0]! + was[1]! * mp + was[2]! * ms, B = [A0, was[1]!, was[2]!], from = [A0, was[1]!, was[2]!], hold = [3, 8, 8];
   for (let it = 0; it < 40; it++) {
