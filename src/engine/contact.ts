@@ -519,13 +519,14 @@ export function duels(S: MatchState): void {
     // once he is going past it is now or never
     const going = c01((fx(S, c.side, c.x + c.vx * 0.4) - fx(S, c.side, d.x) + 1.2) / 1.6);
     const p = odds(d, c, false) * (behind ? 0.85 - 0.25 * c.sk.strength : 1) * (digging(S, c) ? 1.25 : 1);
-    const alone = 1 - 0.6 * covered(S, d, c);
+    const help = covered(S, d, c), alone = 1 - 0.6 * help;
     // in his own box a mistimed one is a penalty, and he knows it
     const bet = p - (1 - p) * alone * (1 - going) * (1 + 0.6 * d.respect[c.idx % 11]!) - (inOwnBox(S, d) ? 0.1 : 0) + going * alone * (on - here) / on;
     const nerve = 1.6 * (d.md.aggression - 0.5) + 1.3 * d.frus + (d.act === Act.PRESS ? 0.3 : -0.5)
       // on a booking a sensible man stays on his feet; a man who has lost his head does not
       - (d.yellow ? Math.max(0, 1.5 * d.md.discipline - 1.2 * d.frus) : 0);
-    const rate = GO_IN * (1 + 3 * going) * sig(6 * bet + nerve - 0.9);
+    // going past him, the last man has to try something. With a team-mate behind him there is less hurry.
+    const rate = GO_IN * (1 + (help ? 2.1 : 6.6) * going) * sig(6 * bet + nerve - 0.9);
     if (chance(R, rate) && challenge(S, d, c, false)) return;
   }
 }
@@ -544,7 +545,7 @@ function covered(S: MatchState, d: MP, c: MP): number {
 
 const rushOf = (d: MP): number => c01((hyp(d.vx, d.vy) - 2) / 4.5);
 /** How often a man within reach makes up his mind to go in, ten times a second. */
-const GO_IN = 0.0105;
+const GO_IN = 0.0075;
 /** How likely he is to come away with it. */
 function odds(d: MP, c: MP, takeOn: boolean): number {
   const att = 0.42 * ef(c, 'dribbling') + 0.2 * ef(c, 'technique') + 0.13 * ef(c, 'agility') + 0.12 * ef(c, 'accel') + 0.13 * ef(c, 'strength');

@@ -14,16 +14,33 @@ The code is in `src/world/ground.ts` (the drills) and `src/world/growing.ts` (wh
 | Penalties | From the spot. Everyone but the keepers takes them, centre backs included |
 | Passing | In pairs, 12 to 30 metres |
 | Crossing | From wide, for a team-mate to meet |
-| Sprints | Thirty metres, in fours |
+| Sprints | Thirty metres, in fours, timed at ten and thirty |
+| Long run | Laps of the pitch, each man at his own pace, until he is out of breath |
+| Gym | Squats, going up five kilos at a time until he cannot |
 | Small-sided | Seven a side with keepers on 55 by 36 metres, goals five metres wide |
 | Corners and free kicks | Eleven against eleven, the sides taking turns to attack |
 | Practice match | Eleven against eleven on a full pitch |
 
 `SESSION` in `src/world/plan.ts` says how much of each is in a session.
 
+### Measuring speed, endurance and strength
+
+Sprints, the long run and the gym each leave a figure for every man (`src/world/marks.ts`), and the Results tab on the Training page keeps his last twelve and averages the last six. How well those averages agree with the real thing inside one squad, over five squads (`node --import tsx lab/marks.ts`):
+
+| Figure | Slowest or least, middle, most | What it finds | After 1, 3 and 6 sessions |
+|---|---|---|---|
+| Ten metres | 2.07, 1.92, 1.81 seconds | Acceleration | 0.90, 0.90, 0.90 (pace 0.77) |
+| Thirty metres | 4.86, 4.45, 4.22 seconds | Pace | 0.96, 0.97, 0.97 |
+| Kept going | 3:18, 4:14, 5:18 | Stamina | 0.80, 0.92, 0.95 |
+| Squat | 50, 103, 139 kilos | Strength | 0.96, 0.98, 0.99 |
+
+The sprints and the long run are the engine's own legs, lungs and tiredness (`move` in `move.ts`). A time over a fixed distance was tried first and dropped: it agreed with pace at 0.97 and with stamina at only 0.33. The gym is the one drill the engine does not play out, because there is nothing to lift in it: what a man can squat is worked out from his strength and how he feels that day.
+
+Six sessions of each, for men under 24, out of 100: sprints put 0.4 on pace and 0.3 on acceleration, long runs 0.6 on stamina, and the gym 0.7 on strength. A long run takes about 14% of a man's energy, more than any other session. The coach does not choose the long run or the gym by himself yet, here or at other clubs, but he will if I ask him to work on them.
+
 ### Finding a penalty taker
 
-Penalties are for finding out who can take one, not for getting better at them (Nick's rule). `src/world/pens.ts` keeps the count, and the Penalties tab on the Training page shows it and lets me name three takers.
+Penalties are for finding out who can take one, not for getting better at them (Nick's rule). `src/world/pens.ts` keeps the count, and the Results tab on the Training page shows it and lets me name three takers.
 
 What goes in depends on finishing and on nerve, and nobody can see nerve. With finishing at 45, a man with nerve of 15 scores 55 in 100 and one with 85 scores 76. So the best taker is often not the best finisher. In a trial squad of 20 (one squad, each man's true rate measured over 1,500 kicks):
 
