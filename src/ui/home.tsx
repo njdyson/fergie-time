@@ -21,8 +21,9 @@ export function Home(): JSX.Element {
   const w = W(), f = nextFixture(w);
   return (
     <>
-      <div class="cols two">
-        <div class="stack">{f ? <Next f={f} /> : <NoGame />}<LastTime /><Inbox /></div>
+      <div class="cols trio">
+        <div class="stack">{f ? <Next f={f} /> : <NoGame />}<LastTime /></div>
+        <div class="stack"><Inbox /></div>
         <div class="stack"><Around /><Board /><Week /></div>
       </div>
     </>
@@ -39,7 +40,7 @@ function LastTime(): JSX.Element | null {
   if (!l) return null;
   const key = `${w.season}-${l.f.id}`, h = clubOf(w, l.f.home), a = clubOf(w, l.f.away);
   return (
-    <section class="panel row between wrap"><div class="row"><Crest club={h} size={34} /><div><b>{h.name} <span class="num">{l.f.score![0]} - {l.f.score![1]}</span> {a.name}</b><div class="small mist">Your last match. {compName(l.f)}</div></div><Crest club={a} size={34} /></div>
+    <section class="panel row between wrap" style="align-content:flex-start"><div class="row"><Crest club={h} size={34} /><div><b>{h.name} <span class="num">{l.f.score![0]} - {l.f.score![1]}</span> {a.name}</b><div class="small mist">Your last match. {compName(l.f)}</div></div><Crest club={a} size={34} /></div>
       <div class="row">{ours().some((c) => c.match === key) && <button class="btn" onClick={() => void watchCard(key)}>Watch it back</button>}<button class="btn quiet" onClick={() => { mode.value = 'review'; }}>The figures</button></div></section>
   );
 }

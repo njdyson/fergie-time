@@ -35,7 +35,7 @@ function Find(): JSX.Element {
   return (
     <>
       <section class="panel"><div class="row wrap asks" style="align-items:flex-end;gap:14px">
-        <label class="field" style="flex:1 1 180px"><span>Name or club</span><input type="search" value={q} onInput={(e) => setQ(e.currentTarget.value)} /></label>
+        <label class="field" style="flex:1 1 180px;max-width:360px"><span>Name or club</span><input type="search" value={q} onInput={(e) => setQ(e.currentTarget.value)} /></label>
         <label class="field" style="flex:0 1 190px"><span>Position</span><select value={g} onChange={(e) => setG(e.currentTarget.value as Group | '')}><option value="">Any</option>{GROUPS.map((x) => <option key={x} value={x}>{GN[x]}</option>)}</select></label>
         <label class="field" style="flex:0 1 100px"><span>Side</span><select value={side} onChange={(e) => setSide(e.currentTarget.value as Side)}><option value="">Any</option>{SIDES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
         <label class="field" style="flex:0 1 150px"><span>Price up to</span><select value={max} onChange={(e) => setMax(Number(e.currentTarget.value))}><option value={0}>Any</option><option value={-1}>What we have</option>{[500, 1000, 2500, 5000, 10000, 25000].map((x) => <option key={x} value={x}>{money(x)}</option>)}</select></label>
