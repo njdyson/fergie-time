@@ -486,9 +486,9 @@ export function decideHeader(S: MatchState, p: MP): Choice {
 }
 
 /** What the last man to make up his mind had weighed, for the lab. */
-export const weighed: { sort: Sort; gain: number; risk: number; look: number; tried: boolean; stand: number } = { sort: 'hold', gain: 0, risk: 0, look: 0, tried: false, stand: 0 };
+export const weighed: { sort: Sort; gain: number; risk: number; look: number; tried: boolean; could: boolean; stand: number } = { sort: 'hold', gain: 0, risk: 0, look: 0, tried: false, could: false, stand: 0 };
 /** In practice matches men sometimes try an idea just to see. It is the only fair way to learn what each is worth: judged by the times it looked best, every idea disappoints. Nobody does it in a real match. */
-export const practice = { rate: 0 };
+export const practice: { rate: number; want: Sort | '' } = { rate: 0, want: '' };
 let trying = false;
 /** One of the ideas in his head becomes the thing he does. */
 function choose(S: MatchState, p: MP, press: number): Choice {
@@ -511,6 +511,9 @@ function choose(S: MatchState, p: MP, press: number): Choice {
     const sorts = [...new Set(pool.slice(0, n).map((q) => q.sort))], k = sorts[Math.floor(rand(R) * sorts.length)], of = pool.slice(0, n).map((_, i) => i).filter((i) => pool[i]!.sort === k);
     pickI = of[Math.floor(rand(R) * of.length)]!;
   }
+  // asked to work on one thing, he does it every other time he could
+  weighed.could = practice.want !== '' && pool.slice(0, n).some((q) => q.sort === practice.want);
+  if (weighed.could && (weighed.tried = chance(R, 0.5))) pool.slice(0, n).forEach((q, i) => { if (q.sort === practice.want && (pool[pickI]!.sort !== practice.want || q.u > pool[pickI]!.u)) pickI = i; });
   const o = pool[pickI]!;
   weighed.sort = o.sort; weighed.gain = o.gain; weighed.risk = o.risk; weighed.look = o.look; weighed.stand = stand;
   record(S, p, press, o);
