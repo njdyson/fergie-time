@@ -113,6 +113,26 @@ The expert beats the dearest-man manager at 21 clubs of 24, and average rating b
 
 Prices that lean more on last season, or half as much on the club, made little difference on paper: the expert stayed 1.2 to 1.4 short of the truth and the shrewd price reader 2.5 to 2.7.
 
+### The same on the finished build
+
+Three fresh worlds and 24 clubs on the version in the game (engine as of PR 31), played the same way. Commands as above, with `npm run lab:skill-weights -- <folder> weights.json skill-a,skill-b,skill-c` first and `WEIGHTS=weights.json` set for the expert.
+
+| Manager | Points a season | More than "Pick for me" | Give or take | Rating points added to the best eleven |
+|---|---|---|---|---|
+| Knows the truth | 51.1 | +5.0 | 1.1 | 2.6 |
+| Expert: figures, price and club, weighed by what worked in other worlds | 49.2 | +3.1 | 1.1 | 1.9 |
+| Price, allowing for age, position and contract | 49.1 | +3.0 | 1.1 | 1.1 |
+| Average match rating | 47.9 | +1.8 | 1.0 | 0.8 |
+| The dearest man he can get | 46.6 | +0.5 | 0.9 | 0.4 |
+| Overall score for the job | 46.6 | +0.5 | 0.9 | 0.8 |
+| "Pick for me", buys nobody | 46.1 | | | |
+
+- **The easy ways no longer work.** Sorting by price or by an overall score earned about the same as doing nothing. The expert beat the scores by 2.5 (give or take 0.8) and the dearest man by 2.6 (1.2).
+- **The expert is not ahead of a shrewd price reader** in points: +0.1, give or take 0.9. He did build the stronger side (by 0.8 rating points, give or take 0.1), but it did not show in the points. That price reader undoes the age, position and contract parts of a price with the game's own formula, which a person could only do roughly.
+- The expert's lead over average match rating, +1.3, give or take 1.2, is not proven either.
+
+Agreement with the true level within a position, players with 900 minutes or more, three worlds: expert 0.81, overall score and price together 0.72, price allowing for age and the rest 0.69, price alone 0.58, overall score for the job 0.51, average match rating 0.47.
+
 ### Overall scores
 
 Nick's idea: a few broad scores (attacking, passing, defending, physical; goalkeeping for keepers) for a quick read, with the detail left to dig for. Each is the plain average of a player's places, among men in his position, on a handful of recorded figures. None is worked out from a hidden rating.
