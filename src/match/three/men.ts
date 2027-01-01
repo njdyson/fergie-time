@@ -52,7 +52,9 @@ function outfit(map: T.Texture): { m: T.MeshStandardMaterial; u: Record<string, 
       transformed += normal * (-.022 * thigh + (.0045 + bulk.z) * sleeve * (1. - hand) * smoothstep(.335, .375, abs(position.z)) * smoothstep(.50, .42, abs(position.z)) - .02 * sleeve * (1. - hand) * smoothstep(.345, .28, abs(position.z)) + (vMeta.x < .5 ? mix(bulk.y, bulk.x, smoothstep(1.02, 1.3, position.y)) : vMeta.x < 1.5 ? mix(bulk.w, bulk.y, smoothstep(.72, .95, position.y)) : position.y < .85 ? bulk.w * smoothstep(.08, .3, position.y) : 0.) + keeper * (hand * .007 + (sleeve - hand * sleeve) * .008));`)
       .replace('#include <project_vertex>', `#include <project_vertex>
       // a shirt hangs outside the shorts, however high he lifts his knee
-      if (vMeta.x < .5) { vec4 q = projectionMatrix * (mvPosition + vec4(0., 0., .05 * smoothstep(1.08, .98, position.y), 0.)); gl_Position.z = q.z / q.w * gl_Position.w; }`)
+      if (vMeta.x < .5) { vec4 q = projectionMatrix * (mvPosition + vec4(0., 0., .05 * smoothstep(1.08, .98, position.y), 0.)); gl_Position.z = q.z / q.w * gl_Position.w; }
+      // and looking up the leg of his shorts, it is their lining you see, not his shirt tails
+      else if (vMeta.x < 1.5) { vec4 q = projectionMatrix * (mvPosition + vec4(0., 0., (.07 * smoothstep(.98, .92, position.y)) * smoothstep(.1, .5, dot(normalize(normalMatrix * objectNormal), normalize(mvPosition.xyz))), 0.)); gl_Position.z = q.z / q.w * gl_Position.w; }`)
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
       transformed += vMeta.z * (sway + vec3(0., .25, 0.) * length(sway) + objectNormal * flap.y * sin(flap.x + position.y * 34. + position.z * 21. + position.x * 17.));`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -74,7 +76,7 @@ function outfit(map: T.Texture): { m: T.MeshStandardMaterial; u: Record<string, 
         float hem = (1. - smoothstep(.013 - blur, .013 + blur, inside)) * step(1.1, vRest.y), side = step(.1, abs(vRest.z)) * step(abs(vRest.z), .24) * UNDER(abs(vRest.x - .027), .03) * (1. - smoothstep(1.2, 1.34, vRest.y + abs(vRest.x - .027) * 3.));
         c = mix(c, trim, max(hem, side));
       } else if (part == ${PART.shorts}) {
-        c = mix(c, pal[0], UNDER(abs(vRest.x - .036), .024) * step(.13, abs(vRest.z)));
+        c = gl_FrontFacing ? mix(c, pal[0], UNDER(abs(vRest.x - .036), .024) * step(.13, abs(vRest.z))) : c * .72;
       } else if (part == ${PART.sock}) {
         float w_ = max(blur, 1e-5), band = clamp((.007 - abs(vMeta.w - .019)) / w_ + .5, 0., 1.) + clamp((.007 - abs(vMeta.w - .043)) / w_ + .5, 0., 1.); c = mix(c, trim, band); rough = .9;
       } else if (part == ${PART.boot}) {

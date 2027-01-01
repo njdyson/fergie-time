@@ -117,9 +117,9 @@ function frames(b: Body, size: number, to: (bone: number, m: T.Matrix4) => void,
     to(AT.mid + q, M.compose(V3, QD.identity().slerp(QC, 0.5).premultiply(QA), S.set(size, size * k2, size))); to(AT.wrist + q, M.compose(V3, QD.copy(QA).multiply(QC), S.set(size, size * k2, size)));
     to(AT.hand + q, M.compose(P(J.hand + q, V3), QB, S.set(size, size, size)));
     const curl = measure ? 0 : b.curl[q]! * (q ? 1 : -1); HAND.compose(P(J.hand + q, V3), QB, S.set(size, size, size)).multiply(hinge(0.11, 0.012, curl)); to(AT.knuckle + q, M.copy(HAND)); to(AT.finger + q, M.copy(HAND).multiply(hinge(0.149, 0.024, curl * 1.15)));
-    const t1 = way(J.hip + q, J.knee + q, Y); Z.copy(R).negate(); fromSide(); give(AT.thigh + q, J.hip + q, t1);
-    const t2 = way(J.knee + q, J.ankle + q, Y); Z.copy(R).negate(); fromSide(); give(AT.shin + q, J.knee + q, t2);
-    way(J.ankle + q, J.toe + q, Y); Z.copy(R).negate(); fromSide(); give(AT.foot + q, J.ankle + q);
+    const t1 = way(J.hip + q, J.knee + q, Y); X.set(...b.knees[q]!); fromFront(); give(AT.thigh + q, J.hip + q, t1);
+    const t2 = way(J.knee + q, J.ankle + q, Y); X.set(...b.knees[q]!); fromFront(); give(AT.shin + q, J.knee + q, t2);
+    way(J.ankle + q, J.toe + q, Y); way(J.knee + q, J.ankle + q, U); Z.crossVectors(X.set(...b.knees[q]!), U).normalize(); fromSide(); give(AT.foot + q, J.ankle + q);
     // pushing off, the toes stay flat on the grass
     const t = (J.toe + q) * 3, low = a[t + 1]! < 0.09 * size ? Math.min(1, Math.max(0, -Y.y - 0.3) * 2.2) : 0; if (low && !measure) { Y.y += (-0.12 - Y.y) * low; Y.normalize(); fromSide(); }
     give(AT.toe + q, J.toe + q);

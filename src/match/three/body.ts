@@ -27,6 +27,8 @@ export interface Body {
   palm: Float32Array;
   /** how far each hand is closed: 0 is open, about 1 is a fist */
   curl: Float32Array;
+  /** which way each kneecap faces. A knee is a hinge, so thigh and shin both turn with it */
+  knees: [V, V];
   /** the middle of a ball between his hands */
   held: V;
   /** his face: smile (or the other thing), mouth open, eyes shut, frown */
@@ -34,7 +36,7 @@ export interface Body {
   /** how far his eyes are turned past where his head points: to his right, and up */
   eyes: [number, number];
 }
-export const makeBody = (): Body => ({ here: false, at: new Float32Array(17 * 3), chest: [1, 0, 0], pelvis: [1, 0, 0], look: [1, 0, 0], crown: [0, 1, 0], palm: new Float32Array(14), curl: new Float32Array(2), held: [0, 0, 0], mien: [0, 0, 0, 0], eyes: [0, 0] });
+export const makeBody = (): Body => ({ here: false, at: new Float32Array(17 * 3), chest: [1, 0, 0], pelvis: [1, 0, 0], look: [1, 0, 0], crown: [0, 1, 0], palm: new Float32Array(14), curl: new Float32Array(2), knees: [[1, 0, 0], [1, 0, 0]], held: [0, 0, 0], mien: [0, 0, 0, 0], eyes: [0, 0] });
 
 const THIGH = 0.45, SHIN = 0.43, UPPER = 0.275, FORE = 0.268;
 const ease = (k: number): number => { const x = clamp(k, 0, 1); return x * x * (3 - 2 * x); };
@@ -50,14 +52,21 @@ function path(keys: Array<[number, V]>, t: number): V {
   return blend(a[1], b[1], ease((t - a[0]) / (b[0] - a[0])));
 }
 /** The joint between two bones, bending towards `pole`. If the far end is out of reach it is brought in. */
-function bend(a: V, b: V, l1: number, l2: number, pole: V): [V, V] {
+function bend(a: V, b: V, l1: number, l2: number, pole: V): [V, V, V] {
   let d: V = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], n = Math.hypot(d[0], d[1], d[2]) || 1e-6;
   const most = (l1 + l2) * 0.997;
   d = [d[0] / n, d[1] / n, d[2] / n];
   if (n > most) { n = most; b = plus(a, d, n); }
   n = Math.max(n, Math.abs(l1 - l2) + 0.02);
   const c = (l1 * l1 + n * n - l2 * l2) / (2 * n), h = Math.sqrt(Math.max(0, l1 * l1 - c * c)), dot = pole[0] * d[0] + pole[1] * d[1] + pole[2] * d[2], u = unit([pole[0] - d[0] * dot, pole[1] - d[1] * dot, pole[2] - d[2] * dot]);
-  return [plus(plus(a, d, c), u, h), b];
+  return [plus(plus(a, d, c), u, h), b, u];
+}
+
+/** Which way a boot can point, given the shin above it (`sh`, pointing down) and the way his kneecap faces: an ankle bends a long way down, not far up, and hardly sideways. */
+function ankled(way: V, sh: V, cap: V, up: number): V {
+  const on = cap[0] * sh[0] + cap[1] * sh[1] + cap[2] * sh[2], f = unit(plus(cap, sh, -on)), s = cross(sh, f), dot = (a: V): number => way[0] * a[0] + way[1] * a[1] + way[2] * a[2];
+  const a = clamp(Math.atan2(dot(sh), dot(f)), -up, 0.95), b = clamp(Math.asin(clamp(dot(s), -1, 1)), -0.5, 0.5), k = Math.cos(b);
+  return plus(plus(plus([0, 0, 0], f, Math.cos(a) * k), sh, Math.sin(a) * k), s, Math.sin(b));
 }
 
 /** A boot up at the height of his hips needs the knee in front of it. */
@@ -151,7 +160,7 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
         // back and out to the side, round and up through the ball, and down in front of him, wherever he has got to by then
         const at0: V = [Math.max(hit[0], mix(0.3, 0.66, ease((tau + 0.1) / 0.1))), hit[1], clamp(hit[2], -0.3, 0.45)];
         const own = tau > 0 ? natural2[q]! : feet[q]!, w0 = lofted * ease((tau + 0.34) / 0.14) * ease((0.5 - tau) / 0.22) * sure, arc = path([[-0.34, [-0.45, 0.3, sd * 0.2]], [-0.15, [-0.3, mix(0.4, 0.62, lofted), sd * 0.5]], [0, at0], [0.13, [0.74, at0[1] - 0.1, -sd * 0.08]], [0.45, [0.3, 0.14, sd * 0.1]]], tau);
-        feet[q] = blend(blend(natural2[q]!, own, Math.max(1 - lofted, ease(1 - Math.abs(tau) / 0.09))), arc, w0); knees[q] = blend(knees[q]!, path([[-0.34, [0.9, -0.3, sd * 0.2]], [-0.12, [0.75, -0.25, sd * 0.6]], [0.02, [0.15, 0.05, sd * 0.9]], [0.3, [0.9, 0.3, sd * 0.1]]], tau), w0); twist -= sd * 0.35 * k * clamp(tau / 0.15, -1, 1); arms[o] = blend(arms[o]!, [0.12, -0.06, -sd * 0.48], k * 0.8); arms[q] = blend(arms[q]!, [-0.25, -0.2, sd * 0.36], k * 0.7); }
+        feet[q] = blend(blend(natural2[q]!, own, Math.max(1 - lofted, ease(1 - Math.abs(tau) / 0.09))), arc, w0); knees[q] = blend(knees[q]!, path([[-0.34, [0.9, -0.3, sd * 0.2]], [-0.12, [0.85, 0.25, sd * 0.35]], [0, [0.35, 0.9, sd * 0.12]], [0.3, [0.8, 0.5, sd * 0.1]]], tau), w0); twist -= sd * 0.35 * k * clamp(tau / 0.15, -1, 1); arms[o] = blend(arms[o]!, [0.12, -0.06, -sd * 0.48], k * 0.8); arms[q] = blend(arms[q]!, [-0.25, -0.2, sd * 0.36], k * 0.7); }
       // struck so hard that it takes him off the ground, and he comes down on the boot he hit it with
       if (drive > 0 && tau > 0) { const u = (tau - 0.06) / 0.3, j = u > 0 && u < 1 ? 4 * u * (1 - u) : 0; hop += 0.13 * j * drive * sure; feet[o] = blend(feet[o]!, [-0.3, 0.26, -sd * 0.1], j * drive * sure * 0.8); }
       if (drive > 0) lean += 0.14 * drive * ease(1 - Math.abs(tau - 0.06) / 0.26) * sure;
@@ -376,9 +385,10 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
       const dx = foot[0] - hip[0], dz = foot[2] - hip[2], dy = foot[1] - hip[1], out_ = Math.hypot(dx, dz) || 1e-3, least = 0.62 * ease((dy + 0.5) / 0.35);
       if (out_ < least) foot = [hip[0] + (dx / out_) * least, foot[1], hip[2] + (dz / out_) * least];
     }
-    const [knee, ankle] = bend(hip, foot, THIGH, SHIN, legsOut ? unit(blend(knees[q]!, [1, 0.1, 0], ease(flat / 0.6))) : flat ? unit([pel[0], mix(0.05, -0.6, m?.kind === 'fall' || mood ? flat : 0), pel[2] + sd * 0.12]) : unit(plus(knees[q]!, [Math.max(0, 0.25 - knees[q]![0]) + high(foot[1]) * up_, high(foot[1]) * up_, 0])));
-    const sh: V = unit([ankle[0] - knee[0], ankle[1] - knee[1], ankle[2] - knee[2]]), tp = toes[q]!, yaw = splay[q]!, px = pel[0] * Math.cos(yaw) - pel[2] * Math.sin(yaw), pz = pel[0] * Math.sin(yaw) + pel[2] * Math.cos(yaw), level: V = [px * Math.cos(tp), Math.sin(tp), pz * Math.cos(tp)], square = unit(plus(cross(cross(sh, [1, 0, 0]), sh), [0, 0, 0])), way = unit(blend(level, square, legsOut || (flat > 0.3 && !mood) ? flat * 0.8 : 0));
-    put(J.hip + q, hip); put(J.knee + q, knee); put(J.ankle + q, ankle); put(J.toe + q, plus(ankle, [way[0] * 0.19, way[1] * 0.19 - 0.035 * (1 - flat), way[2] * 0.19]));
+    const [knee, ankle, cap] = bend(hip, foot, THIGH, SHIN, legsOut ? unit(blend(knees[q]!, [1, 0.1, 0], ease(flat / 0.6))) : flat ? unit([pel[0], mix(0.05, -0.6, m?.kind === 'fall' || mood ? flat : 0), pel[2] + sd * 0.12]) : unit(plus(knees[q]!, [Math.max(0, 0.25 - knees[q]![0]) + high(foot[1]) * up_, high(foot[1]) * up_, 0])));
+    const sh: V = unit([ankle[0] - knee[0], ankle[1] - knee[1], ankle[2] - knee[2]]), tp = toes[q]!, yaw = splay[q]!, px = pel[0] * Math.cos(yaw) - pel[2] * Math.sin(yaw), pz = pel[0] * Math.sin(yaw) + pel[2] * Math.cos(yaw), level: V = [px * Math.cos(tp), Math.sin(tp), pz * Math.cos(tp)], square = unit(plus(cross(cross(sh, [1, 0, 0]), sh), [0, 0, 0])), way = ankled(unit(plus(unit(blend(level, square, legsOut || (flat > 0.3 && !mood) ? flat * 0.8 : 0)), [0, -0.18 * (1 - flat), 0])), sh, cap, mix(0.8, 0.45, ease((ankle[1] - 0.12) / 0.2)));
+    world(cap, out.knees[q]!);
+    put(J.hip + q, hip); put(J.knee + q, knee); put(J.ankle + q, ankle); put(J.toe + q, plus(ankle, [way[0] * 0.19, way[1] * 0.19, way[2] * 0.19]));
     const a = arms[q]!, raised = ease(((grip[q]! > 0.5 ? reach[q]![1] - neck[1] + 0.05 : a[1]) + 0.05) / 0.5), shoulder = plus(plus(plus(neck, R, sd * (0.178 - 0.022 * raised)), U, -0.07 + 0.055 * raised), F, grip[q]! * 0.02), n = natural[q]!, home = plus(plus(plus(shoulder, F, n[0]), U, n[1]), R, n[2]), free = plus(plus(plus(shoulder, F, a[0]), U, a[1]), R, a[2]); let want = blend(free, [reach[q]![0], reach[q]![1], reach[q]![2]], grip[q]!);
     want = plus(want, clear(want, 0.045, sd));
     const moved = Math.hypot(want[0] - home[0], want[1] - home[1], want[2] - home[2]), elbowed = 1 - ease(moved / 0.25), above = clamp((want[1] - shoulder[1]) * 2, 0, 1), pole0: V = unit(blend(plus(plus(plus([0, 0, 0], F, mix(-0.9, 0.25, above)), U, mix(-0.5, -0.1, above)), R, sd * mix(0.35, 1, above)), plus(plus(plus([0, 0, 0], F, elbows[q]![0]), U, elbows[q]![1]), R, elbows[q]![2]), elbowed)), e0 = elbowTo[q]!;

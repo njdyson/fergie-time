@@ -287,6 +287,24 @@ describe('the match in 3D', () => {
     gaps.sort((x, y) => x - y); expect(gaps.length).toBeGreaterThan(10); expect(gaps[Math.floor(gaps.length * 0.8)]!).toBeLessThan(0.3);
   });
 
+  it('bends knees and ankles only the way they go', () => {
+    const mo = new Motion(wholeMatch(p)), b = makeBody(), q = (j: number): Vector3 => new Vector3(b.at[j * 3], b.at[j * 3 + 1], b.at[j * 3 + 2]), worst = { down: 0, up: 0, side: 0, knee: 1 }; let n = 0;
+    const look = (i: number, t: number): void => {
+      pose(mo, i, t, TALL, 3, b); if (!b.here) return;
+      for (const leg of [0, 1]) {
+        const knee = q(J.knee + leg), ankle = q(J.ankle + leg), shin = ankle.clone().sub(knee).normalize(), cap = new Vector3(...b.knees[leg]!), toe = q(J.toe + leg).sub(ankle).normalize();
+        // the knee sticks out the way the kneecap faces
+        const mid = knee.clone().sub(q(J.hip + leg).add(ankle).multiplyScalar(0.5)); if (mid.length() > 0.08) worst.knee = Math.min(worst.knee, mid.normalize().dot(cap));
+        const front = cap.addScaledVector(shin, -cap.dot(shin)).normalize(), bend = Math.atan2(toe.dot(shin), toe.dot(front)) * 57.3; n++;
+        if (q(J.toe + leg).y > 0.06) worst.down = Math.max(worst.down, bend); if (ankle.y > 0.4) worst.up = Math.max(worst.up, -bend);
+        worst.side = Math.max(worst.side, Math.abs(Math.asin(toe.dot(front.cross(shin)))) * 57.3);
+      }
+    };
+    for (let t = 1; t < p.ticks; t += 41) for (let i = 0; i < 22; i++) look(i, t);
+    for (let a = 1; a < p.ticks; a += 900) for (let i = 0; i < 22; i++) for (const m of mo.moves(i, a)) for (let d = -3; d <= 3; d++) look(i, m.t + d);
+    expect(n).toBeGreaterThan(10000); expect(worst.down).toBeLessThan(60); expect(worst.up).toBeLessThan(35); expect(worst.side).toBeLessThan(40); expect(worst.knee).toBeGreaterThan(0.6);
+  });
+
   it('has them take a miss to heart, but not a goal', () => {
     const mo = new Motion(wholeMatch(p)), goals = p.tape.events.filter((e) => e.kind === 'goal'); let n = 0;
     for (let t = 1; t < p.ticks; t += 10) for (let i = 0; i < 22; i++) {
