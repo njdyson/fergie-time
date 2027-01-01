@@ -17,7 +17,7 @@ import { isMainThread } from 'node:worker_threads';
 import { runAll } from './pool.ts';
 import { clubOf, pickEleven, squadOf } from '../src/world/brains.ts';
 import { answer, asking, bid, marketWeek, sign, windowOpen } from '../src/world/market.ts';
-import { opinion, rate, type Player } from '../src/world/player.ts';
+import { opinion, PRICE, rate, type Player } from '../src/world/player.ts';
 import { takeCharge } from '../src/world/world.ts';
 import type { World } from '../src/world/types.ts';
 import { MANAGERS, shop } from './managers.ts';
@@ -43,7 +43,7 @@ export function job(a: Ask): object {
   for (w.md = 0; w.md < 10 && windowOpen(w); w.md++) {
     if (way === 'shop') { const xi = new Set(side(w)); for (const p of squadOf(w, me)) p.listed = !xi.has(p); }
     if (way === 'list' || way === 'last') {
-      const xi = new Set(side(w).map((p) => p.id)), worth = (p: Player): number => p.value * Math.exp(13.5 * (eye(p) - opinion(p))) * (xi.has(p.id) ? 1 : 0.5);
+      const xi = new Set(side(w).map((p) => p.id)), worth = (p: Player): number => p.value * Math.exp(PRICE.climb * (eye(p) - opinion(p))) * (xi.has(p.id) ? 1 : 0.5);
       const four = new Set(squadOf(w, me).filter((p) => p.joined !== w.season).sort((m, n) => n.value - worth(n) - (m.value - worth(m))).slice(0, 4).filter((p) => p.value > worth(p)).map((p) => p.id));
       for (const p of squadOf(w, me)) p.listed = four.has(p.id);
     }
@@ -68,7 +68,7 @@ export function job(a: Ask): object {
   if (way === 'last') shop(w, eye, how);
   for (const p of squadOf(w, me)) p.listed = false;
   const sq = squadOf(w, me);
-  return { seed: a.seed, rank: a.rank, kind, way, before, shopped, end: eleven(w, rate), start, cash: me.cash, offers, spare, sold, squad: sq.length, value: sq.reduce((s, p) => s + p.value, 0), fair: sq.reduce((s, p) => s + p.value * Math.exp(13.5 * (rate(p) - opinion(p))), 0), age: pickEleven(sq, me.tactic.slots).reduce((s, id) => s + w.players[id]!.age, 0) / 11 };
+  return { seed: a.seed, rank: a.rank, kind, way, before, shopped, end: eleven(w, rate), start, cash: me.cash, offers, spare, sold, squad: sq.length, value: sq.reduce((s, p) => s + p.value, 0), fair: sq.reduce((s, p) => s + p.value * Math.exp(PRICE.climb * (rate(p) - opinion(p))), 0), age: pickEleven(sq, me.tactic.slots).reduce((s, id) => s + w.players[id]!.age, 0) / 11 };
 }
 
 if (isMainThread) {

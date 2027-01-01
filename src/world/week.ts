@@ -6,10 +6,11 @@ import { rate, type Player, type SeasonLine } from './player.ts';
 import { wordOfMonth } from './repute.ts';
 import type { Report } from './report.ts';
 import { available, clubOf, levelOf, patchSide, pickedSide, reflect, selectSide, setupFor, squadOf } from './brains.ts';
-import { marketWeek, story, wageBill } from './market.ts';
+import { marketWeek, story } from './market.ts';
 import { makeBoss, SCHOOLS, schoolTactic } from './clubs.ts';
 import { CUP_ROUNDS, drawCup, place, table, winnerOf } from './season.ts';
 import { news } from './news.ts';
+import { CUP_PRIZE, crowdAt, noteBalance, payGate, payWeek } from './money.ts';
 import { keepNumbers } from './numbers.ts';
 import { newJob, noteDown } from './seen.ts';
 import { scoutingWeek } from './scouting.ts';
@@ -40,18 +41,10 @@ export function openMatchday(w: World): Today {
   const me = clubOf(w, w.me);
   for (const f of fixtures) {
     for (const id of [f.home, f.away]) { const c = clubOf(w, id); if (id === w.me) patchSide(w, me); else selectSide(w, c); }
-    f.gate = crowd(w, f);
+    f.gate = crowdAt(w, f, 0.05 * gauss(w.rng));
   }
   const mine = fixtures.find((f) => f.home === w.me || f.away === w.me) ?? null;
   return { fixtures, mine, setups: fixtures.map((f) => ({ id: f.id, setup: setupFor(w, f) })) };
-}
-
-function crowd(w: World, f: Fixture): number {
-  const h = clubOf(w, f.home), a = clubOf(w, f.away);
-  const form = [...h.form].slice(-5).reduce((s, x) => s + (x === 'W' ? 1 : x === 'D' ? 0.3 : -0.4), 0) / 5;
-  const pull = 0.62 + 0.16 * form + 0.26 * a.rep + (f.comp === 'cup' ? -0.12 + 0.09 * f.round : 0) + 0.05 * gauss(w.rng);
-  if (f.comp === 'cup' && f.round === 4) return 60000;
-  return Math.round(h.seats * clamp(pull, 0.25, 1));
 }
 
 // ── After the matches ───────────────────────────────────────────────────────
@@ -140,9 +133,7 @@ function applyReport(w: World, f: Fixture, rep: Report, common: Common): void {
       if (nf && (c.div === clubOf(w, w.me)?.div || c.rep > 0.75)) news(w, 'world', `${c.name} change shape`, `${c.boss.name} has lost patience and switched to ${nf}.`, { club: c.id });
     }
   }
-  const home = teams[0];
-  const take = Math.round(f.gate * (0.017 + 0.012 * home.rep));
-  if (f.comp === 'cup') { const half = Math.round(take / 2); for (const c of teams) { c.cash += half; c.books.gate += half; } } else { home.cash += take; home.books.gate += take; }
+  payGate(w, f);
 }
 
 function boardAfter(w: World, c: Club, o: Club, d: number, expect: number, f: Fixture): void {
@@ -242,8 +233,7 @@ export function closeMatchday(w: World, results: Array<{ id: number; report: Rep
       heal(w, c, p, days);
     }
     rubOff(w, c, days);
-    const wages = Math.round((wageBill(w, c) * days) / 7), tv = Math.round(((c.div === 0 ? 330 : 250) + 230 * c.rep) * days / 7);
-    c.cash += tv - wages; c.books.wages += wages; c.books.tv += tv;
+    payWeek(w, c, days);
   }
   refit(w);
   scoutingWeek(w, days, mins);
@@ -251,6 +241,7 @@ export function closeMatchday(w: World, results: Array<{ id: number; report: Rep
   backroomWeek(w);
   dugouts(w);
   w.md++;
+  noteBalance(w);
   boardMood(w);
   const nd = w.calendar[w.md];
   if (nd && nd.kind === 'cup') { const ties = drawCup(w, nd.round); const t = ties.find((f) => f.home === w.me || f.away === w.me); if (t) { const o = clubOf(w, t.home === w.me ? t.away : t.home); news(w, 'cup', `${CUP_NAME} ${CUP_ROUNDS[nd.round]}: ${o.name} ${nd.round === 4 ? 'at the national stadium' : t.home === w.me ? 'at home' : 'away'}`, `They are in the ${o.div === 0 ? 'First' : 'Second'} Division.`, { club: o.id }); } }
@@ -284,7 +275,7 @@ function cupNext(w: World, played: Fixture[], round: number): void {
   const through = played.filter((f) => f.comp === 'cup').map((f) => winnerOf(f)!).filter(Boolean);
   const wasIn = w.cupIn.includes(w.me);
   w.cupIn = through;
-  const prize = [180, 350, 700, 1500, 4000][round]!;
+  const prize = CUP_PRIZE[round]!;
   for (const id of through) { const c = clubOf(w, id); c.cash += prize; c.books.prize += prize; }
   if (round === 4 && through[0]) {
     const c = clubOf(w, through[0]);

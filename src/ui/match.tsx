@@ -103,7 +103,7 @@ export function LastMatch(): JSX.Element {
 function Preview({ f, watch, setWatch, kick }: { f: Fixture; watch: Watch; setWatch: (w: Watch) => void; kick: (t: Talk | null) => void }): JSX.Element {
   const w = W(), c = me(), home = f.home === w.me, o = clubOf(w, home ? f.away : f.home), nm = theNorms(), [talk, setTalk] = useState<Talk | null>(null), ref = w.refs[(f.id * 7 + w.season) % w.refs.length]!;
   const word = useMemo(() => wordOnThem(w, f), []), ex = squadOf(w, o).filter((p) => p.story?.some((s) => s.text.includes(c.name))).slice(0, 1);
-  const out = squadOf(w, o).filter((p) => !available(p) && p.value > 1500).slice(0, 4), rows = oldScores(w, c, o).slice(0, 2), d = dangerMan(w, o), men = c.xi.map((id) => w.players[id]!), tired = men.filter((p) => p.energy < TIRED);
+  const out = squadOf(w, o).filter((p) => !available(p) && p.value > 500).slice(0, 4), rows = oldScores(w, c, o).slice(0, 2), d = dangerMan(w, o), men = c.xi.map((id) => w.players[id]!), tired = men.filter((p) => p.energy < TIRED);
   const aide = assistantOf(w), today = planFor(w, f);
   // who I picked and cannot have, as long as I have not changed it since
   const cannot = (id: string): Player[] => { const p = w.players[id]; return p && !available(p) && c.squad.includes(id) && !c.xi.includes(id) ? [p] : []; };

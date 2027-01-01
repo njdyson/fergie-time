@@ -10,6 +10,7 @@ import { levelFor, shirt } from './clubs.ts';
 import { groupOf, type Group } from './style.ts';
 import { news } from './news.ts';
 import { staffWages } from './staff.ts';
+import { blankBooks, settle } from './money.ts';
 import type { Club, Offer, World } from './types.ts';
 
 /** Two windows: before round 6, and around the turn of the year. */
@@ -26,6 +27,30 @@ export function windowNote(w: World): string {
   return round < 15 ? 'Window reopens at round 16' : 'Window closed until the summer';
 }
 
+/** The scale of prices in force. Raise it when `price` changes, and say in `oldPrices` what becomes of careers under way. */
+export const PRICES = 2;
+/**
+ * A career from when players cost two or three times as much, and sponsors paid in one go in the summer.
+ * Everybody is priced again. Whoever bought at the old prices this season gets the
+ * difference back, sponsors and the running of the club are settled up to today,
+ * and the other clubs have as much to spend as they would in a new career.
+ */
+export function oldPrices(w: World): void {
+  if (w.prices === PRICES) return;
+  const was = new Map(Object.values(w.players).map((p) => [p.id, p.value])), now = w.calendar[w.md] ?? w.calendar[w.calendar.length - 1]!;
+  for (const p of Object.values(w.players)) price(p);
+  const share = (ps: Player[]): number => { const old = ps.reduce((s, p) => s + was.get(p.id)!, 0); return old ? Math.min(1, ps.reduce((s, p) => s + p.value, 0) / old) : 0.35; };
+  for (const c of w.clubs) {
+    const b = c.books = { ...blankBooks(), ...c.books }, came = squadOf(w, c).filter((p) => p.joined === w.season && !p.homegrown);
+    const back = Math.max(0, Math.round(b.bought * (1 - share(came)) - b.sold * 0.65));
+    b.bought -= back; c.cash += back;
+    if (c.id !== w.me) c.cash = Math.round((c.cash * (5000 + 32000 * c.rep * c.rep)) / (6500 + 56000 * c.rep * c.rep));
+    settle(c, now.day);
+  }
+  w.offers = w.offers.map((o) => ({ ...o, fee: tidy(o.fee * share([w.players[o.player]!])) }));
+  w.prices = PRICES;
+}
+
 export const clubOfPlayer = (w: World, id: string): Club | null => w.clubs.find((c) => c.squad.includes(id)) ?? null;
 /** Everybody's wages. What other clubs pay their staff is not counted. */
 export const wageBill = (w: World, c: Club): number => squadOf(w, c).reduce((s, p) => s + p.wage, 0) + (c.id === w.me ? staffWages(w) : 0);
@@ -33,11 +58,13 @@ export const wageBill = (w: World, c: Club): number => squadOf(w, c).reduce((s, 
 /** What a club would want for him, in thousands. */
 export function asking(w: World, c: Club, p: Player): number {
   const rank = squadOf(w, c).filter((q) => q.value > p.value).length;
-  const need = rank < 6 ? 1.55 : rank < 12 ? 1.25 : 0.95;
+  const need = rank < 6 ? 1.4 : rank < 12 ? 1.2 : 0.95;
   const depth = squadOf(w, c).filter((q) => groupOf(q.pos[0]!) === groupOf(p.pos[0]!)).length;
   const k = need * (depth <= 2 ? 1.25 : 1) * (p.listed ? 0.78 : 1) * (p.unhappy ? 0.85 : 1) * (p.contract <= 1 ? 0.75 : 1);
-  return Math.round((p.value * k) / 50) * 50;
+  return tidy(p.value * k);
 }
+/** The round sums people deal in, never nothing. */
+export const tidy = (v: number): number => { const to = v < 1000 ? 10 : v < 5000 ? 50 : 100; return Math.max(10, Math.round(v / to) * to); };
 /** What he would want to be paid at another club. */
 export function demand(w: World, p: Player, to: Club): number {
   const from = clubOfPlayer(w, p.id);
@@ -107,7 +134,7 @@ export function marketWeek(w: World, apart?: ReadonlySet<string>): void {
     const { pos, need } = weakest(w, c);
     if (need < 0.005 && !chance(R, 0.25)) continue;
     const budget = Math.min(c.cash * 0.7, c.cash - 600);
-    if (budget < 150) continue;
+    if (budget < 60) continue;
     const L = levelOf(w, c);
     let best: Player | null = null, bv = 0;
     // look at a sample of the market, as scouts do
@@ -127,7 +154,7 @@ export function marketWeek(w: World, apart?: ReadonlySet<string>): void {
     }
     if (!best) continue;
     const seller = clubOfPlayer(w, best.id)!;
-    const fee = Math.round((asking(w, seller, best) * (0.92 + 0.16 * rand(R))) / 50) * 50;
+    const fee = tidy(asking(w, seller, best) * (0.92 + 0.16 * rand(R)));
     if (seller.id === w.me) {
       if (w.offers.some((o) => o.player === best!.id) || w.offers.length >= 4) continue;
       const o: Offer = { id: w.ids++, player: best.id, from: c.id, to: w.me, fee, md: w.md, until: w.md + 2 };
@@ -137,7 +164,7 @@ export function marketWeek(w: World, apart?: ReadonlySet<string>): void {
     }
     if (fee > c.cash) continue;
     transfer(w, best, c, fee, demand(w, best, c));
-    if (fee > 9000 || w.shortlist.includes(best.id) || c.div === clubOf(w, w.me)?.div && fee > 4000) news(w, 'market', `${best.first} ${best.last} joins ${c.name}`, `${money(fee)} from ${seller.name}.`, { player: best.id, club: c.id });
+    if (fee > 6000 || w.shortlist.includes(best.id) || c.div === clubOf(w, w.me)?.div && fee > 2000) news(w, 'market', `${best.first} ${best.last} joins ${c.name}`, `${money(fee)} from ${seller.name}.`, { player: best.id, club: c.id });
   }
   w.offers = w.offers.filter((o) => o.until >= w.md);
 }

@@ -9,7 +9,7 @@ import { clubOf, squadOf } from '../src/world/brains.ts';
 import type { asking, bid, sign } from '../src/world/market.ts';
 import * as market from '../src/world/market.ts';
 import { readFileSync } from 'node:fs';
-import { asSeen, guess, rate, type Player } from '../src/world/player.ts';
+import { asSeen, guess, PRICE, rate, terms, type Player } from '../src/world/player.ts';
 import { cell, FIGS, figBy, scoresOf, settled, swing, tallyOf, type Broad, teamBy, teamValue, valueOf, views, wobble, type Season } from '../src/world/numbers.ts';
 import { groupOf, type Group } from '../src/world/style.ts';
 import type { Club, World } from '../src/world/types.ts';
@@ -219,9 +219,9 @@ const wide = (p: Player): number => guess(p, 'level').hi - guess(p, 'level').lo;
 const study = studyOf((p) => guess(p, 'level').mid, (p) => wide(p) * 0.14, (p) => wide(p) * 0.15);
 // ── With no ratings at all ──────────────────────────────────────────────────
 /** The dearest man he can get, in the units of a level. */
-const dear: Eye = () => (p) => 0.45 + Math.log(Math.max(1, p.value) / 1250) / 13.5;
+const dear: Eye = () => (p) => 0.45 + Math.log(Math.max(1, p.value) / PRICE.base) / PRICE.climb;
 /** What he must be rated by others to cost that at his age, in his position and with that contract. All of it is on his page. */
-const cost = (p: Player): number => 0.45 + Math.log(Math.max(1, p.value) / (1250 * (p.age <= 21 ? 1.1 : p.age <= 27 ? 1.15 : p.age <= 29 ? 0.9 : p.age <= 31 ? 0.55 : p.age <= 33 ? 0.28 : 0.12) * (p.pos[0] === 'GK' ? 0.7 : p.pos[0] === 'ST' ? 1.15 : 1) * (0.6 + 0.15 * Math.min(4, p.contract)))) / 13.5 - (p.age < 24 ? 0.03 : 0);
+const cost = (p: Player): number => 0.45 + Math.log(Math.max(1, p.value) / (PRICE.base * terms(p))) / PRICE.climb - (p.age < 24 ? 0.03 : 0);
 /** Last season's average match rating, as a table would sort it. */
 const marks: Eye = (w) => (p) => { const t = tallyOf(w.numbers!.last!, p.id, ''); return t && cell(t.n, 'apps') >= 10 ? 0.6 + 0.12 * (cell(t.n, 'rating') / cell(t.n, 'apps') - 6.7) : 0.52; };
 /** Without ratings: how strong his club is, how he did beside men at clubs like it, and a little of what people think. */

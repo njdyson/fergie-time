@@ -4,6 +4,7 @@ import type { Pos, Tactic } from '../engine/types.ts';
 import { clamp } from '../engine/pitch.ts';
 import { makePlayer, type Player } from './player.ts';
 import { makeName } from './names.ts';
+import { blankBooks } from './money.ts';
 import type { Boss, Club } from './types.ts';
 
 /** name, short, nickname, ground, primary, secondary. All invented. */
@@ -128,11 +129,10 @@ export function makeClubs(r: Rng): { clubs: Club[]; players: Player[] } {
     const seats = Math.round((7000 + 48000 * rep * rep * (0.8 + 0.4 * rand(r))) / 500) * 500;
     return {
       id: c[1].toLowerCase(), name: c[0], short: c[1], nick: c[2], ground: c[3], seats, colours: [c[4], c[5]], div, rep: Math.round(rep * 1000) / 1000,
-      cash: Math.round((6500 + 56000 * rep * rep) * (0.7 + 0.6 * rand(r))), squad: squad.map((p) => p.id), tactic: schoolTactic(r, boss, form), xi: [], bench: [], boss,
+      cash: Math.round((5000 + 32000 * rep * rep) * (0.7 + 0.6 * rand(r))), squad: squad.map((p) => p.id), tactic: schoolTactic(r, boss, form), xi: [], bench: [], boss,
       youth: Math.round(range(r, 0.25, 0.5) * 100 + 40 * rep) / 100, coaching: Math.round(range(r, 0.25, 0.5) * 100 + 40 * rep) / 100, scouting: Math.round(range(r, 0.25, 0.5) * 100 + 30 * rep) / 100,
       form: '', history: [], honours: [], books: blankBooks(),
     };
   });
   return { clubs, players };
 }
-export const blankBooks = (): Club['books'] => ({ gate: 0, tv: 0, prize: 0, wages: 0, bought: 0, sold: 0, other: 0 });
