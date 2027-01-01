@@ -162,6 +162,7 @@ function paperRound(w: World, played: Fixture[]): void {
 export const DRILL_NAMES: Record<Drill, [string, string]> = {
   balanced: ['A bit of everything', 'A little of each drill, and a few minutes of match.'], possession: ['Keep the ball', 'Passing in pairs, then a short practice match. Partners get to know each other.'], smallSided: ['Small-sided games', 'Seven a side on a small pitch. Everyone is on the ball far more, with less time on it.'], finishing: ['Finishing', 'Shot after shot against our keepers, from close in and from distance, and crosses to meet.'],
   defending: ['One against one', 'Defenders against attackers, over and over. Both sides learn from it.'], fitness: ['Sprints', 'Races against each other. The hardest session on the legs.'], crossing: ['Crosses and headers', 'Balls from wide to be headed, and some shooting.'], setPieces: ['Set pieces', 'Corners and free kicks, one side attacking and the other defending, then penalties.'],
+  penalties: ['Penalties', 'Everyone takes a good many against our keepers. It shows you who to trust with one, and teaches very little.'],
   rest: ['Day off', 'No training. The legs come back.'], matchPrep: ['Practice match', 'Shirts against bibs. A full session also helps you to know the next opponent.'],
 };
 
