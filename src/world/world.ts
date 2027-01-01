@@ -11,7 +11,7 @@ import { makeTactic } from '../engine/roles.ts';
 import { makeName, settleName } from './names.ts';
 import { trainNow } from './growing.ts';
 import { christen, joinUp, makeLad } from './academy.ts';
-import { news } from './news.ts';
+import { news, trim } from './news.ts';
 import { fade, noteDown } from './seen.ts';
 import { keepFriendlies, turnPage } from './numbers.ts';
 import { asJudged, firstWord, wordOfSeason } from './repute.ts';
@@ -158,7 +158,7 @@ export function nextSeason(w: World): void {
   w.season++;
   w.md = 0;
   turnPage(w);
-  w.inbox = w.inbox.filter((m) => m.season >= w.season - 1).slice(0, 40);
+  w.inbox = w.inbox.filter((m) => m.season >= w.season - 1 && !m.at); trim(w, 30, 10);
 
   // people
   wordOfSeason(w, w.season - 1);
@@ -172,14 +172,14 @@ export function nextSeason(w: World): void {
     p.contract--;
     if (p.age >= 33 && chance(R, (p.age - 32) * 0.17 + (c ? 0 : 0.35))) {
       retired.push(p.id);
-      if (c?.id === w.me) news(w, 'player', `${p.first} ${p.last} retires`, `He hangs up his boots at ${p.age}.`, { club: c.id });
+      if (c?.id === w.me) news(w, 'player', `${p.first} ${p.last} retires`, `He hangs up his boots at ${p.age}.`, { club: c.id, desk: 'left' });
       if (c) drop(c, p.id);
       delete w.players[p.id];
       continue;
     }
     if (!c) { if (p.age > 22 && chance(R, 0.4)) { delete w.players[p.id]; } continue; }
     if (p.contract <= 0) {
-      if (c.id === w.me) { saysGoodbye(w, p); drop(c, p.id); p.contract = 0; news(w, 'player', `${p.first} ${p.last} leaves on a free`, 'His contract ran out.', { player: p.id }); }
+      if (c.id === w.me) { saysGoodbye(w, p); drop(c, p.id); p.contract = 0; news(w, 'player', `${p.first} ${p.last} leaves on a free`, 'His contract ran out.', { player: p.id, desk: 'left' }); }
       else if (chance(R, rate(p) > levelFor(c.rep) - 0.05 ? 0.92 : 0.5)) { p.contract = int(R, 2, 4); p.wage = Math.max(p.wage, wageFor(p)); } else { drop(c, p.id); p.contract = 0; }
     }
     price(p);

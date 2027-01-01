@@ -82,7 +82,15 @@ export interface Offer {
 }
 
 export type MsgKind = 'board' | 'offer' | 'injury' | 'result' | 'market' | 'player' | 'youth' | 'world' | 'cup' | 'award' | 'coach';
-export interface Msg { id: number; season: number; md: number; kind: MsgKind; title: string; body: string; read: boolean; player?: string; club?: string; offer?: number; /** the member of staff who wrote it */ from?: string }
+/** Where a message goes: `now` wants something from the manager, `club` is ours, `fit` and `left` are ours and told together, `league` is about other clubs. */
+export type Desk = 'now' | 'club' | 'fit' | 'left' | 'league';
+export interface Msg {
+  id: number; season: number; md: number; kind: MsgKind; title: string; body: string; read: boolean; player?: string; club?: string; offer?: number; /** the member of staff who wrote it */ from?: string;
+  /** without one it goes by its kind: see `deskOf` */
+  desk?: Desk;
+  /** a report that is waiting on another screen. The message only says so, and goes once the report has been looked at */
+  at?: 'coach' | 'scouts';
+}
 
 export interface ScoutJob { player: string; weeks: number; /** which of the scouts went: 0, 1 or 2 */ scout?: number }
 
