@@ -35,7 +35,7 @@ Everything the staff write is put into their own words the same way, in `src/tal
 
 - the coach on a player, on the week's training and on who takes the penalties
 - the assistant's comments after a match, and his word on players who have met before
-- a scout on a player he has followed, and on each player he finds for a brief
+- a scout on a player he has followed, on each player he finds for a brief, and on the side we play next
 - messages from any of them in the inbox
 
 The game still settles what there is to say. The built-in lines are the facts the model is given, and they are what anybody without a key sees. They are also what shows if nobody answers, if he puts a figure in (those stay in the folds beside his words), or if he leaves out somebody a message names. To keep him from repeating himself, he is shown the last four things of that sort he wrote.

@@ -21,6 +21,7 @@
     "lab:audit": "node --import tsx lab/audit.ts",
     "lab:twins": "node --import tsx lab/twins.ts",
     "lab:scouts": "node --import tsx lab/scouts.ts",
+    "lab:rivals": "node --import tsx lab/rivals.ts",
     "lab:drills": "node --import tsx lab/drills.ts",
     "lab:coach": "node --import tsx lab/coach.ts",
     "lab:numbers": "node --import tsx lab/numbers.ts",
