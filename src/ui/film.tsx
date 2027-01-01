@@ -41,7 +41,7 @@ function likeness(id: string, num: number, name: string): Likeness {
   return { id, num, name, face: p ? portrait(p) : null, tall: p?.height ?? 1.81, foot: p?.foot ?? 1 };
 }
 
-const pictures = (s: Stage['state']): string => `${s.resting ? 'Still' : s.ms ? `${Math.round(1000 / s.ms)} a second` : 'Timing'}${s.chip ? `, chip ${s.chip.toFixed(1)} ms` : ''}, ${s.dots[0]} x ${s.dots[1]}, detail ${s.detail} of 10`;
+const pictures = (s: Stage['state']): string => `${s.resting ? 'Still' : s.ms ? `${Math.round(1000 / s.ms)} a second` : 'Timing'}${s.chip ? ` (${s.chip.toFixed(1)} ms each)` : ''}, ${s.sharp > 0.98 ? 'full' : `${Math.round(s.sharp * 100)}%`} sharpness, ${s.frills ? 'everything on' : s.fine ? 'grass blades and blur off' : 'grass blades, blur and strands of hair off'}`;
 
 export function Film({ s }: { s: Showing }): JSX.Element {
   const [cur, setCur] = useState<Passage>(s.first), [playing, setPlaying] = useState(true), [pace, setPace] = useState(1), [minds, setMinds] = useState(false), [on, setOn] = useState(false), [whose, setWhose] = useState<Whose>('both'), [man, setMan] = useState(-1), of: Occasion = cur.of ?? s, side = s.side, noted = s.passages.some((p) => p.good !== undefined), [, beat] = useState(0);
