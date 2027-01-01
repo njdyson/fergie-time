@@ -201,7 +201,7 @@ function brood(w: World, c: Club, p: Player, played: boolean, mins: number): voi
 }
 
 /** Land today's results and let the days pass until the next matchday. */
-export function closeMatchday(w: World, results: Array<{ id: number; report: Report }>): void {
+export function closeMatchday(w: World, results: Array<{ id: number; report: Report }>, apart?: ReadonlySet<string>): void {
   const played: Fixture[] = [];
   const mins = new Map<string, number>();
   const busy = new Set<string>();
@@ -236,7 +236,7 @@ export function closeMatchday(w: World, results: Array<{ id: number; report: Rep
   }
   refit(w);
   scoutingWeek(w, days, mins);
-  marketWeek(w);
+  marketWeek(w, apart);
   dugouts(w);
   w.md++;
   boardMood(w);
