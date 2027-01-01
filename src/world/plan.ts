@@ -34,7 +34,7 @@ export interface Pending {
   others?: Record<string, { n: number; h: number[] }>;
 }
 
-const NONE: Record<Work, number> = { duel: 0, finish: 0, range: 0, pen: 0, pass: 0, cross: 0, race: 0, small: 0, game: 0, setPiece: 0 };
+const NONE: Record<Work, number> = { duel: 0, finish: 0, range: 0, pen: 0, pass: 0, cross: 0, race: 0, run: 0, gym: 0, small: 0, game: 0, setPiece: 0 };
 /** Goes at each drill for each man in one session, and minutes of the practice match and the small game. Set pieces are goes for the whole squad. */
 export const SESSION: Record<Drill, Record<Work, number>> = {
   balanced: { ...NONE, duel: 2, finish: 1, range: 1, pass: 3, cross: 2, race: 1, small: 2, game: 2 },
@@ -46,6 +46,8 @@ export const SESSION: Record<Drill, Record<Work, number>> = {
   setPieces: { ...NONE, pass: 2, setPiece: 12, pen: 2 },
   penalties: { ...NONE, pass: 2, pen: 20 },
   fitness: { ...NONE, duel: 1, pass: 2, race: 6 },
+  running: { ...NONE, run: 1 },
+  gym: { ...NONE, gym: 6, pass: 2 },
   matchPrep: { ...NONE, pass: 2, game: 8 },
   rest: NONE,
 };
@@ -53,8 +55,10 @@ const MUCH: Record<Load, number> = { light: 0.5, normal: 1, hard: 1.6 };
 export const goesOf = (drill: Drill, load: Load, k: Work): number => (SESSION[drill][k] ? Math.max(1, Math.round(SESSION[drill][k] * MUCH[load])) : 0);
 /** One go in a drill stands for a few on the real training ground. */
 export const HEAVY = 1.5;
+/** The long run and the gym are the real thing already. */
+export const weighs = (k: Work): number => (k === 'run' || k === 'gym' ? 1 : HEAVY);
 /** Energy one go takes from the first man in it and the second, before his stamina is counted. */
-const TIRES: Record<Work, [number, number]> = { duel: [0.0008, 0.0014], finish: [0.00011, 0.00007], range: [0.00019, 0.00011], pen: [0.00011, 0.00008], cross: [0.0018, 0.0008], pass: [0.0003, 0.0003], race: [0.007, 0.007], small: [0.0082, 0.0082], game: [0.0068, 0.0068], setPiece: [0.001, 0.001] };
+const TIRES: Record<Work, [number, number]> = { duel: [0.0008, 0.0014], finish: [0.00011, 0.00007], range: [0.00019, 0.00011], pen: [0.00011, 0.00008], cross: [0.0018, 0.0008], pass: [0.0003, 0.0003], race: [0.007, 0.007], run: [0.145, 0.145], gym: [0.004, 0.004], small: [0.0082, 0.0082], game: [0.0068, 0.0068], setPiece: [0.001, 0.001] };
 const thirst = (p: Player): number => 1.4 - 0.72 * p.skills.stamina;
 /** Extra goes for a man with something of his own to work on, once a week. */
 export const EXTRA = 12;
@@ -67,7 +71,7 @@ export function toll(p: Player, d: Day): number {
   const k = drillFor(d, p), u = unitOf(p), at = u === 'def' ? 1 : 0, go = (x: Work): number => goesOf(k, d.load, x);
   if (k === 'rest') return 0;
   const cross = WIDE.includes(p.pos[0]!) ? TIRES.cross[0] : u === 'mid' || u === 'gk' ? 0 : TIRES.cross[1];
-  return HEAVY * thirst(p) * (u === 'gk' ? go('pass') * TIRES.pass[0] + (go('game') * TIRES.game[0] + go('small') * TIRES.small[0]) * 0.4 : go('duel') * TIRES.duel[at]! + go('finish') * TIRES.finish[0] + go('pen') * TIRES.pen[0] + go('cross') * cross + go('pass') * TIRES.pass[0] + go('race') * TIRES.race[0] + go('game') * TIRES.game[0] + go('small') * TIRES.small[0] + go('setPiece') * TIRES.setPiece[0]);
+  return thirst(p) * (go('run') * TIRES.run[0] + go('gym') * TIRES.gym[0]) + HEAVY * thirst(p) * (u === 'gk' ? go('pass') * TIRES.pass[0] + (go('game') * TIRES.game[0] + go('small') * TIRES.small[0]) * 0.4 : go('duel') * TIRES.duel[at]! + go('finish') * TIRES.finish[0] + go('pen') * TIRES.pen[0] + go('cross') * cross + go('pass') * TIRES.pass[0] + go('race') * TIRES.race[0] + go('game') * TIRES.game[0] + go('small') * TIRES.small[0] + go('setPiece') * TIRES.setPiece[0]);
 }
 /** What a night's sleep and a day without football gives back. */
 export const mend = (p: Player): number => 1.35 * (0.03 + 0.038 * p.skills.stamina) * (p.age > 30 ? 0.86 : 1);

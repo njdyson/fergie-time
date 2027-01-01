@@ -64,7 +64,7 @@ describe('the training ground', () => {
 
   it('has a use for every drill, and nobody in two places at once', () => {
     const w = copy(), seen = new Set<string>();
-    for (const drill of ['balanced', 'smallSided', 'setPieces'] as Drill[]) for (const t of setTraining(w, drill)) { seen.add(t.work); expect(new Set(t.men.map((q) => q.id)).size).toBe(t.men.length); }
+    for (const drill of ['balanced', 'smallSided', 'setPieces', 'running', 'gym'] as Drill[]) for (const t of setTraining(w, drill)) { seen.add(t.work); expect(new Set(t.men.map((q) => q.id)).size).toBe(t.men.length); }
     expect(seen).toEqual(new Set(WORKS));
   });
 
