@@ -37,7 +37,7 @@ export class Lens {
     this.soften = pass({ ...src(), turn: { value: 0 } }, `uniform sampler2D src; uniform vec2 px; uniform float turn; void main(){ vec4 s = texture2D(src, uv_); float n = 1., mid = s.a; for (int i = 0; i < 12; i++) { float a = float(i) * 2.39996 + turn, r = sqrt((float(i) + .5) / 12.) * mix(.4, 2.6, clamp(mid, 0., 1.)); s += texture2D(src, uv_ + px * r * vec2(cos(a), sin(a))); n += 1.; } gl_FragColor = s / n; }`);
     this.out = pass({ src: { value: this.main.texture }, glow: { value: this.down[0]!.texture }, blur: { value: this.far[1].texture }, ...eye(), time: { value: 0 } }, `uniform sampler2D src, glow, blur; uniform float time; ${SAFE} ${coc}
       void main(){
-        vec3 c = safe(texture2D(src, uv_).rgb, 60.);
+        vec3 raw = texture2D(src, uv_).rgb, c = safe(raw, 60.); if (!(raw.r + raw.g + raw.b >= 0.)) { vec2 o = 1.5 / vec2(textureSize(src, 0)); c = max(safe(texture2D(src, uv_ + o).rgb, 60.), safe(texture2D(src, uv_ - o).rgb, 60.)); }
         if (lens.w > 0.) { vec4 b = texture2D(blur, uv_); float k = smoothstep(0., .3, coc(uv_)); if (b.a > 1e-3) c = mix(c, b.rgb / b.a, k); }
         c += texture2D(glow, uv_).rgb * .2;
         vec2 v = uv_ - .5; c *= 1. - dot(v, v) * .4;
