@@ -156,6 +156,33 @@ The expert less the price reader at the same club, with one standard error:
 - The two kinds of manager play each other, and one's gain is partly the other's loss, so the gap is bigger than it would be for one good analyst in a league of ordinary rivals. It also means the clubs are not fully separate samples, and the real margins of error are somewhat wider.
 - These clubs turned down every offer and bought only in summer, so selling well was not tested.
 
+### Selling
+
+`lab/skill-sell.ts` plays one summer at 124 clubs in four worlds (every club but the smallest), with the same squad and money each time. The club is the player's own, so offers reach it as they do in the game. The manager shops, the window runs its weeks, and he sells when his side, as he sees it, comes out better with the money spent. No matches are played, so this is about strength and money, not points. Measured with PRs 43, 44, 45 and 48 in; the four worlds were made just before them.
+
+```bash
+npm run lab:skill-start -- skill-d worlds            # three minutes a world: a career's first day, with everybody's record
+npm run lab:skill-weights -- worlds weights.json skill-a,skill-b,skill-c,skill-d
+WEIGHTS=weights.json npm run lab:skill-sell -- worlds sell.jsonl skill-a,skill-b,skill-c,skill-d veteran:hold,veteran:list,cost:hold,cost:list
+```
+
+Selling (putting men up for sale and taking good offers) less turning every offer down, with one standard error:
+
+| | Money left | Best eleven, rating points |
+|---|---|---|
+| Figures expert, For sale button as it was | +£6.7m (1.0) | 0.0 (0.0) |
+| Price reader, as it was | +£6.2m (1.0) | 0.0 (0.0) |
+| Figures expert, button mended | +£12.5m (1.8) | +0.1 (0.1) |
+| Price reader, button mended | +£10.1m (1.4) | 0.0 (0.1) |
+
+- **Selling pays, but it takes no analysis.** Clubs pay well over the going rate for a man in the side, so taking a good offer and buying somebody as good for less works for anybody. The expert gained no more from it than the price reader: £0.5m (1.3) as it was, and £2.4m (1.9) with the button mended.
+- **The For sale button did next to nothing.** With everybody outside the side for sale, a club had 0.35 offers a summer for them, against 0.29 with nobody for sale. Rivals looked at 130 men picked at random and a man for sale was no likelier to be among them, only cheaper. So nobody could choose when to sell. Now every club looking for a man in that position hears about him, and it is 2.5 offers against 0.7. Rivals do a little more business with each other too: 22 moves a summer instead of 18.
+- **Money is worth less than it looks.** Nine million more to spend made the best eleven 0.2 rating points better, because squads were nearly full (30 at most) and the test allows five signings on the first trip.
+
+### Reading past seasons
+
+The `veteran` is the expert who also reads the table of past seasons on a man's page. His five signings left a side 0.3 rating points stronger than the expert's (68.6 against 68.3; knowing every true rating gives 69.1).
+
 ### Overall scores
 
 Nick's idea: a few broad scores (attacking, passing, defending, physical; goalkeeping for keepers) for a quick read, with the detail left to dig for. Each is the plain average of a player's places, among men in his position, on a handful of recorded figures. None is worked out from a hidden rating.
@@ -182,6 +209,6 @@ Making the bands vaguer instead was tried on paper first and did little: knowing
 
 ## What it does not say
 
-- Selling, contracts, youth, training choices and changes during a match were not tried, and apart from the four season test above it is one summer and one season.
+- Whether selling pays over several seasons, contracts, youth, training choices and changes during a match were not tried, and apart from the four season test above it is one summer and one season.
 - The analyst is one idea of an analyst, written before the results were seen. A cleverer one may do better.
 - The true level is a summary. What wins in the engine is not quite the same thing (they agree at 0.72 in one world), and a manager who finds that out should gain. Buying by a rough engine-based value gained 4.2, give or take 0.9.
