@@ -216,7 +216,8 @@ function fancy(S: MatchState, p: MP, h: Habit): number {
 
 /** One idea per team-mate: whichever way of finding him looks best. */
 function keepBest(from0: number): void {
-  if (n <= from0 + 1) return;
+  // a man who is only trying things out has to try the ones he would never have thought of, too
+  if (trying || n <= from0 + 1) return;
   let b = from0;
   for (let i = from0 + 1; i < n; i++) if (pool[i]!.u > pool[b]!.u) b = i;
   const t = pool[from0]!; pool[from0] = pool[b]!; pool[b] = t;
@@ -233,7 +234,7 @@ export interface Choice { opt: Option; press: number }
  * `first` limits him to what can be done without a touch.
  */
 export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'throw' | 'free' | 'corner' | 'goalKick' | 'kickoff' = ''): Choice {
-  n = 0;
+  n = 0; trying = practice.rate > 0 && chance(S.rng, practice.rate);
   const side = p.side, m = p.md, sk = p.sk;
   const T = S.teams[side], tac = T.tactic;
   const R = S.rng;
@@ -452,7 +453,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
 
 /** The ball is at head height. Go for goal, find somebody, or get it away? */
 export function decideHeader(S: MatchState, p: MP): Choice {
-  n = 0;
+  n = 0; trying = practice.rate > 0 && chance(S.rng, practice.rate);
   const side = p.side, b = S.ball, ax = fx(S, side, b.x), ay = fy(S, side, b.y), press = Math.min(1.2, pressureOn(S, p));
   fear = Math.exp(1.5 * (0.5 - p.md.risk));
   const head = ef(p, 'heading'), flip = S.dir[side] < 0;
@@ -481,6 +482,7 @@ export function decideHeader(S: MatchState, p: MP): Choice {
 export const weighed: { sort: Sort; gain: number; risk: number; look: number; tried: boolean } = { sort: 'hold', gain: 0, risk: 0, look: 0, tried: false };
 /** In practice matches men sometimes try an idea just to see. It is the only fair way to learn what each is worth: judged by the times it looked best, every idea disappoints. Nobody does it in a real match. */
 export const practice = { rate: 0 };
+let trying = false;
 /** One of the ideas in his head becomes the thing he does. */
 function choose(S: MatchState, p: MP, press: number): Choice {
   const m = p.md, sk = p.sk, R = S.rng;
@@ -497,7 +499,7 @@ function choose(S: MatchState, p: MP, press: number): Choice {
     roll -= Math.exp((pool[i]!.u - hi) / tau);
     if (roll <= 0) { pickI = i; break; }
   }
-  weighed.tried = practice.rate > 0 && chance(R, practice.rate);
+  weighed.tried = trying; trying = false;
   if (weighed.tried) {
     const sorts = [...new Set(pool.slice(0, n).map((q) => q.sort))], k = sorts[Math.floor(rand(R) * sorts.length)], of = pool.slice(0, n).map((_, i) => i).filter((i) => pool[i]!.sort === k);
     pickI = of[Math.floor(rand(R) * of.length)]!;
