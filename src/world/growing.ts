@@ -14,7 +14,7 @@ import { int, makeRng, rand, type Rng } from '../engine/rng.ts';
 import { HABIT_INDEX, HABITS, type Habit, type Pos, type SkillKey, type Slot, type Squaddie } from '../engine/types.ts';
 import { squadOf, useIn } from './brains.ts';
 import { addReps, hold, lad, SMALL, SMALL_SLOTS, type Held, type Reps, type Turn, type Work } from './ground.ts';
-import { keepMarks } from './marks.ts';
+import { keepGoes, keepMarks } from './marks.ts';
 import { news } from './news.ts';
 import { coachThinks, drillFor, EXTRA, goesOf, walk, weighs, type Day, type Pending } from './plan.ts';
 import { rate, SKILL_KEYS, type Player } from './player.ts';
@@ -214,6 +214,7 @@ export function landGround(w: World, held: Held[], turns: Turn[] = [], who: Who 
       if (!p || !here.has(p.id)) return;
       addReps(did.get(p.id)!, l.reps);
       if (c.id === w.me && l.marks) keepMarks(p, t.work, 100 * g.season + g.md, l.marks);
+      if (c.id === w.me) keepGoes(p, t.work, l.at, 100 * g.season + g.md, l.n, l.ok);
       if (t.work === 'pen' && l.at === 0) {
         p.mind.nerve = Math.round(1e5 * c01(p.mind.nerve + STEADIES * (1 - p.mind.nerve) * (1 - Math.exp(-l.n / 15)))) / 1e5;
         if (c.id === w.me) p.pens = { n: (p.pens?.n ?? 0) + l.n, ok: (p.pens?.ok ?? 0) + l.ok };
@@ -247,4 +248,10 @@ export function trainNow(w: World): void {
   if (!w.ground) return;
   const who: Who = w.ground.others ? 'us' : 'all', t = allTurns(w, who);
   landGround(w, t.map((x) => hold(x)), t, who);
+}
+/** An older save has the last session and no record of how the drills went. Start the record from there. */
+export function firstGoes(w: World): void {
+  const s = w.session;
+  if (!s || Object.values(w.players).some((p) => p.goes)) return;
+  s.turns.forEach((t, i) => { for (const x of s.tally[i] ?? []) { const p = w.players[x.id]; if (p) keepGoes(p, t.work, t.men.indexOf(x.id), 100 * s.season + s.md, x.n, x.ok); } });
 }

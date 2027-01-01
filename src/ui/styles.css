@@ -132,6 +132,12 @@ tr.line td { border-bottom: 1px solid var(--lamp); } tr.dangerline td { border-b
 table.figs { font-size: 0.86rem; margin-top: 6px; } .figs td { vertical-align: top; } .figs td, .figs th { padding: 5px 4px; } .figs td:first-child, .figs th:first-child { padding-left: 0; } .figs + p { margin-top: 8px; max-width: 68ch; }
 .pair { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; align-items: start; }
 
+/* a few figures, each in a box of its own */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr)); gap: 10px; } .tile { background: var(--steel); border-radius: var(--r); padding: 11px 13px; min-width: 0; } .tile > b { display: block; font-size: 1.2rem; font-weight: 720; line-height: 1.3; }
+.tiles:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mood { font-size: 1.1rem; font-weight: 680; padding-left: 12px; border-left: 3px solid var(--seat-2); } .mood.good { border-color: var(--good); } .mood.warn { border-color: var(--amber); } .mood.bad { border-color: var(--bad); } .mood.good, .mood.bad { color: var(--ink); }
+@media (max-width: 600px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tile { padding: 10px; } }
+
 /* after a match */
 .every { columns: 2; column-gap: 28px; } .every table { break-inside: avoid; margin: 0 0 16px; } .every th { color: var(--ink); } .every th + th { color: var(--haze); }
 @media (max-width: 600px) { .every { columns: 1; } }

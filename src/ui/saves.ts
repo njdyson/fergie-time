@@ -2,6 +2,7 @@
  * Keeping a career safe. Everything is written to this device first; if you are
  * signed in it goes to the server as well. Any failure is reported, never swallowed.
  */
+import { firstGoes } from '../world/growing.ts';
 import { firstWord } from '../world/repute.ts';
 import { signal } from '@preact/signals';
 import type { World } from '../world/types.ts';
@@ -38,6 +39,7 @@ export async function unpackFile(data: Uint8Array): Promise<{ world: World; film
   dealFaces(o.world);
   fillStaff(o.world);
   if (Object.values(o.world.players).some((p) => p.fame === undefined)) firstWord(o.world);
+  firstGoes(o.world);
   for (const b of o.world.briefs ?? []) b.tests ??= {};
   return { world: o.world, film: (o.film ?? []).map((t) => ({ card: t.card, data: bytes(t.data) })) };
 }
