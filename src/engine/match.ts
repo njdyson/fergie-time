@@ -1,7 +1,7 @@
 /** Kick-off to full time, one tenth of a second at a time. */
 import { chance, gauss, makeRng, rand } from './rng.ts';
 import { Act, type MatchSetup, type MatchState, type MP, type Side, type Tactic, type TeamSheet, type TeamState } from './types.ts';
-import { CY, DT, H, W, active, c01, clamp, from, fx, hyp, nearestOpp, pressureOn, threat } from './pitch.ts';
+import { CY, DT, H, W, active, c01, clamp, from, fx, hyp, nearestOpp, pressureOn, threat, upfield } from './pitch.ts';
 import { digging, learn, settle, takeUp } from './mind.ts';
 import { integrate, newBall, predict } from './ball.ts';
 import { decide, type Option } from './onball.ts';
@@ -11,7 +11,7 @@ import { homeSpot, thinkAttack } from './offball.ts';
 import { assignChase, holdBack, steer, thinkDefend } from './defend.ts';
 import { checkOut, dangerous, runRestart, setRestart } from './rules.ts';
 import { applySubs, manage, meetFor, remember, toPlayer } from './manager.ts';
-import { move, refreshLegs, turn } from './move.ts';
+import { bodies, move, refreshLegs, turn } from './move.ts';
 import { emit } from './log.ts';
 
 const HALF = 45 * 60;
@@ -195,12 +195,13 @@ export function step(S: MatchState): void {
     const v = hyp(p.vx, p.vy);
     if (mine) {
       if (p.act === Act.HOLD || p.act === Act.KICK) {
-        const to = p.kick ? Math.atan2(p.kick.y - p.y, p.kick.x - p.x) : S.dir[p.side] > 0 ? 0 : Math.PI;
+        const to = p.kick ? Math.atan2(p.kick.y - p.y, p.kick.x - p.x) : upfield(S, p);
         turn(p, to, 0.42);
-      } else if (v > 0.6) turn(p, Math.atan2(p.vy, p.vx), 0.7);
+      } else turn(p, v > 0.6 ? Math.atan2(p.vy, p.vx) : upfield(S, p), 0.7);
     } else if (v > 3.2) turn(p, Math.atan2(p.vy, p.vx), 0.8);
     else turn(p, Math.atan2(b.y - p.y, b.x - p.x), 0.6);
   }
+  bodies(S);
   if (b.own >= 0 && !phaseDead) {
     const c = P[b.own]!;
     const g = b.hands ? 0.3 : 0.5 + 0.035 * hyp(c.vx, c.vy);

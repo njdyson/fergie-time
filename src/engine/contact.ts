@@ -1,7 +1,7 @@
 /** Bodies meeting the ball, and each other. */
 import { chance, gauss, rand } from './rng.ts';
 import { Act, type BallState, type MatchState, type MP, type Side } from './types.ts';
-import { CY, W, c01, clamp, dist, from, fx, fy, hyp, nearestOpp, pressureOn, sig, threat, H } from './pitch.ts';
+import { CY, W, c01, clamp, dist, from, fx, fy, hyp, nearestOpp, pressureOn, sig, threat, upfield, H } from './pitch.ts';
 import { digging, annoy, ef, learn, learnDuel, lift, steadiness } from './mind.ts';
 import { loft, predict } from './ball.ts';
 import { keeperOf, decide, decideHeader } from './onball.ts';
@@ -70,8 +70,8 @@ export function gain(S: MatchState, p: MP, how: 'control' | 'tackle' | 'claim' |
   p.think = S.tick + Math.round(wait);
   if (wait > 6 && !b.hands && p.pos !== 'GK') {
     // a stroll into the space in front of him while he looks
-    const g = S.dir[p.side] > 0 ? 1 : -1;
-    p.tx = clamp(p.x + g * 4.5, 1, W - 1); p.ty = clamp(p.y + (CY - p.y) * 0.06, 1, H - 1); p.urg = 0.33; p.act = Act.CARRY;
+    const a = upfield(S, p);
+    p.tx = clamp(p.x + Math.cos(a) * 4.5, 1, W - 1); p.ty = clamp(p.y + Math.sin(a) * 4.5, 1, H - 1); p.urg = 0.33; p.act = Act.CARRY;
   } else if (!b.hands) { p.tx = p.x + p.vx * 0.3; p.ty = p.y + p.vy * 0.3; p.urg = 0.3; }
   S.path.n = 0;
 }
@@ -545,7 +545,7 @@ function covered(S: MatchState, d: MP, c: MP): number {
 
 const rushOf = (d: MP): number => c01((hyp(d.vx, d.vy) - 2) / 4.5);
 /** How often a man within reach makes up his mind to go in, ten times a second. */
-const GO_IN = 0.0075;
+const GO_IN = 0.007;
 /** How likely he is to come away with it. */
 function odds(d: MP, c: MP, takeOn: boolean): number {
   const att = 0.42 * ef(c, 'dribbling') + 0.2 * ef(c, 'technique') + 0.13 * ef(c, 'agility') + 0.12 * ef(c, 'accel') + 0.13 * ef(c, 'strength');

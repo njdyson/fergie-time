@@ -1,6 +1,6 @@
 /** The referee, the dead ball, and the clock. */
 import { chance, gauss, pickWeighted, rand } from './rng.ts';
-import { Act, type MatchState, type MP, type RestartKind, type Side } from './types.ts';
+import { Act, type MatchState, type MP, type RestartKind, type RestartState, type Side } from './types.ts';
 import { BOX_HALF, CY, GOAL_HALF, H, LX, TPS, W, c01, clamp, dist, from, fx, fy, hyp, offsideLine } from './pitch.ts';
 import { annoy, ef, lift, occasion, takeUp, teamLift } from './mind.ts';
 import { homeSpot, put } from './offball.ts';
@@ -71,6 +71,13 @@ function chooseTaker(S: MatchState, kind: RestartKind, side: Side, x: number, y:
   return best;
 }
 
+/** Puts the man taking it on the far side of the ball from where it is going, or over the line for a throw. */
+function behind(r: RestartState, p: MP, x: number, y: number, back: number): void {
+  const d = hyp(x - r.x, y - r.y) || 1;
+  p.tx = clamp(r.kind === 'throw' ? r.x : r.x - ((x - r.x) / d) * back, -1.6, W + 1.6);
+  p.ty = clamp(r.kind === 'throw' ? r.y + (r.y < CY ? -0.6 : 0.6) : r.y - ((y - r.y) / d) * back, -1.6, H + 1.6);
+}
+
 /** Everyone walks to where they ought to be. */
 function arrange(S: MatchState): void {
   const r = S.restart!;
@@ -113,9 +120,9 @@ function arrange(S: MatchState): void {
   }
   const taker = r.taker >= 0 ? S.P[r.taker]! : null;
   if (taker) {
-    const back = r.kind === 'throw' ? 0.2 : r.kind === 'penalty' ? 3 : 0.8;
-    taker.tx = clamp(r.x - S.dir[att] * back * (r.kind === 'corner' ? 0.3 : 1), -1, W + 1);
-    taker.ty = clamp(r.y + (r.kind === 'throw' ? (r.y < CY ? -0.6 : 0.6) : 0), -1, H + 1);
+    // he waits behind the ball, looking at the goal
+    const goal = S.dir[att] > 0 ? W : 0;
+    behind(r, taker, r.kind === 'corner' ? goal - S.dir[att] * 9 : goal, CY, r.kind === 'kickoff' ? 0.9 : r.kind === 'freeKick' && !(r.direct && setPiece) ? 1.6 : 2.8);
     taker.urg = 0.62;
   }
   // a wall for the ones worth worrying about
@@ -131,6 +138,18 @@ function arrange(S: MatchState): void {
         p.tx = r.x + ux * 9.15 - uy * o; p.ty = r.y + uy * 9.15 + ux * o;
       });
     }
+  }
+  spread(S);
+}
+
+/** Nobody is sent to a spot somebody else is already standing on. */
+function spread(S: MatchState): void {
+  const t = S.restart!.taker, room = 0.9;
+  for (let pass = 0; pass < 3; pass++) for (let i = 0; i < 22; i++) for (let j = i + 1; j < 22; j++) {
+    const p = S.P[i]!, q = S.P[j]!, dx = q.tx - p.tx, dy = q.ty - p.ty, d = hyp(dx, dy);
+    if (p.off || q.off || d >= room) continue;
+    const ux = d > 0.01 ? dx / d : 0, uy = d > 0.01 ? dy / d : 1, k = room - d, a = i === t || p.pos === 'GK' ? 0 : j === t || q.pos === 'GK' ? 1 : 0.5;
+    p.tx -= ux * k * a; p.ty -= uy * k * a; q.tx += ux * k * (1 - a); q.ty += uy * k * (1 - a);
   }
 }
 
@@ -178,11 +197,28 @@ function arrangeBox(S: MatchState, att: Side, rx: number, ry: number, corner: bo
 /** Is it time, and is the taker there? */
 export function runRestart(S: MatchState): void {
   const r = S.restart!;
-  if (S.tick < r.ready) return;
+  if (S.tick < r.ready - RUN_UP) return;
   const p = r.taker >= 0 ? S.P[r.taker]! : null;
   if (!p || p.off) { r.taker = chooseTaker(S, r.kind, r.side, r.x, r.y); if (r.taker < 0) return; return; }
-  if (hyp(p.x - p.tx, p.y - p.ty) > 1.4 && S.tick < r.ready + 80) { p.urg = 0.85; return; }
+  const off = hyp(p.x - p.tx, p.y - p.ty), late = S.tick >= r.ready + 80;
+  // once he is set he makes up his mind and comes in to strike it
+  if (!r.aim && (off < 1.4 || late)) { r.aim = target(S, p); behind(r, p, r.aim.x, r.aim.y, 0.45); p.urg = 0.55; return; }
+  if (S.tick < r.ready) return;
+  if (!late && (!r.aim || off > 0.5)) { p.urg = r.aim ? 0.6 : 0.85; return; }
   take(S, p);
+}
+
+/** Ticks he needs to come in from the end of his run-up. */
+const RUN_UP = 10;
+const modeOf = (k: RestartKind): 'throw' | 'goalKick' | 'corner' | 'kickoff' | 'free' => (k === 'throw' || k === 'goalKick' || k === 'corner' || k === 'kickoff' ? k : 'free');
+
+/** Where he means to put it, going by what he can see as he starts his run. */
+function target(S: MatchState, p: MP): { x: number; y: number } {
+  const r = S.restart!, gx = S.dir[r.side] > 0 ? W : 0, swung = r.kind === 'corner' && S.teams[r.side].tactic.corners !== 'short';
+  if (r.kind === 'penalty' || swung || (r.kind === 'freeKick' && r.direct && hyp(gx - r.x, CY - r.y) < 31)) return { x: swung ? gx - S.dir[r.side] * 8 : gx, y: CY };
+  p.face = Math.atan2(CY - r.y, gx - r.x);
+  const { opt } = decide(S, p, false, modeOf(r.kind));
+  return opt.kind === 'hold' || opt.kind === 'carry' || opt.kind === 'takeOn' ? { x: gx, y: CY } : { x: opt.x, y: opt.y };
 }
 
 function take(S: MatchState, p: MP): void {
@@ -217,8 +253,7 @@ function take(S: MatchState, p: MP): void {
     const fancy = 0.2 + 0.9 * (ef(p, 'longShots') - 0.4) + 0.5 * (p.md.ego - 0.5) + (28 - gd) * 0.055;
     if (chance(R, clamp(fancy, 0.05, 0.95))) { strikeShot(S, p, false, false, 'free'); S.restart = null; return; }
   }
-  const mode = r.kind === 'throw' ? 'throw' : r.kind === 'goalKick' ? 'goalKick' : r.kind === 'corner' ? 'corner' : r.kind === 'kickoff' ? 'kickoff' : 'free';
-  const { opt } = decide(S, p, false, mode);
+  const { opt } = decide(S, p, false, modeOf(r.kind));
   if (opt.kind === 'shot') strikeShot(S, p, false, false, 'free');
   else if (opt.kind === 'clear') strikeClear(S, p, opt.x, opt.y, false);
   else if (opt.kind === 'hold' || opt.kind === 'carry' || opt.kind === 'takeOn') {
@@ -228,6 +263,7 @@ function take(S: MatchState, p: MP): void {
     if (q >= 0) strikePass(S, p, r.kind === 'throw' ? 'throw' : 'short', S.P[q]!.x, S.P[q]!.y, q, r.kind === 'throw', 0.7, false, true);
   } else strikePass(S, p, opt.kind, opt.x, opt.y, opt.who, opt.air || r.kind === 'throw', opt.p, false, true);
   if (r.kind === 'throw' || r.kind === 'goalKick') b.offs = 0;
+  p.face = Math.atan2(b.vy, b.vx);
   S.restart = null;
 }
 
