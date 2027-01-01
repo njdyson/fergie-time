@@ -15,12 +15,12 @@ import { labMatch, labTeam } from './setup.ts';
 /** Where he is (attacking up the pitch), nearest opponent, opponents goal side of him, what they think it is worth, what losing it there would cost, seconds since the side won it, what came of it, for and against in the next possession, and the room and the way through as the players feel them. */
 export type Row = [x: number, y: number, near: number, goalside: number, think: number, loss: number, age: number, got: number, gave: number, open: number, clear: number];
 /** Something he chose to do: the sort of idea, how likely it looked, what it stood to gain and to lose; then whether his side kept it, and what came of it for and against. */
-export type Deed = [sort: string, look: number, gain: number, risk: number, kept: number, got: number, gave: number, tried: number];
+export type Deed = [sort: string, look: number, gain: number, risk: number, kept: number, got: number, gave: number, tried: number, x: number, y: number];
 /** Tenths of a second it takes to do what he had in mind, if he means to keep it: a run is six metres. */
 const TAKES: Record<string, number> = { carry: 12, hold: 6, trap: 4 };
 export const go = (i: number): Row[] => both(i).rows;
 /** The same, with men now and then trying something to see what comes of it. */
-export function trying(i: number): { rows: Row[]; deeds: Deed[] } { practice.rate = 0.03; try { return both(i); } finally { practice.rate = 0; } }
+export function trying(i: number): { rows: Row[]; deeds: Deed[] } { practice.rate = 0.07; try { return both(i); } finally { practice.rate = 0; } }
 export function both(i: number): { rows: Row[]; deeds: Deed[] } {
   const deeds: Deed[] = [];
   let doing: [Deed, number][] = [], undone: Deed[] = [], last: Deed | null = null, by = -1, at = 0, gone = false, told = 0, keeping: [Deed, number, number][] = [];
@@ -57,7 +57,7 @@ export function both(i: number): { rows: Row[]; deeds: Deed[] } {
       last = null;
       if (q.pos !== 'GK') {
         if (q.side !== holder) turn(q.side);
-        const e = S.events[n - 1]; last = [weighed.sort, weighed.look, weighed.gain, weighed.risk, -1, 0, 0, +weighed.tried]; by = q.side; at = S.tick; gone = false;
+        const e = S.events[n - 1]; last = [weighed.sort, weighed.look, weighed.gain, weighed.risk, -1, 0, 0, +weighed.tried, fx(S, q.side, q.x), Math.abs(q.y - CY)]; by = q.side; at = S.tick; gone = false;
         deeds.push(last); const need = TAKES[last[0]]; doing.push([last, xg - (e && e.kind === 'shot' && e.t === S.tick && e.id === q.id ? e.v : 0)]);
         if (need) { keeping.push([last, S.tick + need, q.side]); last = null; }
       }
