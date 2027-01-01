@@ -19,6 +19,7 @@ import { news } from './news.ts';
 import { coachThinks, drillFor, EXTRA, goesOf, walk, weighs, type Day, type Pending } from './plan.ts';
 import { DRILLED, nowKnown, placeFor, PRACTICE, trainsAs, trainThere } from './places.ts';
 import { rate, SKILL_KEYS, type Player } from './player.ts';
+import { newJob } from './seen.ts';
 import { groupOf } from './style.ts';
 import type { Club, Drill, World } from './types.ts';
 
@@ -236,7 +237,7 @@ export function landGround(w: World, held: Held[], turns: Turn[] = [], who: Who 
       if (x) { x.n += l.n; x.ok += l.ok; addReps(x.reps, l.reps); } else them.push({ p, n: l.n, ok: l.ok, reps: addReps({}, l.reps) });
       jobs.set(k, them);
     });
-    for (const [p, x] of jobbed) { const known = trainThere(p, x.mins + DRILLED * x.days.size); if (known && c.id === w.me) nowKnown(w, p, known); }
+    for (const [p, x] of jobbed) { const was = p.pos[0]!, known = trainThere(p, x.mins + DRILLED * x.days.size); if (known?.main) newJob(p, was); if (known && c.id === w.me) nowKnown(w, p, known); }
     const copied = sq.flatMap((p) => watchMates(p, jobs, did.get(p.id)!));
     const plan = plans.get(c)!, spent = new Map<string, number[]>();
     for (const t of mine) for (const l of t.lessons) { const s = spent.get(l.id) ?? plan.week.map(() => 0); s[t.day ?? 0]! += weighs(t.work) * (l.spent ?? 0); spent.set(l.id, s); }
