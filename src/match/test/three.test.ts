@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { Matrix4, Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { labMatch, labTeam } from '../../../lab/setup.ts';
 import { LiveMatch } from '../live.ts';
@@ -5,6 +7,8 @@ import { Tape } from '../tape.ts';
 import { commentate } from '../words.ts';
 import { openReel, packReel, passages, wholeMatch, type Passage, type Played } from '../film.ts';
 import { J, makeBody, pose } from '../three/body.ts';
+import { Bones, BONES, read } from '../three/figure.ts';
+import { plan } from '../three/ground.ts';
 import { Motion, type Move, type Where } from '../three/motion.ts';
 
 const where = (): Where => ({ here: false, x: 0, y: 0, face: 0, phase: 0, v: 0, vx: 0, vy: 0, af: 0, ar: 0 });
@@ -86,5 +90,29 @@ describe('the match in 3D', () => {
       pose(mo, i, t + 5.98, TALL, 1, b); pose(mo, i, t + 6.02, TALL, 1, c);
       if (b.here && c.here) expect(Math.hypot(...[J.ankle * 3, J.ankle * 3 + 1, J.ankle * 3 + 2].map((q) => b.at[q]! - c.at[q]!))).toBeLessThan(0.35);
     }
+  });
+
+  it('keeps every limb on the bone it belongs to, whatever he is doing', () => {
+    const raw = readFileSync(new URL('../three/player.bin', import.meta.url)), g = read(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer).mesh.near, pos = g.attributes.position!, ix = g.attributes.skinIndex!, wt = g.attributes.skinWeight!;
+    const bones = new Bones(), b = makeBody(), m = new Matrix4(), v = new Vector3(), sum = new Vector3(); let worst = 0, seen = 0;
+    for (let i = 0; i < pos.count; i++) { expect(ix.getX(i)).toBeLessThan(BONES); expect(wt.getX(i) + wt.getY(i) + wt.getZ(i) + wt.getW(i)).toBeCloseTo(1, 2); }
+    every((mo, i, mv) => {
+      if (seen > 60) return;
+      pose(mo, i, mv.t, TALL, 1, b); if (!b.here) return; seen++; bones.bendTo(b, 1);
+      for (let k = 0; k < pos.count; k += 7) {
+        const bone = ix.getX(k); if (wt.getX(k) < 0.9 || bone < 8 || bone > 15 || (bone > 9 && bone < 14)) continue;
+        sum.set(0, 0, 0); for (let q = 0; q < 4; q++) { const w = wt.getComponent(k, q); if (w) sum.addScaledVector(v.fromBufferAttribute(pos, k).applyMatrix4(m.fromArray(bones.boneMatrices!, ix.getComponent(k, q) * 16)), w); }
+        const j = (bone < 10 ? J.hand + bone - 8 : J.ankle + bone - 14) * 3; worst = Math.max(worst, Math.hypot(sum.x - b.at[j]!, sum.y - b.at[j + 1]!, sum.z - b.at[j + 2]!));
+      }
+    });
+    expect(seen).toBeGreaterThan(30);
+    expect(worst).toBeLessThan(0.27);
+  });
+
+  it('builds a ground to fit the number of seats', () => {
+    const at = [7000, 20000, 30000, 55000].map(plan);
+    for (let i = 1; i < at.length; i++) { expect(at[i]!.back).toBeGreaterThan(at[i - 1]!.back); expect(at[i]!.roof).toBeGreaterThan(at[i - 1]!.roof); }
+    expect(at.map((p) => p.tiers.length)).toEqual([1, 1, 1, 2]);
+    expect(at.map((p) => p.corners)).toEqual([false, false, true, true]);
   });
 });

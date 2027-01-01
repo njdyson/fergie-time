@@ -40,7 +40,9 @@ The viewer can show any passage in a 3D stadium (`src/match/three`), including f
 
 - `motion.ts` reads the tape for who kicked, headed, trapped, tackled or saved, and works out everybody's path, facing and stride. It needs no screen.
 - `body.ts` turns that into joints. A foot on the ground goes back exactly as fast as the man goes forward, which is what stops boots sliding.
-- `men.ts` draws the players. Skin, hair and face are read from each man's portrait, which works because the portraits are all square on and lined up alike.
-- `ground.ts` is the stadium. `stage.ts` has the cameras, and lowers the resolution and then drops shadows if a device cannot keep up.
+- `figure.ts` loads the one body everybody shares (`player.bin`) and bends it to those joints. The file is made ahead of time by `tools/body`, whose README says where the body came from and how the kit was cut.
+- `men.ts` makes that body into 22 different men: kit, name and number, and a head whose face, skin and outline of hair are read from the man's portrait. That works because the portraits are all square on and lined up alike. Players far from the camera are drawn from a simpler copy.
+- `ground.ts` is the stadium. `plan` turns the home club's number of seats into stands: four separate ones with floodlights on poles up to 24,000, a closed bowl up to 34,000, and two tiers above that. The crowd is kept dark on purpose, so that the eye stays on the pitch.
+- `stage.ts` has the cameras, and lowers the resolution and then drops shadows if a device cannot keep up.
 
 The tape does not say who was fouled, which man of two won a header, or how a goalkeeper dived, so those are guesses from who was nearest and where the ball went.
