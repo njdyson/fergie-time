@@ -70,6 +70,24 @@ describe('the match in 3D', () => {
     expect(slid[slid.length >> 1]!).toBeLessThan(0.15);
   });
 
+  it('moves every limb smoothly from one moment to the next', () => {
+    const quick: number[] = [];
+    for (const x of film.slice(0, 8)) {
+      const mo = new Motion(x), end = (x.goals[0]?.t ?? x.b) - 1;
+      for (let i = 0; i < 22; i++) {
+        let a = makeBody(), b = makeBody();
+        for (let t = x.a; t < end; t += 0.25, [a, b] = [b, a]) {
+          pose(mo, i, t, TALL, i, b);
+          if (t > x.a && a.here && b.here) for (const j of [J.head, J.knee, J.knee + 1, J.ankle, J.ankle + 1, J.hand, J.hand + 1]) quick.push(Math.hypot(...[0, 1, 2].map((c) => b.at[j * 3 + c]! - b.at[c]! - a.at[j * 3 + c]! + a.at[c]!)) / 0.025);
+        }
+      }
+    }
+    quick.sort((x, y) => x - y);
+    // metres a second, next to his hips: a hard kick is about fifteen
+    expect(quick[Math.floor(quick.length * 0.999)]!).toBeLessThan(13);
+    expect(quick[quick.length - 1]!).toBeLessThan(32);
+  });
+
   it('leaves everybody close to where he really was until a goal is scored', () => {
     const w = where(); let far = 0, n = 0;
     for (const x of film) { const mo = new Motion(x), end = x.goals[0]?.t ?? x.b; for (let t = x.a; t < end; t += 5) for (let i = 0; i < 22; i++) { if (!mo.man(i, t, w).here) continue; n++; if (Math.hypot(w.x - x.tape.pos[t * 47 + 3 + i * 2]! / 100, w.y - x.tape.pos[t * 47 + 4 + i * 2]! / 100) > 1.6) far++; } }
