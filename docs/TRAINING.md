@@ -83,6 +83,20 @@ Five a side works too, but nobody is ever out of shooting range, so it is mostly
 
 Older players still pass on character to young ones they are close to (`rubOff` in `week.ts`), and a habit you ask a player to work on is still nudged directly. Those two are not played out.
 
+## Learning a position
+
+`trainThere` in `src/world/places.ts`. "Trains as", on the Players tab of the Training page, asks one of my men to train for another position. The player page only shows how settled he is. He then does the drills as if he played there (a striker learning centre back defends in the one on ones) and gets the nearest place in practice matches, which line up 4-4-2, so a winger learns from wide midfield.
+
+A minute of a practice match counts as a minute of a real one, and a day of other drills as five. Sprints, long runs, the gym and penalties count for nothing, and no week is worth more than 40 minutes. On my coach's own plans that came to about a third of a match each matchday (`npm run lab:learning -- 30`). For a man of 27 playing every match:
+
+| Move | Second position, playing there | playing and training there | Main position, playing there | playing and training there |
+|---|---|---|---|---|
+| Left wing to right wing | 23 matches | 17 | 60 | 46 |
+| Left back to centre back | 55 | 42 | 90 | 68 |
+| Striker to central midfield | 78 | 59 | 112 | 85 |
+
+Training alone, while he goes on playing his old position, is slow: 95 matchdays from left wing to right wing, and a striker never becomes a midfielder that way. Other clubs' coaches do not ask anyone to do this.
+
 ## What does not teach a player
 
 Being judged. The coach's assessments, the scouts' drills and imagined matches, and the assistant's thinking all work on copies and hand back only what was seen. `src/world/test/ground.test.ts` checks all three. Keep it that way: only `landGround` and `applyReport` may teach.

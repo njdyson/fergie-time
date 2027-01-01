@@ -79,8 +79,8 @@ export function PlayerSheet({ id }: { id: string }): JSX.Element {
 
 /** Where he is at home, and where he is on his way to being. */
 function Places({ p }: { p: Player }): JSX.Element {
-  const all = ALL_POS.filter((x) => x !== 'GK').map((pos) => ({ pos, c: comfort(p, pos) })).filter(({ c }) => c.v >= 0.6).sort((a, b) => b.c.v - a.c.v).slice(0, 5);
-  return <section class="panel"><header><h2>Where he can play</h2></header><ul class="list">{all.map(({ pos, c }, i) => <li key={pos} class="row"><PosTag pos={pos} off={!p.pos.includes(pos)} /><span class="grow">{i === 0 ? 'His best position' : c.word}</span></li>)}</ul><p class="small mist" style="margin-top:8px">He settles into a position by playing matches there, and slowly loses what he no longer plays.</p></section>;
+  const all = ALL_POS.filter((x) => x !== 'GK').map((pos) => ({ pos, c: comfort(p, pos) })).filter(({ pos, c }) => c.v >= 0.6 || pos === p.learning).sort((a, b) => b.c.v - a.c.v).slice(0, 5);
+  return <section class="panel"><header><h2>Where he can play<Info about="where he can play" text={'He settles into a position by playing matches there. Training for it helps, but less.\nWhat he no longer plays slowly fades.'} /></h2></header><ul class="list">{all.map(({ pos, c }, i) => <li key={pos} class="row"><PosTag pos={pos} off={!p.pos.includes(pos)} /><span class="grow">{i === 0 ? 'His best position' : c.word}</span>{p.learning === pos && <span class="small mist">Training for it</span>}</li>)}</ul></section>;
 }
 
 /** The tabs, which stay in reach while you scroll, and whatever is under the one you picked. */

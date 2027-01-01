@@ -81,7 +81,7 @@ A change of position during a match counts from that moment, and the minutes in 
 
 **What it costs** (`npm run lab:places -- 200 wingers`, the same sheets and seeds with the men settled and not). Swapped wingers cross a third less (7.1 a match between them, not 10.6) and cut inside. No cost in expected goals could be measured: 0.04 a match, give or take 0.18. Swapped full backs cost 0.25, give or take 0.21.
 
-Other managers allow for it when they pick a side (`useIn` in `src/world/brains.ts`). Over two seasons of 32 clubs, men spent under 1% of their minutes somewhere they hardly knew and about 12% somewhere close to their own. 36 second positions were gained and 6 men changed their main one, all between neighbouring jobs. No club ran short anywhere. Training in a position does not count, only matches.
+Other managers allow for it when they pick a side (`useIn` in `src/world/brains.ts`). Over two seasons of 32 clubs, men spent under 1% of their minutes somewhere they hardly knew and about 12% somewhere close to their own. 36 second positions were gained and 6 men changed their main one, all between neighbouring jobs. No club ran short anywhere. Training for a position counts too, at about a third of the pace: see [TRAINING.md](TRAINING.md).
 
 ## Without the ball
 
