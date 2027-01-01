@@ -44,4 +44,6 @@ for (const g of Object.keys(data[names[0]!]!) as Group[]) {
   console.log(g.padEnd(3), Object.entries(line).map(([k, v]) => { (total[k] ??= []).push(v); return `${k} ${v.toFixed(2)}`; }).join('  '));
 }
 console.log('all', Object.entries(total).map(([k, v]) => `${k} ${mean(v).toFixed(2)}`).join('  '));
+// and what all of them together say, for worlds that are in none of them
+save.all = Object.fromEntries((Object.keys(data[names[0]!]!) as Group[]).map((g) => [g, ridge(names.flatMap((x) => even(data[x]![g]!)), names.flatMap((x) => { const q = data[x]![g]!.map((m) => m.y), a = mean(q); return q.map((v) => v - a); }), 40)]));
 writeFileSync(out, JSON.stringify(save));

@@ -232,7 +232,7 @@ Object.assign(MANAGERS, { study: { buy: study }, studyPress: { buy: study, tacti
 
 /** Somebody who has learned, over other careers, which figures go with good players. His weights come from worlds other than this one. */
 const expert: Eye = (w) => {
-  const s = w.numbers!.last!, B = JSON.parse(readFileSync(process.env.WEIGHTS!, 'utf8'))[w.seed] as Record<string, number[]>, out = new Map<string, number>(), all = w.clubs.flatMap((c) => { const q = squadOf(w, c), k = mean(q.map(cost)); return q.map((p) => ({ p, k })); });
+  const s = w.numbers!.last!, every = JSON.parse(readFileSync(process.env.WEIGHTS!, 'utf8')) as Record<string, Record<string, number[]>>, B = every[w.seed] ?? every.all!, out = new Map<string, number>(), all = w.clubs.flatMap((c) => { const q = squadOf(w, c), k = mean(q.map(cost)); return q.map((p) => ({ p, k })); });
   for (const g of Object.keys(B) as Group[]) {
     const men = all.filter((a) => groupOf(a.p.pos[0]!) === g && cell(tallyOf(s, a.p.id, '')?.n ?? [], 'mins') >= 900), raw = men.map(({ p, k }) => [...FIGS.map((f) => valueOf(f, tallyOf(s, p.id, '')!.n) ?? NaN), cost(p), k]);
     const z = raw[0]!.map((_, j) => { const c = raw.map((r) => r[j]!).filter((v) => !Number.isNaN(v)), m = c.length ? mean(c) : 0; return [m, Math.sqrt(mean(c.map((v) => (v - m) ** 2))) || 1] as const; }), mid = mean(men.map((a) => cost(a.p)));

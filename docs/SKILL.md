@@ -133,6 +133,29 @@ Three fresh worlds and 24 clubs on the version in the game (engine as of PR 31),
 
 Agreement with the true level within a position, players with 900 minutes or more, three worlds: expert 0.81, overall score and price together 0.72, price allowing for age and the rest 0.69, price alone 0.58, overall score for the job 0.51, average match rating 0.47.
 
+### Over four seasons
+
+One summer could not separate the expert from the shrewd price reader, so `lab/skill-career.ts` lets them build for four seasons. Sixteen clubs in one world are run by the two of them, eight each, and the other sixteen by rivals as in the game. Every match is played, and everybody shops each summer. Then the same four seasons are played again with the sixteen clubs swapped over, so every club has had both. Three worlds, 48 clubs, engine as of PR 36.
+
+```bash
+WEIGHTS=weights.json npm run lab:skill-career -- <folder> careers.jsonl skill-a 4 expert,cost 0   # 21 minutes, then again with 1
+```
+
+The expert less the price reader at the same club, with one standard error:
+
+| Season | Rating points in the best eleven | Points the chances were worth | League points |
+|---|---|---|---|
+| 1 | +0.5 (0.1) | +2.5 (0.9) | 0.0 (1.6) |
+| 2 | +0.9 (0.2) | +2.7 (1.5) | +3.8 (2.2) |
+| 3 | +1.0 (0.3) | +4.5 (1.6) | +3.1 (2.5) |
+| 4 | +1.2 (0.3) | +3.8 (1.4) | +6.3 (2.2) |
+| All four | +0.9 (0.1) | +3.4 (0.7) | +3.3 (1.2) |
+
+- **The expert wins over a career.** Counting chances he was ahead at 41 of 48 clubs over the four seasons, and in all three worlds.
+- **His side keeps pulling away,** by another 0.7 rating points from the first season to the fourth (give or take 0.3). That his lead in points grows too is likely, but counting chances it is not proven (+1.4, give or take 1.6).
+- The two kinds of manager play each other, and one's gain is partly the other's loss, so the gap is bigger than it would be for one good analyst in a league of ordinary rivals. It also means the clubs are not fully separate samples, and the real margins of error are somewhat wider.
+- These clubs turned down every offer and bought only in summer, so selling well was not tested.
+
 ### Overall scores
 
 Nick's idea: a few broad scores (attacking, passing, defending, physical; goalkeeping for keepers) for a quick read, with the detail left to dig for. Each is the plain average of a player's places, among men in his position, on a handful of recorded figures. None is worked out from a hidden rating.
@@ -159,6 +182,6 @@ Making the bands vaguer instead was tried on paper first and did little: knowing
 
 ## What it does not say
 
-- One summer and one season. Advantages may add up over a career, and selling, contracts, youth, training choices and changes during a match were not tried.
+- Selling, contracts, youth, training choices and changes during a match were not tried, and apart from the four season test above it is one summer and one season.
 - The analyst is one idea of an analyst, written before the results were seen. A cleverer one may do better.
 - The true level is a summary. What wins in the engine is not quite the same thing (they agree at 0.72 in one world), and a manager who finds that out should gain. Buying by a rough engine-based value gained 4.2, give or take 0.9.
