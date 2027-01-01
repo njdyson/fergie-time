@@ -116,6 +116,8 @@ export interface World {
   board: Goalpost;
   offers: Offer[];
   scouts: ScoutJob[];
+  /** finished reports on single players, the newest last, and who wrote each */
+  dossiers?: Array<{ player: string; by: string }>;
   /** what the scouts have been asked to find */
   briefs?: Brief[];
   /** what the coach has seen of my own players in training: see coaching.ts */

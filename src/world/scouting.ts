@@ -88,7 +88,7 @@ export function scoutingWeek(w: World, days: number, mins: Map<string, number>):
     if (!p) { done.push(j.player); continue; }
     p.known = Math.max(p.known, Math.min(0.92, r3(p.known + learned(me.scouting, days, mins.get(p.id) ?? 0))));
     j.weeks++;
-    if (p.known >= 0.85) { done.push(j.player); news(w, 'coach', `Scout report ready: ${p.first} ${p.last}`, `We know what we need to know about the ${clubOfPlayer(w, p.id)?.name ?? 'free agent'} man.`, { player: p.id, from: scoutNo(w, j.scout ?? 0).id }); }
+    if (p.known >= 0.85) { done.push(j.player); file(w, p.id, scoutNo(w, j.scout ?? 0).last); news(w, 'coach', `Scout report ready: ${p.first} ${p.last}`, `We know what we need to know about the ${clubOfPlayer(w, p.id)?.name ?? 'free agent'} man. ${inBrief(judged(w, p))} The report is under Scouts in the transfer market.`, { player: p.id, from: scoutNo(w, j.scout ?? 0).id }); }
   }
   w.scouts = w.scouts.filter((j) => !done.includes(j.player));
   // living with a man teaches you about him
@@ -97,6 +97,29 @@ export function scoutingWeek(w: World, days: number, mins: Map<string, number>):
     // new matches may bring new names, until he has seen enough and settles on the men he tried
     if (b.goes < GOES) { rankFinds(w, b); b.due = true; } else keepTried(w, b);
   }
+}
+
+/** Reports kept. An old one makes way. */
+const KEPT = 20;
+function file(w: World, player: string, by: string): void { w.dossiers = [...(w.dossiers ?? []).filter((d) => d.player !== player && w.players[d.player]), { player, by }].slice(-KEPT); }
+
+export type Judged = Mark & { k: Trait };
+/** What a scout makes of anybody, from the matches he has played. Only what shows in matches: nothing that needs a drill. */
+export function judged(w: World, p: Player): Judged[] {
+  const g = groupOf(p.pos[0]!), u = usual(Object.values(w.players), g);
+  return traitsFor(g).filter((k) => !LOOKS[k].drill).map((k) => ({ k, ...mark(k, g, u, p.seen) }));
+}
+/** The long and the short of it. */
+export function inBrief(ms: Judged[]): string {
+  const s = ms.filter((m) => m.sure >= 0.4).sort((a, b) => b.z - a.z), good = s.filter((m) => m.z > 0.55).slice(0, 2), bad = s.filter((m) => m.z < -0.55).slice(-2).reverse(), say = (xs: Judged[]): string => xs.map((m) => LOOKS[m.k].noun).join(' and ');
+  if (!s.length) return 'I have not seen enough of him yet.';
+  if (!good.length && !bad.length) return 'Nothing stands out, good or bad.';
+  return [good.length ? `His ${good.length > 1 ? 'strengths are' : 'strength is'} ${say(good)}.` : 'Nothing stands out.', bad.length ? `The ${bad.length > 1 ? 'doubts are' : 'doubt is'} ${say(bad)}.` : ''].filter(Boolean).join(' ');
+}
+/** The figures behind that. */
+export function onRecord(w: World, p: Player): Array<{ label: string; club: string | null; usual: string | null }> {
+  const g = groupOf(p.pos[0]!), usually = usualFigures(Object.values(w.players), g), show = (f: (x: number) => string, x: number | null | undefined): string | null => (x === null || x === undefined ? null : f(x));
+  return traitsFor(g).flatMap((k) => { const his = figuresOf(k, p.seen); return LOOKS[k].figs.map((f, i) => ({ label: f.label, club: show(f.show, his[i]), usual: show(f.show, usually[k]?.[i]) })); });
 }
 
 // ── A brief ─────────────────────────────────────────────────────────────────
