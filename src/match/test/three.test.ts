@@ -166,6 +166,8 @@ describe('the match in 3D', () => {
       // and does not go up and down for ever
       const middling = new Pace(2); run(middling, 2, 60, chip); expect(run(middling, 2, 60, chip).length).toBeLessThan(5);
     }
+    // a chip that slows itself down when it has little to do still says it is busy
+    const dozing = new Pace(5); for (let i = 0; i < 1500; i++) dozing.tick(0.0167, 12.4, 0.86); expect(STEPS[dozing.step]!.frills).toBe(true);
     const crawling = new Pace(0); for (let i = 0; i < 400; i++) crawling.tick(0.1, null, 3.4); expect(crawling.step).toBe(STEPS.length - 1);
     // one hitch is not a slow device
     const p = new Pace(0); for (let i = 0; i < 400; i++) p.tick(i % 50 ? 0.0167 : 0.08, null, 3.4); expect(p.step).toBe(0);

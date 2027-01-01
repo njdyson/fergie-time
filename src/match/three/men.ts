@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { apart, type Kit } from '../pitchview.ts';
 import type { Body } from './body.ts';
-import { BUMP, folds, leans } from './cloth.ts';
+import { BUMP, cloth } from './cloth.ts';
 import { Bones, PART, type Figure } from './figure.ts';
 import { Hair } from './hair.ts';
 import type { Mood } from './motion.ts';
@@ -38,7 +38,7 @@ const SQ = 'float sq(float v){ return v * v; }';
 /** Cloth, leather and skin in one go: the shader knows which part it is on. */
 function outfit(map: T.Texture): { m: T.MeshStandardMaterial; u: Record<string, T.IUniform> } {
   const m = new T.MeshStandardMaterial({ roughness: 0.8, side: T.DoubleSide, alphaToCoverage: true });
-  const u = { shirt: { value: map }, pal: { value: Array.from({ length: 6 }, () => new T.Color('#888')) }, trim: { value: new T.Color('#fff') }, ink: { value: new T.Color('#fff') }, keeper: { value: 0 }, sway: { value: new T.Vector3() }, flap: { value: new T.Vector2() }, build: { value: 0 }, folds: { value: folds() }, leans: { value: leans() }, pull: { value: new T.Vector3() } };
+  const u = { shirt: { value: map }, pal: { value: Array.from({ length: 6 }, () => new T.Color('#888')) }, trim: { value: new T.Color('#fff') }, ink: { value: new T.Color('#fff') }, keeper: { value: 0 }, sway: { value: new T.Vector3() }, flap: { value: new T.Vector2() }, build: { value: 0 }, crease: { value: cloth().crease }, weave: { value: cloth().weave }, pull: { value: new T.Vector3() } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -53,17 +53,17 @@ function outfit(map: T.Texture): { m: T.MeshStandardMaterial; u: Record<string, 
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
       transformed += vMeta.z * (sway + vec3(0., .25, 0.) * length(sway) + objectNormal * flap.y * sin(flap.x + position.y * 34. + position.z * 21. + position.x * 17.));`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D shirt; uniform vec3 pal[6]; uniform vec3 trim, ink; uniform float keeper; uniform sampler2D folds, leans; uniform vec3 pull; varying vec3 vRest, vFlat; varying vec4 vMeta; float rough; ${BUMP} ${SQ}
-      float creases(vec2 p){ float l = texture2D(folds, mat2(.88, .47, -.47, .88) * p * 1.7 + pull.y).r, r = texture2D(folds, mat2(.88, -.47, .47, .88) * p * 1.7 + .37 - pull.y).r; return mix(l, r, .5 + pull.x); }
-      // the same, but which way it leans, per metre
-      vec2 lean_(vec2 p){ mat2 a = mat2(.88, .47, -.47, .88), b = mat2(.88, -.47, .47, .88); vec2 l = texture2D(leans, a * p * 1.7 + pull.y).rg - .498, r = texture2D(leans, b * p * 1.7 + .37 - pull.y).rg - .498; return mix(l * a, r * b, .5 + pull.x) * 72.5; }
+      uniform sampler2D shirt; uniform vec3 pal[6]; uniform vec3 trim, ink; uniform float keeper; uniform sampler2D crease, weave; uniform vec3 pull; varying vec3 vRest, vFlat; varying vec4 vMeta; float rough; ${BUMP} ${SQ}
+      // how high the cloth stands and, per metre, which way it leans: creases, and then the weave
+      vec3 fold_, thread_;
+      vec3 creases(vec2 p){ mat2 a = mat2(.88, .47, -.47, .88), b = mat2(.88, -.47, .47, .88); vec3 l = texture2D(crease, a * p * 1.7 + pull.y).rgb, r = texture2D(crease, b * p * 1.7 + .37 - pull.y).rgb; float k = .5 + pull.x; return vec3(mix((l.rg - .498) * a, (r.rg - .498) * b, k) * 72.5, mix(l.b, r.b, k)); }
       #define UNDER(a, b) (1. - smoothstep(b - fwidth(a), b + fwidth(a), a))`)
       .replace('#include <map_fragment>', `
       int part = int(vMeta.x + .5); float inside = vMeta.w, blur = fwidth(vMeta.w), ring = (min(length(vec2((vRest.x - .024) / .082, vRest.z / .086)), 1. + (1.535 - .32 * vRest.x - vRest.y) / .083 + smoothstep(.055, .085, abs(vRest.z))) - 1.) * .083 - .002, ringBlur = fwidth(ring);
       // the neck of a shirt is a clean curve, whatever the corners round it do
       if (part == ${PART.shirt} && vRest.y > 1.36 && abs(vRest.z) < .17) { inside = ring; blur = ringBlur; }
       float cut = clamp(inside / max(blur, 1e-5) + .5, 0., 1.); if (cut < .02) discard;
-      vec2 lie = vec2(vRest.z + .6 * vRest.x, vRest.y - .5 * vRest.x); float crease = creases(lie), fine = smoothstep(.0011, .0004, length(fwidth(lie))), thread = mix(.5, texture2D(folds, lie * 13.).g, fine); vec3 c = pal[part], fl = normalize(vFlat); rough = .82;
+      vec2 lie = vec2(vRest.z + .6 * vRest.x, vRest.y - .5 * vRest.x); float fine = smoothstep(.0011, .0004, length(fwidth(lie))); fold_ = creases(lie); thread_ = mix(vec3(.498, .498, .5), texture2D(weave, lie * 13.).rgb, fine); vec3 c = pal[part], fl = normalize(vFlat); rough = .82;
       if (part == ${PART.shirt}) {
         float front = step(0., fl.x), u = mix(.25 + vRest.z / 1.4, .75 - vRest.z / 1.4, front);
         vec2 dx = vec2(dFdx(vRest.z) / 1.4 * mix(1., -1., front), dFdx(vRest.y) / .7), dy = vec2(dFdy(vRest.z) / 1.4 * mix(1., -1., front), dFdy(vRest.y) / .7);
@@ -81,10 +81,10 @@ function outfit(map: T.Texture): { m: T.MeshStandardMaterial; u: Record<string, 
         if (keeper < .5) { float knee = exp(-sq((vRest.y - .525) / .035)) * step(.02, vRest.x) * step(vRest.y, .7); c *= mix(vec3(1.), vec3(1.02, .86, .82), max(knee, float(part == ${PART.hand}) * .55)); }
         else if (part == ${PART.hand}) c = mix(c, ink, step(.5, fract(vRest.y * 24.)) * .25);
       }
-      float cloth = float(part <= ${PART.sock}); c *= mix(1., .84 + .24 * crease, cloth * step(float(part), 1.5)) * mix(1., .9 + .2 * thread, cloth);
+      float cloth = float(part <= ${PART.sock}); c *= mix(1., .84 + .24 * fold_.z, cloth * step(float(part), 1.5)) * mix(1., .9 + .2 * thread_.z, cloth);
       diffuseColor = vec4(c * mix(.34, 1., pow(max(vMeta.y, 0.), .8)), cut);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      if (part <= ${PART.sock}) { float deep = part == ${PART.sock} ? .0006 : .026 * (.5 + pull.z); vec2 g = lean_(lie) * deep + (texture2D(leans, lie * 13.).ba - .498) * 1664.0 * .0015 * fine; if (part == ${PART.sock}) g *= 0.; normal = tipped(-vViewPosition, normal, vec2(dot(g, dFdx(lie)), dot(g, dFdy(lie)))); }`)
+      if (part <= ${PART.sock}) { float deep = part == ${PART.sock} ? .0006 : .026 * (.5 + pull.z); vec2 g = fold_.xy * deep + (thread_.xy - .498) * 1664.0 * .0015; if (part == ${PART.sock}) g *= 0.; normal = tipped(-vViewPosition, normal, vec2(dot(g, dFdx(lie)), dot(g, dFdy(lie)))); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rough;');
     rim(s);
   };
