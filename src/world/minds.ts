@@ -110,11 +110,12 @@ export function afterMatch(w: World, f: Fixture, rep: Report, out: ReadonlySet<s
 }
 /** The assistant mentions the one who took something worst, but not every week. */
 const WORST = -0.42, EVERY = 3;
+export const NOT_HAPPY = ' is not happy';
 function tellMe(w: World, fresh: Array<{ p: Player; m: Memory }>): void {
-  const worst = fresh.filter((x) => x.m.v <= WORST && x.m.k !== 'losing').sort((a, b) => a.m.v - b.m.v)[0], title = ' is not happy';
-  if (!worst || w.inbox.some((m) => m.title.endsWith(title) && m.season === w.season && w.md - m.md < EVERY)) return;
+  const worst = fresh.filter((x) => x.m.v <= WORST && x.m.k !== 'losing').sort((a, b) => a.m.v - b.m.v)[0];
+  if (!worst || w.inbox.some((m) => m.title.endsWith(NOT_HAPPY) && m.season === w.season && w.md - m.md < EVERY)) return;
   const { p, m } = worst, traits = learned(p).map((x) => x.word);
-  news(w, 'player', `${p.last}${title}`, `${p.last} has taken it badly. ${meant(m)}${traits.length ? ` You know what ${p.last} is like: ${traits.slice(0, 2).join(' and ')}.` : ''}`, { player: p.id, from: assistantOf(w).id });
+  news(w, 'player', `${p.last}${NOT_HAPPY}`, `${p.last} has taken it badly. ${meant(m)}${traits.length ? ` You know what ${p.last} is like: ${traits.slice(0, 2).join(' and ')}.` : ''}`, { player: p.id, from: assistantOf(w).id });
 }
 
 /** Where his mood settles if nothing else happens. */

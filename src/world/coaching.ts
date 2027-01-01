@@ -146,8 +146,7 @@ export function landSession(w: World, done: Array<{ id: string; ask: Pick<DrillA
     // asked for while this was going on, after another match: he waits for the next one
     if (t.men[id]?.rounds !== t.rounds) { t.due.push(id); continue; }
     t.asked[id] = w.md;
-    const r = reportOn(w, p);
-    if (r) news(w, 'coach', `${s.first} on ${p.last}`, r.say.join(' '), { player: id, from: s.id });
+    if (reportOn(w, p)) news(w, 'coach', `${s.first} has had a look at ${p.last}`, '', { player: id, from: s.id, at: 'coach' });
   }
 }
 

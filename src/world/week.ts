@@ -8,15 +8,14 @@ import type { Report } from './report.ts';
 import { available, clubOf, levelOf, patchSide, pickedSide, reflect, selectSide, setupFor, squadOf } from './brains.ts';
 import { marketWeek, story } from './market.ts';
 import { makeBoss, SCHOOLS, schoolTactic } from './clubs.ts';
-import { CUP_ROUNDS, drawCup, place, table, winnerOf } from './season.ts';
+import { drawCup, place, table, winnerOf } from './season.ts';
 import { news } from './news.ts';
 import { CUP_PRIZE, crowdAt, noteBalance, payGate, payWeek } from './money.ts';
 import { keepNumbers } from './numbers.ts';
 import { newJob, noteDown } from './seen.ts';
 import { scoutingWeek } from './scouting.ts';
-import { coachOf } from './staff.ts';
 import { backroomWeek } from './backroom.ts';
-import { afterMatch, settlesAt, weWon } from './minds.ts';
+import { afterMatch, NOT_HAPPY, settlesAt, weWon } from './minds.ts';
 import { lean, onHisMind } from './character.ts';
 import { meant } from './voice.ts';
 import { addReps, repsOf } from './ground.ts';
@@ -103,8 +102,8 @@ function applyReport(w: World, f: Fixture, rep: Report, common: Common): void {
     if (opp === 0 && l.mins > 60) s.cleanSheets++;
     if (rep.motm === p.id) { s.motm++; if (me) story(w, p, `Man of the match against ${teams[1 - l.side]!.name}`); }
     // discipline
-    if (l.red) { s.reds++; p.ban = Math.max(p.ban, l.yellow ? 1 : int(w.rng, 1, 3)); if (me) { news(w, 'player', `${p.last} suspended`, `Out for ${p.ban} ${p.ban === 1 ? 'match' : 'matches'} after his red card.`, { player: p.id }); story(w, p, `Sent off against ${teams[1 - l.side]!.name}`); } }
-    else if (l.yellow) { s.yellows++; p.yellows++; if (p.yellows % 5 === 0) { p.ban = Math.max(p.ban, 1); if (me) news(w, 'player', `${p.last} banned for one match`, `That was yellow card number ${p.yellows} this season.`, { player: p.id }); } }
+    if (l.red) { s.reds++; p.ban = Math.max(p.ban, l.yellow ? 1 : int(w.rng, 1, 3)); if (me) { news(w, 'player', `${p.last} suspended`, `Out for ${p.ban} ${p.ban === 1 ? 'match' : 'matches'} after his red card.`, { player: p.id, desk: 'fit' }); story(w, p, `Sent off against ${teams[1 - l.side]!.name}`); } }
+    else if (l.yellow) { s.yellows++; p.yellows++; if (p.yellows % 5 === 0) { p.ban = Math.max(p.ban, 1); if (me) news(w, 'player', `${p.last} banned for one match`, `That was yellow card number ${p.yellows} this season.`, { player: p.id, desk: 'fit' }); } }
     // injuries
     if (l.hurt > 0.3) {
       const sev = clamp(l.hurt + gauss(w.rng) * 0.12, 0, 1);
@@ -127,7 +126,7 @@ function applyReport(w: World, f: Fixture, rep: Report, common: Common): void {
     const c = teams[side], o = teams[1 - side]!, d = rep.score[side] - rep.score[1 - side]!;
     c.form = (c.form + (d > 0 ? 'W' : d < 0 ? 'L' : 'D')).slice(-8);
     const expect = clamp((levelOf(w, c) - levelOf(w, o)) * 26 + (side === 0 ? 0.3 : -0.3), -2.6, 2.6);
-    if (c.id === w.me) boardAfter(w, c, o, d, expect, f);
+    if (c.id === w.me) boardAfter(w, d, expect, f);
     else {
       const nf = reflect(w.rng, w, c, d - expect);
       if (nf && (c.div === clubOf(w, w.me)?.div || c.rep > 0.75)) news(w, 'world', `${c.name} change shape`, `${c.boss.name} has lost patience and switched to ${nf}.`, { club: c.id });
@@ -136,12 +135,11 @@ function applyReport(w: World, f: Fixture, rep: Report, common: Common): void {
   payGate(w, f);
 }
 
-function boardAfter(w: World, c: Club, o: Club, d: number, expect: number, f: Fixture): void {
+function boardAfter(w: World, d: number, expect: number, f: Fixture): void {
   const b = w.board;
   const s = clamp(d, -3, 3) - expect;
   b.confidence = clamp(b.confidence + s * 2.4 + (d > 0 ? 1.5 : d < 0 ? -1.8 : 0) + (f.comp === 'cup' ? (d > 0 ? 1 : -0.5) : 0), 0, 100);
   w.career.p++; if (d > 0) w.career.w++; else if (d < 0) w.career.l++; else w.career.d++;
-  if (d >= 4) news(w, 'result', `${c.name} hit ${f.home === c.id ? f.score![0] : f.score![1]}`, `The fans will be talking about that win over ${o.name} for a while.`, { club: o.id });
 }
 
 /** What the engine cannot see: the table, the cup and the back pages. */
@@ -151,7 +149,7 @@ function paperRound(w: World, played: Fixture[]): void {
     if (f.home === w.me || f.away === w.me || !f.score) continue;
     const h = clubOf(w, f.home), a = clubOf(w, f.away), d = f.score[0] - f.score[1];
     const shock = f.comp === 'cup' && ((h.div < a.div && (d < 0 || (d === 0 && f.pens && f.pens[0] < f.pens[1]))) || (a.div < h.div && (d > 0 || (d === 0 && f.pens && f.pens[0] > f.pens[1]))));
-    if (shock) { const win = clubOf(w, winnerOf(f)!), lose = win === h ? a : h; news(w, 'cup', `${win.name} knock out ${lose.name}`, `${f.score[0]}-${f.score[1]}${f.pens ? ', on penalties' : ''}. A second division side sends a first division one home.`, { club: win.id }); }
+    if (shock) { const win = clubOf(w, winnerOf(f)!), lose = win === h ? a : h; news(w, 'cup', `${win.name} knock out ${lose.name}`, `${f.score[0]}-${f.score[1]}${f.pens ? ', on penalties' : ''}. A second division side sends a first division one home.`, { club: win.id, desk: 'league' }); }
     else if (Math.abs(d) >= 6 && h.div === me?.div) news(w, 'world', `${h.name} ${f.score[0]}-${f.score[1]} ${a.name}`, 'One of those afternoons.', { club: d > 0 ? h.id : a.id });
   }
 }
@@ -195,8 +193,12 @@ function brood(w: World, c: Club, p: Player, played: boolean, mins: number): voi
   p.content = r3(clamp(p.content + (got >= wants ? (mine ? 0.012 : 0.02) : -0.036 * (wants - got) * (0.7 + 0.8 * p.mind.ego) * (mine ? 1 - 0.3 * lean(p, 'patience') : 1)) + (last === 'W' ? 0.008 : last === 'L' ? -0.007 : 0) + (mine ? (settlesAt(w, p) - p.content) * 0.04 : (0.55 - p.content) * 0.01), 0, 1));
   if (c.id !== w.me) { if (p.content < 0.15) p.listed = true; return; }
   const sore = onHisMind(p, w).find((m) => m.v < -0.2);
-  if (!p.unhappy && p.content < 0.2) { p.unhappy = true; news(w, 'player', `${p.last} wants to talk`, `${sore ? meant(sore) : rank < 13 ? 'He believes he should be playing.' : 'He sees no future here.'} If nothing changes he will ask to leave.`, { player: p.id }); }
-  else if (p.unhappy && p.content > 0.4) { p.unhappy = false; news(w, 'player', `${p.last} is happy again`, 'He has put it behind him.', { player: p.id }); }
+  if (!p.unhappy && p.content < 0.2) {
+    p.unhappy = true;
+    // the assistant need not say so as well
+    w.inbox = w.inbox.filter((m) => !(m.player === p.id && m.season === w.season && m.md === w.md && m.title === `${p.last}${NOT_HAPPY}`));
+    news(w, 'player', `${p.last} wants to talk`, `${sore ? meant(sore) : rank < 13 ? 'He believes he should be playing.' : 'He sees no future here.'} If nothing changes he will ask to leave.`, { player: p.id, desk: 'now' });
+  } else if (p.unhappy && p.content > 0.4) { p.unhappy = false; news(w, 'player', `${p.last} is happy again`, 'He has put it behind him.', { player: p.id }); }
 }
 
 /** Land today's results and let the days pass until the next matchday. */
@@ -244,36 +246,26 @@ export function closeMatchday(w: World, results: Array<{ id: number; report: Rep
   noteBalance(w);
   boardMood(w);
   const nd = w.calendar[w.md];
-  if (nd && nd.kind === 'cup') { const ties = drawCup(w, nd.round); const t = ties.find((f) => f.home === w.me || f.away === w.me); if (t) { const o = clubOf(w, t.home === w.me ? t.away : t.home); news(w, 'cup', `${CUP_NAME} ${CUP_ROUNDS[nd.round]}: ${o.name} ${nd.round === 4 ? 'at the national stadium' : t.home === w.me ? 'at home' : 'away'}`, `They are in the ${o.div === 0 ? 'First' : 'Second'} Division.`, { club: o.id }); } }
+  // the draw is on the home page with the next match
+  if (nd && nd.kind === 'cup') drawCup(w, nd.round);
   // sacked on the last day still means sacked: the summer waits until there is a new job
   if (!nd && w.state !== 'sacked') w.state = 'seasonEnd';
 }
 
-/** Old scores: tell the manager when a duel is becoming a story. */
+/** Both sides know each other a little better for having met. */
 function meetAgain(w: World, f: Fixture, rep: Report): void {
   if (f.home !== w.me && f.away !== w.me) return;
   const side = f.home === w.me ? 0 : 1;
-  let told = false;
   for (const l of rep.lines) {
     const p = w.players[l.id];
     if (!p) continue;
     if (l.side === side) { p.known = Math.min(1, p.known + 0.018 * (l.mins / 90)); continue; }
     p.known = Math.min(0.8, p.known + 0.03 * (l.mins / 90));
-    if (told) continue;
-    for (const [id, r] of Object.entries(l.foes)) {
-      if (r > -0.72) continue;
-      const mine = w.players[id];
-      if (!mine || !chance(w.rng, 0.3)) continue;
-      news(w, 'coach', `${p.last} had the better of ${mine.last}`, `${mine.last} never worked him out, and he will remember it next time they meet.`, { player: mine.id, from: coachOf(w).id });
-      told = true;
-      break;
-    }
   }
 }
 
 function cupNext(w: World, played: Fixture[], round: number): void {
   const through = played.filter((f) => f.comp === 'cup').map((f) => winnerOf(f)!).filter(Boolean);
-  const wasIn = w.cupIn.includes(w.me);
   w.cupIn = through;
   const prize = CUP_PRIZE[round]!;
   for (const id of through) { const c = clubOf(w, id); c.cash += prize; c.books.prize += prize; }
@@ -282,8 +274,8 @@ function cupNext(w: World, played: Fixture[], round: number): void {
     c.honours.push(`${CUP_NAME} ${2025 + w.season}/${(26 + w.season) % 100}`);
     c.rep = clamp(c.rep + 0.02, 0, 1);
     if (c.id === w.me) { w.career.honours.push(`${CUP_NAME}, season ${w.season}`); w.board.confidence = clamp(w.board.confidence + 25, 0, 100); weWon(w, CUP_NAME); }
-    news(w, 'cup', `${c.name} win the ${CUP_NAME}`, c.id === w.me ? 'Your name is on the trophy.' : `${c.boss.name} lifts it.`, { club: c.id });
-  } else if (wasIn && !through.includes(w.me)) news(w, 'cup', `Out of the ${CUP_NAME}`, `Your run ends in the ${CUP_ROUNDS[round]!.toLowerCase()}.`);
+    news(w, 'cup', `${c.name} win the ${CUP_NAME}`, c.id === w.me ? 'Your name is on the trophy.' : `${c.boss.name} lifts it.`, { club: c.id, desk: c.id === w.me ? 'club' : 'league' });
+  }
 }
 
 /** Other clubs lose patience too. */
@@ -312,7 +304,7 @@ function boardMood(w: World): void {
   const b = w.board, me = clubOf(w, w.me);
   const pos = place(w, w.me);
   b.confidence = clamp(b.confidence + clamp((b.target - pos) * 0.22, -1.4, 0.9) + (me.cash < -3000 ? -1.2 : 0), 0, 100);
-  if (b.confidence < 22 && !b.warned) { b.warned = true; news(w, 'board', 'The board is losing patience', `You were asked to ${b.text.toLowerCase()} and sit ${ordinal(pos)}. Results have to improve.`); }
+  if (b.confidence < 22 && !b.warned) { b.warned = true; news(w, 'board', 'The board is losing patience', `You were asked to ${b.text.toLowerCase()} and sit ${ordinal(pos)}. Results have to improve.`, { desk: 'now' }); }
   else if (b.confidence > 45) b.warned = false;
   if (b.confidence <= 4) sack(w);
 }
