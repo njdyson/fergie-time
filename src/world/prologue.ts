@@ -7,10 +7,9 @@
 import { int } from '../engine/rng.ts';
 import type { MatchSetup } from '../engine/types.ts';
 import { clubOf, squadOf } from './brains.ts';
-import { addReps, type Reps } from './ground.ts';
-import { landGround, USUAL } from './growing.ts';
+import { addReps } from './ground.ts';
+import { landGround, ordinaryWeek } from './growing.ts';
 import { givePasts } from './past.ts';
-import { keySkills } from './player.ts';
 import type { Report } from './report.ts';
 import { hireStaff } from './staff.ts';
 import type { World } from './types.ts';
@@ -33,13 +32,10 @@ export async function playDay(w: World, play: (m: MatchSetup[]) => Promise<Repor
   if (!still()) return false;
   closeMatchday(w, day.setups.map((s, i) => ({ id: s.id, report: reps[i]! })));
   // acting out every squad's training would add half as long again, and nobody was there to see it
-  for (const c of w.clubs) for (const p of squadOf(w, c)) p.did = addReps(p.did ?? {}, ordinaryWeek(keySkills(p.pos[0]!)));
+  for (const c of w.clubs) for (const p of squadOf(w, c)) p.did = addReps(p.did ?? {}, ordinaryWeek(p.pos[0]!));
   landGround(w, [], [], 'all');
   return true;
 }
-/** What a week of training gives a man to learn from, on average: most of the goes he gets at the skills of his position, and six in ten coming off. */
-const SHARE = 0.45;
-const ordinaryWeek = (ks: ReturnType<typeof keySkills>): Reps => Object.fromEntries(ks.map((k) => [k, [SHARE * USUAL[k][0], 0.6 * SHARE * USUAL[k][0]]]));
 
 /** The summer after it: prizes, promotion, retirements and a new intake, and then everybody's years before. */
 export function endYear(w: World): void {

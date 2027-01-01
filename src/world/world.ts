@@ -8,9 +8,10 @@ import { makeBoss, makeClubs, levelFor, schoolTactic, shirt } from './clubs.ts';
 import { chooseFormation, clubOf, pickBench, pickEleven, selectSide, sheet, squadOf, bestRole } from './brains.ts';
 import { makeCalendar, makeLeague, seasonName, table, winnerOf } from './season.ts';
 import { makeTactic } from '../engine/roles.ts';
-import { fullName, makeName, settleName } from './names.ts';
+import { makeName, settleName } from './names.ts';
 import { trainNow } from './growing.ts';
-import { news } from './news.ts';
+import { christen, joinUp, makeLad } from './academy.ts';
+import { news, trim } from './news.ts';
 import { fade, noteDown } from './seen.ts';
 import { keepFriendlies, turnPage } from './numbers.ts';
 import { asJudged, firstWord, wordOfSeason } from './repute.ts';
@@ -47,10 +48,6 @@ export function createWorld(seed: string, manager: string): World {
   w.serial = serialNow();
   dealFaces(w);
   return w;
-}
-/** Give a newcomer a name nobody in the game has. */
-function christen(w: World, p: Player, c?: Club): void {
-  settleName(w.rng, p, new Set([...Object.values(w.players).map(fullName), ...w.clubs.map((x) => x.boss.name), ...(w.staff ?? []).map(fullName), ...(w.hands ?? []).map(fullName)]), new Set(c ? squadOf(w, c).map((q) => q.last) : []));
 }
 const round = (v: number): number => Math.round(v * 100) / 100;
 
@@ -161,7 +158,7 @@ export function nextSeason(w: World): void {
   w.season++;
   w.md = 0;
   turnPage(w);
-  w.inbox = w.inbox.filter((m) => m.season >= w.season - 1).slice(0, 40);
+  w.inbox = w.inbox.filter((m) => m.season >= w.season - 1 && !m.at); trim(w, 30, 10);
 
   // people
   wordOfSeason(w, w.season - 1);
@@ -175,14 +172,14 @@ export function nextSeason(w: World): void {
     p.contract--;
     if (p.age >= 33 && chance(R, (p.age - 32) * 0.17 + (c ? 0 : 0.35))) {
       retired.push(p.id);
-      if (c?.id === w.me) news(w, 'player', `${p.first} ${p.last} retires`, `He hangs up his boots at ${p.age}.`, { club: c.id });
+      if (c?.id === w.me) news(w, 'player', `${p.first} ${p.last} retires`, `He hangs up his boots at ${p.age}.`, { club: c.id, desk: 'left' });
       if (c) drop(c, p.id);
       delete w.players[p.id];
       continue;
     }
     if (!c) { if (p.age > 22 && chance(R, 0.4)) { delete w.players[p.id]; } continue; }
     if (p.contract <= 0) {
-      if (c.id === w.me) { saysGoodbye(w, p); drop(c, p.id); p.contract = 0; news(w, 'player', `${p.first} ${p.last} leaves on a free`, 'His contract ran out.', { player: p.id }); }
+      if (c.id === w.me) { saysGoodbye(w, p); drop(c, p.id); p.contract = 0; news(w, 'player', `${p.first} ${p.last} leaves on a free`, 'His contract ran out.', { player: p.id, desk: 'left' }); }
       else if (chance(R, rate(p) > levelFor(c.rep) - 0.05 ? 0.92 : 0.5)) { p.contract = int(R, 2, 4); p.wage = Math.max(p.wage, wageFor(p)); } else { drop(c, p.id); p.contract = 0; }
     }
     price(p);
@@ -202,7 +199,7 @@ export function nextSeason(w: World): void {
   }
   while (Object.values(w.players).filter((p) => !w.clubs.some((c) => c.squad.includes(p.id))).length < 18) {
     const p = makePlayer(R, { level: levelFor(0.05 + 0.4 * rand(R)) - 0.02, pos: pick(R, ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as Pos[]), age: int(R, 19, 33), season: w.season });
-    christen(w, p); p.contract = 0; w.players[p.id] = p;
+    christen(w.rng, w, p); p.contract = 0; w.players[p.id] = p;
   }
   w.calendar = makeCalendar();
   w.cupIn = w.clubs.map((c) => c.id);
@@ -220,23 +217,22 @@ export function nextSeason(w: World): void {
 }
 const drop = (c: Club, id: string): void => { c.squad = c.squad.filter((x) => x !== id); c.xi = c.xi.map((x) => (x === id ? '' : x)); c.bench = c.bench.filter((x) => x !== id); };
 
+/** What a squad cannot do without: so many who can play in each part of the side. */
+const NEED: Array<[Pos[], number]> = [[['GK'], 2], [['CB'], 4], [['LB'], 2], [['RB'], 2], [['DM', 'CM'], 5], [['AM', 'LM', 'RM', 'LW', 'RW'], 5], [['ST'], 3]];
+const short = (w: World, c: Club): Pos[][] => NEED.map(([ps, n]) => ({ ps, gap: n - squadOf(w, c).filter((p) => ps.includes(p.pos[0]!)).length })).filter((x) => x.gap > 0).sort((a, b) => b.gap - a.gap).map((x) => x.ps);
+/** Too few to get through a season. */
+const THIN = 18;
+
+/** The other clubs bring up two lads each. Mine wait in the academy until I ask for them, unless I am so short that somebody has to step up. */
 function youth(w: World, c: Club): void {
-  const R = w.rng, n = c.id === w.me ? 3 : 2;
-  const names: string[] = [];
-  for (let i = 0; i < n; i++) {
-    const pos = pick(R, ['GK', 'CB', 'CB', 'LB', 'RB', 'DM', 'CM', 'CM', 'AM', 'LW', 'RW', 'ST', 'ST'] as Pos[]);
-    const p = makePlayer(R, { level: levelFor(c.rep) - 0.115 + gauss(R) * 0.03 + 0.03 * c.youth, pos, age: int(R, 16, 18), homeGrown: 2, season: w.season });
-    christen(w, p, c);
-    // once in a while, one of those
-    const gift = Math.pow(rand(R), 3.2) * (0.13 + 0.1 * c.youth);
-    p.ceiling = clamp(rate(p) + 0.07 + 0.09 * rand(R) + gift, 0.4, 0.92);
-    p.homegrown = true; p.contract = 3; p.known = c.id === w.me ? 0.3 : 0.05; p.joined = w.season;
-    p.num = shirt(R, pos, new Set(squadOf(w, c).map((q) => q.num)));
-    price(p); p.wage = Math.max(1, Math.round(wageFor(p) * 0.4));
-    w.players[p.id] = p; c.squad.push(p.id);
-    if (c.id === w.me) { names.push(`${p.first} ${p.last} (${pos}, ${p.age})`); story(w, p, 'Came through the academy'); }
-  }
-  if (names.length) news(w, 'youth', 'This year\'s academy intake', `${names.join(', ')}. The coaches will know more once they have trained with them.`, { from: coachOf(w).id });
+  const R = w.rng, mine = c.id === w.me, came: Player[] = [];
+  const up = (pos: Pos): void => { const p = makeLad(R, w, c, pos); joinUp(R, w, c, p); came.push(p); };
+  if (!mine) { for (let i = 0; i < 2; i++) up(pick(R, ['GK', 'CB', 'CB', 'LB', 'RB', 'DM', 'CM', 'CM', 'AM', 'LW', 'RW', 'ST', 'ST'] as Pos[])); return; }
+  while (c.squad.length < THIN) up(pick(R, short(w, c)[0] ?? ['CM']));
+  for (const p of came) story(w, p, 'Came through the academy');
+  const there = 'There are some new faces in the youth side too. Tell me which position you want to fill and I will show you who we have.';
+  if (came.length) news(w, 'youth', `${came.length === 1 ? 'A lad steps' : 'Lads step'} up from the academy`, `We were short of players, so I have brought up ${came.map((p) => `${p.first} ${p.last} (${p.pos[0]}, ${p.age})`).join(', ')}. ${there}`, { from: coachOf(w).id });
+  else news(w, 'youth', 'New lads in the academy', there.replace(' too', ''), { from: coachOf(w).id });
 }
 
 /** AI clubs keep a workable squad. */
@@ -246,15 +242,14 @@ function restock(w: World, c: Club): void {
   // too many: let the weakest go
   for (const p of sq.filter((q) => q.age > 21).sort((a, b) => rate(a) - rate(b)).slice(0, Math.max(0, sq.length - 27))) { drop(c, p.id); p.contract = 0; }
   sq = squadOf(w, c);
-  const need: Array<[Pos[], number]> = [[['GK'], 2], [['CB'], 4], [['LB'], 2], [['RB'], 2], [['DM', 'CM'], 5], [['AM', 'LM', 'RM', 'LW', 'RW'], 5], [['ST'], 3]];
-  for (const [ps, n] of need) {
+  for (const [ps, n] of NEED) {
     let have = sq.filter((p) => ps.includes(p.pos[0]!)).length;
     while (have < n) {
       const free = Object.values(w.players).filter((p) => ps.includes(p.pos[0]!) && p.contract <= 0 && !w.clubs.some((x) => x.squad.includes(p.id)) && rate(p) > levelFor(c.rep) - 0.06).sort((a, b) => rate(b) - rate(a))[0];
       if (free) transfer(w, free, c, 0, wageFor(free));
       else {
         const p = makePlayer(R, { level: levelFor(c.rep) - 0.02 + gauss(R) * 0.02, pos: pick(R, ps), age: int(R, 19, 28), season: w.season });
-        christen(w, p, c);
+        christen(R, w, p, c);
         p.num = shirt(R, p.pos[0]!, new Set(squadOf(w, c).map((q) => q.num)));
         w.players[p.id] = p; c.squad.push(p.id);
       }

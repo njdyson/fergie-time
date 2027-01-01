@@ -89,7 +89,7 @@ export function scoutingWeek(w: World, days: number, mins: Map<string, number>):
     if (!p) { done.push(j.player); continue; }
     p.known = Math.max(p.known, Math.min(0.92, r3(p.known + learned(scoutNo(w, j.scout ?? 0).eye, days, mins.get(p.id) ?? 0))));
     j.weeks++;
-    if (p.known >= 0.85) { done.push(j.player); file(w, p.id, scoutNo(w, j.scout ?? 0).last); news(w, 'coach', `Scout report ready: ${p.first} ${p.last}`, `We know what we need to know about the ${clubOfPlayer(w, p.id)?.name ?? 'free agent'} man. ${inBrief(judged(w, p))} The report is under Scouts in the transfer market.`, { player: p.id, from: scoutNo(w, j.scout ?? 0).id }); }
+    if (p.known >= 0.85) { done.push(j.player); file(w, p.id, scoutNo(w, j.scout ?? 0).last); news(w, 'coach', `Scout report ready: ${p.first} ${p.last}`, '', { player: p.id, from: scoutNo(w, j.scout ?? 0).id, at: 'scouts' }); }
   }
   w.scouts = w.scouts.filter((j) => !done.includes(j.player));
   // living with a man teaches you about him
@@ -315,8 +315,8 @@ export function landTrials(w: World, id: number, results: Array<{ men: string[];
   keepTried(w, b);
   for (const f of b.finds) { const p = w.players[f.player]!; p.known = Math.max(p.known, Math.min(0.7, Math.round((p.known + 0.12) * 1000) / 1000)); }
   const top = b.finds[0] && w.players[b.finds[0].player], from = scoutNo(w, b.scout).id;
-  if (top && !b.told) news(w, 'coach', `${b.finds.length} ${b.finds.length === 1 ? 'name' : 'names'} for you: ${wanted(b)}`, `${top.first} ${top.last} is the pick so far. ${verdict(w, b, b.finds[0]!)} The full list is under Scouts in the transfer market.`, { player: top.id, from });
-  else if (top && was !== top.id) news(w, 'coach', `A new first choice: ${top.first} ${top.last}`, verdict(w, b, b.finds[0]!), { player: top.id, from });
+  if (top && !b.told) news(w, 'coach', `${b.finds.length} ${b.finds.length === 1 ? 'name' : 'names'} for you: ${wanted(b)}`, `${top.first} ${top.last} is the pick so far.`, { player: top.id, from, at: 'scouts' });
+  else if (top && was !== top.id) news(w, 'coach', `A new first choice: ${top.first} ${top.last}`, `He goes to the top of the list for ${/^[aeiou]/.test(wanted(b)) ? 'an' : 'a'} ${wanted(b)}.`, { player: top.id, from, at: 'scouts' });
   b.told ||= !!top;
   return b;
 }
