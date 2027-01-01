@@ -7,8 +7,9 @@ import * as T from 'three';
 import { J, makeBody, type Body } from './body.ts';
 import file from './player.bin?url';
 
-export const BONES = 18;
-const AT = { pelvis: 0, chest: 1, neck: 2, head: 3, up: 4, fore: 6, hand: 8, thigh: 10, shin: 12, foot: 14, toe: 16 } as const;
+export const BONES = 28;
+/** The last five kinds of these are not in the file: an arm turns along its length, a little at a time, so a shoulder follows where the arm points and a wrist follows the hand; and his fingers bend in two places. */
+const AT = { round: 18, mid: 20, wrist: 22, knuckle: 24, finger: 26, pelvis: 0, chest: 1, neck: 2, head: 3, up: 4, fore: 6, hand: 8, thigh: 10, shin: 12, foot: 14, toe: 16 } as const;
 /** What a corner belongs to, as it is numbered in the file. */
 export const PART = { shirt: 0, shorts: 1, sock: 2, boot: 3, bare: 4, hand: 5, head: 6 } as const;
 type Mesh = 'near' | 'mid' | 'far' | 'head' | 'headmid' | 'headfar';
@@ -41,7 +42,7 @@ export function read(b: ArrayBuffer): Figure {
     g.setIndex(new T.BufferAttribute(new Uint16Array(b, o + m.f, m.tris * 3), 1));
     mesh[k] = g;
   }
-  rest(head.joints);
+  rest(head.joints); for (const g of Object.values(mesh)) twist(g, head.joints);
   const morph = (k: string): Morph => { const m = head.morphs[k]!; return { i: new Uint16Array(b, o + m.i, m.count), d: Float32Array.from(new Int8Array(b, o + m.d, m.count * 3), (v) => (v / 127) * m.top) }; };
   const whole = head.meshes.head.count, like = HEADS.map((k) => new Uint16Array(b, o + head.meshes[k].like!, head.meshes[k].count));
   const spread = (add: (all: Float32Array) => void): Float32Array[] => { const all = new Float32Array(whole * 3); add(all); return like.map((l) => { const out = new Float32Array(l.length * 3); l.forEach((v, i) => { for (let c = 0; c < 3; c++) out[i * 3 + c] = all[v * 3 + c]!; }); return out; }); };
@@ -51,10 +52,36 @@ export function read(b: ArrayBuffer): Figure {
   return { mesh, shape: (s) => spread((all) => { for (const k of SHAPES) if (s[k]) on(all, ways.get(k)!, s[k]); }).map((d, i) => { const p = mesh[HEADS[i]!].attributes.position!.array; return d.map((v, j) => v + p[j]!); }) };
 }
 
+/** Shares what each corner of an arm follows between the bones along it. */
+function twist(g: T.BufferGeometry, j: Record<string, [number, number, number]>): void {
+  const p = g.attributes.position!, si = g.attributes.skinIndex!.array as Uint8Array, sw = g.attributes.skinWeight!.array as Uint8Array, all = new Float32Array(BONES);
+  const soft = (a: number, b: number, v: number): number => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+  const along = (i: number, a: [number, number, number], b: [number, number, number]): number => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; return ((p.getX(i) - a[0]) * d[0]! + (p.getY(i) - a[1]) * d[1]! + (p.getZ(i) - a[2]) * d[2]!) / (d[0]! ** 2 + d[1]! ** 2 + d[2]! ** 2); };
+  for (let i = 0; i < p.count; i++) {
+    all.fill(0); let any = false; for (let c = 0; c < 4; c++) { const b = si[i * 4 + c]!; all[b] = all[b]! + sw[i * 4 + c]!; if (sw[i * 4 + c] && b >= AT.up && b < AT.thigh) any = true; }
+    if (!any) continue;
+    for (const [q, s] of ['L', 'R'].entries()) {
+      const u = all[AT.up + q]!, f = all[AT.fore + q]!, h = all[AT.hand + q]!;
+      if (h) {
+        V3.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(REST[AT.hand + q]!); const thumb = V3.x > 0.0575 && V3.y < 0.125, slant = Math.max(0, -V3.x - 0.02) * 0.45, a = thumb ? 0 : soft(0.1 - slant, 0.122 - slant, V3.y), b = soft(0.138 - slant, 0.158 - slant, V3.y);
+        all[AT.hand + q] = h * (1 - a); all[AT.knuckle + q] = h * a * (1 - b); all[AT.finger + q] = h * a * b;
+      }
+      if (u) { const k = soft(0.2, 0.95, along(i, j[`shoulder${s}`]!, j[`elbow${s}`]!)); all[AT.up + q] = u * k; all[AT.round + q] = u * (1 - k); }
+      if (f) { const t = along(i, j[`elbow${s}`]!, j[`hand${s}`]!), a = Math.min(1, Math.max(0, (t - 0.1) / 0.45)), b = Math.min(1, Math.max(0, (t - 0.55) / 0.4)); all[AT.fore + q] = f * (1 - a); all[AT.mid + q] = f * a * (1 - b); all[AT.wrist + q] = f * a * b; }
+    }
+    const top = [...all.keys()].sort((a, b) => all[b]! - all[a]!).slice(0, 4), sum = top.reduce((a, b) => a + all[b]!, 0); let left = 255;
+    for (let c = 3; c >= 0; c--) { const w = c ? Math.round((all[top[c]!]! / sum) * 255) : left; si[i * 4 + c] = top[c]!; sw[i * 4 + c] = w; left -= w; }
+  }
+}
+
 // ── Bones ───────────────────────────────────────────────────────────────────
 
 const X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3(), U = new T.Vector3(), F = new T.Vector3(), R = new T.Vector3(), HINGE = new T.Vector3(), M = new T.Matrix4(), S = new T.Vector3();
+const CU = new T.Vector3(), CR = new T.Vector3(), V3 = new T.Vector3(), QA = new T.Quaternion(), QB = new T.Quaternion(), QC = new T.Quaternion(), QD = new T.Quaternion(), CHEST = new T.Quaternion(), AWAY = [new T.Vector3(), new T.Vector3()], SET = [new T.Quaternion(), new T.Quaternion()];
 const REST = Array.from({ length: BONES }, () => new T.Matrix4()), LONG = new Float32Array(BONES).fill(1);
+const HAND = new T.Matrix4(), HINGED = new T.Matrix4();
+/** Bending across a hand, this far along it and this deep in it. */
+const hinge = (y: number, z: number, a: number): T.Matrix4 => { const c = Math.cos(a), s = Math.sin(a), d = Math.sign(a) * z; return HINGED.set(1 - Math.abs(a) * 0.12, 0, 0, 0, 0, c, -s, y - c * y + s * d, 0, s, c, d - s * y - c * d, 0, 0, 0, 1); };
 /** How long each bone is, and which way it points and faces. `to` is given each one in turn. */
 function frames(b: Body, size: number, to: (bone: number, m: T.Matrix4) => void, measure = false): void {
   const a = b.at, P = (j: number, v: T.Vector3): T.Vector3 => v.set(a[j * 3]!, a[j * 3 + 1]!, a[j * 3 + 2]!);
@@ -69,7 +96,7 @@ function frames(b: Body, size: number, to: (bone: number, m: T.Matrix4) => void,
   // hips sit between what the back is doing and what the legs are doing
   Y.set(0, 0, 0); for (const q of [0, 1]) { way(J.knee + q, J.hip + q, X); Y.add(X); } Y.multiplyScalar(0.22).addScaledVector(U, 0.56).normalize();
   X.set(...b.pelvis); fromFront(); give(AT.pelvis, J.hips); R.copy(Z);
-  Y.copy(U); X.set(...b.chest); fromFront(); give(AT.chest, J.hips, trunk); F.copy(X);
+  Y.copy(U); X.set(...b.chest); fromFront(); give(AT.chest, J.hips, trunk); F.copy(X); CU.copy(Y); CR.copy(Z);
   const nk = way(J.neck, J.head, Y); X.set(...b.look).add(F); fromFront(); give(AT.neck, J.neck, nk);
   Y.set(...b.crown); X.set(...b.look); fromFront(); give(AT.head, J.head);
   for (const q of [0, 1]) {
@@ -77,7 +104,19 @@ function frames(b: Body, size: number, to: (bone: number, m: T.Matrix4) => void,
     const l1 = way(J.shoulder + q, J.elbow + q, U), l2 = way(J.elbow + q, J.hand + q, Y);
     HINGE.crossVectors(U, Y); X.crossVectors(U, F); HINGE.addScaledVector(X, 0.12).normalize();
     Z.copy(HINGE).negate(); X.copy(Y); Y.copy(U); fromSide(); give(AT.up + q, J.shoulder + q, l1);
-    way(J.elbow + q, J.hand + q, Y); Z.copy(HINGE).negate(); fromSide(); give(AT.fore + q, J.elbow + q, l2); give(AT.hand + q, J.hand + q);
+// the top of his arm goes where the arm points and no more, or his sleeve is wrung like a cloth
+    if (measure) { CHEST.setFromRotationMatrix(M.makeBasis(F, CU, CR)).invert(); AWAY[q]!.copy(Y).applyQuaternion(CHEST); SET[q]!.copy(CHEST).multiply(QA.setFromRotationMatrix(M.makeBasis(X, Y, Z))); }
+    QB.setFromRotationMatrix(M.makeBasis(F, CU, CR)); V3.copy(Y).applyQuaternion(QA.copy(QB).invert()); QB.multiply(QC.setFromUnitVectors(AWAY[q]!, V3)).multiply(SET[q]!); const k1 = measure ? 1 : l1 / LONG[AT.up + q]! / size; if (measure) LONG[AT.round + q] = l1;
+    to(AT.round + q, M.compose(P(J.shoulder + q, V3), QB, S.set(size, size * k1, size)));
+    way(J.elbow + q, J.hand + q, Y); Z.copy(HINGE).negate(); fromSide(); give(AT.fore + q, J.elbow + q, l2);
+    // his hand, and the turn his forearm shares out between it and his elbow
+    QA.setFromRotationMatrix(M.makeBasis(X, Y, Z)); const w = b.palm, o = q * 7, firm = w[o + 6]!; QB.copy(QA);
+    if (firm > 0) { U.set(w[o]!, w[o + 1]!, w[o + 2]!); const sd = q ? 1 : -1; Z.set(w[o + 3]! * sd, w[o + 4]! * sd, w[o + 5]! * sd); X.crossVectors(U, Z).normalize(); Z.crossVectors(X, U).normalize(); QB.slerp(QC.setFromRotationMatrix(M.makeBasis(X, U, Z)), firm); }
+    QC.copy(QA).invert().multiply(QB); if (QC.w < 0) QC.set(-QC.x, -QC.y, -QC.z, -QC.w); QC.set(0, QC.y, 0, QC.w); if (QC.lengthSq() < 1e-6) QC.identity(); QC.normalize();
+    const k2 = measure ? 1 : l2 / LONG[AT.fore + q]! / size; P(J.elbow + q, V3);
+    to(AT.mid + q, M.compose(V3, QD.identity().slerp(QC, 0.5).premultiply(QA), S.set(size, size * k2, size))); to(AT.wrist + q, M.compose(V3, QD.copy(QA).multiply(QC), S.set(size, size * k2, size)));
+    to(AT.hand + q, M.compose(P(J.hand + q, V3), QB, S.set(size, size, size)));
+    const curl = measure ? 0 : b.curl[q]! * (q ? 1 : -1); HAND.compose(P(J.hand + q, V3), QB, S.set(size, size, size)).multiply(hinge(0.11, 0.012, curl)); to(AT.knuckle + q, M.copy(HAND)); to(AT.finger + q, M.copy(HAND).multiply(hinge(0.149, 0.024, curl * 1.15)));
     const t1 = way(J.hip + q, J.knee + q, Y); Z.copy(R).negate(); fromSide(); give(AT.thigh + q, J.hip + q, t1);
     const t2 = way(J.knee + q, J.ankle + q, Y); Z.copy(R).negate(); fromSide(); give(AT.shin + q, J.knee + q, t2);
     way(J.ankle + q, J.toe + q, Y); Z.copy(R).negate(); fromSide(); give(AT.foot + q, J.ankle + q);
