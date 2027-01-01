@@ -170,5 +170,8 @@ export function shiftsOf(g: Group, u: Usual, men: Tried[]): Record<string, Shift
   });
   return out;
 }
+/** The same bands as `rank`, as a letter, with the middle ones split so that men who are all about average can be told apart. */
+const GRADES: Array<[number, string]> = [[1.8, 'A+'], [1.3, 'A'], [0.9, 'B+'], [0.55, 'B'], [0.2, 'C+'], [-0.2, 'C'], [-0.55, 'C-'], [-0.9, 'D+'], [-1.3, 'D']];
+export const grade = (z: number): string => GRADES.find(([over]) => z > over)?.[1] ?? 'E';
 /** In words. Men in a drill are only measured against the others who did it. */
 export const rank = (z: number, k: Trait): string => { const of = LOOKS[k].drill ? 'of those I tested' : 'in the two divisions'; return z > 1.3 ? `among the best ${of}` : z > 0.55 ? 'better than most' : z > -0.55 ? 'about average' : z > -1.3 ? 'below most' : `among the weakest ${of}`; };

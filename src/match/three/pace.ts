@@ -33,7 +33,7 @@ export class Pace {
   step: number;
   /** the usual time between pictures, and how long the graphics chip spent on one where that can be known, in milliseconds */
   ms = 0; chip = 0;
-  private gaps: number[] = []; private chips: number[] = []; private settle = 40; private calm = 0; private since = 0; private wait = 4; private rose = false; private long = 0;
+  private gaps: number[] = []; private chips: number[] = []; private settle = 40; private calm = 0; private since = 0; private wait = 4; private room = 0; private rose = false; private long = 0;
   constructor(step: number) { this.step = Math.max(0, Math.min(STEPS.length - 1, step)); }
   /** Where this device got to last time. */
   static remembered(or: number): number { try { const v = Number(localStorage.getItem(KEY) ?? NaN); return Number.isInteger(v) && v >= 0 && v < STEPS.length ? v : or; } catch { return or; } }
@@ -49,6 +49,8 @@ export class Pace {
     this.gaps.push(dt * 1000); this.since += dt; if (this.gaps.length > LOOK) this.gaps.shift();
     if (this.gaps.length < LOOK) return false;
     this.ms = middle(this.gaps);
+    // a window of another size is a fresh start
+    if (Math.abs(full - this.room) > this.room * 0.15) { this.room = full; this.wait = 4; }
     const now = STEPS[this.step]!, next = (d: 1 | -1): number => { let k = this.step + d; while (STEPS[k] && Math.min(full, STEPS[k]!.dots) === Math.min(full, now.dots) && STEPS[k]!.frills === now.frills && STEPS[k]!.fine === now.fine) k += d; return k; };
     if (this.ms > now.limit) {
       const k = next(1); if (!STEPS[k]) return false;
@@ -59,9 +61,8 @@ export class Pace {
     this.calm = this.ms < 17.6 ? this.calm + dt : 0;
     if (this.calm > this.wait) {
       const k = next(-1); if (!STEPS[k]) return false;
-      const up = STEPS[k]!, more = Math.min(full, up.dots) / Math.min(full, now.dots) * (up.frills === now.frills && up.fine === now.fine ? 1 : 1.25);
-      // the chip knows how busy it is, where it will say; otherwise there is nothing for it but to try
-      if (this.chips.length >= LOOK && this.chip * more > 13) { this.calm = 0; return false; }
+      // Only trying it will tell. A chip with little to do slows itself down to save power, so it looks busy when it is not; but one with no time left at all is believed.
+      if (this.chips.length >= LOOK && this.chip > 15.5) { this.calm = 0; return false; }
       this.rose = true; return this.go(k);
     }
     return false;

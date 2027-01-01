@@ -18,18 +18,18 @@ const SOLE = 0.07, NL = LIMBS.length, KINDS = LAMPS.length;
 
 export class Shade {
   readonly mesh: T.Mesh;
-  private limbs: Float32Array; private tex: T.DataTexture; private box: T.InstancedBufferAttribute; private dark: T.InstancedBufferAttribute; private many: number;
+  private limbs: Float32Array; private tex: T.DataTexture; private box: T.InstancedBufferAttribute; private dark: T.InstancedBufferAttribute; private way: T.InstancedBufferAttribute; private many: number;
 
   constructor(men: number) {
     this.many = (men + 1) * KINDS;
     this.limbs = new Float32Array(NL * 2 * this.many * 4);
     this.tex = new T.DataTexture(this.limbs, NL * 2, this.many, T.RGBAFormat, T.FloatType);
     const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); g.setIndex([0, 2, 1, 0, 3, 2]);
-    this.box = new T.InstancedBufferAttribute(new Float32Array(this.many * 4), 4); this.dark = new T.InstancedBufferAttribute(new Float32Array(this.many * 2), 2); g.setAttribute('box', this.box); g.setAttribute('dark', this.dark); g.instanceCount = this.many;
+    this.box = new T.InstancedBufferAttribute(new Float32Array(this.many * 4), 4); this.dark = new T.InstancedBufferAttribute(new Float32Array(this.many * 2), 2); this.way = new T.InstancedBufferAttribute(new Float32Array(this.many * 2), 2); g.setAttribute('way', this.way); g.setAttribute('box', this.box); g.setAttribute('dark', this.dark); g.instanceCount = this.many;
     const m = new T.ShaderMaterial({
       transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.ZeroFactor, blendDst: T.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
       uniforms: { limbs: { value: this.tex } },
-      vertexShader: 'attribute vec4 box; attribute vec2 dark; varying vec2 p; varying vec2 d; flat varying int row; void main(){ p = mix(box.xy, box.zw, position.xy); d = dark; row = gl_InstanceID; gl_Position = projectionMatrix * viewMatrix * vec4(p.x, .016, p.y, 1.);\n// it falls across the grass and the soles of his boots as well as on the ground\nvec4 q = projectionMatrix * viewMatrix * vec4(p.x, .05, p.y, 1.); gl_Position.z = q.z / q.w * gl_Position.w; }',
+      vertexShader: 'attribute vec4 box; attribute vec2 dark, way; varying vec2 p; varying vec2 d; flat varying int row; void main(){ vec2 q_ = mix(box.xy, box.zw, position.xy); p = q_.x * way + q_.y * vec2(-way.y, way.x); d = dark; row = gl_InstanceID; gl_Position = projectionMatrix * viewMatrix * vec4(p.x, .016, p.y, 1.);\n// it falls across the grass and the soles of his boots as well as on the ground\nvec4 q = projectionMatrix * viewMatrix * vec4(p.x, .05, p.y, 1.); gl_Position.z = q.z / q.w * gl_Position.w; }',
       fragmentShader: `uniform sampler2D limbs; varying vec2 p; varying vec2 d; flat varying int row;
         void main(){ float lit = 1.;
           for (int i = 0; i < ${NL}; i++) {
@@ -48,21 +48,22 @@ export class Shade {
   lay(i: number, b: Body | null, size: number, ball?: T.Vector3): void {
     for (let n = 0; n < KINDS; n++) {
       const row = i * KINDS + n, lamp = LAMPS[n]!, under = n === KINDS - 1, at = b?.at, show = b ? b.here : true;
-      const cx = at ? at[0]! : ball!.x, cz = at ? at[2]! : ball!.z, high = lamp[1], sx = under ? 0 : (cx - lamp[0]) / high, sz = under ? 0 : (cz - lamp[2]) / high, soft = under ? 0.55 : 0.05;
+      const cx = at ? at[0]! : ball!.x, cz = at ? at[2]! : ball!.z, high = lamp[1], sx = under ? 0 : (cx - lamp[0]) / high, sz = under ? 0 : (cz - lamp[2]) / high, soft = under ? 0.55 : 0.05, slant = Math.hypot(sx, sz), wx = slant ? sx / slant : 1, wz = slant ? sz / slant : 0;
       let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (let q = 0; q < NL; q++) {
         const o = (row * NL * 2 + q * 2) * 4, l = LIMBS[q]!, r = at ? l[2] * size : q ? 0 : 0.115;
         for (const e of [0, 1] as const) {
-          const j = l[e] * 3, X = at ? at[j]! : ball!.x, Y = Math.max(0, (at ? at[j + 1]! : ball!.y) - SOLE), Z = at ? at[j + 2]! : ball!.z, h = Math.min(Y, 4), px = X + sx * h, pz = Z + sz * h, w = r + 0.022 + h * soft;
+          const j = l[e] * 3, X = at ? at[j]! : ball!.x, Y = Math.max(0, (at ? at[j + 1]! : ball!.y) - SOLE), Z = at ? at[j + 2]! : ball!.z, h = Math.min(Y, 4), px = X + sx * h, pz = Z + sz * h, w = r + 0.022 + h * soft, pu = px * wx + pz * wz, pv = pz * wx - px * wz;
           this.limbs[o + e * 4] = px; this.limbs[o + e * 4 + 1] = pz; this.limbs[o + e * 4 + 2] = h; this.limbs[o + e * 4 + 3] = r;
           // what is well above the ground takes no light from under him
-          if (r && (!under || h < 1)) { x0 = Math.min(x0, px - w); x1 = Math.max(x1, px + w); z0 = Math.min(z0, pz - w); z1 = Math.max(z1, pz + w); }
+          if (r && (!under || h < 1)) { x0 = Math.min(x0, pu - w); x1 = Math.max(x1, pu + w); z0 = Math.min(z0, pv - w); z1 = Math.max(z1, pv + w); }
         }
       }
       if (!show || x1 < x0) this.box.setXYZW(row, 0, 0, 0, 0); else this.box.setXYZW(row, x0, z0, x1, z1);
-      this.dark.setXY(row, lamp[3] * (ball && !under ? clamp(1.4 - ball.y * 0.2, 0, 1) : 1), soft);
+      // the piece lies along the shadow, so there is little round it to work out for nothing
+      this.way.setXY(row, wx, wz); this.dark.setXY(row, lamp[3] * (ball && !under ? clamp(1.4 - ball.y * 0.2, 0, 1) : 1), soft);
     }
   }
-  done(): void { this.tex.needsUpdate = true; this.box.needsUpdate = true; this.dark.needsUpdate = true; }
+  done(): void { this.tex.needsUpdate = true; this.box.needsUpdate = true; this.way.needsUpdate = true; this.dark.needsUpdate = true; }
   close(): void { this.tex.dispose(); }
 }
