@@ -109,6 +109,8 @@ export function strikeClear(S: MatchState, p: MP, tx: number, ty: number, header
   emit(S, 'clear', p, null, 0, header ? 'header' : '', tx, ty);
 }
 
+/** How much wilder a shot is from a man facing the other way. */
+const TURNED = 1.5;
 export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean, mode: '' | 'free' | 'pen' = ''): void {
   const b = S.ball, R = S.rng, side = p.side;
   const gx = S.dir[side] > 0 ? W : 0;
@@ -123,8 +125,8 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
     : mode === 'free' ? 0.5 * ef(p, 'longShots') + 0.5 * ef(p, 'technique')
       : boxy ? ef(p, 'finishing') : 0.75 * ef(p, 'longShots') + 0.25 * ef(p, 'technique');
   const st = steadiness(S, p, press * 0.62, Math.min(0.9, 1.3 * xg));
-  let s = (0.021 + 0.15 * Math.pow(1 - skill, 1.35)) * st;
-  if (header) s *= 4;
+  let s = (0.02 + 0.132 * Math.pow(1 - skill, 1.35)) * st;
+  if (header) s *= 4.5;
   else if (first && b.z > 0.35) s *= 1.45 - 0.3 * ef(p, 'technique');
   else if (first) s *= 1.2 - 0.15 * ef(p, 'technique');
   if (mode === 'pen') s *= 0.62;
@@ -142,11 +144,18 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
   const tz = rand(R) < 0.62 ? 0.15 + rand(R) * 0.5 : 0.7 + rand(R) * 1.3;
   let ang = Math.atan2(ty - b.y, gx - b.x);
   if (!mode && !header) s *= 0.5 + 0.5 * footCost(p, ang);
+  // and so does a man with his back to it: he has to hook it round
+  const away = mode || header ? 0 : 0.5 - 0.5 * Math.cos(ang - p.face);
+  s *= 1 + TURNED * away;
+  // from a long way out he has to go through it with everything
+  if (!mode) s *= 1 + 0.025 * Math.max(0, d - 20);
   ang += gauss(R) * s;
   // a man who does not catch it clean loses pace as well as direction
   const clean = 1 - Math.min(0.5, Math.abs(gauss(R)) * s * (header ? 0.4 : 1.6));
-  const v = clean * (header ? 10.5 + 6 * ef(p, 'heading') : (mode === 'free' ? 23 : 21) + 9 * (0.5 * ef(p, 'strength') + 0.5 * ef(p, 'longShots')) - (boxy && !mode ? 3 * p.md.composure : 0) + gauss(R) * 1.2);
-  const T = Math.max(0.12, d / (v * 0.93));
+  const v = clean * (1 - 0.3 * away) * (header ? 10.5 + 6 * ef(p, 'heading') : (mode === 'free' ? 23 : 21) + 9 * (0.5 * ef(p, 'strength') + 0.5 * ef(p, 'longShots')) - (boxy && !mode ? 3 * p.md.composure : 0) + gauss(R) * 1.2);
+  let T = Math.max(0.12, d / (v * 0.93));
+  // over the wall and down again: as hard as he can and still clear their heads
+  if (mode === 'free' && d > 15 && d < 31 && chance(R, 0.9)) { const f = 9.15 / d; T = Math.max(T, Math.sqrt(Math.max(0, 2.3 - tz * f) / (4.9 * f * (1 - f)))); }
   const l = loft(d, 0, T, Math.max(b.z, 0.05), tz);
   flagOffside(S, p);
   if (mode) b.offs = 0;
@@ -167,20 +176,21 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
     emit(S, 'keyPass', q, p, xg);
   }
   predict(S);
-  armKeeper(S, mode === 'pen');
+  armKeeper(S, mode);
   p.st[how] += S.shotFrom.hot - par(how, mode, xg);
   emit(S, 'shot', p, passer >= 0 ? S.P[passer]! : null, xg, `${header ? 'header' : mode || (boxy ? 'box' : 'far')}`, gx, ty);
 }
 
 /** The keeper reads the flight and we work out whether a hand can get there. */
-/** What most men make of a chance like this, if nobody gets in the way: fitted to 11,000 shots by league sides. */
+/** What most men make of a chance like this, if nobody gets in the way: fitted to 12,000 shots by league sides. */
 function par(how: 'head' | 'close' | 'range', mode: '' | 'free' | 'pen', xg: number): number {
-  if (mode) return mode === 'pen' ? 0.76 : 0.1;
+  if (mode) return mode === 'pen' ? 0.8 : 0.125;
   const l = Math.log(xg / (1 - xg));
-  return sig(how === 'head' ? 0.17 + l : how === 'close' ? 0.27 + 1.12 * l : 0.19 + 0.78 * l);
+  return sig(how === 'head' ? -0.1 + 0.83 * l : how === 'close' ? -0.1 + 0.88 * l : 0.38 + 1.1 * l);
 }
 
-export function armKeeper(S: MatchState, pen = false): void {
+export function armKeeper(S: MatchState, mode: '' | 'free' | 'pen' = ''): void {
+  const pen = mode === 'pen';
   const b = S.ball, P = S.path;
   const def = (1 - b.lastSide) as Side;
   const k = keeperOf(S, def);
@@ -216,10 +226,12 @@ export function armKeeper(S: MatchState, pen = false): void {
   if (S.shotFrom) S.shotFrom.on = Math.abs(cy - CY) < GOAL_HALF && cz < 2.44;
   const speed = hyp(b.vx, b.vy), high = Math.max(0, bz - 1.75) * 0.55, close = bt * speed < 11 && !pen, seen = c01(bt * speed / 20);
   const stops = (g: Hands, guess: number): number => {
-    const avail = Math.max(0, bt - (0.3 - 0.13 * g.reflexes + 0.05 * (1 - seen) * (1 - g.reads)));
-    let reach = 1.61 + 0.18 * (g.height - 1.8) * 5 + avail * (3.4 + 1.3 * g.agility + 1.1 * g.reflexes);
-    reach = Math.min(reach, 2.62 + 0.8 * g.jumping);
-    reach += 0.85 * (0.5 * g.reflexes + 0.3 * g.agility + 0.2 * g.anticipation - 0.87) - (pen ? 0.35 : 0);
+    // he sees a free kick late, round the edge of his own wall
+    const avail = Math.max(0, bt - (mode === 'free' ? 0.4 : 0) - (0.32 - 0.13 * g.reflexes + 0.05 * (1 - seen) * (1 - g.reads)));
+    let reach = 1.61 - 0.6 * c01(1 - bt / 0.35) + 0.18 * (g.height - 1.8) * 5 + avail * (3.4 + 1.3 * g.agility + 1.1 * g.reflexes);
+    // a dive goes only so far, but with time to spare he moves his feet first
+    reach = Math.min(reach, 2.62 + 0.8 * g.jumping + Math.max(0, avail - 0.5) * 2.5 * (0.5 + g.agility));
+    reach += 0.85 * (0.5 * g.reflexes + 0.3 * g.agility + 0.2 * g.anticipation - 0.87) - (pen ? 0.12 : 0);
     const need = (bd + high) * (close ? 1.12 - 0.34 * g.oneOnOne : 1) + guess;
     return sig((reach - need) / 0.24) * (0.9 + 0.1 * g.handling) * (1 - 0.1 * g.frus) * clamp(1.12 - speed * 0.0055, 0.85, 1);
   };

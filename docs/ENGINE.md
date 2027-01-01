@@ -94,7 +94,7 @@ The same currency runs through everything, so nobody is told what to do.
 - **The back line** is not drawn by anybody. Each defender has his own idea of how far up to stand, from the orders, the ball, whether the man on it has time to look up, and the pace of whoever might run off him. He also watches the men beside him. Good readers of the game keep it straight, and a man playing everyone onside is one who did not.
 - **One against one** a good defender goes to where his man is heading and is there first; a poor one runs at him. Going in is a bet: he weighs how likely he is to win the ball against what it costs to be beaten, which is less with a team-mate behind him and more in his own box. Once his man is getting past, it is now or never. Aggression and a lost temper make him take worse bets, and a booking makes a sensible man take fewer.
 - **The size of the pitch** can be changed for small-sided games in training with `onPitch` (`src/engine/pitch.ts`). A new distance that means a share of the pitch should be multiplied by `LX` or `LY`; one that belongs to the ball or a body should not. `xgFrom` was fitted on full-size goals, so do not read much into chances in a small game. See [TRAINING.md](TRAINING.md).
-- **How good a chance is** (`xgFrom` in `src/engine/pitch.ts`) was fitted to what went in over 5,111 shots played by the engine. It depends mostly on how much of the goal the player can see. Before that, players rated chances from beside the goal line far too highly and took about five such shots a match. Now it is about 0.4.
+- **How good a chance is** (`xgFrom` in `src/engine/pitch.ts`) was fitted to what went in over about 12,000 shots played by the engine. It depends mostly on how much of the goal the player can see. Nobody is told what a shot is worth in real football. Before that, players rated chances from beside the goal line far too highly and took about five such shots a match. Now it is about 0.4.
 - **First-time finishes and headers** go through the same choice as any other ball.
 - **Runners try to stay onside** as well as they can judge the line.
 - **A man sees a run through.** Turning back costs him something, and the run he is already making counts for a little more than a new idea. Without that he changed his mind every second and walked in circles.
@@ -151,6 +151,7 @@ npm run lab:audit plans 600  # does a plan pay more against the side it is meant
 node --import tsx lab/figures.ts      # after a season's worth of matches, how well does each figure find the men with the skill?
 node --import tsx lab/who.ts # who is doing what without the ball, and how fast
 npm run lab:odd -- 24        # how often do players share a spot, walk in circles or turn their backs on the play?
+node --import tsx lab/range.ts 300     # how often do shots go in, by distance?
 npm run lab:sense            # does each skill, trait and lever make a difference?
 npm run lab:styles -- 40     # every style of play against every other
 node --import tsx lab/tired.ts         # what does pressing cost in the matches after?
@@ -166,19 +167,37 @@ node --import tsx lab/tale.ts <seed>   # read one match as commentary
 
 Measured on the engine as committed.
 
-**Is it football?** 35 of 40 measures land in range over 300 matches between random sides and styles. A full season played with the real engine, 511 matches, gave 2.85 goals a game (the English top flight had 2.93 in 2024/25), 45% home wins and 26% draws. The same season on the version before gave 2.81, 48% and 22%. Five seasons on recent versions ran from 2.53 to 2.87, so one season says little on its own.
+**Is it football?** 34 or 35 of 40 measures land in range, run to run, over 220 matches between random sides and styles. A full season played with the real engine, 511 matches, gave 2.53 goals a game (the English top flight had 2.93 in 2024/25), 47% home wins and 22% draws. Six seasons on recent versions ran from 2.53 to 2.87, so one season says little on its own.
 
-Out of range, in the lab run:
+Out of range, in the last lab run:
 
 | Measure | Here | Aim |
 |---|---|---|
-| Shots on target | 10.9 | 7.5 to 10.5 |
-| Headed shots | 22% | 11 to 20% |
-| Take-ons that come off | 59% | 40 to 58% |
-| Aerial duels | 50 | 20 to 45 |
-| Corners | 7.7 | 8 to 12 |
+| Headed shots | 20.2% | 11 to 20% |
+| Take-ons that come off | 58.3% | 40 to 58% |
+| Tackles won | 34.2 | 18 to 34 |
+| Aerial duels | 49 | 20 to 45 |
+| Corners | 6.7 | 8 to 12 |
+| Goals after 75 minutes | 18% | 20 to 31% |
 
-**Two faults in shooting, older than this version and not fixed yet.** Shots from far out go in too often: 5 to 6% from 25 to 32 metres and 8% from beyond that, where `xgFrom` says about 4%. And the best strikers score too many: the top scorer had 58 (from 40.3 expected) in 35 matches, and the same man 40 (from 33.0) in 30 on the version before.
+**Do shots go in as often as they should, from everywhere?** (`node --import tsx lab/range.ts 200`, just before a last small change to accuracy) In the Premier League [14.7% of shots inside the box went in and 4.2% from outside](https://theanalyst.com/articles/premier-league-2024-25-shot-data) in 2024/25, and [6.6% of direct free kicks and 75.6% of penalties](https://blogarchive.statsbomb.com/articles/soccer/premier-league-shot-benchmarks/) over an earlier five seasons.
+
+| Shot with the foot from | Went in before | Now |
+|---|---|---|
+| 0 to 6 m | 21% | 27% |
+| 6 to 11 m | 14% | 15% |
+| 11 to 16 m | 9% | 11% |
+| 16 to 20 m | 11% | 7% |
+| 20 to 25 m | 7% | 5% |
+| 25 to 30 m | 6% | 3% |
+| Further | 7% | 3% |
+| Header | 9% | 11% |
+| Free kick at goal | 3% | 8% |
+| Penalty | 81% | 78% |
+
+Four things in the engine did this. A keeper's dive only goes so far, and time beyond that used to be worth nothing to him; now he moves his feet first. From very close he has no time to spread himself. Free kicks are struck up and over the wall. And a man who shoots with his back to goal shoots wilder and softer.
+
+**Still wrong: a selfish star.** The top scorer had 52 goals from 42.3 expected in 31 matches. He is the best finisher in the world with a very big ego, and he takes 11 shots a match, over 4 of them from range. Players seem to undervalue keeping the ball in front of goal, and that has not been measured yet. Strikers take 42 to 48% of their side's expected goals when they play alone up front.
 
 **Do they move like people?** (`npm run lab:odd -- 24`) Each match, on average:
 
@@ -204,10 +223,10 @@ The aims for goals, passes, ball in play, yellow cards, distance and sprinting w
 
 | Quality | Best figure | Next best |
 |---|---|---|
-| Finishing (86 men with 20 or more shots in the box) | Goals added in the box, 0.57 | Goals, 0.45 |
-| Shot stopping (32 keepers) | Goals kept out, 0.66 | Share of shots on target saved, 0.56 |
-| Heading at goal (61 men) | Goals added by heading, 0.59 | not compared |
-| Long shots (90 men) | Goals added from range, 0.32 | not compared |
+| Finishing (85 men with 20 or more shots in the box) | Goals added in the box, 0.57 | Goals, 0.44 |
+| Shot stopping (32 keepers) | Goals kept out, 0.71 | Share of shots on target saved, 0.42 |
+| Heading at goal (42 men) | Goals added by heading, 0.47 | not compared |
+| Long shots (76 men) | Goals added from range, 0.47 | not compared |
 
 Finishing counts for more than it used to (measured on the previous version): from the same places in the box, the best quarter of finishers' shots are worth 2.2 times the worst quarter's, up from 1.7. A shot that is not caught clean loses pace as well as direction, and a good finisher more often sees which side the keeper has left. Nerve and temper are still hard to see in anybody.
 
@@ -227,14 +246,15 @@ That is a whole side 40 points apart. In one man, nerve and temper still take hu
 
 | Setting | At 10 | At 30 | At 70 | At 90 |
 |---|---|---|---|---|
-| Mentality | -0.60 | -0.25 | +0.15 | +0.20 |
-| Defensive line | -0.37 | -0.14 | +0.05 | 0.00 |
-| Pressing | -0.63 | -0.22 | +0.04 | -0.09 |
-| Marking | -0.23 | -0.10 | +0.06 | +0.09 |
-| Compactness | -0.13 | -0.03 | -0.04 | -0.14 |
-| Directness | -0.04 | +0.01 | -0.07 | -0.19 |
+| Mentality | -0.50 | -0.18 | +0.04 | -0.05 |
+| Defensive line | -0.23 | -0.07 | -0.02 | -0.13 |
+| Pressing | -0.34 | -0.13 | +0.06 | +0.04 |
+| Counter-pressing | -0.20 | -0.06 | -0.03 | -0.16 |
+| Marking | -0.13 | -0.04 | +0.01 | -0.02 |
+| Compactness | -0.14 | -0.03 | -0.04 | -0.15 |
+| Directness | -0.18 | -0.03 | -0.07 | -0.25 |
 
-The tightest marking came out at -0.19 in a run just before some small changes to how players bump into each other, so whether it costs anything is not settled. Counter-pressing, tempo and width are close to flat. Attacking beats sitting back, and is meant to: the owner's view is that it does in real life. A very high line costs nothing that can be measured against an ordinary side. What it costs depends on who you play (below).
+Tempo and width are close to flat, and so are marking and pressing above the middle. Sitting back costs more than going forward gains.
 
 **What does hard pressing cost?** Hardly pressing is worse than the middle setting. Pressing harder than that gains nothing in one match, and it takes more out of the legs. The same eleven played three matches in ten days against fresh opponents (`lab/tired.ts`, 44 runs each, on the version before this one), in expected goals, give or take about 0.3:
 

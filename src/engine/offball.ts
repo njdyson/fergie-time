@@ -200,11 +200,11 @@ export function thinkAttack(S: MatchState, p: MP): void {
   // the box, when a cross or a cut-back could come
   if (c && c !== p && bx > W - 35 * LX && ax > W - 47 * LX && (Math.abs(by - CY) > 11 * LY || bx > W - 19 * LX)) {
     const like = Math.exp(2.2 * (role.box * obey + 0.25 * (m.ego - 0.5) - 0.35));
-    for (let k = 0; k < 5; k++) {
-      const x = W - 4 - rand(R) * 13 * LX, y = CY + (rand(R) - 0.5) * 18 * LY;
+    for (let k = p.act === Act.BOX ? -1 : 0; k < 5; k++) {
+      const x = k < 0 ? fx(S, side, p.tx) : W - 4 - rand(R) * 13 * LX, y = k < 0 ? fy(S, side, p.ty) : CY + (rand(R) - 0.5) * 18 * LY;
       const wx = flip ? W - x : x, wy = flip ? H - y : y;
       const flagged = x > line + 0.3 && x > bx ? 0.25 : 1;
-      weigh(Act.BOX, x, y, 0.45 * (0.3 + openness(S, side, wx, wy)) * flagged * Math.exp(-hyp(x - ax, y - ay) / 18), (xgFrom(x, y, 0.5, 1, true, 0) + 0.02) * like * forward, leaving(x, y) * 0.3 + legs * hyp(x - ax, y - ay));
+      weigh(Act.BOX, x, y, 0.65 * (k < 0 ? STICK : 1) * (0.3 + openness(S, side, wx, wy)) * flagged * Math.exp(-hyp(x - ax, y - ay) / 25), (xgFrom(x, y, 0.5, 1, true, 0) + 0.02) * like * forward, leaving(x, y) * 0.3 + legs * hyp(x - ax, y - ay));
     }
   }
 

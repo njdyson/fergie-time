@@ -80,7 +80,7 @@ describe('the training ground', () => {
     expect(() => onPitch(40, 28, 5, () => { throw new Error('rain'); })).toThrow('rain'); expect([W, H, GOAL_HALF]).toEqual([105, 68, 3.66]);
     // and is watched in the middle of the big one
     const r = reelOf(small[0]!).chunk; let out = 0;
-    for (let k = 0; k < r.n; k++) for (let i = 0; i < 22; i++) { const x = r.pos[k * 47 + 3 + i * 2]! / 100, y = r.pos[k * 47 + 4 + i * 2]! / 100, on = r.meta[k * 24 + i] !== 255; expect(on).toBe(i % 11 < 7); if (on && (x < 23 || x > 82 || y < 14 || y > 54)) out++; }
+    for (let k = 0; k < r.n; k++) for (let i = 0; i < 22; i++) { const x = r.pos[k * 47 + 3 + i * 2]! / 100, y = r.pos[k * 47 + 4 + i * 2]! / 100, on = r.meta[k * 24 + i] !== 255; expect(on).toBe(i % 11 < 7); if (on && (x < 22 || x > 83 || y < 13 || y > 55)) out++; } // a stride over the line is football
     expect(out).toBe(0);
   });
 
