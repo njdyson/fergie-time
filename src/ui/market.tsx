@@ -3,7 +3,7 @@ import type { JSX } from 'preact';
 import { act, me, openPlayer, rev, tab, theNorms, W } from './store.ts';
 import { BROAD_NOTE, BroadCells, broadCols, ClubLink, Face, Glance, Meter, money, PlayerLink, PlayTags, PosTag, type Sorter, Tabs, useSort } from './kit.tsx';
 import { Info } from './hint.tsx';
-import { OfferButtons } from './home.tsx';
+import { OfferButtons } from './inbox.tsx';
 import { Scouts } from './scouts.tsx';
 import { Hiring } from './hiring.tsx';
 import { asking, GROUPS, refuses, wageBill, windowNote } from '../world/market.ts';

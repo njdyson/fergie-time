@@ -5,7 +5,7 @@ import type { ComponentChildren, JSX } from 'preact';
 import { act, me, say, tab, theNorms, W } from './store.ts';
 import { ClubLink, Dialog, Face, Meter, money, Num, PlayerLink, plural, PosTag, promise, Rate, SKILL_NAME, status, Tabs } from './kit.tsx';
 import { Fingerprint, HeatMap } from './charts.tsx';
-import { OfferButtons } from './home.tsx';
+import { OfferButtons } from './inbox.tsx';
 import { CoachView } from './coach.tsx';
 import { HisWeek } from './ground.tsx';
 import { HisMarks } from './hismarks.tsx';

@@ -19,6 +19,7 @@ import type { Drill, World } from '../world/types.ts';
 import { DRILL_NAMES, ordinal } from '../world/week.ts';
 import { arr, find, man, MANNERS, none, obj, pc, VOICE } from './assistant.ts';
 import type { Desk } from './converse.ts';
+import { lifeOf } from './view.ts';
 import type { Tool } from './model.ts';
 
 export function coachBrief(w: World, s = coachOf(w)): string {
@@ -26,6 +27,7 @@ export function coachBrief(w: World, s = coachOf(w)): string {
   return `You are ${s.first} ${s.last}, ${titleOf(w, s).toLowerCase()} of ${c.name}, a football club. You are talking to ${w.manager}, the manager. ${s.duty === 'youth' ? `You look after the academy and the young players, and ${boss.first} ${boss.last} runs the training` : help ? `${boss.first} ${boss.last} runs the training and you help him with it` : 'You run the training'}. The manager has the last word on it.
 
 Your character: ${character(s)} ${VOICE[s.manner]}
+${lifeOf(w, s)}
 
 How you talk
 - Like a real coach at the side of the training pitch: plain spoken English, two to four short sentences. Longer only if you are asked for detail.

@@ -68,5 +68,5 @@ export function talentWeek(w: World, mins: Map<string, number>): void {
   const x = on.length ? prospects(w).find((q) => q.special && q.n > 1 && !all[q.p.id]!.told) : undefined;
   if (!x) return;
   all[x.p.id]!.told = true;
-  news(w, 'coach', `One to watch: ${x.p.first} ${x.p.last}`, `${onProspect(w, x).join(' ')} He is on my list under Scouts in the transfer market.`, { player: x.p.id, from: x.by.id });
+  news(w, 'coach', `One to watch: ${x.p.first} ${x.p.last}`, `${onProspect(w, x)[0]} He is ${x.p.age}.`, { player: x.p.id, from: x.by.id, at: 'scouts' });
 }

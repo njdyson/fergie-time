@@ -20,6 +20,7 @@ import type { Group } from '../world/style.ts';
 import { LEAGUE_NAMES, type Fixture, type World } from '../world/types.ts';
 import { find, man, obj, scouted, VOICE } from './assistant.ts';
 import type { Desk } from './converse.ts';
+import { lifeOf } from './view.ts';
 import type { Tool } from './model.ts';
 
 const SPOTS: Record<string, [Group, Pos[] | null]> = {
@@ -34,6 +35,7 @@ export function scoutBrief(w: World, s: Staff): string {
   return `You are ${s.first} ${s.last}, a scout for ${c.name}, a football club. You are talking to ${w.manager}, the manager. They may tell you what sort of player the club needs, which you write down with note_down before you go and look. They may also ask about players at other clubs, about what the scouts have found, or about the side we play next.
 
 Your character: ${character(s)} ${VOICE[s.manner]}
+${lifeOf(w, s)}
 
 How to take a brief
 - Call note_down once you know which position is wanted. Each time replaces the whole note, so when the manager adds or changes something, write down everything again with the change made.

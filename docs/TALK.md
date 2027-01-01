@@ -6,7 +6,7 @@ You can talk to the assistant, your coaches and your scouts in a drawer, opened 
 
 - **He knows what is on show.** He reads figures, form, energy and the staff's judgement, all of which are on a screen somewhere. True ratings never go into what he reads, and a test changes everybody's ability to check that no word of it moves.
 - **He never plays a match forward.** The whole match is on tape before anybody watches it, so `liveFrom` in `src/talk/now.ts` cuts everything off at the moment the manager has reached. Use nothing else to show staff a match. `Session.outcome` knows the final score.
-- **If it is known, they say so at once. If not, they go and look.** The coach and scouts never run anything to answer a question. `look_at_him` (coach) and `watch_him` (scout) ask for the same work the buttons on a player's page do, which takes real sessions or matches, and the report lands in the inbox. A scout on a job cannot take another.
+- **If it is known, they say so at once. If not, they go and look.** The coach and scouts never run anything to answer a question. `look_at_him` (coach) and `watch_him` (scout) ask for the same work the buttons on a player's page do, which takes real sessions or matches, and a message says when the report is in. A scout on a job cannot take another.
 - **They suggest, the manager decides.** `suggest_change` (assistant) and `suggest_training` (coach) draw a card with a button. The change is checked when he suggests it and again when the button is pressed, because the match has moved on.
 - **No limit on questions.** During a match the clock is the price: it runs at half speed in the passages shown and six times real speed between them (`STROLL` and `SLOW` in `src/match/session.ts`), and cannot be paused while the chat is open.
 - **Sliders changed before a match are for that match only** (`World.forToday`). Men and their jobs stay changed.
@@ -36,7 +36,7 @@ Everything the staff write is put into their own words the same way, in `src/tal
 - the coach on a player, on the week's training and on who takes the penalties
 - the assistant's comments after a match, and his word on players who have met before
 - a scout on a player he has followed, on each player he finds for a brief, and on the side we play next
-- messages from any of them in the inbox
+- messages from any of them in the inbox, except those that only say a report is waiting
 
 The game still settles what there is to say. Anybody without a key sees the built-in lines.
 

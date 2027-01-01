@@ -6,6 +6,9 @@ import { ClubLink, Dialog, money, Seg, StaffFace, useSort, type Sorter } from '.
 import { Info } from './hint.tsx';
 import { talkTo } from './talk.tsx';
 import { DutyPick } from './scoutreports.tsx';
+import { Words } from './words.tsx';
+import { onWork } from '../talk/words.ts';
+import { factOf, knownOf, natureOf, onMind, showsIt } from '../world/aides.ts';
 import { cannotHire, declines, giveAcademy, hire, letGo, midJob, onBooks, payOff, priceOf, putInCharge, wants } from '../world/backroom.ts';
 import { clubName } from '../world/elsewhere.ts';
 import { nationName } from '../world/names.ts';
@@ -41,16 +44,31 @@ export function Hiring(): JSX.Element {
 }
 
 function Post({ job, name, go }: { job: Job; name: string; go: (s: Staff) => void }): JSX.Element {
-  const w = W(), all = (w.staff ?? []).filter((s) => s.job === job), have = onBooks(w, job).length, room = LIMIT[job] - have, boss = coachOf(w), charge = (s: Staff): void => { act((x) => putInCharge(x, s.id)); say(`${s.first} ${s.last} runs the training now.`); };
+  const w = W(), all = (w.staff ?? []).filter((s) => s.job === job), have = onBooks(w, job).length, room = LIMIT[job] - have, boss = coachOf(w), [on, setOn] = useState(''), charge = (s: Staff): void => { act((x) => putInCharge(x, s.id)); say(`${s.first} ${s.last} runs the training now.`); };
   return (
     <div><div class="row between"><h3>{name}<Info about={`what ${name.toLowerCase()} do`} text={DOES[job]} /></h3><span class="small mist num">{have > LIMIT[job] ? have : `${have} of ${LIMIT[job]}`}</span></div>
       <ul class="list">{all.map((s) => <li key={s.id} class="row top" style="gap:13px"><StaffFace s={s} size={54} plain /><div class="grow"><b>{s.first} {s.last}</b>{s.standIn && <> <span class="tag">Helping out</span></>}
         <div class="small mist">{titleOf(w, s)}, {ageOf(w, s)}{s.standIn ? '' : `, ${money(s.wage ?? 0)} a week`}</div>{s.field && <div class="small mist">Best at: {FIELD_NAME[s.field].toLowerCase()}</div>}
-        <p class="small" style="margin-top:3px">{character(s)}</p>
+        <p class="small" style="margin-top:3px">{character(s)}</p>{s.inner?.warned && <p class="small amber">He is thinking of leaving.</p>}
+        {on === s.id && <Himself s={s} />}
         {job === 'scout' && <div style="margin-top:8px"><DutyPick s={s} /></div>}
-        <div class="row wrap" style="gap:4px;margin:6px 0 0 -10px"><button class="btn quiet small" onClick={() => talkTo(s.id)}>Talk to him</button>{s.duty === 'youth' && <button class="btn quiet small" data-tip={boss.standIn ? 'He runs the training from now on, and the academy as well until you find a youth coach.' : `He runs the training from now on, and ${boss.last} takes the academy.`} onClick={() => charge(s)}>{boss.standIn ? 'Put in charge' : 'Swap their jobs'}</button>}{job === 'coach' && s.duty !== 'youth' && boss !== s && <><button class="btn quiet small" data-tip="He plans the training from now on." onClick={() => charge(s)}>Put in charge</button><button class="btn quiet small" data-tip="He runs the academy from now on." onClick={() => { act((x) => giveAcademy(x, s.id)); say(`${s.first} ${s.last} looks after the academy now.`); }}>Give him the academy</button></>}{!s.standIn && <button class="btn quiet small" onClick={() => go(s)}>Let him go</button>}</div>
+        <div class="row wrap" style="gap:4px;margin:6px 0 0 -10px"><button class="btn quiet small" onClick={() => talkTo(s.id)}>Talk to him</button>{!s.standIn && <button class="btn quiet small" aria-expanded={on === s.id} onClick={() => setOn(on === s.id ? '' : s.id)}>How he is getting on</button>}{s.duty === 'youth' && <button class="btn quiet small" data-tip={boss.standIn ? 'He runs the training from now on, and the academy as well until you find a youth coach.' : `He runs the training from now on, and ${boss.last} takes the academy.`} onClick={() => charge(s)}>{boss.standIn ? 'Put in charge' : 'Swap their jobs'}</button>}{job === 'coach' && s.duty !== 'youth' && boss !== s && <><button class="btn quiet small" data-tip="He plans the training from now on." onClick={() => charge(s)}>Put in charge</button><button class="btn quiet small" data-tip="He runs the academy from now on." onClick={() => { act((x) => giveAcademy(x, s.id)); say(`${s.first} ${s.last} looks after the academy now.`); }}>Give him the academy</button></>}{!s.standIn && <button class="btn quiet small" onClick={() => go(s)}>Let him go</button>}</div>
       </div></li>)}</ul>
       {room > 0 && <p class="empty">{job === 'assistant' ? 'The job is open.' : job === 'coach' ? boss.standIn ? 'You have no coach of your own.' : `You have no youth coach, so ${boss.last} looks after the academy as well.` : have ? 'Room for one more.' : 'Room for two.'}</p>}
+    </div>
+  );
+}
+
+/** How things are for him, what is behind it, and what we have learnt about him. */
+function Himself({ s }: { s: Staff }): JSX.Element {
+  const w = W(), now = showsIt(s, w), on = onMind(s, w).slice(0, 5), like = knownOf(s), all = natureOf(s).length;
+  return (
+    <div class="col" style="gap:8px;margin-top:8px">
+      <blockquote class="quote" style="margin:0"><Words s={s} x={onWork(w, s)} /></blockquote>
+      {now.length > 0 && <ul class="list small">{now.map((x) => <li key={x.text}><span class={x.tone === 'warn' ? 'amber' : x.tone}>{x.text}</span></li>)}</ul>}
+      {on.length > 0 && <div><h4 class="small haze">On his mind</h4><ul class="list small">{on.map((m) => <li key={`${m.k}${m.s}.${m.md}${m.x ?? ''}`} class={m.v <= -0.4 ? 'bad' : m.v < 0 ? 'amber' : 'good'}>{factOf(m)}</li>)}</ul></div>}
+      <div><h4 class="small haze">What he is like<Info about="what he is like" text={'You get to know him by how he takes things.\nHis mood | a man who feels valued does his job a little better, and one who has had enough may leave in the summer. He will tell you first.'} /></h4>
+        {like.length ? <div class="row wrap" style="margin-top:4px">{like.map((x) => <span key={x.t} class="tag">{x.word[0]!.toUpperCase() + x.word.slice(1)}</span>)}{like.length < all && <span class="small mist">You are still getting to know him.</span>}</div> : <p class="small mist">You do not know him well enough to say yet.</p>}</div>
     </div>
   );
 }

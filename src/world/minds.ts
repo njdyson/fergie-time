@@ -1,5 +1,6 @@
 /** What happens to my players, and what they make of it. Only mine: nobody sees inside anybody else's. */
 import { clamp } from '../engine/pitch.ts';
+import { allOfThem } from './aides.ts';
 import { atHome } from '../engine/roles.ts';
 import { clubOf, squadOf } from './brains.ts';
 import { allInAll, feelings, lean, learned, MEANS, takes, traitsOf, type Happening, type Inner, type Memory, type Trait } from './character.ts';
@@ -48,8 +49,8 @@ export function letGo(p: Player, ...ks: Happening[]): void {
   I.mem = I.mem.filter((m) => !ks.includes(m.k) || m.v >= 0);
 }
 const everybody = (w: World, k: Happening, o: { x?: string; much?: number } = {}): void => { for (const p of squadOf(w, clubOf(w, w.me))) remember(w, p, k, o); };
-export const weWon = (w: World, what: string): void => { if (w.me) everybody(w, 'trophy', { x: what }); };
-export const weMoved = (w: World, up: boolean): void => everybody(w, up ? 'up' : 'down');
+export const weWon = (w: World, what: string): void => { if (w.me) { everybody(w, 'trophy', { x: what }); allOfThem(w, 'trophy', what); } };
+export const weMoved = (w: World, up: boolean): void => { everybody(w, up ? 'up' : 'down'); allOfThem(w, up ? 'up' : 'down'); };
 
 // ── What I do ───────────────────────────────────────────────────────────────
 
@@ -110,11 +111,12 @@ export function afterMatch(w: World, f: Fixture, rep: Report, out: ReadonlySet<s
 }
 /** The assistant mentions the one who took something worst, but not every week. */
 const WORST = -0.42, EVERY = 3;
+export const NOT_HAPPY = ' is not happy';
 function tellMe(w: World, fresh: Array<{ p: Player; m: Memory }>): void {
-  const worst = fresh.filter((x) => x.m.v <= WORST && x.m.k !== 'losing').sort((a, b) => a.m.v - b.m.v)[0], title = ' is not happy';
-  if (!worst || w.inbox.some((m) => m.title.endsWith(title) && m.season === w.season && w.md - m.md < EVERY)) return;
+  const worst = fresh.filter((x) => x.m.v <= WORST && x.m.k !== 'losing').sort((a, b) => a.m.v - b.m.v)[0];
+  if (!worst || w.inbox.some((m) => m.title.endsWith(NOT_HAPPY) && m.season === w.season && w.md - m.md < EVERY)) return;
   const { p, m } = worst, traits = learned(p).map((x) => x.word);
-  news(w, 'player', `${p.last}${title}`, `${p.last} has taken it badly. ${meant(m)}${traits.length ? ` You know what ${p.last} is like: ${traits.slice(0, 2).join(' and ')}.` : ''}`, { player: p.id, from: assistantOf(w).id });
+  news(w, 'player', `${p.last}${NOT_HAPPY}`, `${p.last} has taken it badly. ${meant(m)}${traits.length ? ` You know what ${p.last} is like: ${traits.slice(0, 2).join(' and ')}.` : ''}`, { player: p.id, from: assistantOf(w).id });
 }
 
 /** Where his mood settles if nothing else happens. */

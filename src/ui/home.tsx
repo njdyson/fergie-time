@@ -1,14 +1,12 @@
 import type { JSX } from 'preact';
-import { useState } from 'preact/hooks';
 import { coachSays } from '../world/plan.ts';
 import { myWeek } from '../world/plan.ts';
-import { act, go, me, nextFixture, openPlayer, say, theNorms, W } from './store.ts';
-import { ClubLink, Crest, Dialog, Face, list, money, Pips, PlayerLink, Rate, StaffFace, status } from './kit.tsx';
+import { go, me, nextFixture, openPlayer, theNorms, W } from './store.ts';
+import { ClubLink, Crest, Face, list, Pips, PlayerLink, Rate, StaffFace, status } from './kit.tsx';
 import { dangerMan, oldScores } from '../world/opponents.ts';
-import { assistantOf, coachOf, watcher, staffById, titleOf } from '../world/staff.ts';
+import { assistantOf, coachOf, watcher } from '../world/staff.ts';
 import { clubOf, available, schoolOf, squadOf } from '../world/brains.ts';
 import { compName, place, table } from '../world/season.ts';
-import { answer } from '../world/market.ts';
 import { ordinal } from '../world/week.ts';
 import type { Player } from '../world/player.ts';
 import { title } from '../world/style.ts';
@@ -16,16 +14,18 @@ import type { Taught } from '../world/learning.ts';
 import type { Report } from '../world/report.ts';
 import { watchCard } from './film.tsx';
 import { ours } from './cupboard.ts';
-import { CUP_NAME, type Club, type Fixture, type Msg, type World } from '../world/types.ts';
+import { CUP_NAME, type Club, type Fixture, type World } from '../world/types.ts';
 import { Words } from './words.tsx';
+import { Inbox, Pressing } from './inbox.tsx';
 import { RivalGist } from './rival.tsx';
-import { onMessage, onOldScores, onWeek } from '../talk/words.ts';
+import { onOldScores, onWeek } from '../talk/words.ts';
 import { TIRED } from '../world/fresh.ts';
 
 export function Home(): JSX.Element {
   const w = W(), f = nextFixture(w);
   return (
     <>
+      <Pressing />
       <div class="cols trio">
         <div class="stack">{f ? <Next f={f} /> : <NoGame />}<LastTime /></div>
         <div class="stack"><Inbox /></div>
@@ -73,34 +73,6 @@ function Next({ f }: { f: Fixture }): JSX.Element {
 function NoGame(): JSX.Element {
   const w = W(), d = w.calendar[w.md];
   return <section class="panel lit"><h2>No match for you this time</h2><p class="note" style="margin-top:8px">{d?.kind === 'cup' ? `It is the ${d.label.toLowerCase()} of the ${CUP_NAME} and you are out of it. Your players get a rest.` : 'The season is over.'}</p></section>;
-}
-
-function Inbox(): JSX.Element {
-  const w = W(), [open, setOpen] = useState<number | null>(null), [all, setAll] = useState(false);
-  const ms = w.inbox.slice(0, all ? 80 : 9);
-  const read = (m: Msg): void => { setOpen(open === m.id ? null : m.id); if (!m.read) act(() => { m.read = true; }); };
-  return (
-    <section class="panel">
-      <header><h2>Messages</h2>{w.inbox.some((m) => !m.read) && <button class="btn quiet small" onClick={() => act((x) => { x.inbox.forEach((m) => { m.read = true; }); })}>Mark all read</button>}</header>
-      {ms.length === 0 && <p class="empty">Nothing yet. News, offers and problems will turn up here.</p>}
-      <ul class="list">{ms.map((m) => <li key={m.id}>
-        <button style="width:100%" aria-expanded={open === m.id} onClick={() => read(m)}><span class="row"><i style={{ width: '8px', height: '8px', borderRadius: '4px', flex: 'none', background: m.read ? 'transparent' : 'var(--trail)' }} /><b class="grow" style={m.read ? 'font-weight:560;color:var(--mist)' : ''}>{m.title}</b><span class="tiny haze nowrap">{m.season === w.season ? `Matchday ${m.md + 1}` : 'Last season'}</span></span></button>
-        {(open === m.id || (m.offer && w.offers.some((o) => o.id === m.offer))) && <div class="col" style="padding:6px 0 4px 18px"><Letter m={m} /><div class="row wrap">{m.player && w.players[m.player] && <button class="btn small" onClick={() => openPlayer(m.player!)}>See {w.players[m.player]!.last}</button>}{m.offer && <OfferButtons id={m.offer} />}</div></div>}
-      </li>)}</ul>
-      {w.inbox.length > 9 && <button class="btn quiet small" onClick={() => setAll(!all)}>{all ? 'Show fewer' : 'Show older messages'}</button>}
-    </section>
-  );
-}
-function Letter({ m }: { m: Msg }): JSX.Element {
-  const w = W(), s = staffById(w, m.from);
-  return s ? <div class="row top"><StaffFace s={s} size={40} /><div><div class="note"><Words s={s} x={onMessage(w, m)} /></div><p class="small haze">{s.first} {s.last}, {titleOf(w, s).toLowerCase()}</p></div></div> : <p class="note">{m.body}</p>;
-}
-export function OfferButtons({ id }: { id: number }): JSX.Element | null {
-  const w = W(), o = w.offers.find((x) => x.id === id), [sure, setSure] = useState(false);
-  if (!o) return <span class="small haze">This offer is closed.</span>;
-  const p = w.players[o.player]!;
-  return <><button class="btn small" onClick={() => setSure(true)}>Accept {money(o.fee)}</button><button class="btn small quiet" onClick={() => say(act((x) => answer(x, id, false)))}>Turn it down</button>
-    {sure && <Dialog title={`Sell ${p.last}?`} onClose={() => setSure(false)}><p class="note">{clubOf(w, o.from).name} will pay {money(o.fee)}. We think he is worth about {money(p.value)}. He goes straight away.</p><div class="row end"><button class="btn quiet" onClick={() => setSure(false)}>Not yet</button><button class="btn main" onClick={() => { setSure(false); say(act((x) => answer(x, id, true))); }}>Sell him</button></div></Dialog>}</>;
 }
 
 function Around(): JSX.Element {

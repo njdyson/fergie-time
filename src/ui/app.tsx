@@ -9,6 +9,7 @@ import { Title } from './title.tsx';
 import { Start } from './start.tsx';
 import { Lobby } from './lobby.tsx';
 import { Home } from './home.tsx';
+import { waiting } from './inbox.tsx';
 import { Team } from './team.tsx';
 import { Training } from './training.tsx';
 import { League } from './league.tsx';
@@ -52,10 +53,10 @@ export async function goOn(): Promise<void> {
 }
 
 function Shell(): JSX.Element {
-  const w = W(), c = me(), p = page.value, unread = w.inbox.filter((x) => !x.read).length;
+  const w = W(), c = me(), p = page.value, post = waiting();
   const body: Record<Page, () => JSX.Element> = { home: Home, team: Team, training: Training, league: League, room: Room, market: Market, club: Office, settings: Settings };
   const Body = body[p], day = w.calendar[w.md];
-  const badge = (k: Page): number => (k === 'home' ? unread : k === 'market' ? w.offers.length : 0);
+  const badge = (k: Page): JSX.Element | null => { const n = k === 'home' ? post.now : k === 'market' ? w.offers.length : 0; return n ? <span class="dot">{n}</span> : k === 'home' && post.other ? <span class="dot new" role="img" aria-label="New messages" /> : null; };
   return (
     <div class="shell" style={{ '--club': c.colours[0], '--club-2': c.colours[1] }}>
       <header class="topbar">
@@ -63,7 +64,7 @@ function Shell(): JSX.Element {
           <Crest club={c} size={38} />
           <span class="col" style="gap:1px;min-width:0"><b class="clip">{c.name}</b><span class="small mist clip">{day ? DAY.format(dateOf(w.season, day.day)) : 'End of season'}<span class="hide-s">, {seasonName(w.season)}</span></span></span>
         </button>
-        <nav class="nav" aria-label="Main">{PAGES.map(([k, l]) => <button key={k} aria-current={k === p ? 'page' : undefined} onClick={() => go(k)}>{l}{badge(k) ? <span class="dot">{badge(k)}</span> : null}</button>)}</nav>
+        <nav class="nav" aria-label="Main">{PAGES.map(([k, l]) => <button key={k} aria-current={k === p ? 'page' : undefined} onClick={() => go(k)}>{l}{badge(k)}</button>)}</nav>
         <span class="grow" />
         <SaveNote />
         <StaffMenu />
@@ -71,7 +72,7 @@ function Shell(): JSX.Element {
         <button class="btn main" onClick={goOn}>{nextUp(w).label}</button>
       </header>
       <main class="page"><Body /></main>
-      <nav class="tabbar" aria-label="Main">{PAGES.map(([k, l]) => <button key={k} aria-current={k === p ? 'page' : undefined} onClick={() => go(k)}>{l}{badge(k) ? <span class="dot">{badge(k)}</span> : null}</button>)}</nav>
+      <nav class="tabbar" aria-label="Main">{PAGES.map(([k, l]) => <button key={k} aria-current={k === p ? 'page' : undefined} onClick={() => go(k)}>{l}{badge(k)}</button>)}</nav>
     </div>
   );
 }

@@ -10,6 +10,7 @@ import type { SkillKey } from '../engine/types.ts';
 import { staffFace } from './faces.ts';
 import { fullName, makeName, settleName, type Nation } from './names.ts';
 import type { Club, World } from './types.ts';
+import type { Within } from './aides.ts';
 
 export type Job = 'assistant' | 'coach' | 'scout';
 export type Manner = 'warm' | 'blunt' | 'dry' | 'keen';
@@ -55,6 +56,12 @@ export interface Staff {
   club?: string | null;
   /** the club that let him go */
   sackedBy?: string;
+  /** a club he left because he had had enough */
+  leftBy?: string;
+  /** what he remembers and what we know of him: see aides.ts */
+  inner?: Within;
+  /** what his mood adds to his work or takes off it */
+  heart?: number;
 }
 
 /** Who every club starts with. The scouts come last and keep their order: scout 0 and scout 1. */
@@ -135,6 +142,8 @@ const FIELDS: Record<Field, SkillKey[]> = {
   fitness: ['pace', 'accel', 'agility', 'strength', 'stamina', 'jumping'], keepers: ['reflexes', 'handling', 'command', 'oneOnOne', 'kicking'], youth: [],
 };
 const FIELD_OF = Object.fromEntries((Object.keys(FIELDS) as Field[]).flatMap((f) => FIELDS[f].map((k) => [k, f]))) as Record<SkillKey, Field>;
+/** How good his work is at the moment: a man who feels valued does a little more. */
+export const effort = (s: Staff): number => clamp(s.eye + (s.heart ?? 0), 0.05, 1);
 /** How much better he is at what he knows, how much worse at the rest, what another pair of eyes on the pitch adds, and how much better a man who knows young players is with them. */
 const OWN = 0.2, OTHER = -0.08, HELP = 0.05, LADS = 0.1;
 /** The youth coach works with players of ours up to this age as well. */
@@ -145,7 +154,7 @@ export const pupil = (c: Club, p: { id: string; age: number }): Pupil => (!c.squ
 const knack = (s: Staff, who: Pupil, k?: SkillKey): number => (s.field === 'youth' ? (who === 'senior' ? OTHER : LADS) : k && s.field ? (s.field === FIELD_OF[k] ? OWN : OTHER) : 0);
 /** How good they are at it between them: the lads have the youth coach, the first team the coaches, and a young player gets whoever is better for him. */
 function best(w: World, who: Pupil, k?: SkillKey): number {
-  const y = youthCoachOf(w), cs = coachesOf(w), of = (s: Staff): number => s.eye + knack(s, who, k), first = Math.max(...cs.map(of)) + HELP * (cs.length - 1);
+  const y = youthCoachOf(w), cs = coachesOf(w), of = (s: Staff): number => effort(s) + knack(s, who, k), first = Math.max(...cs.map(of)) + HELP * (cs.length - 1);
   return who === 'lad' ? of(y) : who === 'young' ? Math.max(first, of(y)) : first;
 }
 /** How well a skill is taught at a club, 0 to about 1. */
@@ -153,5 +162,5 @@ export const teaching = (w: World, c: Club, k: SkillKey, who: Pupil = 'senior'):
 /** The same for the way a man plays, which is nobody's field. */
 export const guidance = (w: World, c: Club, who: Pupil = 'senior'): number => (c.id === w.me ? clamp(best(w, who), 0.05, 1.25) : c.coaching);
 /** How far an assistant goes by what he sees of a player every day, and not by his name, when he picks a side. */
-export const trustOf = (s: Staff): number => clamp(0.1 + 0.8 * s.eye, 0.1, 0.9);
+export const trustOf = (s: Staff): number => clamp(0.1 + 0.8 * effort(s), 0.1, 0.9);
 export const staffWages = (w: World): number => (w.staff ?? []).reduce((a, s) => a + (s.wage ?? 0), 0);

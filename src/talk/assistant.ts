@@ -26,6 +26,7 @@ import { roleFit } from '../world/style.ts';
 import { LEAGUE_NAMES, type Club, type Fixture, type World } from '../world/types.ts';
 import { ordinal } from '../world/week.ts';
 import type { Desk } from './converse.ts';
+import { lifeOf } from './view.ts';
 import type { Tool } from './model.ts';
 import { benchNow, type Now } from './now.ts';
 import { sideNow, terms, wrong, type Offer } from './offer.ts';
@@ -52,6 +53,7 @@ export function briefFor(w: World): string {
   return `You are ${s.first} ${s.last}, assistant manager of ${c.name}, a football club. You are talking to ${w.manager}, the manager. It is their team and their decision. You advise.
 
 Your character: ${character(s)} ${VOICE[s.manner]}
+${lifeOf(w, s)}
 
 How you talk
 - Like a real assistant manager on the bench or in the office: plain spoken English, two to four short sentences. Longer only if you are asked for detail. In a match, keep it very short, because the match goes on while you talk.

@@ -1,10 +1,12 @@
 /** What the coach makes of one of ours. */
 import type { JSX } from 'preact';
-import { coachAt, lookAt, W } from './store.ts';
+import { useEffect } from 'preact/hooks';
+import { coachAt, lookAt, noteSeen, W } from './store.ts';
 import { Meter, plural, StaffFace } from './kit.tsx';
 import { Info } from './hint.tsx';
 import { cannotLook, figuresFor, matchFigures, reportOn, ROUNDS, TEST, training, type Figure, type Score } from '../world/coaching.ts';
 import type { Player } from '../world/player.ts';
+import { reportRead } from '../world/news.ts';
 import { matchesIn } from '../world/seen.ts';
 import { coachOf } from '../world/staff.ts';
 import { Words } from './words.tsx';
@@ -13,6 +15,7 @@ import { ordinal } from '../world/week.ts';
 
 export function CoachView({ p }: { p: Player }): JSX.Element {
   const w = W(), s = coachOf(w), t = training(w), r = reportOn(w, p), no = cannotLook(w, p), busy = !!t?.due.includes(p.id), at = coachAt.value;
+  useEffect(() => { if (r && !busy) noteSeen((x) => reportRead(x, 'coach', p.id)); });
   return (
     <section class="panel">
       <div class="row top" style="gap:14px"><StaffFace s={s} size={64} /><div class="grow"><h2>{s.first} {s.last}</h2><p class="small mist">Your coach</p></div></div>

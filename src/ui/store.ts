@@ -41,6 +41,11 @@ export const W = (): World => { void rev.value; return world!; };
 export const hasWorld = (): boolean => world !== null;
 export const me = (): Club => clubOf(W(), W().me);
 
+/** Goes up when messages have been seen. */
+export const looked = signal(0);
+/** Write down that something was seen. Only looking is not a change to the career, so it goes in with the next save. `f` says whether anything was new. */
+export function noteSeen(f: (w: World) => boolean): void { if (world && f(world)) looked.value++; }
+
 let normsAt = '', norms: Norms | null = null;
 export function theNorms(): Norms {
   const w = W(), k = `${w.seed}${w.season}.${w.md}`;
