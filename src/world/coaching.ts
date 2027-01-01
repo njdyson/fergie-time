@@ -48,7 +48,7 @@ export const goesNow = (w: World): number => coachesOf(w).reduce((a, s, i) => a 
 const upTo = (w: World, t: Training, rounds: number): number => { let n = 0; for (let i = 0; i < rounds; i++) n += t.each?.[i] ?? goes(coachOf(w).eye); return n; };
 /** How sure he has to be before he will say a thing outright. */
 export const SURE = 0.6;
-const SPRINTS = 40;
+export const SPRINTS = 40;
 
 interface Test {
   name: string;
@@ -75,7 +75,7 @@ export const TEST: Record<TestKey, Test> = {
 const OUTFIELD: TestKey[] = ['quick', 'lasts', 'pass', 'cross', 'shoot', 'beat', 'tackle'], KEEPER: TestKey[] = ['save', 'pass'];
 export const testsOf = (p: Player): TestKey[] => (p.pos[0] === 'GK' ? KEEPER : OUTFIELD);
 /** What matters most where he plays. The rest is only mentioned if he is unusually good at it. */
-const JOB: Record<Group, TestKey[]> = {
+export const JOB: Record<Group, TestKey[]> = {
   GK: ['save', 'pass'], CB: ['tackle', 'quick', 'pass'], FB: ['tackle', 'quick', 'lasts', 'cross'], DM: ['tackle', 'pass', 'lasts'], CM: ['pass', 'lasts', 'tackle', 'beat'],
   AM: ['pass', 'beat', 'shoot'], W: ['beat', 'quick', 'cross', 'lasts'], ST: ['shoot', 'quick', 'beat'],
 };
@@ -121,7 +121,12 @@ export function sessionFor(w: World): Exercise[] {
 }
 const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
-function add(a: Score | undefined, tries: Try[]): Score {
+/** What a run of sprints says: how quick he is, and how long before he is three per cent off his best. */
+export function sprinted(tries: Try[]): { quick: Score; lasts: Score } {
+  const q = tries.map((x) => x.quality), first = q[0]!, gone = q.findIndex((x) => x < 0.97 * first);
+  return { quick: { n: 1, ok: 0, v: r3(first) }, lasts: { n: SPRINTS, ok: gone < 0 ? SPRINTS : gone, v: Math.round(100 * mean(q) / first) / 100 } };
+}
+export function add(a: Score | undefined, tries: Try[]): Score {
   const n = tries.filter((x) => x.ok !== null).length, ok = Math.round(cameOff(tries) * n), v = howWell(tries);
   return a ? { n: a.n + n, ok: a.ok + ok, v: r3((a.v * a.n + v * n) / Math.max(1, a.n + n)) } : { n, ok, v };
 }
@@ -132,10 +137,7 @@ export function landSession(w: World, done: Array<{ id: string; ask: Pick<DrillA
   for (const { id, ask, tries } of done) {
     const m = (t.men[id] ??= { rounds: 0, t: {} });
     if (ask.kind === 'repeat') {
-      const q = tries.map((x) => x.quality), first = q[0]!;
-      m.t.quick = { n: 1, ok: 0, v: r3(first) }; // how long before he is three per cent off his best
-      const gone = q.findIndex((x) => x < 0.97 * first);
-      m.t.lasts = { n: SPRINTS, ok: gone < 0 ? SPRINTS : gone, v: Math.round(100 * mean(q) / first) / 100 };
+      Object.assign(m.t, sprinted(tries));
     } else { const k = ask.kind as TestKey; m.t[k] = add(ask.from ? m.t[k] : undefined, tries); }
   }
   for (const { id, rounds } of done) t.men[id]!.rounds = rounds;

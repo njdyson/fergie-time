@@ -6,6 +6,7 @@
  */
 import type { Nation } from './names.ts';
 import type { Player } from './player.ts';
+import { ladsOf } from './lads.ts';
 import type { World } from './types.ts';
 import { LIBRARY } from './faces.data.ts';
 import { STAFF_LIBRARY } from './stafffaces.data.ts';
@@ -43,7 +44,7 @@ export const FACES = men.length;
 
 /** Give a face to everybody who has none yet. Safe to call at any time, on any save. */
 export function dealFaces(w: World): void {
-  const used = new Set(w.faces ?? []), all = Object.values(w.players), waiting = all.filter((p) => p.face === undefined);
+  const used = new Set(w.faces ?? []), all = [...Object.values(w.players), ...ladsOf(w)], waiting = all.filter((p) => p.face === undefined);
   for (const p of all) if (p.face !== undefined) used.add(p.face);
   if (waiting.length) {
     const free = new Map<string, number[]>();
