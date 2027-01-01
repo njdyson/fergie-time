@@ -8,6 +8,7 @@ import { clamp, FULL_H as H, FULL_W as W } from '../../engine/pitch.ts';
 import { manAt, type Passage } from '../film.ts';
 import type { Kit } from '../pitchview.ts';
 import { J, makeBody, pose } from './body.ts';
+import { figure, type Figure } from './figure.ts';
 import { Ground, SKY, type Club } from './ground.ts';
 import { Men, type Likeness } from './men.ts';
 import { Motion, type Where } from './motion.ts';
@@ -16,7 +17,9 @@ export type Camera = 'auto' | 'tv' | 'goal' | 'close' | 'eyes' | 'replay';
 export type { Likeness };
 const N = 22, CY = H / 2;
 
+export interface About { kits: [Kit, Kit]; home: Club; away: Club; seed: number; /** his portrait, height and better foot */ who: (id: string, num: number, name: string) => Likeness }
 export class Stage {
+  static async open(cv: HTMLCanvasElement, about: About): Promise<Stage> { return new Stage(cv, await figure(), about); }
   private gl: T.WebGLRenderer;
   private scene = new T.Scene();
   private cam = new T.PerspectiveCamera(30, 1.6, 0.08, 700);
@@ -36,7 +39,8 @@ export class Stage {
   private ease = 1; private slow = 0; private frames = 0;
   private who: (id: string, num: number, name: string) => Likeness;
 
-  constructor(cv: HTMLCanvasElement, about: { kits: [Kit, Kit]; home: Club; away: Club; seed: number; /** his portrait, height and better foot */ who: (id: string, num: number, name: string) => Likeness }) {
+  /** Use `open`: a stage cannot be set without its players. */
+  constructor(cv: HTMLCanvasElement, fig: Figure, about: About) {
     this.cv = cv; this.who = about.who;
     const phone = Math.min(window.innerWidth, window.innerHeight) < 700;
     this.gl = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
@@ -44,7 +48,7 @@ export class Stage {
     this.scene.background = new T.Color(SKY); this.scene.fog = new T.Fog('#0d1236', 90, 330);
     this.ground = new Ground(about.home, about.away, about.seed, phone); this.scene.add(this.ground.root);
     const s = this.ground.sun; s.castShadow = true; s.shadow.mapSize.setScalar(phone ? 1024 : 2048); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.06; s.shadow.radius = 3; s.shadow.camera.near = 5; s.shadow.camera.far = 130;
-    this.men = new Men(about.kits); this.scene.add(this.men.root);
+    this.men = new Men(about.kits, fig); this.scene.add(this.men.root);
     this.ball = new T.Mesh(new T.SphereGeometry(0.125, 24, 18), new T.MeshStandardMaterial({ map: leather(), roughness: 0.4, emissive: '#ffffff', emissiveIntensity: 0.1 })); this.ball.castShadow = true; this.scene.add(this.ball);
     this.ring = new T.Mesh(new T.RingGeometry(0.5, 0.58, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); this.scene.add(this.ring);
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(new Float32Array(TRAIL * 6), 3)); tg.setAttribute('k', new T.BufferAttribute(new Float32Array(TRAIL * 2).map((_, i) => 1 - Math.floor(i / 2) / (TRAIL - 1)), 1)); tg.setIndex(Array.from({ length: TRAIL - 1 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3]).flat());
@@ -87,8 +91,7 @@ export class Stage {
     this.clock += dt; this.dress(t);
 
     const star = this.star(t, focus), eyes = view === 'eyes', party = m.party(t), cut = Math.abs(t - this.lastT) > 12 || this.lastT < 0;
-    for (let i = 0; i < N; i++) { const l = this.likes[i]!; pose(m, i, t, l.tall, hash(l.id), this.bodies[i]!); this.men.stand(i, this.bodies[i]!, l.tall / 1.8, eyes && i === star); }
-    this.men.done();
+    for (let i = 0; i < N; i++) { const l = this.likes[i]!; pose(m, i, t, l.tall, hash(l.id), this.bodies[i]!); const a = this.bodies[i]!.at, far = Math.hypot(a[0]! - this.cam.position.x, a[1]! - this.cam.position.y, a[2]! - this.cam.position.z); this.men.stand(i, this.bodies[i]!, l.tall / 1.8, eyes && i === star, (ch * dpr * 1.8) / (far * 2 * Math.tan((this.cam.fov * Math.PI) / 360)), cut ? 0 : dt, this.clock); }
 
     // the ball: in somebody's hands, or where the tape has it
     const b = m.ball(t, BALL), h = this.holding(t);
@@ -193,7 +196,7 @@ export class Stage {
 
   close(): void {
     this.scene.traverse((o) => { const m = o as T.Mesh; m.geometry?.dispose(); for (const x of m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : []) { (x as T.MeshStandardMaterial).map?.dispose(); x.dispose(); } });
-    this.gl.dispose(); this.gl.forceContextLoss();
+    this.men.close(); this.gl.dispose(); this.gl.forceContextLoss();
   }
 }
 const TRAIL = 16, SIZE = new T.Vector2(), AXIS = new T.Vector3(), P = new T.Vector3(), D = new T.Vector3(), WANT_E = new T.Vector3(), WANT_A = new T.Vector3(), BALL: [number, number, number] = [0, 0, 0], PAST: [number, number, number] = [0, 0, 0], HIM: Where = { here: false, x: 0, y: 0, face: 0, phase: 0, v: 0, vx: 0, vy: 0, af: 0, ar: 0 };

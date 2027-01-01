@@ -97,9 +97,10 @@ export function Film({ s }: { s: Showing }): JSX.Element {
   useEffect(() => {
     if (!wanted) return undefined;
     let on = true, made: Stage | null = null;
-    Promise.all([import('../match/three/stage.ts'), document.fonts.load('800 20px "Archivo Variable"')]).then(([m]) => {
-      if (!on) return;
-      made = new m.Stage(solid.current!, { kits: of.kits, home: of.home, away: of.away, seed: of.seed, who: likeness });
+    Promise.all([import('../match/three/stage.ts'), document.fonts.load('800 20px "Archivo Variable"')]).then(async ([m]) => {
+      const st = await m.Stage.open(solid.current!, { kits: of.kits, home: { ...of.home, seats: W().clubs.find((c) => c.id === of.home.id)?.seats }, away: of.away, seed: of.seed, who: likeness });
+      if (!on) { st.close(); return; }
+      made = st;
       solid.current!.addEventListener('webglcontextlost', () => { if (on) flat.current(); });
       stage.current = made; setReady(true);
     }).catch((e) => { console.error(e); if (on) flat.current(); });
