@@ -2,6 +2,7 @@
 import type { ComponentChildren, JSX } from 'preact';
 import { me, W } from './store.ts';
 import { PlayerLink, StaffFace } from './kit.tsx';
+import { Info } from './hint.tsx';
 import { notice, put } from '../match/review.ts';
 import { assistantOf } from '../world/staff.ts';
 import type { Taught } from '../world/learning.ts';
@@ -18,7 +19,7 @@ export function Comments({ r, side, taught, turn }: { r: Report; side: Side; tau
       <div class="says" style="gap:10px">{said.map((p, i) => <p key={i}>{p.map((x, k) => <span key={k}>{k ? ' ' : ''}{named(x.text)}</span>)}</p>)}</div>
       <details class="more"><summary>See the figures</summary>
         <table class="figs"><tbody>{said.flat().map((x, i) => <tr key={i}><td><b>{named(x.about)}</b></td><td>{named(x.figure[0]!.toUpperCase() + x.figure.slice(1))}</td></tr>)}</tbody></table>
-        <p class="tiny haze">What chances are worth is expected goals: how many an ordinary finisher would have scored from them.</p>
+        <p class="tiny haze">What chances are worth<Info about="what chances are worth" text="This is expected goals: how many an ordinary finisher would have scored from them." /></p>
       </details>
     </section>
   );

@@ -4,6 +4,7 @@ import { say, W } from './store.ts';
 import { cards, fetchReel } from './cupboard.ts';
 import { about, cardTitle, showing } from './film.tsx';
 import { plural } from './kit.tsx';
+import { Info } from './hint.tsx';
 import type { Card } from '../match/film.ts';
 
 const filmOn = (id: string): Card[] => cards.value.filter((c) => c.part === 'scouted' && c.who === id).sort((a, b) => b.season - a.season || b.md - a.md);
@@ -29,10 +30,9 @@ export function ScoutFilm({ id }: { id: string }): JSX.Element | null {
   const xs = filmOn(id);
   if (!xs.length) return null;
   return (
-    <section class="panel"><header><h2>What the scout filmed</h2><button class="btn small" onClick={() => void watch(id)}>Watch it all</button></header>
+    <section class="panel"><header><h2>What the scout filmed<Info about="what is kept" text="His last three matches with a scout there. Film of players we stop following goes at the end of the season." /></h2><button class="btn small" onClick={() => void watch(id)}>Watch it all</button></header>
       <ul class="list">{xs.map((c) => <li key={c.match}><div class="row between wrap small"><b>{c.home.name} <span class="num">{c.score[0]} - {c.score[1]}</span> {c.away.name}</b><span class="haze">{cardTitle(c)}</span></div>
         <div class="col" style="gap:5px;margin-top:7px">{c.scenes.map((x, n) => <button key={n} class="row small" style="gap:8px;text-align:left" onClick={() => void watch(id, c.match, n)}><span class={`tag ${x.good ? 'good' : 'bad'}`}>{x.good ? 'Good' : 'Bad'}</span><span class="amber num">{x.label}'</span><span class="grow">{x.caption}</span></button>)}</div></li>)}</ul>
-      <p class="tiny haze" style="margin-top:10px">His last three matches with a scout there. Film of players we stop following goes at the end of the season.</p>
     </section>
   );
 }
