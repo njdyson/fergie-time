@@ -14,6 +14,8 @@ import { staffFace } from './faces.ts';
 import { money } from './market.ts';
 import { fullName, makeName, settleName } from './names.ts';
 import { aSeason, giveRecord, payFor, thoughtOf } from './records.ts';
+import { feelsOn, marks, settled, walksOut } from './aides.ts';
+import { news } from './news.ts';
 import { ageOf, coachesOf, coachOf, inOrder, LIMIT, MANNERS, scoutsOf, type Job, type Staff } from './staff.ts';
 import type { Club, World } from './types.ts';
 
@@ -75,6 +77,7 @@ export function backroomWeek(w: World): void {
 export function backroomSummer(w: World): void {
   if (!club(w, w.me) || !w.hands) return;
   const r = dice(w, 'summer');
+  for (const s of walksOut(w)) { const alone = s.job !== 'scout' && onBooks(w, s.job).length === 1; departs(w, s, { leftBy: w.me }); news(w, 'coach', `${s.first} ${s.last} has resigned`, `He told you he had had enough, and nothing changed.${alone ? ' Somebody from the youth side is helping out until you find a new man.' : ''} You can look for one on the Market page, under Staff.`, { desk: 'left' }); }
   for (const s of w.hands) {
     const c = club(w, s.club);
     if (c) s.record = [...(s.record ?? []), aSeason(r, s, w.season - 1, c.id)];
@@ -99,6 +102,9 @@ export const onBooks = (w: World, job: Job): Staff[] => (w.staff ?? []).filter((
 export function declines(w: World, s: Staff): string | null {
   const me = mine(w), from = club(w, s.club);
   if (s.sackedBy === w.me) return 'has not forgotten that you let him go';
+  if (s.leftBy === w.me) return 'left you because he had had enough';
+  // somebody who liked working for you comes for less
+  if (feelsOn(s, w).boss > 0.35) return null;
   if (from && from.rep - me.rep > 0.25) return 'does not want to drop down to your level';
   if ((s.fame ?? 0) - me.rep > 0.35) return 'is waiting for a bigger club than yours';
   return null;
@@ -122,7 +128,9 @@ export function hire(w: World, id: string, outId?: string): { ok: boolean; say: 
   me.cash -= fee; me.books.other -= fee;
   goes(w, s);
   w.hands = w.hands!.filter((x) => x !== s);
-  delete s.club; delete s.sackedBy;
+  delete s.club; delete s.sackedBy; delete s.leftBy;
+  const room = w.staff!.filter((x) => x.job === s.job);
+  for (const x of room) marks(w, x, 'joined', { x: s.last });
   Object.assign(s, { wage, fresh: SETTLING });
   w.staff = inOrder([...w.staff!.filter((x) => !(x.standIn && x.job === s.job)), s]);
   return { ok: true, say: `${fullName(s)} joins your staff.` };
@@ -150,23 +158,31 @@ function handOver(w: World, n: number): void {
 export function letGo(w: World, id: string): { ok: boolean; say: string } {
   const s = w.staff?.find((x) => x.id === id), me = mine(w);
   if (!s || s.standIn) return { ok: false, say: 'He has gone already.' };
-  const pay = payOff(s), led = s.job === 'coach' && coachOf(w) === s;
+  const pay = payOff(s);
   me.cash -= pay; me.books.other -= pay;
+  departs(w, s, { sackedBy: w.me });
+  return { ok: true, say: `${fullName(s)} leaves. It cost ${money(pay)}.` };
+}
+/** He clears his desk, and somebody picks up his work. */
+function departs(w: World, s: Staff, how: Pick<Staff, 'sackedBy' | 'leftBy'>): void {
+  const led = s.job === 'coach' && coachOf(w) === s;
+  settled(w, s);
   if (s.job === 'scout') handOver(w, scoutsOf(w).indexOf(s));
   w.staff = w.staff!.filter((x) => x !== s);
   // there is always somebody beside you and somebody to take training
   if (s.job !== 'scout' && !w.staff.some((x) => x.job === s.job)) w.staff = inOrder([...w.staff, standIn(w, s.job)]);
   // the next in line saw everything he did
   else if (led && w.training?.by === s.id) w.training.by = coachOf(w).id;
-  delete s.fresh;
-  (w.hands ??= []).push({ ...s, club: null, sackedBy: w.me });
-  return { ok: true, say: `${fullName(s)} leaves. It cost ${money(pay)}.` };
+  for (const x of w.staff) marks(w, x, 'gone', { x: s.last });
+  delete s.fresh; delete s.heart;
+  (w.hands ??= []).push({ ...s, club: null, ...how });
 }
 /** Put another coach in charge of training. They all keep what they have seen. */
 export function putInCharge(w: World, id: string): void {
   const s = coachesOf(w).find((x) => x.id === id), was = coachOf(w);
   if (!s || s === was) return;
   if (w.training?.by === was.id) w.training.by = s.id;
+  marks(w, s, 'charge'); marks(w, was, 'passed', { x: s.last });
   w.staff = inOrder([s, ...w.staff!.filter((x) => x !== s)]);
 }
 /** You take another job. Your people stay where they are, and might be talked into following you. */
@@ -174,5 +190,5 @@ export function leaveBehind(w: World): void {
   const c = club(w, w.me), cs = c ? (w.staff ?? []).filter((s) => s.job === 'coach') : [];
   if (!c || !w.hands) return;
   if (cs.length) c.coaching = r2(clamp(cs.reduce((a, s) => a + s.eye, 0) / cs.length, 0.1, 1));
-  for (const s of w.staff ?? []) if (!s.standIn) { delete s.fresh; w.hands.push({ ...s, club: c.id }); }
+  for (const s of w.staff ?? []) if (!s.standIn) { delete s.fresh; delete s.heart; w.hands.push({ ...s, club: c.id }); }
 }
