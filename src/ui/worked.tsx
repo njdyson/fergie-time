@@ -4,6 +4,7 @@ import type { JSX } from 'preact';
 import { W } from './store.ts';
 import { list, plural, Seg } from './kit.tsx';
 import { Key, useTip } from './charts.tsx';
+import { Info } from './hint.tsx';
 import { clubOf } from '../world/brains.ts';
 import { allowedFor, changes, FEWEST, myViews, verdict, type Change, type Verdict } from '../world/luck.ts';
 import { cell, teamBy, teamValue, type Dial, type Season, type TeamFig, type View } from '../world/numbers.ts';
@@ -65,9 +66,9 @@ function Result({ s, vs, group, name, league, told, opp, seed }: { s: Season; vs
       <section class="panel"><header><h2>{few ? 'Too few matches to say' : v.luck! < 0.05 ? `A real difference, for the ${up ? 'better' : 'worse'}` : v.luck! < 0.2 ? `Perhaps ${up ? 'better' : 'worse'}, but do not bet on it` : 'No difference you could tell from luck'}</h2></header>
         <p class="note">{few ? `There have to be at least ${FEWEST} matches on each side of it. You have ${A.length} and ${B.length}.` : <>Allowing for who you played and where, your expected goals less theirs {Math.abs(v.gap) < 0.05 ? 'hardly moved' : <>went {up ? 'up' : 'down'} by <b class="num">{Math.abs(v.gap).toFixed(2)}</b> a match</>}. Shuffle the same matches at random and a gap that big turns up <b class="num">{Math.max(1, Math.round(v.luck! * 100))} times in 100</b>. {v.luck! >= 0.05 && need < Infinity ? need > 60 ? 'If that is all it is worth, a whole season would not be enough to prove it.' : `It would take about ${need} matches each way for a gap this size to stand out.` : ''}</>}</p>
         <Timeline vs={vs} group={group} name={name} opp={opp} /></section>
-      <section class="panel flush"><header><h2>Every figure</h2></header><div class="scroll"><table><thead><tr><th>A match</th><th class="r">{name[0]}<div class="tiny haze">{plural(A.length, 'match', 'matches')}</div></th><th class="r">{name[1]}<div class="tiny haze">{plural(B.length, 'match', 'matches')}</div></th><th class="r">Fair difference</th><th class="hide-s" style="width:24%">Likely range</th><th class="r hide-xs">By luck</th><th>Verdict</th></tr></thead>
+      <section class="panel flush"><header><h2>Every figure<Info about="this table" text={`Fair difference | takes off what your opponents usually allow and what playing at home is worth, so it will not always match the two averages\nLikely range | holds the true difference four times out of five. If the bar crosses the middle line, it may be no difference at all\nYou are looking at ${rows.length} figures at once, so expect one now and then to look real by luck. Decide which one matters before you look.\nLeague matches only.`} /></h2></header><div class="scroll"><table><thead><tr><th>A match</th><th class="r">{name[0]}<div class="tiny haze">{plural(A.length, 'match', 'matches')}</div></th><th class="r">{name[1]}<div class="tiny haze">{plural(B.length, 'match', 'matches')}</div></th><th class="r">Fair difference</th><th class="hide-s" style="width:24%">Likely range</th><th class="r hide-xs">By luck</th><th>Verdict</th></tr></thead>
         <tbody>{rows.map(({ f, v: x, a, b }) => { const q = word(x), good = (x.gap > 0) !== !!f.less; return <tr key={f.key}><td>{f.name}</td><td class="r">{a === null ? '-' : f.show(a)}</td><td class="r">{b === null ? '-' : f.show(b)}</td><td class="r"><b>{gap(f, x.gap)}</b></td><td class="hide-s"><Span v={x} /></td><td class="r hide-xs mist">{x.luck === null ? '-' : `${Math.max(1, Math.round(x.luck * 100))} in 100`}</td><td class={`small ${x.luck !== null && x.luck < 0.05 && f.key !== 'ppda' ? (good ? 'good' : 'bad') : q.tone}`}>{q.text}</td></tr>; })}</tbody></table></div>
-        <div class="col" style="padding:10px 20px 16px"><p class="tiny haze" style="max-width:86ch">The fair difference takes off what your opponents usually allow and what playing at home is worth, so it will not always match the two averages. The likely range holds the true difference four times out of five; if the bar crosses the middle line, it may be no difference at all. You are looking at {rows.length} figures at once, so expect one now and then to look real by luck. Decide which one matters before you look.{told ? ` You also changed instructions during ${plural(told, 'match', 'matches')} here, and those count as the way you started.` : ''} League matches only.</p></div></section>
+        {told > 0 && <p class="tiny haze" style="padding:10px 20px 16px">You also changed instructions during {plural(told, 'match', 'matches')} here, and those count as the way you started.</p>}</section>
     </>
   );
 }
@@ -80,10 +81,9 @@ function Span({ v }: { v: Verdict }): JSX.Element | null {
 function Timeline({ vs, group, name, opp }: { vs: View[]; group: Array<0 | 1 | -1>; name: [string, string]; opp: (v: View) => string }): JSX.Element {
   const { tip, show, hide, box } = useTip(), d = vs.map((v) => cell(v.own, 'xg') - cell(v.opp, 'xg')), top = Math.max(0.5, ...d.map(Math.abs)), bw = 100 / vs.length, C = ['var(--third)', 'var(--us)'];
   return (
-    <div class="col" style="gap:8px;margin-top:16px"><Key of={[[C[0]!, name[0]], [C[1]!, name[1]]]} />
+    <div class="col" style="gap:8px;margin-top:16px"><div class="row wrap"><Key of={[[C[0]!, name[0]], [C[1]!, name[1]]]} /><Info about="this chart" text="Your expected goals less theirs in each league match, in order. Above the line you made the better chances." /></div>
       <div ref={box} style="position:relative"><svg viewBox="0 0 100 40" width="100%" height="140" preserveAspectRatio="none" role="img" aria-label={`Expected goals for less against, match by match: ${d.map((x) => x.toFixed(1)).join(', ')}`}>
         {vs.map((v, i) => { const h = Math.max(0.3, (Math.abs(d[i]!) / top) * 19), g = group[i]!, say = `${opp(v)}, ${v.g.s[v.side]}-${v.g.s[1 - v.side]}. Expected goals ${cell(v.own, 'xg').toFixed(1)} to ${cell(v.opp, 'xg').toFixed(1)}`; return <g key={v.g.f} onMouseMove={(e) => show(e, say)} onMouseLeave={hide}><rect x={i * bw} y="0" width={bw} height="40" fill="transparent" /><rect x={i * bw + bw * 0.14} width={bw * 0.72} y={d[i]! > 0 ? 20 - h : 20} height={h} fill={g < 0 ? 'var(--seat)' : C[g]} /></g>; })}
-        <path d="M0 20H100" stroke="var(--haze)" vector-effect="non-scaling-stroke" /></svg>{tip}</div>
-      <p class="tiny haze">Your expected goals less theirs in each league match, in order. Above the line you made the better chances.</p></div>
+        <path d="M0 20H100" stroke="var(--haze)" vector-effect="non-scaling-stroke" /></svg>{tip}</div></div>
   );
 }

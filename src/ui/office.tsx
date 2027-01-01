@@ -1,6 +1,7 @@
 import type { JSX } from 'preact';
 import { act, exportCareer, me, quit, W } from './store.ts';
 import { money, StaffFace } from './kit.tsx';
+import { Info } from './hint.tsx';
 import { ageOf, assistantOf, character, JOB_NAME } from '../world/staff.ts';
 import { nationName } from '../world/names.ts';
 import { ordinal as ordinalOf } from '../world/week.ts';
@@ -19,10 +20,9 @@ export function Office(): JSX.Element {
       <div class="row between wrap"><h1>{c.name}</h1><span class="mist">{c.ground}, {c.seats.toLocaleString('en-GB')} seats</span></div>
       <div class="cols two">
         <div class="stack">
-          <section class="panel lit"><header><h2>What the board think</h2><b class="num">{Math.round(w.board.confidence)}%</b></header>
+          <section class="panel lit"><header><h2>What the board think<Info about="how the board judge you" text="They judge each result by who you were playing. Losing to a better side costs little. Losing at home to a worse one does not go unnoticed." /></h2><b class="num">{Math.round(w.board.confidence)}%</b></header>
             <div class="meter" style="height:10px"><i style={{ width: `${w.board.confidence}%`, background: w.board.confidence > 45 ? 'var(--good)' : w.board.confidence > 22 ? 'var(--amber)' : 'var(--bad)' }} /></div>
             <p style="margin-top:12px"><b>{mood(w.board.confidence)}.</b> <span class="mist">They asked you to {w.board.text.toLowerCase()}. You are {ordinalOf(place(w, c.id))} in the {LEAGUE_NAMES[c.div]}.</span></p>
-            <p class="note small" style="margin-top:8px">They judge each result by who you were playing. Losing to a better side costs little. Losing at home to a worse one does not go unnoticed.</p>
           </section>
           <section class="panel"><header><h2>Money this season</h2><b class="num">{money(c.cash)} in the bank</b></header>
             <div class="col" style="gap:8px">{rows.map(([n, v]) => <div key={n} style="display:grid;grid-template-columns:120px 1fr 76px;gap:12px;align-items:center" class="num"><span class="mist">{n}</span><span style="height:10px;position:relative"><i style={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: '0 4px 4px 0', width: `${(100 * Math.abs(v)) / most}%`, background: v >= 0 ? 'var(--us)' : 'var(--them)' }} /></span><b style="text-align:right">{money(v)}</b></div>)}</div>
@@ -39,9 +39,9 @@ export function Office(): JSX.Element {
             <ul class="list">{(w.staff ?? []).map((s) => <li key={s.id} class="row top" style="gap:13px"><StaffFace s={s} size={54} /><div class="grow"><b>{s.first} {s.last}</b><div class="small mist">{JOB_NAME[s.job]}, {ageOf(w, s)}, {nationName(s.nation)}</div><p class="small" style="margin-top:3px">{character(s)}</p></div></li>)}</ul>
           </section>
           <section class="panel col"><header><h2>Your way of working</h2></header>
-            <label class="check"><input type="checkbox" checked={w.settings.autoSubs} onChange={(e) => { const v = e.currentTarget.checked; act((x) => { x.settings.autoSubs = v; }); }} /><span>Let {assistantOf(w).first} make substitutions<br /><span class="small mist">He reacts to tired legs, injuries and the score, as rival managers do.</span></span></label>
+            <div class="row" style="gap:0"><label class="check"><input type="checkbox" checked={w.settings.autoSubs} onChange={(e) => { const v = e.currentTarget.checked; act((x) => { x.settings.autoSubs = v; }); }} /><span>Let {assistantOf(w).first} make substitutions</span></label><Info about="his substitutions" text="He reacts to tired legs, injuries and the score, as rival managers do." /></div>
           </section>
-          <section class="panel col"><header><h2>This career</h2></header><p class="note small">It is saved on this device after every match and every change. A copy takes the goals on this device with it.</p><div class="row wrap"><button class="btn" onClick={() => void exportCareer()}>Download a copy</button><button class="btn quiet" onClick={quit}>Leave to title</button></div><Running /></section>
+          <section class="panel col"><header><h2>This career<Info about="saving" text="It is saved on this device after every match and every change. A copy takes the goals on this device with it." /></h2></header><div class="row wrap"><button class="btn" onClick={() => void exportCareer()}>Download a copy</button><button class="btn quiet" onClick={quit}>Leave to title</button></div><Running /></section>
         </div>
       </div>
     </>

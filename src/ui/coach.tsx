@@ -2,6 +2,7 @@
 import type { JSX } from 'preact';
 import { coachAt, lookAt, W } from './store.ts';
 import { Meter, plural, StaffFace } from './kit.tsx';
+import { Info } from './hint.tsx';
 import { cannotLook, figuresFor, matchFigures, reportOn, ROUNDS, TEST, training, type Figure, type Score } from '../world/coaching.ts';
 import type { Player } from '../world/player.ts';
 import { matchesIn } from '../world/seen.ts';
@@ -37,14 +38,14 @@ function Figures({ p, rounds }: { p: Player; rounds: number }): JSX.Element {
   const w = W(), fs = figuresFor(w, p), ms = matchFigures(w, p), who = p.pos[0] === 'GK' ? 'keepers' : 'outfield players';
   return (
     <div class="col figures" style="gap:14px;margin-top:8px">
-      <div class="scroll"><table><thead><tr><th>In training</th><th class="r">Him</th><th class="r">Our average</th><th class="r">Our best</th></tr></thead><tbody>{fs.map((f) => {
+      <div class="scroll"><table><thead><tr><th>In training<Info about="the drills" text={`Quality is out of 100 and rates the pass, cross, shot or save itself, whatever luck made of it. Places go by quality where there is one.\nDrills don't show vision, positioning or heading.${rounds < ROUNDS ? '\nHe can hold another session after each match.' : ''}`} /></th><th class="r">Him</th><th class="r">Our average</th><th class="r">Our best</th></tr></thead><tbody>{fs.map((f) => {
         const cell = (main: string, v: number, ...under: string[]): JSX.Element => <td class="r num">{main}{[...under, STRUCK.includes(f.k) ? `quality ${q(v)}` : ''].filter(Boolean).map((x) => <div key={x} class="tiny haze">{x}</div>)}</td>;
         const [him, him2] = show(f.k, f.him), [best, best2] = show(f.k, f.best.score);
         return <tr key={f.k}><td><b>{TEST[f.k].name}</b><div class="tiny haze">{WHAT[f.k]}</div><div class="tiny mist">{ordinal(f.place)} of {f.of}</div>{f.early && <div class="tiny amber">Too early to trust</div>}</td>{cell(him, f.him.v, him2)}{cell(average(f), f.avg.v)}{cell(best, f.best.score.v, f.best.name, best2)}</tr>;
       })}</tbody></table></div>
-      <p class="tiny haze">From {plural(rounds, 'session')}{rounds < ROUNDS ? ', and he can hold another after each match' : ''}, among our {who}. Quality is out of 100 and rates the pass, cross, shot or save itself, whatever luck made of it. Places go by quality where there is one. Drills don't show vision, positioning or heading.</p>
-      {ms.length > 0 && <table><thead><tr><th>In matches</th><th class="r">Him</th>{ms.some((m) => m.usual) && <th class="r">Usual</th>}</tr></thead><tbody>{ms.map((m) => <tr key={m.label}><td style="white-space:normal">{m.label}{m.early && <span class="tiny amber"> Too early to trust</span>}</td><td class="r num">{m.him}</td>{ms.some((x) => x.usual) && <td class="r num">{m.usual ?? '-'}</td>}</tr>)}</tbody></table>}
-      {ms.length > 0 && <p class="tiny haze">From {plural(Math.round(matchesIn(p.seen)), 'full match', 'full matches')}.{ms.some((m) => m.usual) ? ' Usual: the average man in his position across both divisions.' : ''}</p>}
+      <p class="tiny haze">From {plural(rounds, 'session')}, among our {who}.</p>
+      {ms.length > 0 && <table><thead><tr><th>In matches</th><th class="r">Him</th>{ms.some((m) => m.usual) && <th class="r">Usual<Info about="what is usual" text="The average man in his position across both divisions." /></th>}</tr></thead><tbody>{ms.map((m) => <tr key={m.label}><td style="white-space:normal">{m.label}{m.early && <span class="tiny amber"> Too early to trust</span>}</td><td class="r num">{m.him}</td>{ms.some((x) => x.usual) && <td class="r num">{m.usual ?? '-'}</td>}</tr>)}</tbody></table>}
+      {ms.length > 0 && <p class="tiny haze">From {plural(Math.round(matchesIn(p.seen)), 'full match', 'full matches')}.</p>}
     </div>
   );
 }
