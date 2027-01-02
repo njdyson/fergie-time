@@ -32,6 +32,25 @@ He then picks, usually but not always the best one. Composure and anticipation d
 
 The options a player saw, with his own odds, are recorded. That is what the **Minds** button draws on the pitch: not a decoration, the actual numbers he used.
 
+## Where the judgements come from
+
+Nothing in the two files below is a rule about when to shoot, cross or press. They are what sides found out by playing each other, and every player bends them his own way.
+
+- **What a spot is worth, and how often an idea comes off** (`src/engine/worth.data.ts`, written by `lab/learn.ts`). The lab plays matches, looks at how many goals followed from having the ball in each place, in how much room, and at how often each kind of pass or run came off next to how it had looked. Then it plays again with players who know that. The defenders' sums come from the same place (`lab/guard.ts`).
+- **How a side leans** (`src/engine/ways.ts`, moved by `lab/evolve.ts`). How high the line stands, how wide the attack is, how soon a man under pressure wants rid of the ball, how much anyone fancies a cross. Sides with slightly different leanings play each other a few hundred at a time, and what goes with making the better chances is kept.
+- **What a body can do** (`src/engine/body.ts`). How fast a man runs with the ball, how far off line a hurried pass goes, what it costs to turn round, how well one man shields it from another. Some are set by hand and checked against what then happens on the pitch; the rest the same lab steers until the matches look like real ones.
+
+**One part of this is top down, and it is worth knowing.** Left entirely to themselves, sides drift towards direct, end-to-end football with the line high and everyone forward. In this engine that truly wins. So where two ways of playing come out about equal, `evolve.ts` leans towards the one real sides use. The settings a manager can order about (the line, how many go forward, how deep and wide the block is) are left out of that, and move only by winning.
+
+After a change to what bodies can do: refit `xgFrom` (and `par` in `kick.ts`), run `lab/learn.ts` once, then `lab/evolve.ts` for about ten rounds of a minute or so each. Learning alone makes everybody too direct, because it prices one choice at a time, and waiting a moment longer always looks harmless.
+
+```bash
+node --import tsx lab/learn.ts 160 0.7                 # relearn what spots and ideas are worth
+node --import tsx lab/evolve.ts 10 240 <state file>    # let leanings be settled by results
+node --import tsx lab/against.ts 90 '{"lineBase":5}'   # one leaning against the ordinary side; B='{"shield":0}' changes the bodies
+node --import tsx lab/pays.ts cross 50                 # what an idea brings when it is tried on purpose
+```
+
 ## Then he has to do it
 
 `src/engine/kick.ts`, `src/engine/contact.ts`
@@ -96,7 +115,10 @@ The same currency runs through everything, so nobody is told what to do.
 - **The size of the pitch** can be changed for small-sided games in training with `onPitch` (`src/engine/pitch.ts`). A new distance that means a share of the pitch should be multiplied by `LX` or `LY`; one that belongs to the ball or a body should not. `xgFrom` was fitted on full-size goals, so do not read much into chances in a small game. See [TRAINING.md](TRAINING.md).
 - **How good a chance is** (`xgFrom` in `src/engine/pitch.ts`) was fitted to what went in over about 12,000 shots played by the engine. It depends mostly on how much of the goal the player can see. Nobody is told what a shot is worth in real football. Before that, players rated chances from beside the goal line far too highly and took about five such shots a match. Now it is about 0.4.
 - **First-time finishes and headers** go through the same choice as any other ball.
-- **Runners try to stay onside** as well as they can judge the line.
+- **Runners try to stay onside** as well as they can judge the line, and go flat out only once the ball is on its way.
+- **Nobody runs through a man.** One stood in the way slows the man on the ball, who has to pass, go round or take him on. Standing over it he can shield it from one opponent but not from two, and strength decides how well.
+- **Turning round costs time.** A defender facing the ball has to get his hips round before he can chase a ball over his head. That, and through balls which a runner can meet without breaking stride, are what a high line risks.
+- **A man clear of the defence does not stop to look up.** With nobody near and most of the other side behind the ball he takes his time.
 - **A man sees a run through.** Turning back costs him something, and the run he is already making counts for a little more than a new idea. Without that he changed his mind every second and walked in circles.
 - **A marker stays on the goal side** of his man, close enough to matter and never in the same spot.
 - **A man with nothing to do stands still** and looks up the pitch, not at the corner flag.

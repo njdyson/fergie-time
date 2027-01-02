@@ -2,7 +2,7 @@
 import { ways } from './ways.ts';
 import { chance, gauss, rand } from './rng.ts';
 import { Act, type MatchState, type MP, type Side } from './types.ts';
-import { CY, DT, H, LX, W, c01, clamp, dist, from, fx, fy, hyp, pressureOn, reachTime, sig, threat, xgFrom, GOAL_HALF } from './pitch.ts';
+import { CY, DT, H, LX, LY, W, c01, clamp, dist, from, fx, fy, hyp, pressureOn, reachTime, sig, threat, xgFrom, GOAL_HALF } from './pitch.ts';
 import { ROLES } from './roles.ts';
 import { BACK, LEGS, homeSpot, put } from './offball.ts';
 import { KEEP_AT, drill, type Offer } from './drill.ts';
@@ -197,11 +197,15 @@ export function steer(S: MatchState, p: MP): void {
       // a man who has been beaten gives him a yard, and so does a man on a booking
       const wary = 0.6 + 1.3 * Math.max(0, p.respect[q.idx % 11]!) + 0.7 * (0.5 - p.md.aggression) + (p.yellow ? 0.4 : 0);
       const bite = clamp(0.34 + 0.24 * t.press + 0.35 * (p.md.aggression - 0.5) + c01((60 - bx / LX) / 20) * 0.7, 0, 1);
-      const away = dist(p, q), stand = clamp(away > 7 ? 2.2 : 0.3 + 0.5 * read + wary * 0.35 + 2.4 * (1 - bite) * (1 - 0.6 * deepness(S, p)), 0.3, 3.6);
+      // a man running back towards his own goal, or boxed in by the line, cannot hurt anybody: that is the time to get tight
+      const v = hyp(q.vx, q.vy), edge = Math.min(q.y, H - q.y) / LY;
+      const going = v > 0.8 ? -(q.vx * ux + q.vy * uy) / v : -(Math.cos(q.face) * ux + Math.sin(q.face) * uy), stuck = clamp(c01(0.35 + going) + 0.5 * c01((7 - edge) / 5) * c01(1 + going), 0, 1) * (0.5 + 0.5 * read);
+      const away = dist(p, q), stand = clamp((away > 7 ? 2.2 : 0.3 + 0.5 * read + wary * 0.35 + 2.4 * (1 - bite) * (1 - 0.6 * deepness(S, p))) * (1 - 0.8 * stuck), 0.3, 3.6);
       p.tx = cx + ux * stand; p.ty = cy + uy * stand;
       // the last few yards are taken under control, by men who know how
       const inFront = (p.x - q.x) * ux + (p.y - q.y) * uy > 0;
       p.urg = clamp(0.54 + 0.36 * t.press + 0.24 * (p.md.workRate - 0.5) + 0.26 * deepness(S, p), 0.45, 1) * (0.7 + 0.3 * p.wind) * (inFront ? 1 - 0.55 * read * c01((5 - away) / 3) : 1);
+      p.urg += Math.max(0, 0.86 * (0.7 + 0.3 * p.wind) - p.urg) * stuck;
       // in front he gives ground as the man comes on, or stands his ground; the bolder he is the less he gives
       const give = inFront ? 1 - bite : 1;
       p.gx = q.vx * give; p.gy = q.vy * give;
@@ -250,7 +254,7 @@ function chaseUrg(S: MatchState, p: MP, x: number, y: number, floor: number): nu
   const recover = fx(S, p.side, p.x) > x + 6 ? 0.1 : 0;
   // the wrong side of the ball, he runs
   const out = c01((fx(S, p.side, p.x) - fx(S, p.side, S.ball.x) + 4) / 6) * c01((70 - fx(S, p.side, S.ball.x) / LX) / 20) * c01(gap / 6);
-  return Math.max(ways[p.side].hurry * out * (0.7 + 0.3 * p.md.workRate) * (0.7 + 0.3 * p.wind), clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.4 + gap * (0.022 + 0.034 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy) * (0.87 + 0.26 * S.teams[p.side].tactic.press), 0.16, 0.68 + 0.2 * deepness(S, p) * c01((gap - 4) / 12)));
+  return Math.max(ways[p.side].hurry * out * (0.7 + 0.3 * p.md.workRate) * (0.7 + 0.3 * p.wind), clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.4 + gap * (0.018 + 0.027 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy) * (0.87 + 0.26 * S.teams[p.side].tactic.press), 0.16, 0.68 + 0.2 * deepness(S, p) * c01((gap - 4) / 12)));
 }
 
 /** When the ball is loose, the men who can get there first go. */

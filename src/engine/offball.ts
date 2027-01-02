@@ -240,7 +240,7 @@ export function thinkAttack(S: MatchState, p: MP): void {
     if (b.own >= 0 && tx > line - 0.5 && tx > bx) tx = Math.max(bx, line - 0.5);
     put(S, p, tx, ty, 0.58 + 0.25 * m.workRate, Act.BOX); return; }
   const gap = hyp(tx - ax, ty - ay);
-  const urg = clamp(0.17 + gap * 0.018 + 0.14 * (m.workRate - 0.5) + (tx > ax + 8 ? 0.1 * (0.5 + ment) : 0), 0.18, 0.86);
+  const urg = clamp(0.15 + gap * 0.015 + 0.14 * (m.workRate - 0.5) + (tx > ax + 8 ? 0.1 * (0.5 + ment) : 0), 0.18, 0.86);
   put(S, p, tx, ty, urg * (0.72 + 0.28 * p.energy), Act.SUPPORT);
 }
 

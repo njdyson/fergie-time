@@ -6,15 +6,15 @@
  */
 export const WAYS = {
   /** Leaning towards short, as a log: what the odds alone do not tell him. */
-  like_short: 0.55,
+  like_short: 0.5,
   /** Leaning towards long, as a log: what the odds alone do not tell him. */
-  like_long: -0.1,
+  like_long: 0.25,
   /** Leaning towards switch, as a log: what the odds alone do not tell him. */
   like_switch: 0.09993,
   /** Leaning towards through, as a log: what the odds alone do not tell him. */
   like_through: -0.3132,
   /** Leaning towards cross, as a log: what the odds alone do not tell him. */
-  like_cross: 2.009,
+  like_cross: 2.5,
   /** Leaning towards throw, as a log: what the odds alone do not tell him. */
   like_throw: 0.2671,
   /** Leaning towards carry, as a log: what the odds alone do not tell him. */
@@ -66,19 +66,21 @@ export const WAYS = {
   /** Metres across the lot of them. */
   width: 33.3,
   /** How hard a man runs who is the wrong side of the ball. */
-  hurry: 0.8026,
+  hurry: 0.8,
   /** What it is worth to be there for a pass, wherever it is. */
   pocket: 0.009007,
   /** Getting into the box, as a log. */
-  box: 1.885,
+  box: 2.3,
   /** Running in behind, as a log. */
-  run: 0.3113,
+  run: 0.1,
   /** Minding his place when his side has it, as a log. */
   leave: -0.4761,
   /** How many metres further up everyone goes with the ball. */
-  up: 5.801,
+  up: 2.5,
   /** How much wider they stand with it. */
-  spread: 0.2414,
+  spread: 0.2,
+  /** How much less he fancies hanging on for each second after the first few, with somebody near, as a log. */
+  linger: 0.55,
 };
 export type Ways = typeof WAYS;
 /** What each side plays by. The same for both, except in the lab. */

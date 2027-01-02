@@ -11,6 +11,8 @@ export interface Summary {
   events: Record<string, number>;
   /** seconds per possession */
   chains: number[];
+  /** how often one man kept it for eight seconds, and the share of the time on the ball spent within four metres of a touchline */
+  spells: number; edge: number;
   players: Array<{ id: string; side: Side; pos: string; st: PlayerStats; hab: number[]; energy: number; conf: number }>;
 }
 
@@ -19,10 +21,13 @@ export function playOut(m: MatchSetup, tweak?: (S: MatchState) => void, hear?: (
   const S = createMatch(m);
   tweak?.(S);
   const ev: Record<string, number> = {}, shots: Summary['shots'] = [], goalMins: number[] = [], chains: number[] = [];
-  let play = 0, lastTurn = 0;
+  let play = 0, lastTurn = 0, man = -1, since = 0, spells = 0, held = 0, near = 0;
   while (S.phase !== 'end' && S.tick < 90000) {
     step(S);
     if (S.phase === 'play') play++;
+    const has = S.phase === 'play' && !S.ball.hands ? S.ball.own : -1;
+    if (has !== man) { man = has; since = S.tick; }
+    if (has >= 0) { held++; if (Math.min(S.ball.y, 2 * CY - S.ball.y) < 4) near++; if (S.tick - since === 80) spells++; }
     if (S.turnover !== lastTurn) { chains.push((S.turnover - lastTurn) / 10); lastTurn = S.turnover; }
     for (const e of S.events) {
       hear?.(e, S);
@@ -41,6 +46,6 @@ export function playOut(m: MatchSetup, tweak?: (S: MatchState) => void, hear?: (
     players.push({ id: p.id, side: p.side, pos: p.pos, st: p.st, hab: p.hab, energy: p.energy, conf: p.conf });
   }
   team[0]!.poss = S.teams[0].poss; team[1]!.poss = S.teams[1].poss;
-  return { score: [...S.score] as [number, number], team, play: play / 600, mins: S.tick / 600, ms: performance.now() - t0, goalMins, shots, events: ev, chains, players };
+  return { score: [...S.score] as [number, number], team, play: play / 600, mins: S.tick / 600, ms: performance.now() - t0, goalMins, shots, events: ev, chains, spells, edge: (100 * near) / Math.max(1, held), players };
 }
 export const job = (m: MatchSetup): Summary => playOut(m);

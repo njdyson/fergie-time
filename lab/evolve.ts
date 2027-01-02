@@ -23,7 +23,7 @@ const WAY: Record<string, [sd: number, lo: number, hi: number]> = {
   ...Object.fromEntries(Object.keys(WAYS).filter((k) => k.startsWith('like_')).map((k) => [k, [0.3, -4, 4]])),
   bold: [0.1, -0.6, 1], settle: [0.1, -0.6, 1], forward: [0.2, -0.5, 2], wary: [0.35, -3, 3], release: [0.3, -1, 4], press: [0.4, -4, 4], cover: [0.4, -4, 4], mark: [0.4, -4, 4], hole: [0.5, -4, 4],
   lineBase: [1, 1, 12], lineRise: [0.03, 0.2, 0.7], behind: [2, 0, 22], front: [0.15, 0, 1], depth: [2.5, 14, 42], width: [2.5, 24, 50], hurry: [0.12, 0, 1.2],
-  pocket: [0.004, 0, 0.06], box: [0.5, -4, 4], run: [0.4, -4, 4], leave: [0.4, -4, 4], up: [2, -12, 16], spread: [0.05, -0.25, 0.25],
+  pocket: [0.004, 0, 0.06], box: [0.5, -4, 4], run: [0.4, -4, 4], leave: [0.4, -4, 4], up: [2, -12, 16], spread: [0.05, -0.25, 0.25], linger: [0.1, 0, 1.2],
 } as never;
 const FLESH: Record<keyof typeof BODY, [sd: number, lo: number, hi: number, log?: 1]> = {
   pressPass: [0.15, 0.2, 2.5, 1], farPass: [0.2, 0.02, 0.35, 1], farShot: [0.2, 0.02, 0.3, 1], pressShot: [0.15, 0.3, 3, 1], cross: [0.15, 0.4, 2.5, 1], thread: [0.15, 0.7, 3, 1], pressTouch: [0.2, 0.05, 1.5, 1], dropTouch: [0.2, 0.05, 1, 1], read: [0.04, 0.6, 1.08], readReach: [0.08, 0.1, 1.2], stretch: [0.1, 0, 1], readPace: [0.15, 0.01, 0.1, 1],
@@ -40,7 +40,7 @@ const REAL: [name: string, lo: number, hi: number, weight: number, of: (t: Nums,
   ['takeOns', 25, 45, 2, (t) => t.takeOns!], ['takeOnPct', 40, 58, 1, (t) => (100 * t.takeOnsOk!) / Math.max(1, t.takeOns!)], ['tackles', 18, 34, 2, (t) => t.tacklesOk!], ['cutOut', 30, 95, 1.5, (t) => t.interceptions!], ['aerials', 20, 45, 1, (t) => t.aerials! / 2], ['fouls', 18, 26, 1, (t) => t.fouls!],
   ['corners', 8, 12, 1, (t, e) => e.corner ?? 0], ['throws', 30, 48, 1, (t, e) => e.throw ?? 0], ['goalKicks', 12, 20, 0.5, (t, e) => e.goalKick ?? 0], ['offsides', 2.5, 5.5, 1, (t) => t.offsides!], ['headed', 11, 20, 1, (t, e, s) => (100 * s.shots.filter((q) => q.header).length) / Math.max(1, s.shots.length)], ['outside', 28, 45, 1, (t, e, s) => (100 * s.shots.filter((q) => q.d > 18).length) / Math.max(1, s.shots.length)],
   ['possession', 12, 24, 1.5, (t, e, s) => s.chains.reduce((a, b) => a + b, 0) / Math.max(1, s.chains.length)], ['km', 9.6, 11, 3, (t) => t.dist! / 21000], ['sprint', 180, 430, 3, (t) => t.sprint! / 20],
-  ['play', 51, 61, 0.5, (t, e, s) => s.play],
+  ['play', 51, 61, 0.5, (t, e, s) => s.play], ['spells', 0, 15, 3, (t, e, s) => s.spells], ['edge', 8, 22, 3, (t, e, s) => s.edge],
 ];
 interface Job { seed: number; body: Nums; home: Nums; away: Nums }
 interface Out { won: number; better: number; stats: number[] }
