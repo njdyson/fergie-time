@@ -6,7 +6,7 @@ import { PlayerLink, StaffFace } from './kit.tsx';
 import { Info } from './hint.tsx';
 import { Words } from './words.tsx';
 import { onRival } from '../talk/words.ts';
-import { PARTS, rivalReport, type Finding, type RivalReport } from '../world/rivals.ts';
+import { beside, PARTS, rivalReport, type Finding, type RivalReport } from '../world/rivals.ts';
 import { scoutsOf } from '../world/staff.ts';
 import type { Fixture } from '../world/types.ts';
 
@@ -23,7 +23,7 @@ export function RivalPanel({ f }: { f: Fixture }): JSX.Element {
   return (
     <section class="panel"><div class="row top" style="gap:14px"><StaffFace s={r.scout} size={64} /><div class="grow"><h2>Scout report<Info about="this report" text={`What ${r.scout.first} has noticed, and the figure behind it.\nUsually | the average side in their division, or the average man in his position\nHe only brings up what is well away from ordinary and what he has seen enough of. He can still be wrong, so check him against the whole season below.`} /></h2><p class="small mist">{r.scout.first} {r.scout.last}. {from(r)}.</p></div></div>
       {r.found.length ? <><div class="tellings"><Words s={r.scout} x={onRival(w, r)} men={men} plain={null} /></div>
-        <div class="cols three rival">{PARTS.map(([k, name]) => { const xs = r.found.filter((x) => x.part === k); return <div key={k}><h3>{name}</h3>{xs.length ? <ul class="list">{xs.map((x) => <li key={x.key}><div><Said x={x} /></div><div class="small mist num">{x.figs.map((g) => <div key={g.name}>{g.name} <b>{g.them}</b>, usually {g.usual}</div>)}</div>{x.meets && <div class="small mist">Likely to meet <PlayerLink p={w.players[x.meets]!} /></div>}</li>)}</ul> : <p class="empty">Nothing that stands out.</p>}</div>; })}</div></>
+        <div class="cols three rival">{PARTS.map(([k, name]) => { const xs = r.found.filter((x) => x.part === k); return <div key={k}><h3>{name}</h3>{xs.length ? <ul class="list">{xs.map((x) => <li key={x.key}><div><Said x={x} /></div><div class="small mist num">{x.figs.map((g) => <div key={g.name}>{g.name} <b>{g.them}</b>, {beside(g)}</div>)}</div>{x.meets && <div class="small mist">Likely to meet <PlayerLink p={w.players[x.meets]!} /></div>}</li>)}</ul> : <p class="empty">Nothing that stands out.</p>}</div>; })}</div></>
         : <p class="note" style="margin-top:12px">{onRival(w, r).plain[0]}</p>}
       {r.all.length > 0 && <details class="more"><summary>Everything he counted</summary><table class="figs"><thead><tr><th>A match</th><th class="r">Them</th><th class="r">Usually</th></tr></thead><tbody>{r.all.map((t) => <tr key={t.key}><td>{t.name}</td><td class="r"><b>{t.them}</b></td><td class="r haze">{t.usual}</td></tr>)}</tbody></table></details>}
     </section>

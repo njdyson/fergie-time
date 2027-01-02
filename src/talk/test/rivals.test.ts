@@ -42,6 +42,12 @@ describe('the scout on the side we play next', () => {
     expect(read()).toBe(before); expect(before).not.toMatch(/undefined|NaN|—/);
     [w.players, w.clubs] = kept;
   });
+  it('says who is the better side by the chances made and given away, and only inside a division', () => {
+    const ps = w.fixtures.filter((f) => f.comp === 'l1' && f.home === w.me).map((f) => rivalReport(w, f)!), gaps = ps.flatMap((r) => r.found.filter((x) => x.key === 'gap')); expect(gaps.length).toBeGreaterThan(0);
+    for (const r of ps) expect(r.found.findIndex((x) => x.key === 'gap')).toBeLessThan(1);
+    for (const x of gaps) { const g = x.figs[0]!; expect(Math.sign(Number(g.them) - Number(g.ours))).toBe(Math.sign(x.z)); expect(x.say.includes('better side')).toBe(x.z > 0); }
+    const other = w.clubs.find((c) => c.div !== clubOf(w, w.me).div)!; expect(rivalReport(w, { ...next, away: other.id })!.found.some((x) => x.key === 'gap')).toBe(false);
+  });
   it('sees more with a better eye, and goes back to last season when he has to', () => {
     expect(watches(0.9)).toBeGreaterThan(watches(0.2));
     const ss = scoutsOf(w), was = ss.map((s) => s.eye); ss.forEach((s) => { s.eye = 0.1; }); const few = rivalReport(w, next)!; ss.forEach((s) => { s.eye = 1; }); const many = rivalReport(w, next)!;

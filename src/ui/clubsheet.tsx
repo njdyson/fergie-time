@@ -5,7 +5,7 @@ import { Info } from './hint.tsx';
 import { Result } from './league.tsx';
 import { clubOf, schoolOf, squadOf } from '../world/brains.ts';
 import { ordinal } from '../world/week.ts';
-import { place, seasonName } from '../world/season.ts';
+import { place, played, seasonName } from '../world/season.ts';
 import { ROLES } from '../engine/roles.ts';
 import { title } from '../world/style.ts';
 import { LEAGUE_NAMES } from '../world/types.ts';
@@ -14,7 +14,7 @@ export function ClubSheet({ id }: { id: string }): JSX.Element {
   const w = W(), c = clubOf(w, id), t = c.tactic, nm = theNorms(), sq = squadOf(w, c).sort((a, b) => b.value - a.value);
   const traits: string[] = [], add = (v: number, hi: string, lo: string): void => { if (v > 0.62) traits.push(hi); else if (v < 0.38) traits.push(lo); };
   add(t.press, 'They hunt the ball high up the pitch', 'They stand off and let you have it'); add(t.line, 'Their back line is high, with grass behind it', 'They defend deep'); add(t.direct, 'The ball goes forward early', 'They build patiently from the back'); add(t.width, 'They use the full width', 'They play through the middle'); add(t.tempo, 'They play at speed', 'They slow the game down'); add(t.marking, 'They follow runners man for man', 'They pass runners on');
-  const games = w.fixtures.filter((f) => f.score && (f.home === id || f.away === id)).slice(-6).reverse(), seen = games.length > 1;
+  const games = played(w, id).slice(-6).reverse(), seen = games.length > 1;
   return (
     <div class="stack">
       <div class="row" style="gap:18px;margin-top:10px"><Crest club={c} size={84} /><div><h1 style="font-size:1.75rem">{c.name}</h1><p class="mist">{ordinal(place(w, id))} in the {LEAGUE_NAMES[c.div]}. {c.ground}, {c.seats.toLocaleString('en-GB')} seats.</p><div style="margin-top:8px"><Pips form={c.form} /></div></div></div>
