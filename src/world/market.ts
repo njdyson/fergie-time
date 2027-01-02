@@ -5,7 +5,7 @@ import { chance, pick, rand } from '../engine/rng.ts';
 import type { Pos } from '../engine/types.ts';
 import { clamp } from '../engine/pitch.ts';
 import { opinion, price, rate, wageFor, type Player } from './player.ts';
-import { clubOf, levelOf, squadOf, useIn } from './brains.ts';
+import { clubOf, squadOf, useIn } from './brains.ts';
 import { levelFor, shirt } from './clubs.ts';
 import { groupOf, type Group } from './style.ts';
 import { signedOn } from './aides.ts';
@@ -110,71 +110,84 @@ export function story(w: World, p: Player, text: string): void {
   if (p.story.length > 24) p.story.splice(0, p.story.length - 24);
 }
 
-/** The position a club is lightest in, measured against its own level. */
-export function weakest(w: World, c: Club): { pos: Pos; need: number } {
-  const L = levelOf(w, c), sq = squadOf(w, c);
-  const spots = new Map<Pos, number>();
-  for (const s of c.tactic.slots) spots.set(s.pos, (spots.get(s.pos) ?? 0) + 1);
-  let out: { pos: Pos; need: number } = { pos: 'CM', need: -1 };
-  for (const [pos, n] of spots) {
-    const best = sq.map((p) => useIn({ ...p, energy: 1, form: [], morale: 0 }, pos)).sort((a, b) => b - a).slice(0, n + 1);
-    const mean = best.reduce((a, b) => a + b, 0) / Math.max(1, best.length);
-    const need = L - mean + (best.length < n + 1 ? 0.05 : 0);
-    if (need > out.need) out = { pos, need };
-  }
-  return out;
-}
-
 /** Matches still to be played before an offer runs out, beyond the next one. */
 export const timeLeft = (w: World, o: Offer): number => Math.max(0, o.until + 1 - w.md);
+
+/** How good rivals take a player to be: half what they see in him and half what they hear. Their own men they know. */
+const reckoned = (c: Club, p: Player, pos: Pos): number => rate(p, pos) + (c.squad.includes(p.id) ? 0 : 0.5 * (opinion(p) - rate(p)));
+/** The positions in his side and the man he would leave out of each for somebody better, the weakest first. */
+function wants(w: World, c: Club): Array<{ pos: Pos; bar: number }> {
+  const sq = squadOf(w, c), n = new Map<Pos, number>();
+  for (const s of c.tactic.slots) n.set(s.pos, (n.get(s.pos) ?? 0) + 1);
+  return [...n].map(([pos, k]) => ({ pos, bar: sq.map((p) => useIn({ ...p, energy: 1, form: [], morale: 0 }, pos)).sort((x, y) => y - x)[k - 1] ?? 0.3 })).sort((x, y) => x.bar - y.bar);
+}
+/** Deals a club will try for in a week, how many of his positions a manager has somebody looking for, and how much better a new man has to be. */
+const DEALS = 2, LOOKS = 4, BETTER = 0.008;
+/** The most a squad may hold before its club stops buying. */
+const FULL = 28;
 
 /** One week of rival clubs doing business. Clubs in `apart` neither buy nor sell: the lab runs those itself. */
 export function marketWeek(w: World, apart?: ReadonlySet<string>): void {
   // one made on the last day still runs out
   if (!windowOpen(w)) { w.offers = w.offers.filter((o) => o.until >= w.md); return; }
-  const R = w.rng;
-  for (const c of w.clubs) {
+  const R = w.rng, mine = w.clubs.find((c) => c.id === w.me);
+  // a longer season has more matchdays in the same few weeks, not more business
+  const keen = 0.45 * Math.min(1, 35 / w.calendar.length);
+  // everybody in turn, and nobody always first
+  const order = w.clubs.map((c) => ({ c, k: rand(R) })).sort((a, b) => a.k - b.k).map((x) => x.c);
+  for (const c of order) {
     if (c.id === w.me || apart?.has(c.id)) continue;
-    const sq = squadOf(w, c);
     // clear the decks
+    const sq = squadOf(w, c);
     if (sq.length > 25) for (const p of sq.filter((q) => q.age > 22).sort((a, b) => rate(a) - rate(b)).slice(0, 2)) p.listed = true;
-    if (!chance(R, 0.45)) continue;
-    const { pos, need } = weakest(w, c);
-    if (need < 0.005 && !chance(R, 0.25)) continue;
-    const budget = Math.min(c.cash * 0.7, c.cash - 600);
-    if (budget < 60) continue;
-    const L = levelOf(w, c);
-    let best: Player | null = null, bv = 0;
-    // look at a sample of the market, as scouts do
-    const open = (o: Club): boolean => o.id !== c.id && o.squad.length >= 20 && !apart?.has(o.id), look: Array<[Club, Player]> = [];
-    for (let i = 0; i < 130; i++) { const o = pick(R, w.clubs); if (open(o)) look.push([o, w.players[pick(R, o.squad)]!]); }
-    // and everybody hears about a man who is for sale
-    for (const o of w.clubs) if (open(o)) for (const p of squadOf(w, o)) if (p.listed) look.push([o, p]);
-    for (const [o, p] of look) {
-      if (groupOf(p.pos[0]!) !== groupOf(pos) || p.injury > 3 || refuses(w, p, c)) continue;
-      // they believe half of what they see and half of what they hear
-      const q = rate(p, pos) + 0.5 * (opinion(p) - rate(p));
-      if (q < L - 0.01) continue;
-      const ask = asking(w, o, p);
-      if (ask > budget) continue;
-      const v = (q - L + 0.04) * 10 + (p.ceiling - rate(p, pos)) * 4 * (0.3 + c.boss.trustsYouth) - (p.age > 29 ? (p.age - 29) * 0.09 : 0) - (ask / budget) * 0.25 + (c.boss.school === 'route' && p.height > 1.87 ? 0.06 : 0);
-      if (v > bv) { bv = v; best = p; }
-    }
-    if (!best) continue;
-    const seller = clubOfPlayer(w, best.id)!;
-    const fee = tidy(asking(w, seller, best) * (0.92 + 0.16 * rand(R)));
-    if (seller.id === w.me) {
-      if (w.offers.some((o) => o.player === best!.id) || w.offers.length >= 4) continue;
-      const o: Offer = { id: w.ids++, player: best.id, from: c.id, to: w.me, fee, md: w.md, until: w.md + 2 };
-      w.offers.push(o);
-      news(w, 'offer', `${c.name} bid ${money(fee)} for ${best.first} ${best.last}`, `They need cover at ${pos}.`, { player: best.id, club: c.id, offer: o.id });
-      continue;
-    }
-    if (fee > c.cash) continue;
-    transfer(w, best, c, fee, demand(w, best, c));
-    if (fee > 6000 || w.shortlist.includes(best.id) || c.div === clubOf(w, w.me)?.div && fee > 2000) news(w, 'market', `${best.first} ${best.last} joins ${c.name}`, `${money(fee)} from ${seller.name}.${w.shortlist.includes(best.id) ? ' He was on your shortlist.' : ''}`, { player: best.id, club: c.id, desk: w.shortlist.includes(best.id) ? 'club' : 'league' });
+    for (let d = 0; d < DEALS && c.squad.length < FULL && chance(R, keen); d++) if (!deal(w, c, apart, mine)) break;
   }
   w.offers = w.offers.filter((o) => o.until >= w.md);
+}
+
+/** Weeks of business the other clubs get through in the summer, before the manager is back at his desk. */
+const SUMMER = 3;
+/** They deal among themselves. Nobody comes for my players while I am away. */
+export function summerWindow(w: World): void { const me = new Set(w.me ? [w.me] : []); for (let i = 0; i < SUMMER; i++) marketWeek(w, me); }
+
+/** Whether a club could still fill its side without him, with a keeper in reserve. */
+function canSpare(w: World, c: Club, p: Player): boolean {
+  const g = groupOf(p.pos[0]!), has = squadOf(w, c).filter((q) => groupOf(q.pos[0]!) === g).length, uses = c.tactic.slots.filter((s) => groupOf(s.pos) === g).length;
+  return has > uses + (g === 'GK' ? 1 : 0);
+}
+
+/** He looks for the signing that would do most for his side, and goes for it. False if there is nobody, or if the man is mine and I have to answer first. */
+function deal(w: World, c: Club, apart: ReadonlySet<string> | undefined, mine: Club | undefined): boolean {
+  const R = w.rng, budget = Math.min(c.cash * 0.7, c.cash - 600);
+  if (budget < 60) return false;
+  const open = (o: Club): boolean => o.id !== c.id && o.squad.length >= 20 && !apart?.has(o.id), look: Array<[Club, Player]> = [];
+  // his scouts get to see some of the market, and everybody hears about a man who is for sale
+  for (let i = 0; i < 250; i++) { const o = pick(R, w.clubs); if (open(o)) look.push([o, w.players[pick(R, o.squad)]!]); }
+  for (const o of w.clubs) if (open(o)) for (const p of squadOf(w, o)) if (p.listed) look.push([o, p]);
+  const needs = wants(w, c).slice(0, LOOKS);
+  let best: { p: Player; o: Club; pos: Pos } | null = null, bv = 0;
+  for (const [o, p] of look) {
+    const at = needs.filter((x) => groupOf(x.pos) === groupOf(p.pos[0]!)).map((x) => ({ pos: x.pos, gain: reckoned(c, p, x.pos) - x.bar })).sort((x, y) => y.gain - x.gain)[0];
+    if (!at || at.gain < BETTER || p.injury > 3 || refuses(w, p, c) || (o !== mine && !canSpare(w, o, p))) continue;
+    const ask = asking(w, o, p);
+    if (ask > budget) continue;
+    const v = at.gain * 10 + (p.ceiling - rate(p, at.pos)) * 4 * (0.3 + c.boss.trustsYouth) * 0.5 - (p.age > 29 ? (p.age - 29) * 0.05 : 0) - (ask / budget) * 0.15 + (c.boss.school === 'route' && p.height > 1.87 ? 0.06 : 0);
+    if (v > bv) { bv = v; best = { p, o, pos: at.pos }; }
+  }
+  if (!best) return false;
+  const { p, o: seller, pos } = best, fee = tidy(asking(w, seller, p) * (0.92 + 0.16 * rand(R)));
+  if (seller.id === w.me) {
+    if (w.offers.some((o) => o.player === p.id) || w.offers.length >= 4) return false;
+    const o: Offer = { id: w.ids++, player: p.id, from: c.id, to: w.me, fee, md: w.md, until: w.md + 2 };
+    w.offers.push(o);
+    news(w, 'offer', `${c.name} bid ${money(fee)} for ${p.first} ${p.last}`, `They need cover at ${pos}.`, { player: p.id, club: c.id, offer: o.id });
+    return false;
+  }
+  if (fee > c.cash) return false;
+  transfer(w, p, c, fee, demand(w, p, c));
+  const noted = w.shortlist.includes(p.id);
+  if (fee > 6000 || noted || (c.div === mine?.div && fee > 2000)) news(w, 'market', `${p.first} ${p.last} joins ${c.name}`, `${money(fee)} from ${seller.name}.${noted ? ' He was on your shortlist.' : ''}`, { player: p.id, club: c.id, desk: noted ? 'club' : 'league' });
+  return true;
 }
 
 /** My move for somebody else's player. */

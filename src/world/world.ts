@@ -20,7 +20,7 @@ import { goal, shake, type Deal } from './welcome.ts';
 import { assistantOf, hireStaff, staffId, trustOf, youthCoachOf } from './staff.ts';
 import { backroomSummer, leaveBehind, openBackroom } from './backroom.ts';
 import { commonLesson, takeHome } from './learning.ts';
-import { PRICES, story, transfer } from './market.ts';
+import { PRICES, story, transfer, summerWindow } from './market.ts';
 import { blankBooks, leaguePrize, noteBalance } from './money.ts';
 import { saysGoodbye, weMoved, weWon } from './minds.ts';
 import { ordinal, seasonTotal } from './week.ts';
@@ -208,6 +208,7 @@ export function nextSeason(w: World): void {
   w.calendar = makeCalendar(sizeOf(w.clubs));
   w.cupIn = w.clubs.map((c) => c.id);
   w.offers = [];
+  summerWindow(w);
   fixtures(w);
   w.state = 'playing'; w.jobs = []; w.summary = s;
   noteBalance(w, true);
