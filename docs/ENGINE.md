@@ -176,7 +176,16 @@ On 2 January 2027 players started judging by what matches taught them (PR 108). 
 git revert -m 1 $(git log origin/main --merges --grep="^NEW ENGINE, 2 January 2027" --format=%H)
 ```
 
-Later engine rounds build on the new one, so undo those first, newest first. Careers and film are stored the same way in both: a career was played on in the new engine, then the old one, then the new one again, saved and opened each time.
+Later engine rounds build on the new one, so undo those first, newest first. Each merge is marked in the same way:
+
+| Title of the merge on `main` | What it was | Last version before it |
+|---|---|---|
+| NEW ENGINE, 2 January 2027 | Players judge by what matches taught them (PR 108) | `796a34c` |
+| ENGINE, OPPONENT ROUND, 2 January 2027 | Who you play matters, a beaten man is beaten (PR 110) | the merge's first parent |
+
+Undoing the opponent round alone also brings back a fault in training, where the ball was struck the instant it arrived: keep `give` in `src/world/drills.ts` as it is now.
+
+ Careers and film are stored the same way in both: a career was played on in the new engine, then the old one, then the new one again, saved and opened each time.
 
 ## The lab
 
