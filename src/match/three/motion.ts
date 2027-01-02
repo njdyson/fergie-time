@@ -62,6 +62,10 @@ class Reach {
   moves: Move[][] = Array.from({ length: N }, () => []);
   pangs: Pang[][] = Array.from({ length: N }, () => []);
   jolts: Jolt[][] = Array.from({ length: N }, () => []);
+  /** where they are all looking: the ball, except that when it is put down for a restart their eyes take a moment to find it */
+  seen: Float32Array;
+  /** whether the game is going on, without a sudden edge to it */
+  on: Float32Array;
   /** the referee: where he is, which way he faces, and what he is telling everybody */
   ref: Record<'x' | 'y' | 'face' | 'phase' | 'v' | 'vx' | 'vy', Float32Array>; calls: Call[] = [];
   /** for each man: how hard he is up against an opponent, and that much of the way to him */
@@ -71,6 +75,7 @@ class Reach {
     const f = (): Float32Array => new Float32Array(this.n * N);
     this.x = f(); this.y = f(); this.face = f(); this.phase = f(); this.v = f(); this.vx = f(); this.vy = f();
     this.ball = new Float32Array(this.n * 3); this.here = new Uint8Array(this.n * N); this.rub = new Float32Array(this.n * N * 3);
+    this.seen = new Float32Array(this.n * 3); this.on = new Float32Array(this.n);
     const g = (): Float32Array => new Float32Array(this.n); this.ref = { x: g(), y: g(), face: g(), phase: g(), v: g(), vx: g(), vy: g() };
   }
 }
@@ -135,20 +140,27 @@ export class Motion {
     for (let c = 0; c < 3; c++) o[c] = r.ball[k * 3 + c]! + (r.ball[q * 3 + c]! - r.ball[k * 3 + c]!) * u;
     return o;
   }
+  /** Where everybody is looking goes into `o`; the answer is how much the game is going on, from 0 to 1. */
+  watch(t: number, o: [number, number, number]): number {
+    const r = this.at(t), f = clamp(t - r.a, 0, r.n - 1), k = Math.floor(f), q = Math.min(r.n - 1, k + 1), u = f - k;
+    for (let c = 0; c < 3; c++) o[c] = r.seen[k * 3 + c]! * (1 - u) + r.seen[q * 3 + c]! * u;
+    return r.on[k]! * (1 - u) + r.on[q]! * u;
+  }
   /** How much the last answer from `move` has him to itself: nothing at the moment one thing gives way to the next. */
   sure = 1;
   /** What he is in the middle of: the move nearest to now, if it is near enough to show. */
   move(i: number, t: number): Move | null {
     this.sure = 1; if (i >= N) return null;
-    let best: Move | null = null, d = 1e9, next = 1e9;
+    let best: Move | null = null, second: Move | null = null, d = 1e9, next = 1e9;
     for (const m of this.at(t).moves[i]!) {
-      const s = (t - m.t) / 10, [lo, usual] = SPAN[m.kind], hi = m.kind === 'lunge' && m.fast ? 1.3 : usual;
-      if (s < (m.kind === 'throw' || m.kind === 'kick' ? Math.min(lo, (m.from - m.t) / 10) : lo) || s > hi) continue;
-      // a contact still to come matters more than one just gone
-      const far = s < 0 ? -s * 0.8 : s;
-      if (far < d) { next = d; d = far; best = m; } else if (far < next) next = far;
+      const s = (t - m.t) / 10, [soon, usual] = SPAN[m.kind], slide = m.kind === 'lunge' && m.fast, hi = slide ? 1.3 : usual, lo = m.kind === 'throw' || m.kind === 'kick' ? Math.min(soon, (m.from - m.t) / 10) : slide ? -0.48 : m.kind === 'lunge' ? -0.42 : soon;
+      if (s < lo || s > hi) continue;
+      // a contact still to come matters more than one just gone, most of all a volley, which takes some getting up to; and one nearly over lets go by degrees
+      const far = (s < 0 ? -s * (m.kind === 'kick' && m.z > 0.4 ? 0.6 : 0.8) : m.kind === 'chest' ? s * 2 : s) + Math.max(0, 0.2 - Math.min(s - lo, hi - s));
+      if (far < d) { next = d; second = best; d = far; best = m; } else if (far < next) { next = far; second = m; }
     }
-    this.sure = ease((next - d) / 0.15);
+    // one gives way to the other over as long as there is between them, and no longer than it needs
+    if (best && second) this.sure = ease((next - d) / clamp(Math.abs(best.t - second.t) * 0.07, 0.08, 0.3));
     return best;
   }
   /** What the referee is signalling. */
@@ -237,6 +249,7 @@ export class Motion {
     this.tussle(r);
     this.officiate(r, raw);
     this.dribble(r);
+    this.attend(r);
     return r;
   }
 
@@ -525,6 +538,15 @@ const [ex, ey] = this.spot(m), z = k * N + i, cx = ex - x[z]!, cy = ey - y[z]!;
     return m.kind === 'fall' ? went(k - 5, k - 1) > 1.5 : i % 11 > 0 && went(k - 6, k - 2) > 2 && went(k + 2, k + 9) < 1.8;
   }
 
+  private attend(r: Reach): void {
+    const { tape } = this.p, { seen, ball, on } = r; seen.set(ball);
+    for (let k = 1; k < r.n; k++) {
+      const d = [0, 1, 2].map((c) => ball[k * 3 + c]! - ball[k * 3 - 3 + c]!); if (Math.hypot(d[0]!, d[1]!) < 4) continue;
+      for (let j = -FIND; j < FIND; j++) { const q = k + j; if (q < 0 || q >= r.n) continue; const w = ease((j + 0.5 + FIND) / (FIND * 2)) - (j < 0 ? 0 : 1); for (let c = 0; c < 3; c++) seen[q * 3 + c] = seen[q * 3 + c]! + d[c]! * w; }
+    }
+    for (let k = 0; k < r.n; k++) { let s = 0; for (let j = -4; j <= 4; j++) s += tape.playing(clamp(r.a + k + j, 1, tape.n)) ? 1 : 0; on[k] = s / 9; }
+  }
+
   /** On the tape a man on the run has the ball a fixed way in front of him. He really pushes it on with one foot and catches it up. */
   private dribble(r: Reach): void {
     const { tape } = this.p, own = (k: number): number => tape.owner(clamp(r.a + k, 1, tape.n)), on = new Float32Array(r.n);
@@ -649,6 +671,8 @@ const [ex, ey] = this.spot(m), z = k * N + i, cx = ex - x[z]!, cy = ey - y[z]!;
   }
 }
 
+/** how long, either side, it takes them to find a ball that has been moved */
+const FIND = 5;
 /** how long after the goal he goes down on his knees */
 /** how close two men can stand, in metres */
 const ROOM = 0.6;
