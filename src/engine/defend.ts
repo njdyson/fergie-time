@@ -63,14 +63,14 @@ const danger = new Float64Array(22);
 
 /** What each opponent could do to us from where he is heading, if the ball found him. */
 function readDanger(S: MatchState, att: Side, carrier: MP | null): void {
-  const b = S.ball;
+  const b = S.ball, sharp = S.teams[1 - att]!.sharp;
   for (let i = from(att), e = i + 11; i < e; i++) {
     const q = S.P[i]!;
     if (q.off || q.pos === 'GK') { danger[i] = 0; continue; }
     const x = q.x + q.vx * 0.7, y = q.y + q.vy * 0.7;
     const there = q === carrier ? 1 : 0.8 * Math.exp(-hyp(x - b.x, y - b.y) / 34);
     // in front of goal one touch is enough
-    danger[i] = (threat(S, att, x, y) + 0.25 * xgFrom(fx(S, att, x), fy(S, att, y), 0.4, 0.9, true, 0)) * there;
+    danger[i] = (threat(S, att, x, y) + 0.25 * xgFrom(fx(S, att, x), fy(S, att, y), 0.4, 0.9, true, 0)) * there * Math.exp(ways[1 - att]!.marked * sharp[i % 11]!);
   }
 }
 
@@ -130,7 +130,7 @@ export function thinkDefend(S: MatchState, p: MP): void {
     // however patient the plan, nobody stands off a man in front of their own goal
     const go = t.press + (Math.max(t.press, 0.7) - t.press) * c01((44 - fx(S, side, b.x) / LX) / 18);
     const told = Math.exp((1.4 * (go - 0.5) + 1.4 * (t.counterPress + 0.05) * fresh + 2 * ROLES[slot.role].press) * obey);
-    const keen = Math.exp(1.1 * (m.aggression - 0.5) + 0.5 * (m.workRate - 0.5) - 0.8 * Math.max(0, p.respect[carrier.idx % 11]!) - (p.yellow ? 0.25 : 0));
+    const keen = Math.exp(1.1 * (m.aggression - 0.5) + 0.5 * (m.workRate - 0.5) - 0.8 * p.respect[carrier.idx % 11]! - (p.yellow ? 0.25 : 0));
     // stop them there, and have it ourselves this close to their goal
     // and if nobody else is there to meet him, he will not stop where he is
     const see = Math.exp(blur * gauss(R));

@@ -101,6 +101,19 @@ export function learn(p: MP, h: Habit, worked: boolean, expected: number, weight
   p.hab[i] = clamp(p.hab[i]! + 0.018 * weight * surprise * room, -1, 1);
 }
 
+/** What they make of the men they are up against: who will hurt them if he is left alone? Each is measured against the men beside him. */
+export function sizeUp(S: MatchState, side: Side): void {
+  const sharp = S.teams[side].sharp, s = (1 - side) * 11;
+  let sum = 0, n = 0;
+  for (let j = 0; j < 11; j++) {
+    const q = S.P[s + j]!;
+    sharp[j] = 0;
+    if (q.off || q.pos === 'GK') continue;
+    sum += sharp[j] = 0.3 * ef(q, 'finishing') + 0.25 * ef(q, 'dribbling') + 0.25 * ef(q, 'pace') + 0.2 * ef(q, 'technique'); n++;
+  }
+  for (let j = 0; j < 11; j++) if (sharp[j]) sharp[j]! -= sum / n;
+}
+
 /** What a duel teaches both men about each other. */
 export function learnDuel(att: MP, def: MP, attWon: boolean): void {
   const a = def.idx % 11, d = att.idx % 11;

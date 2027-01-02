@@ -3,7 +3,7 @@ import { BODY } from './body.ts';
 import { chance, gauss, makeRng, rand } from './rng.ts';
 import { Act, type MatchSetup, type MatchState, type MP, type Side, type Tactic, type TeamSheet, type TeamState } from './types.ts';
 import { CY, DT, H, W, active, c01, clamp, from, fx, hyp, nearestOpp, pressureOn, threat, upfield } from './pitch.ts';
-import { digging, ef, learn, settle, takeUp } from './mind.ts';
+import { digging, ef, learn, settle, sizeUp, takeUp } from './mind.ts';
 import { integrate, newBall, predict } from './ball.ts';
 import { decide, type Option } from './onball.ts';
 import { strikeClear, strikePass, strikeShot } from './kick.ts';
@@ -20,7 +20,7 @@ const HALF = 45 * 60;
 function team(sheet: TeamSheet, side: Side): TeamState {
   return {
     id: sheet.id, name: sheet.name, side, tactic: structuredClone(sheet.tactic), bench: sheet.bench, subs: 0, pendingSubs: [],
-    auto: sheet.autoManage, bold: sheet.managerBoldness, takers: sheet.takers ?? [], lineX: 30, nextManage: 600, poss: 0, push: 0, used: [],
+    auto: sheet.autoManage, bold: sheet.managerBoldness, takers: sheet.takers ?? [], lineX: 30, nextManage: 600, poss: 0, sharp: new Array<number>(11).fill(0), push: 0, used: [],
   };
 }
 
@@ -132,7 +132,7 @@ function onBall(S: MatchState, p: MP): void {
   }
   const n = nearestOpp(S, p);
   const ready = !digging(S, p);
-  const startled = ready && n.d < 1.9 && S.tick - p.kickAt >= 4 && p.act !== Act.TAKE_ON && !b.hands;
+  const startled = ready && n.d < 1.9 && S.tick - p.kickAt >= 4 && p.act !== Act.TAKE_ON && !b.hands && S.P[n.i]!.busy <= S.tick;
   if ((S.tick >= p.think && ready) || startled) {
     const c = decide(S, p, false);
     act(S, p, c.opt, c.press, false);
@@ -188,7 +188,7 @@ export function step(S: MatchState): void {
     if (p.off) continue;
     const u = p.urg;
     if (p.down > t) p.urg = 0;
-    else if (p.busy > t && i !== b.own && !phaseDead) p.urg *= 0.45;
+    else if (p.busy > t && i !== b.own && !phaseDead) p.urg *= p.beat > t ? BODY.stranded : 0.45;
     const mine = i === b.own;
     if (mine && p.kick) p.urg *= 0.6;
     // the ball is out in front of him: he has to go and get it before he can take it anywhere else
@@ -200,7 +200,7 @@ export function step(S: MatchState): void {
       // the ball is going his way: he runs on to it, he does not stop and wait for it
       const k = Math.min(1, (p.vmax * 0.85) / hyp(b.vx, b.vy));
       move(p, false, b.vx * k, b.vy * k);
-    } else if (!phaseDead && p.who >= 0 && (p.act === Act.PRESS || p.act === Act.COVER || p.act === Act.MARK)) move(p, mine, p.gx, p.gy); else move(p, mine, 0, 0, mine ? roomAt(ahead) : 0);
+    } else if (!phaseDead && p.who >= 0 && (p.act === Act.PRESS || p.act === Act.COVER || p.act === Act.MARK)) move(p, mine, p.gx, p.gy); else move(p, mine, 0, 0, mine ? (p.away > t ? Math.max(0.9, roomAt(ahead)) : roomAt(ahead)) : 0);
     p.tx = tx; p.ty = ty;
     p.urg = u;
     const v = hyp(p.vx, p.vy);
@@ -222,6 +222,7 @@ export function step(S: MatchState): void {
     if (c.x < 0 || c.x > W || c.y < -0.1 || c.y > H + 0.1) { c.x = clamp(c.x, 0.1, W - 0.1); c.y = clamp(c.y, 0.1, H - 0.1); }
   }
 
+  if (t % 600 === 1) { sizeUp(S, 0); sizeUp(S, 1); }
   if (t % 10 === 0) {
     for (const p of P) {
       if (p.off) continue;
@@ -307,7 +308,7 @@ function whistle(S: MatchState): void {
     emit(S, 'halfTime', null);
     S.half = 2;
     S.dir = [(-S.dir[0]) as 1 | -1, (-S.dir[1]) as 1 | -1];
-    for (const p of S.P) { p.energy = Math.min(1, p.energy + 0.05); p.wind = 1; p.frus *= 0.5; p.conf *= 0.75; p.down = 0; p.busy = 0; p.kick = null; }
+    for (const p of S.P) { p.energy = Math.min(1, p.energy + 0.05); p.wind = 1; p.frus *= 0.5; p.conf *= 0.75; p.down = 0; p.busy = 0; p.beat = 0; p.kick = null; }
     for (const side of [0, 1] as const) if (S.teams[side].auto) manage(S, side);
     applySubs(S);
     startHalf(S, 1);

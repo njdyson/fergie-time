@@ -124,6 +124,8 @@ export class Session {
     if (!c || !this.outcome) return;
     this.t = c.a; this.cur = c; this.playing = true; this.hurry = null; this.beat.value++;
   }
+  /** On the way to somewhere else, with no time for anything in between. */
+  get hurrying(): boolean { return this.hurry !== null; }
   get replaying(): boolean { return this.t < this.seen - 2; }
   skip(to: 'clip' | 'break'): void {
     if (this.replaying) { this.t = this.seen; this.cur = null; }

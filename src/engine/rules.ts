@@ -35,7 +35,7 @@ export function setRestart(S: MatchState, kind: RestartKind, side: Side, x: numb
     }
   } else if (lead > 0 && S.half === 2) wait *= 1 + 0.25 * heat;
   S.restart = { kind, side, x, y, taker: chooseTaker(S, kind, side, x, y), ready: S.tick + Math.max(6, Math.round(wait * TPS)), since: S.tick, direct };
-  for (const p of S.P) { p.kick = null; p.busy = 0; p.down = Math.min(p.down, S.tick + 60); p.runUntil = 0; p.ax = -1; }
+  for (const p of S.P) { p.kick = null; p.busy = 0; p.beat = 0; p.down = Math.min(p.down, S.tick + 60); p.runUntil = 0; p.ax = -1; }
   applySubs(S);
   arrange(S);
 }
