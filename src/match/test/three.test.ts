@@ -300,6 +300,17 @@ describe('the match in 3D', () => {
     gaps.sort((x, y) => x - y); expect(gaps.length).toBeGreaterThan(10); expect(gaps[Math.floor(gaps.length * 0.8)]!).toBeLessThan(0.3);
   });
 
+  it('has a boot at the ball each time a man running with it knocks it on', () => {
+    const whole = wholeMatch(p), mo = new Motion(whole), b = makeBody(), w = where(), raw = (t: number, c: number): number => p.tape.pos[t * 47 + c]! / 100, gap: number[] = [];
+    const pace = (t: number): number => Math.hypot(raw(t, 0) - raw(t - 1, 0), raw(t, 1) - raw(t - 1, 1)) * 10, off = (t: number, i: number): number => { mo.man(i, t, w); return Math.hypot(raw(t, 0) - w.x, raw(t, 1) - w.y); };
+    for (let t = 200; t < 12000; t++) {
+      const i = p.tape.owner(t); if (i < 0 || !p.tape.playing(t) || p.tape.owner(t - 1) !== i || p.tape.owner(t + 1) !== i || pace(t + 1) < pace(t) + 1 || mo.moves(i, t).some((m) => Math.abs(m.t - t) < 4)) continue;
+      const d = off(t, i); if (d > 0.95 || d > off(t - 1, i) || d >= off(t + 1, i)) continue;
+      mo.man(i, t, w); if (w.v < 4) continue; pose(mo, i, t, TALL, i, b); const at = mo.ball(t);
+      gap.push(Math.min(...[J.toe, J.toe + 1].map((j) => Math.hypot(b.at[j * 3]! - at[0], b.at[j * 3 + 1]! - 0.11, b.at[j * 3 + 2]! - at[1]))));
+    }
+    gap.sort((x, y) => x - y); expect(gap.length).toBeGreaterThan(40); expect(gap[Math.floor(gap.length * 0.5)]!).toBeLessThan(0.2); expect(gap[Math.floor(gap.length * 0.9)]!).toBeLessThan(0.3);
+  });
   it('swings at a volley without folding the knee shut', () => {
     const mo = new Motion(wholeMatch(p)), b = makeBody(), q = (j: number): Vector3 => new Vector3(b.at[j * 3], b.at[j * 3 + 1], b.at[j * 3 + 2]), bends: number[] = [], span = wholeMatch(p).tape.n;
     for (let i = 0; i < 22; i++) for (let from = 0; from < span; from += 300) for (const m of mo.moves(i, from)) {
