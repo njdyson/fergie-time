@@ -525,7 +525,7 @@ export function duels(S: MatchState): void {
     const here = threat(S, c.side, c.x, c.y), on = Math.max(here, threat(S, c.side, c.x + S.dir[c.side] * 9, c.y + (CY - c.y) * 0.15)) + 0.006;
     // once he is going past it is now or never
     const going = c01((fx(S, c.side, c.x + c.vx * 0.4) - fx(S, c.side, d.x) + 1.2) / 1.6);
-    const p = odds(d, c, false, nearer(S, d, c)) * (behind ? 0.85 - 0.25 * c.sk.strength : 1) * (digging(S, c) ? 1.25 : 1);
+    const p = odds(d, c, false, nearer(S, d, c) - shielding(S, c, d)) * (behind ? 0.85 - 0.25 * c.sk.strength : 1) * (digging(S, c) ? 1.25 : 1);
     const help = covered(S, d, c), alone = 1 - 0.6 * help;
     // in his own box a mistimed one is a penalty, and he knows it
     const bet = p - (1 - p) * alone * (1 - going) * (1 + 0.6 * d.respect[c.idx % 11]!) - (inOwnBox(S, d) ? 0.1 : 0) + going * alone * (on - here) / on;
@@ -553,6 +553,17 @@ function covered(S: MatchState, d: MP, c: MP): number {
 const rushOf = (d: MP): number => c01((hyp(d.vx, d.vy) - 2) / 4.5);
 /** Who is nearer the ball, and by how much? */
 const nearer = (S: MatchState, d: MP, c: MP): number => clamp(hyp(c.x - S.ball.x, c.y - S.ball.y) - hyp(d.x - S.ball.x, d.y - S.ball.y), -1.2, 1.2);
+/** Standing over it he keeps his body between the ball and one man. He can't do that with two. */
+function shielding(S: MatchState, c: MP, d: MP): number {
+  const still = c01((3.2 - hyp(c.vx, c.vy)) / 1.6);
+  if (!still || c.kick) return 0;
+  let alone = 1;
+  for (let i = from(d.side), e = i + 11; i < e; i++) {
+    const m = S.P[i]!;
+    if (m !== d && !m.off && m.down <= S.tick) alone = Math.min(alone, c01((dist(m, c) - 1.5) / 2));
+  }
+  return BODY.shield * still * (0.25 + 0.75 * alone) * (0.4 + 0.75 * ef(c, 'strength') + 0.45 * ef(c, 'technique') - 0.6 * ef(d, 'strength'));
+}
 /** Nearer than this it is still under his control, and has to be won from him. */
 const LOOSE = 1;
 /** How near his feet a ball has to run for him to stop it without going to ground. */
@@ -588,7 +599,7 @@ function robbed(S: MatchState, d: MP, c: MP, takeOn: boolean): void {
 /** Returns true if possession changed or play stopped. */
 function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
   const R = S.rng;
-  const won = chance(R, odds(d, c, takeOn, takeOn ? 0 : nearer(S, d, c)));
+  const won = chance(R, odds(d, c, takeOn, takeOn ? 0 : nearer(S, d, c) - shielding(S, c, d)));
   const rush = rushOf(d);
   const box = inOwnBox(S, d);
   d.st.tackles++;

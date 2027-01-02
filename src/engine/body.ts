@@ -41,6 +41,8 @@ export const BODY = {
   standing: 0.1,
   /** How much it helps to be nearer the ball. */
   nearer: 1.6,
+  /** How far a man standing over the ball keeps one opponent from it with his body. */
+  shield: 1.2,
   /** How often a touch too far is punished. */
   nick: 0.4,
   /** How far a running man knocks it ahead of himself. */
