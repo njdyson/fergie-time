@@ -106,7 +106,7 @@ export const HEAVY = 1.5;
 /** The long run and the gym are the real thing already. */
 export const weighs = (k: Work): number => (k === 'run' || GYM.includes(k) ? 1 : HEAVY);
 /** Energy one go takes from the first man in it and the second, before his stamina is counted. */
-const TIRES: Record<Work, [number, number]> = { duel: [0.00098, 0.00164], finish: [0.00011, 0.00007], range: [0.00019, 0.00011], pen: [0.00011, 0.00008], cross: [0.0018, 0.0008], pass: [0.0003, 0.0003], race: [0.007, 0.007], run: [0.145, 0.145], gym: [0.004, 0.004], jump: [0.002, 0.002], throw: [0.002, 0.002], small: [0.0082, 0.0082], game: [0.0068, 0.0068], setPiece: [0.001, 0.001] };
+const TIRES: Record<Work, [number, number]> = { duel: [0.00044, 0.0006], finish: [0.00011, 0.00006], range: [0.00024, 0.0001], pen: [0.00008, 0.00005], cross: [0.0026, 0.0013], pass: [0.0004, 0.0003], race: [0.007, 0.007], run: [0.145, 0.145], gym: [0.004, 0.004], jump: [0.002, 0.002], throw: [0.002, 0.002], small: [0.0085, 0.0085], game: [0.0068, 0.0068], setPiece: [0.0008, 0.0008] };
 const thirst = (p: Player): number => 1.4 - 0.72 * p.skills.stamina;
 /** Extra goes for a man with something of his own to work on, once a week. */
 export const EXTRA = 12;

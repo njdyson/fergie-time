@@ -44,6 +44,7 @@ export function read(b: ArrayBuffer): Figure {
   }
   for (const k of ['near', 'mid'] as const) iron(mesh[k]);
   for (const k of HEADS) even(mesh[k]);
+  for (const g of Object.values(mesh)) upright(g);
   rest(head.joints); for (const g of Object.values(mesh)) twist(g, head.joints);
   const morph = (k: string): Morph => { const m = head.morphs[k]!; return { i: new Uint16Array(b, o + m.i, m.count), d: Float32Array.from(new Int8Array(b, o + m.d, m.count * 3), (v) => (v / 127) * m.top) }; };
   const whole = head.meshes.head.count, like: ArrayLike<number>[] = HEADS.map((k) => Array.from(new Uint16Array(b, o + head.meshes[k].like!, head.meshes[k].count)));
@@ -53,6 +54,18 @@ export function read(b: ArrayBuffer): Figure {
   for (const k of MOVES) spread((all) => on(all, morph(k), 1)).forEach((d, i) => mesh[HEADS[i]!].setAttribute(k, new T.BufferAttribute(d, 3)));
   const ways = new Map(SHAPES.map((k) => [k, morph(k)]));
   return { mesh, shape: (s) => spread((all) => { for (const k of SHAPES) if (s[k]) on(all, ways.get(k)!, s[k]); }).map((d, i) => { const p = mesh[HEADS[i]!].attributes.position!.array; return d.map((v, j) => v + p[j]!); }) };
+}
+
+/** He was measured standing to attention, with a hollow back and his chest and stomach pushed out. This stands him easy: the small of his back comes back. */
+function upright(g: T.BufferGeometry): void {
+  const p = g.attributes.position!, n = g.attributes.normal!, si = g.attributes.skinIndex!, sw = g.attributes.skinWeight!, LOW = 0.95, HIGH = 1.45, FAR = 0.03;
+  for (let i = 0; i < p.count; i++) {
+    const u = (p.getY(i) - LOW) / (HIGH - LOW); if (u <= 0 || u >= 1) continue;
+    let k = 0; for (let c = 0; c < 4; c++) if (si.getComponent(i, c) <= AT.chest) k += sw.getComponent(i, c);
+    const s = Math.sin(Math.PI * u); p.setX(i, p.getX(i) - FAR * k * s * s);
+    // the slope this puts on him
+    const d = (FAR * k * Math.PI * Math.sin(2 * Math.PI * u)) / (HIGH - LOW), nx = n.getX(i), ny = n.getY(i) + d * nx, l = Math.hypot(nx, ny, n.getZ(i)) || 1; n.setXYZ(i, nx / l, ny / l, n.getZ(i) / l);
+  }
 }
 
 /** Takes out the pinches where his shirt and shorts are folded back on themselves, which show as dark nicks. Says how many folds are left. */
