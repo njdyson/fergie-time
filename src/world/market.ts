@@ -147,6 +147,12 @@ const SUMMER = 3;
 /** They deal among themselves. Nobody comes for my players while I am away. */
 export function summerWindow(w: World): void { const me = new Set(w.me ? [w.me] : []); for (let i = 0; i < SUMMER; i++) marketWeek(w, me); }
 
+/** Whether a club could still fill its side without him, with a keeper in reserve. */
+function canSpare(w: World, c: Club, p: Player): boolean {
+  const g = groupOf(p.pos[0]!), has = squadOf(w, c).filter((q) => groupOf(q.pos[0]!) === g).length, uses = c.tactic.slots.filter((s) => groupOf(s.pos) === g).length;
+  return has > uses + (g === 'GK' ? 1 : 0);
+}
+
 /** He looks for the signing that would do most for his side, and goes for it. False if there is nobody, or if the man is mine and I have to answer first. */
 function deal(w: World, c: Club, apart: ReadonlySet<string> | undefined, mine: Club | undefined): boolean {
   const R = w.rng, budget = Math.min(c.cash * 0.7, c.cash - 600);
@@ -159,7 +165,7 @@ function deal(w: World, c: Club, apart: ReadonlySet<string> | undefined, mine: C
   let best: { p: Player; o: Club; pos: Pos } | null = null, bv = 0;
   for (const [o, p] of look) {
     const at = needs.filter((x) => groupOf(x.pos) === groupOf(p.pos[0]!)).map((x) => ({ pos: x.pos, gain: reckoned(c, p, x.pos) - x.bar })).sort((x, y) => y.gain - x.gain)[0];
-    if (!at || at.gain < BETTER || p.injury > 3 || refuses(w, p, c)) continue;
+    if (!at || at.gain < BETTER || p.injury > 3 || refuses(w, p, c) || (o !== mine && !canSpare(w, o, p))) continue;
     const ask = asking(w, o, p);
     if (ask > budget) continue;
     const v = at.gain * 10 + (p.ceiling - rate(p, at.pos)) * 4 * (0.3 + c.boss.trustsYouth) * 0.5 - (p.age > 29 ? (p.age - 29) * 0.05 : 0) - (ask / budget) * 0.15 + (c.boss.school === 'route' && p.height > 1.87 ? 0.06 : 0);
