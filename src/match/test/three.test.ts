@@ -11,6 +11,7 @@ import { Bones, BONES, HEADS, read } from '../three/figure.ts';
 import { build, features, study } from '../three/men.ts';
 import { plan } from '../three/ground.ts';
 import { Motion, REF, type Move, type Where } from '../three/motion.ts';
+import { H, W } from '../../engine/pitch.ts';
 import { Pace, STEPS } from '../three/pace.ts';
 
 const where = (): Where => ({ here: false, x: 0, y: 0, face: 0, phase: 0, v: 0, vx: 0, vy: 0, af: 0, ar: 0 });
@@ -430,5 +431,21 @@ describe('the match in 3D', () => {
     }
     lean.sort((x, y) => x - y); expect(lean[Math.floor(lean.length / 2)]!).toBeGreaterThan(0.03); expect(lean[Math.floor(lean.length / 20)]!).toBeGreaterThan(-0.1);
     expect(all).toBeGreaterThan(20); expect(back / all).toBeLessThan(0.02);
+  });
+
+  it('has an assistant on each touchline, level with play, who flags when it stops', () => {
+    const x = wholeMatch(p), m = new Motion(x), w = where(), o = where(); let far = 0, n = 0, bump = 0; const seen: Array<{ i: number; t: number; up: number }> = [];
+    for (const i of [REF + 1, REF + 2]) for (let t = x.a + 5; t < x.b - 5; t++) {
+      const c = m.call(t, i); if (c?.t === t) seen.push({ i, t, up: c.up! }); if (t % 5) continue;
+      m.man(i, t, w); n++; expect(w.here).toBe(true);
+      // never on the pitch, never in the other man's half, and never quicker than he could be
+      const near = i === REF + 1; expect(near ? -w.y : w.y - H).toBeGreaterThan(0.5); if (near ? w.x < W / 2 - 0.5 : w.x > W / 2 + 0.5) far++; if (w.v > 8) far++;
+      for (let j = 0; j < 22; j++) { m.man(j, t, o); if (o.here && Math.hypot(o.x - w.x, o.y - w.y) < 0.5) bump++; }
+    }
+    expect(far).toBe(0); expect(bump / n).toBeLessThan(0.005);
+    const offs = p.tape.events.filter((e) => e.kind === 'offside').map((e) => e.t), up = seen.filter((c) => c.up === 7);
+    expect(seen.length).toBeGreaterThan(20); for (const c of up) expect(offs.some((t) => Math.abs(t - c.t) < 8)).toBe(true);
+    // the same wherever the film is joined
+    const a = new Motion(x), b = new Motion(x), q = where(); a.man(REF + 1, 590, w); b.man(REF + 1, 1900, w); for (const t of [700, 1150, 1250]) { a.man(REF + 1, t, w); b.man(REF + 1, t, q); expect(Math.hypot(w.x - q.x, w.y - q.y)).toBeLessThan(0.05); }
   });
 });

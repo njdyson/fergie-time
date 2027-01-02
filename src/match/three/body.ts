@@ -29,6 +29,8 @@ export interface Body {
   curl: Float32Array;
   /** which way each kneecap faces. A knee is a hinge, so thigh and shin both turn with it */
   knees: [V, V];
+  /** an assistant's flag: which hand it is in, or -1, and which way it points */
+  flag: { hand: number; way: V; at: V };
   /** the middle of a ball between his hands */
   held: V;
   /** his face: smile (or the other thing), mouth open, eyes shut, frown */
@@ -36,7 +38,7 @@ export interface Body {
   /** how far his eyes are turned past where his head points: to his right, and up */
   eyes: [number, number];
 }
-export const makeBody = (): Body => ({ here: false, at: new Float32Array(17 * 3), chest: [1, 0, 0], pelvis: [1, 0, 0], look: [1, 0, 0], crown: [0, 1, 0], palm: new Float32Array(14), curl: new Float32Array(2), knees: [[1, 0, 0], [1, 0, 0]], held: [0, 0, 0], mien: [0, 0, 0, 0], eyes: [0, 0] });
+export const makeBody = (): Body => ({ here: false, at: new Float32Array(17 * 3), chest: [1, 0, 0], pelvis: [1, 0, 0], look: [1, 0, 0], crown: [0, 1, 0], palm: new Float32Array(14), curl: new Float32Array(2), knees: [[1, 0, 0], [1, 0, 0]], flag: { hand: -1, way: [0, -1, 0], at: [0, 0, 0] }, held: [0, 0, 0], mien: [0, 0, 0, 0], eyes: [0, 0] });
 
 const THIGH = 0.45, SHIN = 0.43, UPPER = 0.275, FORE = 0.268;
 const ease = (k: number): number => { const x = clamp(k, 0, 1); return x * x * (3 - 2 * x); };
@@ -380,10 +382,10 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
   }
 
   // ── A referee's signals: the whistle up to his mouth, and then an arm out
-  const call = i === REF ? mo.call(t) : null;
+  const call = i >= REF ? mo.call(t, i) : null, carries = i > REF ? mo.flagHand(i, t) : -1, staff: V = [0.18, -1, carries ? 0.12 : -0.12];
   if (call) {
-    const s0 = t - call.t, blow = call.blows ? ease(s0 / 3) * ease((9 - s0) / 3) : 0, out_ = ease((s0 - (call.blows ? 8 : 1)) / 4) * ease((call.to - t) / 5), f = call.x * c + call.y * s, r = -call.x * s + call.y * c, q = r < 0 && !call.blows ? 0 : r < -0.5 ? 0 : 1, o = q ? 1 : -1;
-    if (out_ > 0) { const a = unit([f, 0.16, r * o < -0.2 ? -0.2 * o : r]); arms[q] = blend(arms[q]!, [a[0] * 0.53, a[1] * 0.53, a[2] * 0.53], out_); fingers[q] = a; palms[q] = [0, -1, 0]; flatHand[q] = out_; }
+    const s0 = t - call.t, blow = call.blows ? ease(s0 / 3) * ease((9 - s0) / 3) : 0, out_ = ease((s0 - (call.blows ? 8 : 1)) / 4) * ease((call.to - t) / 5), f = call.x * c + call.y * s, r = -call.x * s + call.y * c, q = call.hand ?? (r < 0 && !call.blows ? 0 : r < -0.5 ? 0 : 1), o = q ? 1 : -1;
+    if (out_ > 0) { const a = unit([f, call.up ?? 0.16, r * o < -0.2 ? -0.2 * o : r]); for (let n = 0; n < 3; n++) staff[n] = mix(staff[n]!, a[n]!, out_); arms[q] = blend(arms[q]!, [a[0] * 0.53, a[1] * 0.53, a[2] * 0.53], out_); fingers[q] = a; palms[q] = [0, -1, 0]; flatHand[q] = out_; }
     if (blow > 0) { const nx = sit[0] + Math.sin(lean) * 0.56, ny = up + Math.cos(lean) * 0.56; reach[1] = [nx + 0.185, ny - 0.03, 0.07]; grip[1] = blow; fist = Math.max(fist, blow * 0.75); fingers[1] = unit([-0.3, 0.8, -0.35]); palms[1] = unit([-0.8, -0.2, -0.3]); flatHand[1] = blow * 0.6; elbowTo[1] = [0.35, -0.3, 0.9]; }
   }
 
@@ -407,6 +409,7 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
   const world = (p: V, o: V): void => { o[0] = p[0] * c - p[2] * s; o[1] = p[1]; o[2] = p[0] * s + p[2] * c; };
 
   // eyes on the ball, as far as a neck will turn
+  out.flag.hand = carries; if (carries >= 0) world(unit(staff), out.flag.way);
   const headAt = plus(plus(neck, unit(blend(U, U0, 0.45)), 0.15), F, 0.022), see: V = pang && pk > 0.4 && pang.kind === 'rue' ? [1.6, how === 0 ? 1.9 : how === 1 ? 1.2 : 0.3, 0] : mood === 2 && (keeper || id % 3 === 2) ? [1, keeper ? 0.1 : 1.1, 0] : mood ? [1, headAt[1] + 0.1, 0] : (held && !(m && tau < 0.5)) || (m?.kind === 'throw' && tau < 0 && grip[0]! > 0.5 && tau > (m.from - m.t) / 10 + 0.9) ? [8, 1.3, 0] : taking && tau < -1.2 && Math.sin(t * 0.13 + id) > -0.3 ? [8, 1.3, 0] : b;
   let g = unit([see[0] - headAt[0], (see[1] - headAt[1]) * 0.8, see[2] - headAt[2]]);
   if (g[1] < -0.28) g = unit([g[0], -0.28 + (g[1] + 0.28) * 0.45, g[2]]); // his eyes do the rest
@@ -455,6 +458,13 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
     put(J.shoulder + q, shoulder); put(J.elbow + q, elbow); put(J.hand + q, hand);
     // hands
     const fw: V = [0, 0, 0]; world(fingers[q]!, fw); out.palm.set(fw, q * 7); world(palms[q]!, fw); out.palm.set(fw, q * 7 + 3); out.palm[q * 7 + 6] = flatHand[q]!; out.curl[q] = (keeper ? 0.3 : mix(0.5, 0.95, ease(v / 6))) * (1 - fist) + fist * 1.05; if (!fist) out.curl[q] = out.curl[q]! * (1 - 0.9 * Math.max(flatHand[q]!, m?.kind === 'fall' || (mood !== 2 && grip[q]! > 0) ? grip[q]! : 0));
+    if (q === carries) {
+      // his fist is closed on the stick, which comes out past his thumb and carries on the line of his arm
+      const st = unit(staff), side: V = [-0.7 * Math.max(0, -st[1]), -0.6, sd * 1.2 * Math.max(0, st[1])], p = unit(plus(side, st, -(side[0] * st[0] + side[1] * st[1] + side[2] * st[2]))), f = unit(plus(st, p, 0.8)), thumb = unit(plus(plus(st, p, -1), f, -(f[0] * (st[0] - p[0]) + f[1] * (st[1] - p[1]) + f[2] * (st[2] - p[2])))), n = cross(thumb, f);
+      for (let e = 0; e < 3; e++) n[e] = n[e]! * sd;
+      const g = plus(plus(hand, f, 0.085), n, 0.028), o = out.flag.at; o[0] = w.x + (g[0] * c - g[2] * s) * size; o[1] = g[1] * size; o[2] = w.y + (g[0] * s + g[2] * c) * size;
+      world(f, fw); out.palm.set(fw, q * 7); world(n, fw); out.palm.set(fw, q * 7 + 3); out.palm[q * 7 + 6] = 1; out.curl[q] = 1.5;
+    }
     const mid = plus(plus(hand, fingers[q]!, PALM), palms[q]!, ROUND); for (let c = 0; c < 3; c++) middle[c] = middle[c]! + mid[c]! / 2;
   }
   out.held = [w.x + (middle[0] * c - middle[2] * s) * size, middle[1] * size, w.y + (middle[0] * s + middle[2] * c) * size];

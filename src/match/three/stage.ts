@@ -12,7 +12,8 @@ import { figure, type Figure } from './figure.ts';
 import { Ground, SKY, type Club } from './ground.ts';
 import { Lens } from './lens.ts';
 import { Men, type Likeness } from './men.ts';
-import { CLOSE, Motion, REF, type Where } from './motion.ts';
+import { Flag } from './flags.ts';
+import { CLOSE, Motion, OFFICIALS, REF, type Where } from './motion.ts';
 import { Chip, Pace, STEPS } from './pace.ts';
 import { Shade } from './shade.ts';
 import { Turf } from './turf.ts';
@@ -29,14 +30,15 @@ export class Stage {
   private cam = new T.PerspectiveCamera(30, 1.6, 0.08, 700);
   private ground: Ground;
   private men: Men;
-  private shade = new Shade(N + 1);
+  private shade = new Shade(ALL);
   private turf: Turf;
   private lens: Lens; private soft = 0;
   private ball: T.Mesh;
   private ring: T.Mesh;
   private trail: T.Mesh;
   private tag: T.Sprite; private tagged = '';
-  private bodies = Array.from({ length: N + 1 }, makeBody);
+  private bodies = Array.from({ length: ALL }, makeBody);
+  private flags = [new Flag(['#ffe14a', '#ff3b30']), new Flag(['#ffe14a', '#ff3b30'])];
   private likes: Likeness[] = [];
   private motion: Motion | null = null;
   private film: Passage | null = null;
@@ -57,7 +59,7 @@ export class Stage {
     this.scene.background = new T.Color(SKY); this.scene.fog = new T.Fog('#0d1236', 90, 330);
     this.ground = new Ground(about.home, about.away, about.seed, phone); this.scene.add(this.ground.root);
     const s = this.ground.sun; s.castShadow = true; s.shadow.mapSize.setScalar(phone ? 1024 : 2048); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.06; s.shadow.radius = 3; s.shadow.camera.near = 5; s.shadow.camera.far = 130;
-    this.men = new Men(about.kits, fig); this.turf = new Turf(phone); this.scene.add(this.men.root, this.shade.mesh, this.turf.mesh);
+    this.men = new Men(about.kits, fig); this.turf = new Turf(phone); this.scene.add(...this.flags.map((f) => f.root), this.men.root, this.shade.mesh, this.turf.mesh);
     this.ball = new T.Mesh(new T.SphereGeometry(0.125, 24, 18), new T.MeshStandardMaterial({ map: leather(), roughness: 0.4, emissive: '#ffffff', emissiveIntensity: 0.1 })); this.ball.castShadow = true; this.scene.add(this.ball);
     this.ring = new T.Mesh(new T.RingGeometry(0.5, 0.58, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); this.scene.add(this.ring);
     const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(new Float32Array(TRAIL * 6), 3)); tg.setAttribute('k', new T.BufferAttribute(new Float32Array(TRAIL * 2).map((_, i) => 1 - Math.floor(i / 2) / (TRAIL - 1)), 1)); tg.setAttribute('side', new T.BufferAttribute(new Float32Array(TRAIL * 2).map((_, i) => (i % 2 ? -1 : 1)), 1)); tg.setIndex(Array.from({ length: TRAIL - 1 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3]).flat());
@@ -77,7 +79,7 @@ export class Stage {
       if (this.likes[i]?.id === id && this.likes[i]?.num === num) continue;
       const l = this.who(id, num, name); this.likes[i] = l; this.men.dress(i, l);
     }
-    if (!this.likes[N]) this.men.dress(N, (this.likes[N] = { id: `ref${this.seed}`, num: 0, name: '', face: '', tall: 1.8, foot: 1 }));
+    if (!this.likes[N]) for (let n = 0; n < OFFICIALS; n++) this.men.dress(N + n, (this.likes[N + n] = { id: `ref${this.seed}${n ? `line${n}` : ''}`, num: 0, name: '', face: '', tall: [1.8, 1.77, 1.84][n]!, foot: 1 }));
     this.motion!.feet = this.likes.map((l) => l.foot);
   }
 
@@ -106,7 +108,9 @@ export class Stage {
     this.clock += dt; this.dress(t);
 
     const star = this.star(t, focus), eyes = view === 'eyes', party = m.party(t), cut = Math.abs(t - this.lastT) > 12 || this.lastT < 0;
-    for (let i = 0; i <= N; i++) { const l = this.likes[i]!; pose(m, i === N ? REF : i, t, l.tall, hash(l.id), this.bodies[i]!); const a = this.bodies[i]!.at, far = Math.hypot(a[0]! - this.cam.position.x, a[1]! - this.cam.position.y, a[2]! - this.cam.position.z); this.men.stand(i, this.bodies[i]!, l.tall / 1.8, this.near(i, far) ? 'out' : eyes && i === star ? 'eyes' : 'all', (ch * dpr * scale * 1.8) / (far * 2 * Math.tan((this.cam.fov * Math.PI) / 360)), cut ? 0 : dt, this.clock); this.shade.lay(i, this.bodies[i]!, l.tall / 1.8); }
+    for (let i = 0; i < ALL; i++) { const l = this.likes[i]!; pose(m, i >= N ? REF + i - N : i, t, l.tall, hash(l.id), this.bodies[i]!); const a = this.bodies[i]!.at, far = Math.hypot(a[0]! - this.cam.position.x, a[1]! - this.cam.position.y, a[2]! - this.cam.position.z); this.men.stand(i, this.bodies[i]!, l.tall / 1.8, this.near(i, far) ? 'out' : eyes && i === star ? 'eyes' : 'all', (ch * dpr * scale * 1.8) / (far * 2 * Math.tan((this.cam.fov * Math.PI) / 360)), cut ? 0 : dt, this.clock); this.shade.lay(i, this.bodies[i]!, l.tall / 1.8); }
+
+    this.flags.forEach((f, n) => { const b = this.bodies[N + 1 + n]!; f.hold(b, Math.hypot(b.at[0]! - this.cam.position.x, b.at[2]! - this.cam.position.z) > 1.5, cut ? 0 : dt, this.clock); });
 
     // the ball: in somebody's hands, or where the tape has it
     const b = m.ball(t, BALL), h = this.holding(t);
@@ -115,7 +119,7 @@ export class Stage {
     this.ball.position.set(b[0], b[2] + 0.125, b[1]);
     if (!cut && gone > 0.002 && gone < 2) { const roll = Math.hypot(b[0] - this.at.x, b[1] - this.at.z) / 0.125; this.ball.rotateOnWorldAxis(AXIS.set(dy / gone, 0, -dx / gone), Math.min(roll, 1.1)); }
     this.at.copy(this.ball.position);
-    this.shade.lay(N + 1, null, 1, this.ball.position); this.shade.done();
+    this.shade.lay(ALL, null, 1, this.ball.position); this.shade.done();
     this.streak(m, t, h ? 0 : clamp((gone / 0.04 - 13) / 9, 0, 1));
     this.net(t);
 
@@ -235,6 +239,8 @@ export class Stage {
     this.men.close(); this.shade.close(); this.turf.mesh.geometry.dispose(); this.lens.close(); this.gl.dispose(); this.gl.forceContextLoss();
   }
 }
+/** everybody on the pitch and beside it */
+const ALL = N + OFFICIALS;
 const TRAIL = 16, SIZE = new T.Vector2(), AXIS = new T.Vector3(), P = new T.Vector3(), D = new T.Vector3(), WANT_E = new T.Vector3(), WANT_A = new T.Vector3(), BALL: [number, number, number] = [0, 0, 0], PAST: [number, number, number] = [0, 0, 0], HIM: Where = { here: false, x: 0, y: 0, face: 0, phase: 0, v: 0, vx: 0, vy: 0, af: 0, ar: 0 };
 const hash = (s: string): number => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h % 997; };
 

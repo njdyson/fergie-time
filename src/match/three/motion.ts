@@ -69,7 +69,9 @@ class Reach {
   /** where each man is in his stride before it is fitted to his touches on the ball, to carry on from */
   base: Float32Array = new Float32Array(0);
   /** the referee: where he is, which way he faces, and what he is telling everybody */
-  ref: Record<'x' | 'y' | 'face' | 'phase' | 'v' | 'vx' | 'vy', Float32Array>; calls: Call[] = [];
+  ref: Path; calls: Call[] = [];
+  /** the assistants, one on each touchline with half a pitch each, and what they flag for */
+  lines: [Path, Path]; flags: [Call[], Call[]] = [[], []];
   /** for each man: how hard he is up against an opponent, and that much of the way to him */
   rub: Float32Array;
   constructor(a: number, b: number) {
@@ -78,14 +80,15 @@ class Reach {
     this.x = f(); this.y = f(); this.face = f(); this.phase = f(); this.v = f(); this.vx = f(); this.vy = f();
     this.ball = new Float32Array(this.n * 3); this.here = new Uint8Array(this.n * N); this.rub = new Float32Array(this.n * N * 3);
     this.seen = new Float32Array(this.n * 3); this.on = new Float32Array(this.n);
-    const g = (): Float32Array => new Float32Array(this.n); this.ref = { x: g(), y: g(), face: g(), phase: g(), v: g(), vx: g(), vy: g() };
+    const g = (): Float32Array => new Float32Array(this.n); const path = (): Path => ({ x: g(), y: g(), face: g(), phase: g(), v: g(), vx: g(), vy: g() }); this.ref = path(); this.lines = [path(), path()];
   }
 }
 
 /** How somebody takes what has just happened: his own chance gone, a friend's, a foul on one of his, or a foul he gave away. */
 export interface Pang { t: number; to: number; kind: 'rue' | 'mate' | 'appeal' | 'plea' }
-/** What the referee signals: he blows from t, and then points along (x, y) until `to`. */
-export interface Call { t: number; to: number; x: number; y: number; blows: boolean }
+/** What an official signals: the referee may blow from t; then an arm goes out along (x, y) until `to`. `up` is how steeply, when it matters, and `hand` which arm, 1 for his right. */
+export interface Call { t: number; to: number; x: number; y: number; blows: boolean; up?: number; hand?: 0 | 1 }
+type Path = Record<'x' | 'y' | 'face' | 'phase' | 'v' | 'vx' | 'vy', Float32Array>;
 /** Knocked off his stride: when, which way, and how hard. */
 export interface Jolt { t: number; x: number; y: number; hard: number }
 /** An opponent he is up against: how hard, from 0 to 1, and how far away along the pitch and across it. */
@@ -114,7 +117,7 @@ export class Motion {
       const d = w.base[(from - w.a) * N + i]! - r.phase[(from - lo) * N + i]!;
       for (let k = i; k < r.phase.length; k += N) r.phase[k] = r.phase[k]! + d;
     }
-    if (w && lo > w.a && from < w.a + w.n) { const d = w.ref.phase[from - w.a]! - r.ref.phase[from - lo]!; for (let k = 0; k < r.n; k++) r.ref.phase[k] = r.ref.phase[k]! + d; }
+    if (w && lo > w.a && from < w.a + w.n) for (const [was, now] of [[w.ref, r.ref], [w.lines[0], r.lines[0]], [w.lines[1], r.lines[1]]] as const) { const d = was.phase[from - w.a]! - now.phase[from - lo]!; for (let k = 0; k < r.n; k++) now.phase[k] = now.phase[k]! + d; }
     r.base = r.phase.slice(); this.dribble(r, this.touches(r)); this.attend(r);
     this.now = r; this.kept = [r, ...this.kept.slice(0, 2)];
     return r;
@@ -123,7 +126,7 @@ export class Motion {
   // ── Asking ────────────────────────────────────────────────────────────────
 
   man(i: number, t: number, o: Where): Where {
-    const all = this.at(t), ref = i === REF, r = ref ? { ...all.ref, n: all.n, a: all.a } : all, N_ = ref ? 1 : N, i_ = ref ? 0 : i, f = clamp(t - r.a, 0, r.n - 1), k = Math.min(r.n - 1, Math.floor(f)), q = Math.min(r.n - 1, k + 1), u = f - k, A = k * N_ + i_, B = q * N_ + i_;
+    const all = this.at(t), ref = i >= REF, r = ref ? { ...(i === REF ? all.ref : all.lines[i - REF - 1]!), n: all.n, a: all.a } : all, N_ = ref ? 1 : N, i_ = ref ? 0 : i, f = clamp(t - r.a, 0, r.n - 1), k = Math.min(r.n - 1, Math.floor(f)), q = Math.min(r.n - 1, k + 1), u = f - k, A = k * N_ + i_, B = q * N_ + i_;
     o.here = ref || (all.here[A] === 1 && all.here[B] === 1);
     const mix = (s: Float32Array): number => s[A]! + (s[B]! - s[A]!) * u, curve = (s: Float32Array, d: Float32Array): number => {
       if (Math.abs(s[B]! - s[A]!) > 2.5) return u < 0.5 ? s[A]! : s[B]!;
@@ -166,8 +169,14 @@ export class Motion {
     if (best && second) this.sure = ease((next - d) / clamp(Math.abs(best.t - second.t) * 0.07, 0.08, 0.3));
     return best;
   }
-  /** What the referee is signalling. */
-  call(t: number): Call | null { return this.at(t).calls.find((c) => t >= c.t && t < c.to) ?? null; }
+  /** What an official is signalling: the referee, or one of his assistants. */
+  call(t: number, i = REF): Call | null { const r = this.at(t); return (i === REF ? r.calls : r.flags[i - REF - 1]!).find((c) => t >= c.t && t < c.to) ?? null; }
+  /** Which hand an assistant has his flag in: the one he is about to need, or has just used. */
+  flagHand(i: number, t: number): 0 | 1 {
+    let best = SWAP, hand: 0 | 1 = 1;
+    for (const c of this.at(t).flags[i - REF - 1]!) { const d = t < c.t ? c.t - t : Math.max(0, t - c.to); if (d < best) { best = d; hand = c.hand ?? 1; } }
+    return hand;
+  }
   pang(i: number, t: number): Pang | null { return i >= N ? null : this.at(t).pangs[i]!.find((p) => t >= p.t && t < p.to) ?? null; }
   /** The last knock he took, if he is still feeling it. */
   jolt(i: number, t: number): Jolt | null { return i >= N ? null : this.at(t).jolts[i]!.find((j) => t >= j.t - 1 && t < j.t + JOLT) ?? null; }
@@ -251,6 +260,7 @@ export class Motion {
     this.turn(r, raw);
     this.tussle(r);
     this.officiate(r, raw);
+    this.assist(r, raw);
     return r;
   }
 
@@ -304,6 +314,57 @@ export class Motion {
       const ball = Math.atan2(r.ball[k * 3 + 1]! - y[k]!, r.ball[k * 3]! - x[k]!), want = ball + angle(Math.atan2(vy[k]!, vx[k]!) - ball) * ease((v[k]! - 2.4) / 2);
       was = first ? want : was + clamp(angle(want - was) * 0.3, -0.45, 0.45); first = false; face[k] = was; phase[k] = (k ? phase[k - 1]! : 0.3) + 0.1 / cycle(v[k]!, v[k]! > 0.05 ? (vx[k]! * Math.cos(was) + vy[k]! * Math.sin(was)) / v[k]! : 1);
     }
+  }
+
+  /**
+   * An assistant on each touchline, level with the last defender but one or with the ball if that is nearer the goal. He flags for
+   * throw-ins on his side, corners and goal kicks at his end, and offside. Offside is not on the tape as such, so it is
+   * read off it: play stops for the defenders where a man was who had been beyond them when the ball was played.
+   */
+  private assist(r: Reach, raw: (k: number, c: number) => number): void {
+    const { tape } = this.p, live = (k: number): boolean => tape.playing(clamp(r.a + k, 1, tape.n)), right = (k: number): boolean => tape.homeRight(clamp(r.a + k, 1, tape.n));
+    // how far up the pitch the last man but one is, for the side defending the goal at this end
+    const last = (k: number, end: 1 | -1): number => { const off = right(k) === (end > 0) ? 11 : 0; let a = -1e9, b = -1e9; for (let j = off; j < off + 11; j++) { const x = raw(k, 3 + j * 2); if (x < -10) continue; const d = (x - W / 2) * end; if (d > a) { b = a; a = d; } else if (d > b) b = d; } return b; };
+    r.lines.forEach((o, n) => {
+      const end = n ? -1 : 1, top = n === 0, { x, y, v, vx, vy, face, phase } = o; let at = 0;
+      for (let k = 0; k < r.n; k++) { const want = clamp(Math.max(last(Math.max(0, k - 3), end), (raw(Math.max(0, k - 3), 0) - W / 2) * end), 0, W / 2); at = k ? at + clamp(want - at, -0.72, 0.72) : want; x[k] = at; }
+      for (const w of [5, 4, 3]) { const s = x.slice(); for (let k = 0; k < r.n; k++) { let sum = 0, m = 0; for (let q = Math.max(0, k - w); q <= Math.min(r.n - 1, k + w); q++) { sum += s[q]!; m++; } x[k] = sum / m; } }
+      for (let k = 0; k < r.n; k++) {
+        x[k] = W / 2 + x[k]! * end; let give = 0;
+        // he steps back for whoever is taking a throw, or has run out of play
+        for (let i = 0; i < N; i++) { const a = k * N + i, out = top ? r.y[a]! : H - r.y[a]!; if (r.here[a] && out < 1) give = Math.max(give, ease((2 - Math.abs(r.x[a]! - x[k]!)) / 1.4) * (1 - out)); }
+        y[k] = give;
+      }
+      for (let pass = 0; pass < 2; pass++) { const s = y.slice(); for (let k = 0; k < r.n; k++) { let m = 0; for (let q = Math.max(0, k - 6); q <= Math.min(r.n - 1, k + 6); q++) m = Math.max(m * 0.999, s[q]! * (1 - Math.abs(q - k) / 9)); y[k] = m; } }
+      for (let k = 0; k < r.n; k++) y[k] = top ? -0.9 - Math.min(2.2, y[k]!) : H + 0.9 + Math.min(2.2, y[k]!);
+      let was = 0;
+      for (let k = 0; k < r.n; k++) {
+        const p = Math.max(0, k - 1), q = Math.min(r.n - 1, k + 1); vx[k] = ((x[q]! - x[p]!) * 10) / (q - p || 1); vy[k] = ((y[q]! - y[p]!) * 10) / (q - p || 1); v[k] = Math.hypot(vx[k]!, vy[k]!);
+        // square on to the pitch, side-stepping to stay level, until he has to turn and run
+        const on = top ? Math.PI / 2 : -Math.PI / 2, ball = Math.atan2(r.ball[k * 3 + 1]! - y[k]!, r.ball[k * 3]! - x[k]!), look = on + clamp(angle(ball - on), -0.7, 0.7), want = look + angle(Math.atan2(vy[k]!, vx[k]!) - look) * ease((v[k]! - 2.2) / 1.8);
+        was = k ? was + clamp(angle(want - was) * 0.3, -0.4, 0.4) : want; face[k] = was; phase[k] = (k ? phase[k - 1]! : 0.6) + 0.1 / cycle(v[k]!, v[k]! > 0.05 ? (vx[k]! * Math.cos(was) + vy[k]! * Math.sin(was)) / v[k]! : 1);
+      }
+    });
+    for (let k = 2; k < r.n - 2; k++) {
+      if (live(k) || !live(k - 1)) continue;
+      const t = r.a + k; if (this.p.goals.some((g) => Math.abs(g.t - t) <= 2)) continue;
+      let back = k; while (back < r.n - 1 && !live(back)) back++;
+      if (back >= r.n - 1) continue;
+      const bx = raw(back, 0), by = raw(back, 1), side = tape.poss(clamp(r.a + back, 1, tape.n)), ahead = right(back) === (side === 0) ? 1 : -1, corner = Math.min(bx, W - bx) < 1.5 && Math.min(by, H - by) < 1.5, kick = Math.min(bx, W - bx) < 7 && Math.abs(by - H / 2) < 11;
+      const flag = (n: 0 | 1, dx: number, dy: number, up: number, long: number): void => { const d = Math.hypot(dx, dy) || 1, f = r.lines[n].face[Math.min(r.n - 1, k + 4)]!, x = dx / d, y = dy / d; r.flags[n].push({ t: t + 2, to: t + long, x, y, blows: false, up, hand: -x * Math.sin(f) + y * Math.cos(f) < 0 ? 0 : 1 }); };
+      if (corner || kick) { const n = bx > W / 2 ? 0 : 1, o = r.lines[n]; flag(n, bx - o.x[k]!, by - o.y[k]! || 0.1, corner ? -0.55 : 0.02, 20); }
+      else if (Math.min(by, H - by) < 0.8) flag(by < H / 2 ? 0 : 1, ahead, 0, 1, 20);
+      else if (this.offside(r, k, bx, by, side, raw, last)) { const n = ahead > 0 ? 1 : 0; flag(n, r.ball[k * 3]! - r.lines[n].x[k]! || 0.1, H / 2 - r.lines[n].y[k]!, 7, 34); }
+    }
+  }
+  /** Was it stopped for offside? `side` has the ball next. */
+  private offside(r: Reach, k: number, bx: number, by: number, side: 0 | 1, raw: (k: number, c: number) => number, last: (k: number, end: 1 | -1) => number): boolean {
+    const other = side ? 0 : 11, t = r.a + k; if (r.moves.some((ms) => ms.some((m) => m.kind === 'fall' && Math.abs(m.t - t) < 4))) return false;
+    let from = -1; for (let i = other; i < other + 11; i++) for (const m of r.moves[i]!) if ((m.kind === 'kick' || m.kind === 'head') && m.t < t - 3 && m.t > t - 60) from = Math.max(from, m.t - r.a);
+    if (from < 0) return false;
+    const end = this.p.tape.homeRight(clamp(r.a + from, 1, this.p.tape.n)) === (other === 0) ? 1 : -1, line = Math.max(0, last(from, end), (raw(from, 0) - W / 2) * end);
+    for (let i = other; i < other + 11; i++) if ((raw(from, 3 + i * 2) - W / 2) * end > line - 0.1 && Math.hypot(raw(k, 3 + i * 2) - bx, raw(k, 4 + i * 2) - by) < 4) return true;
+    return false;
   }
 
   /** Opponents shoulder to shoulder near the ball lean on each other, and a man who runs into one, or has the ball taken off him, is knocked off his stride. */
@@ -707,8 +768,10 @@ const FIND = 5;
 /** how close two men can stand, in metres */
 const ROOM = 0.6;
 export const SLIDE = 20;
-/** the referee, wherever a player's number would go */
-export const REF = 23;
+/** the referee, wherever a player's number would go, and after him his two assistants */
+export const REF = 23, OFFICIALS = 3;
+/** how long before he needs it an assistant has his flag in the right hand */
+const SWAP = 40;
 /** how long a knock lasts */
 export const JOLT = 9;
 /** Seconds before and after contact that a move shows for. */
