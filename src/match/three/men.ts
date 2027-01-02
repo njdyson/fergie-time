@@ -1,4 +1,5 @@
 /** The players themselves: one body between them, and a kit, a face and a head of hair of his own for each. */
+import { OFFICIALS } from './motion.ts';
 import * as T from 'three';
 import { apart, type Kit } from '../pitchview.ts';
 import type { Body } from './body.ts';
@@ -308,7 +309,7 @@ export class Men {
     const [a, b] = kits, free = KEEPERS.filter((k) => apart(k.body, a.body) > 170 && apart(k.body, b.body) > 170 && apart(k.body, '#2f8a40') > 170), gk = [free[0] ?? KEEPERS[0]!, free[1] ?? KEEPERS[1]!];
     // the referee wears whatever nobody else on the pitch is in
     const near = (k: Kit): number => Math.min(...[a, b, gk[0]!, gk[1]!].map((q) => apart(k.body, q.body))), ref = REFS.reduce((p, q) => (near(p) > 150 || near(p) >= near(q) ? p : q));
-    this.kits = Array.from({ length: N + 1 }, (_, i) => (i === N ? ref : i % 11 === 0 ? gk[i ? 1 : 0]! : kits[i < 11 ? 0 : 1]!));
+    this.kits = Array.from({ length: N + OFFICIALS }, (_, i) => (i >= N ? ref : i % 11 === 0 ? gk[i ? 1 : 0]! : kits[i < 11 ? 0 : 1]!));
     this.men = this.kits.map((): Man => {
       const bones = new Bones(), [, sg, st] = sheet(1024, 512), worn = outfit(st), seen = visage(), hair = new Hair(bones), make = (g: T.BufferGeometry, m: T.Material): T.SkinnedMesh => { const x = new T.SkinnedMesh(g, m); x.bind(bones, new T.Matrix4()); x.castShadow = x.receiveShadow = true; x.frustumCulled = false; x.matrixAutoUpdate = false; x.visible = false; if (g === fig.mesh.near) x.customDepthMaterial = hem; this.root.add(x); return x; };
       this.root.add(hair.mesh);
@@ -316,14 +317,14 @@ export class Men {
     });
   }
 
-  /** Put this man in shirt i; 22 is the referee's. Does nothing if he is already in it. */
+  /** Put this man in shirt i; 22 is the referee's, and the next two his assistants'. Does nothing if he is already in it. */
   dress(i: number, l: Likeness): void {
     const key = `${l.id}|${l.num}|${l.name}`, man = this.men[i]!;
     if (man.who === key) return;
     man.who = key;
     const k = this.kits[i]!, keeper = i % 11 === 0 && i < N, hash = [...l.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), u = man.worn.u, pal = u.pal!.value as T.Color[];
     paintShirt(man.shirt[0], k, l.num, l.name); man.shirt[1].needsUpdate = true;
-    pal[PART.shirt]!.set(k.body); pal[PART.shorts]!.set(k.trim); pal[PART.sock]!.set(k.body); pal[PART.boot]!.set(BOOTS[hash % BOOTS.length]!); (u.trim!.value as T.Color).set(k.trim); (u.ink!.value as T.Color).set(k.ink); u.keeper!.value = keeper ? 1 : 0;
+    pal[PART.shirt]!.set(k.body); pal[PART.shorts]!.set(k.trim); pal[PART.sock]!.set(k.body); pal[PART.boot]!.set(i >= N ? BOOTS[3]! : BOOTS[hash % BOOTS.length]!); (u.trim!.value as T.Color).set(k.trim); (u.ink!.value as T.Color).set(k.ink); u.keeper!.value = keeper ? 1 : 0;
     // tall men tend to be leaner; after that it is how he was made
     const big = ((hash >>> 5) % 100) / 100 - (l.tall - 1.8) * 1.5, odd = (n: number): number => ((Math.imul(hash, 0x2c1b3c6d) >>> n) % 100) / 100 - 0.5; (u.bulk!.value as T.Vector4).set(-0.004 + big * 0.013 + odd(3) * 0.006, -0.003 + big * 0.008 + odd(9) * 0.01, -0.002 + big * 0.006 + odd(15) * 0.004, -0.002 + big * 0.007 + odd(21) * 0.008);
     const wear = (look: Look, px: Uint8ClampedArray | null): void => {

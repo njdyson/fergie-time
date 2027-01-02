@@ -16,11 +16,11 @@ Open one of your own players and ask the coach to look at him. The coach puts th
 |---|---|---|---|---|
 | Passing | 1.00 | 0.99 | 0.99 | 1.00 |
 | Crossing | 1.00 | 1.00 | 1.00 | 1.00 |
-| Finishing | 0.95 | 0.95 | 0.97 | 0.98 |
-| Gets past his man | 0.84 | 0.90 | 0.93 | 0.95 |
-| Stops his man | 0.50 | 0.60 | 0.75 | 0.82 |
+| Finishing | 0.93 | 0.97 | 0.99 | 0.99 |
+| Gets past his man | 0.86 | 0.91 | 0.95 | 0.96 |
+| Stops his man | 0.67 | 0.78 | 0.85 | 0.90 |
 
-Measured on the engine after PR 36, the two one on ones over ten squads and against 360 other attempts. Defending takes the longest: about 105 attempts before he will judge a man, which is two or three sessions for a good coach and five or more for a poor one. The real differences within a squad are 6.1 in every hundred attempts. They fell to 4.9 after the seventh round (PR 31), and PR 36 brought them back. Measure again when the engine changes how shots or one on ones go.
+Measured on the engine after PR 110, the two one on ones over ten squads and against 360 other attempts. Defending takes the longest: about 70 attempts before he will judge a man, which is about two sessions for a good coach and four for a poor one. The real differences within a squad are 7.0 in every hundred attempts. They were 4.9 after the seventh round (PR 31), 6.1 after PR 36 and 7.0 after PR 90. Measure again when the engine changes how shots or one on ones go.
 
 Shot stopping is not in that table, because a club has only two or three keepers. Across all 64 keepers it agrees 0.99 after 30 attempts: it goes by how well he dealt with each shot, not by whether it went in. The coach says which of ours is better and no more.
 
