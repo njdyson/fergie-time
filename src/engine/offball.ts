@@ -269,7 +269,7 @@ export function holdLine(S: MatchState, p: MP): void {
   if (played) { p.think = S.tick + 3; return; }
   const line = offsideLine(S, p.side);
   const ax = fx(S, p.side, p.x);
-  const slack = -1.2 + 0.9 * (p.sk.anticipation - 0.35) - 0.5 * (rand(S.rng) - 0.5) * (1.5 - p.sk.concentration);
+  const slack = -0.5 + 0.9 * (p.sk.anticipation - 0.35) - 0.5 * (rand(S.rng) - 0.5) * (1.5 - p.sk.concentration);
   const speed = Math.max(0, (S.dir[p.side] > 0 ? p.vx : -p.vx));
   if (ax + speed * 0.35 > line - slack) p.urg = ax > line - slack * 0.3 ? 0.04 : 0.3;
   p.think = S.tick + 1;

@@ -36,7 +36,7 @@ export const BODY = {
   /** How often a tackle that misses the ball is a foul. */
   foul: 0.1754,
   /** How much harder it is to go past a man than he thinks. */
-  beaten: 1.667,
+  beaten: 1.45,
   /** How well a man does who just sticks a foot in. */
   standing: 0.1,
   /** How much it helps to be nearer the ball. */
