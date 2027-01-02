@@ -5,6 +5,8 @@ import { CUP_NAME, type Club, type Comp, type Fixture, type Matchday, type World
 export const ROUNDS = 30;
 const CUP_AFTER = [4, 10, 16, 22, 27];
 export const CUP_ROUNDS = ['First round', 'Second round', 'Quarter-final', 'Semi-final', 'Final'];
+/** A club's matches so far this season, in the order they were played. `fixtures` is not in that order: a cup round is drawn later, so it sits after the whole league season. */
+export const played = (w: Pick<World, 'fixtures'>, club: string): Fixture[] => w.fixtures.filter((f) => f.score && (f.home === club || f.away === club)).sort((a, b) => a.md - b.md);
 /** What a match is part of. */
 export const compName = (f: Fixture): string => (f.comp === 'cup' ? `${CUP_NAME}, ${CUP_ROUNDS[f.round]!.toLowerCase()}` : `League, round ${f.round + 1}`);
 /** League rounds followed by a two week gap. */

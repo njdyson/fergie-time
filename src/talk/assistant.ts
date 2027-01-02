@@ -20,7 +20,7 @@ import { dangerMan, oldScores, wordOnThem } from '../world/opponents.ts';
 import type { Player } from '../world/player.ts';
 import { asJudged } from '../world/repute.ts';
 import { beside, inWords, PARTS, rivalReport } from '../world/rivals.ts';
-import { compName, place } from '../world/season.ts';
+import { compName, place, played } from '../world/season.ts';
 import { assistantOf, type Manner } from '../world/staff.ts';
 import { character } from '../world/manners.ts';
 import { roleFit } from '../world/style.ts';
@@ -188,7 +188,7 @@ function rivals(n: Now): string {
   const { w, f, live: l } = n, o = them(n), c = clubOf(w, w.me);
   if (!f || !o) return 'We have no match on the next matchday.';
   const word = wordOnThem(w, f), sheet = l ? (l.side === 0 ? l.setup.away : l.setup.home) : null, xi = sheet ? sheet.xi.map((q) => q.id) : o.xi, slots = (sheet?.tactic ?? o.tactic).slots;
-  const games = w.fixtures.filter((x) => x.score && (x.home === o.id || x.away === o.id)).sort((x, y) => x.md - y.md).slice(-5).map((x) => { const k = x.home === o.id ? 0 : 1; return `${x.score![k]}-${x.score![1 - k]} ${k ? 'away at' : 'at home to'} ${clubOf(w, k ? x.home : x.away).name}`; });
+  const games = played(w, o.id).slice(-5).map((x) => { const k = x.home === o.id ? 0 : 1; return `${x.score![k]}-${x.score![1 - k]} ${k ? 'away at' : 'at home to'} ${clubOf(w, k ? x.home : x.away).name}`; });
   const page = pages(w).find(({ s }) => views(s, o.id).length && views(s, c.id).length), d = dangerMan(w, o);
   const figs = page ? TEAM.flatMap((t) => { const a = teamValue(t, views(page.s, c.id)), b = teamValue(t, views(page.s, o.id)); return a === null || b === null ? [] : [`${t.name}: us ${t.show(a)}, them ${t.show(b)}`]; }) : [];
   return [
