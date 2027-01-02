@@ -78,7 +78,7 @@ export const WAYS = {
   /** How many metres further up everyone goes with the ball. */
   up: 9.359,
   /** How much wider they stand with it. */
-  spread: -0.04562,
+  spread: 0.25,
 };
 export type Ways = typeof WAYS;
 /** What each side plays by. The same for both, except in the lab. */
