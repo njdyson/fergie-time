@@ -30,7 +30,7 @@ const FLESH: Record<keyof typeof BODY, [sd: number, lo: number, hi: number, log?
   block: [0.07, 0.02, 0.8], blockNear: [0.1, 0, 1], goIn: [0.25, 0.0003, 0.02, 1], foul: [0.03, 0.02, 0.5], beaten: [0.3, 0.5, 5], standing: [0.3, -3, 1.5], nearer: [0.25, 0, 3], nick: [0.12, 0, 1.3], heavy: [0.15, 0.12, 1.4, 1], withBall: [0.03, 0.28, 0.7], openField: [0.05, 0, 0.5], inTheWay: [0.1, 0, 1], poke: [0.06, 0, 0.8], settle: [4, 5, 40], unset: [0.12, 0, 1.5],
 };
 /** What a manager can order has to sit where it wins most, or the best order would be as far as it goes. Nothing leans on these but winning. */
-const ORDERS = new Set(['lineBase', 'lineRise', 'up', 'press', 'depth', 'width', 'wary', 'forward', 'behind', 'front', 'hurry', 'mark']);
+const ORDERS = new Set(['lineBase', 'lineRise', 'up', 'depth', 'width', 'wary', 'forward', 'behind', 'front', 'mark']);
 /** What changes how men play, and not just how it comes out, is set by hand: steered on what a nudge does today, it runs off the wrong way once they have got used to it. */
 const FIXED = new Set<string>(['goIn', 'standing', 'nearer', 'nick', 'heavy', 'withBall', 'openField', 'inTheWay', 'poke', 'settle', 'unset']);
 /** What real matches look like, and how much each counts. Checked figures and loose guides alike are in lab/realism.ts. */
@@ -39,7 +39,8 @@ const REAL: [name: string, lo: number, hi: number, weight: number, of: (t: Nums,
   ['passes', 780, 1050, 1.5, (t) => t.passes!], ['completion', 77, 86, 2, (t) => (100 * t.passesOk!) / t.passes!], ['long', 8, 17, 2, (t) => (100 * (t.longBalls! + t.switches!)) / t.passes!], ['through', 6, 30, 1, (t) => t.through!], ['crosses', 22, 42, 2, (t) => t.crosses!],
   ['takeOns', 25, 45, 2, (t) => t.takeOns!], ['takeOnPct', 40, 58, 1, (t) => (100 * t.takeOnsOk!) / Math.max(1, t.takeOns!)], ['tackles', 18, 34, 2, (t) => t.tacklesOk!], ['cutOut', 30, 95, 1.5, (t) => t.interceptions!], ['aerials', 20, 45, 1, (t) => t.aerials! / 2], ['fouls', 18, 26, 1, (t) => t.fouls!],
   ['corners', 8, 12, 1, (t, e) => e.corner ?? 0], ['throws', 30, 48, 1, (t, e) => e.throw ?? 0], ['goalKicks', 12, 20, 0.5, (t, e) => e.goalKick ?? 0], ['offsides', 2.5, 5.5, 1, (t) => t.offsides!], ['headed', 11, 20, 1, (t, e, s) => (100 * s.shots.filter((q) => q.header).length) / Math.max(1, s.shots.length)], ['outside', 28, 45, 1, (t, e, s) => (100 * s.shots.filter((q) => q.d > 18).length) / Math.max(1, s.shots.length)],
-  ['possession', 12, 24, 1.5, (t, e, s) => s.chains.reduce((a, b) => a + b, 0) / Math.max(1, s.chains.length)], ['play', 51, 61, 0.5, (t, e, s) => s.play],
+  ['possession', 12, 24, 1.5, (t, e, s) => s.chains.reduce((a, b) => a + b, 0) / Math.max(1, s.chains.length)], ['km', 9.6, 11, 3, (t) => t.dist! / 21000], ['sprint', 180, 430, 3, (t) => t.sprint! / 20],
+  ['play', 51, 61, 0.5, (t, e, s) => s.play],
 ];
 interface Job { seed: number; body: Nums; home: Nums; away: Nums }
 interface Out { won: number; better: number; stats: number[] }
