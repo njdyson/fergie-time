@@ -59,6 +59,14 @@ export function wordOfMonth(w: World): void {
   }
 }
 
+/** A man from a club outside the two divisions: how last season looked beside men in his position here. */
+export function famedAway(w: World, p: Player, rep: number): number {
+  const g = groupOf(p.pos[0]!), last = w.season - 1, his = output(p, last), vs = w.clubs.flatMap((c) => c.squad.flatMap((id) => { const q = w.players[id]; if (!q || groupOf(q.pos[0]!) !== g) return []; const o = output(q, last); return o.apps < 10 ? [] : [o.v]; }));
+  const m = vs.reduce((a, v) => a + v, 0) / Math.max(1, vs.length), sd = Math.sqrt(vs.reduce((a, v) => a + (v - m) ** 2, 0) / Math.max(1, vs.length)) || 1;
+  const z = his.apps < 10 || vs.length < 5 ? -0.7 : clamp((his.v - m) / sd, -2, 2.5);
+  return 0.018 + 0.2 * (rate(p) + talk(p)) + 0.8 * (levelFor(rep) + 0.05 * z) - Math.max(0, 24 - p.age) * 0.011 * (z > -0.7 ? 0.3 : 1);
+}
+
 const TELLS: Record<Broad, SkillKey[]> = {
   att: ['finishing', 'dribbling', 'technique', 'longShots', 'anticipation'], pas: ['passing', 'vision', 'crossing', 'technique'], def: ['tackling', 'marking', 'positioning', 'heading', 'anticipation'],
   phy: ['pace', 'accel', 'stamina', 'agility'], gk: ['reflexes', 'handling', 'oneOnOne', 'command'],

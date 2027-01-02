@@ -101,19 +101,27 @@ export function givePasts(w: World, reps: Record<string, number>): void {
   const ours = w.clubs.map((c) => ({ id: c.id, level: levelFor(reps[c.id] ?? c.rep) })), sorted = ours.map((c) => c.level).sort((a, b) => b - a), mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
   // who was in which division is only known for the year that was played, so the better half are taken to have been in the first
   const [n] = sizeOf(w.clubs), top = mean(sorted.slice(0, n)), second = mean(sorted.slice(n)), cut = sorted[n - 1]!, home: Place[] = ours.map((c) => ({ ...c, ...(c.level >= cut ? { mid: top, games: games(n) } : { mid: second, games: games(w.clubs.length - n) }) }));
-  const there = (xs: Elsewhere[]): Place[] => xs.map((c) => ({ id: c.id, level: levelFor(c.rep), mid: levelFor(c.mid), games: games(16) })), below = there(BELOW), at = new Map(home.map((c) => [c.id, c]));
+  const below = there(BELOW), at = new Map(home.map((c) => [c.id, c]));
   const lines = Object.values(w.players).map((p) => past(w, p, at, [...home, ...below], p.nation in ABROAD ? there(ABROAD[p.nation]!) : []));
   Object.values(w.players).forEach((p, i) => { p.lines = [...lines[i]!, ...p.lines]; });
 }
-function past(w: World, p: Player, at: Map<string, Place>, near: Place[], far: Place[]): SeasonLine[] {
-  const r = makeRng(`${w.seed}|past|${p.id}`), g = groupIn(p), was = w.began?.[p.id], played = p.lines.find((l) => l.season === 0), ageIn = (s: number): number => p.age - (1 - s), out: SeasonLine[] = [];
+const there = (xs: Elsewhere[]): Place[] => xs.map((c) => ({ id: c.id, level: levelFor(c.rep), mid: levelFor(c.mid), games: games(16) }));
+/** The years behind a man who comes on to the market from outside, up to last season. */
+export function pastOf(w: World, p: Player, c: Elsewhere): SeasonLine[] {
+  const mean = (div: 0 | 1): number => { const xs = w.clubs.filter((x) => x.div === div); return levelFor(xs.reduce((a, x) => a + x.rep, 0) / Math.max(1, xs.length)); }, mid = [mean(0), mean(1)] as const;
+  const home = w.clubs.map((x) => ({ id: x.id, level: levelFor(x.rep), mid: mid[x.div], games: games(w.clubs.filter((y) => y.div === x.div).length) })), his = there([c]);
+  return past(w, p, new Map([...home, ...his].map((x) => [x.id, x])), [...home, ...there(BELOW)], p.nation in ABROAD ? there(ABROAD[p.nation]!) : [], { club: c.id, joined: p.joined }, w.season);
+}
+/** `was` is the club he is known to have been at and since when, and `now` the season that is being played. */
+function past(w: World, p: Player, at: Map<string, Place>, near: Place[], far: Place[], was = w.began?.[p.id], now = 1): SeasonLine[] {
+  const r = makeRng(`${w.seed}|past|${p.id}`), g = groupIn(p), played = p.lines.find((l) => l.season === 0), ageIn = (s: number): number => p.age - (now - s), out: SeasonLine[] = [];
   const start = Math.max(int(r, 17, 19), p.homegrown ? p.age : 0), quick = 0.6 + 0.8 * rand(r), peak = rate({ skills: younger(p, Math.min(p.age, 27), quick), pos: p.pos });
   // what the played year says about him goes with him, though less of it to another club, because some of it was the side he was in
   const then = played && at.get(played.club), own = then ? sizeUp(FORM, g, traits(p, p.skills, then.level, then.mid), played) : {}, less = Object.fromEntries(Object.entries(own).map(([k, v]) => [k, v * 0.6])) as Own;
   // a man from abroad begins there and comes over at some point before he joined the club he was at
   const here = was ? ageIn(was.joined) : p.age, came = !far.length || (BRITISH.has(p.nation) && !chance(r, 0.5)) ? 0 : int(r, 18, Math.max(18, Math.min(here, 28)));
   let spot: Place | undefined = was && at.get(was.club), left = 0, abroad = false;
-  for (let s = was || played ? -1 : p.contract > 0 ? 0 : -1; ageIn(s) >= start; s--) {
+  for (let s = now > 1 || p.away !== undefined ? now - 1 : was || played ? -1 : p.contract > 0 ? 0 : -1; ageIn(s) >= start; s--) {
     const age = ageIn(s), skills = younger(p, age, quick), level = rate({ skills, pos: p.pos });
     const settled = was !== undefined && s >= was.joined;
     left = settled ? 1 : left - 1;

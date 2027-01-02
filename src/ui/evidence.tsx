@@ -39,7 +39,7 @@ export function Evidence({ p }: { p: Player }): JSX.Element {
 /** The quick read: the plain average of his places on the figures that say how well he does each thing. */
 export function Scores({ p }: { p: Player }): JSX.Element {
   const s = scoresOf(W(), p.id);
-  if (!s) return <section class="panel"><header><h2>At a glance</h2></header><p class="empty">He has not played enough for anybody to say.</p></section>;
+  if (!s) return <section class="panel"><header><h2>At a glance</h2></header><p class="empty">He has not played enough here for anybody to say.</p></section>;
   return (
     <section class="panel"><header><h2>At a glance<Info about="these scores" text={`Averages of his match figures, where 50 is ordinary for ${GN[s.g].toLowerCase()}.\nA strong side flatters him, and an average hides what he is good and bad at. That is in Figures.`} /></h2><span class="tiny haze">{from(s)}</span></header>
       <div class="cols even" style="gap:14px 30px">{(Object.keys(BROAD) as Broad[]).filter((k) => s.at[k] !== undefined).map((k) => <div key={k}><div class="row between"><span>{BROAD[k].name}</span><b class="num">{s.at[k]}</b></div><Bar at={s.at[k]! / 100} h={8} mid /></div>)}</div>

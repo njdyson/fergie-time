@@ -189,7 +189,7 @@ export interface Worth { z: number; cost: number; usual: number }
 /** The fee is shared over the years he has left, up to four, so an old man is not a bargain because his fee is small. */
 export function worths(w: World, g: NonNullable<Wish['group']>): (p: Player) => Worth {
   const me = clubOf(w, w.me), home = new Map<string, Club>(); for (const c of w.clubs) for (const id of c.squad) home.set(id, c);
-  const cost = (p: Player): number => { const c = home.get(p.id); return (c ? asking(w, c, p) : 0) / Math.max(1, Math.min(4, 34 - p.age)) + 52 * demand(w, p, me); };
+  const cost = (p: Player): number => { const c = home.get(p.id); return asking(w, c, p) / Math.max(1, Math.min(4, 34 - p.age)) + 52 * demand(w, p, me); };
   const men = Object.values(w.players).filter((p) => groupOf(p.pos[0]!) === g && home.get(p.id) !== me), xs = men.map(level), ys = men.map((p) => Math.log(cost(p))), n = Math.max(1, men.length);
   const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n, xx = xs.reduce((a, x) => a + (x - mx) ** 2, 0) || 1, k = xs.reduce((a, x, i) => a + (x - mx) * (ys[i]! - my), 0) / xx;
   const at = (p: Player): number => my + k * (level(p) - mx), s = Math.sqrt(men.reduce((a, p, i) => a + (ys[i]! - at(p)) ** 2, 0) / n) || 1;
@@ -203,14 +203,14 @@ export function inLimits(w: World, p: Player, L: Limits, c: Club | null = clubOf
   if (L.small !== undefined && p.height > L.small) return false;
   if (L.nations?.length && !L.nations.includes(p.nation)) return false;
   if (L.foot !== undefined && p.foot !== L.foot) return false;
-  if (L.free && c) return false;
+  if (L.free && (c || p.away !== undefined)) return false;
   if (L.both && p.weakFoot <= 0.6) return false;
   if (L.ends && c && p.contract > 1) return false;
   if (L.league && (!c || c.div !== (L.league === 'top' ? 0 : L.league === 'lower' ? 1 : clubOf(w, w.me).div))) return false;
   if (L.sale && c && !(p.listed || p.unhappy || p.contract <= 1)) return false;
   // no point falling for a man we cannot pay for
-  if (c && asking(w, c, p) > (L.fee ?? Math.max(1, clubOf(w, w.me).cash))) return false;
-  if (L.cheap && c && asking(w, c, p) > cheapFor(w)) return false;
+  if (asking(w, c, p) > (L.fee ?? Math.max(1, clubOf(w, w.me).cash))) return false;
+  if (L.cheap && asking(w, c, p) > cheapFor(w)) return false;
   if (L.modest && demand(w, p, clubOf(w, w.me)) > modestFor(w)) return false;
   if (L.wage !== undefined && demand(w, p, clubOf(w, w.me)) > L.wage) return false;
   return true;

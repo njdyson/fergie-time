@@ -10,7 +10,7 @@ import type { Job, Limits, Reading, Wish } from '../world/brief.ts';
 import { NEEDS } from '../world/brief.ts';
 import { clubOf, squadOf } from '../world/brains.ts';
 import { NATIONS, nationName } from '../world/names.ts';
-import { asking, clubOfPlayer, demand, refuses, windowNote } from '../world/market.ts';
+import { asking, clubOfPlayer, demand, playsFor, refuses, windowNote } from '../world/market.ts';
 import type { Player } from '../world/player.ts';
 import { beingWatched, cheapFor, field, GOES, inBrief, jobsOf, judged, modestFor, ourMen, verdict, wanted, type Find } from '../world/scouting.ts';
 import { LOOKS, rank, TRAITS, traitsFor, type Trait } from '../world/seen.ts';
@@ -200,13 +200,13 @@ function findings(w: World): string {
   const out = (w.briefs ?? []).map((b) => {
     const s = scoutNo(w, b.scout), him = (f: Find, i: number): string => {
       const p = w.players[f.player], c = p && clubOfPlayer(w, p.id);
-      return p ? `${i + 1}. ${p.first} ${p.last}, ${p.pos.join('/')}, ${p.age}, ${c ? `${c.name}, about ${pounds(guess(asking(w, c, p)))}` : 'no club'}. ${b.trials[p.id] ? verdict(w, b, f) : 'Only watched for his own club so far.'} ${f.marks.map((m) => `${LOOKS[m.k].name}: ${rank(m.z, m.k)}${m.sure < 0.5 ? ', not sure yet' : ''}`).join('; ')}.` : '';
+      return p ? `${i + 1}. ${p.first} ${p.last}, ${p.pos.join('/')}, ${p.age}, ${playsFor(w, p, c) ? `${playsFor(w, p, c)}, about ${pounds(guess(asking(w, c, p)))}` : 'no club'}. ${b.trials[p.id] ? verdict(w, b, f) : 'Only watched for his own club so far.'} ${f.marks.map((m) => `${LOOKS[m.k].name}: ${rank(m.z, m.k)}${m.sure < 0.5 ? ', not sure yet' : ''}`).join('; ')}.` : '';
     };
     return `${s.first} ${s.last} is looking for ${aMan(b)}, to judge on ${[...new Set(jobsOf(b).flatMap((j) => j.want))].map((k) => LOOKS[k].noun).join(', ')}. ${b.goes >= GOES ? 'He has seen enough, and keeps the list up to date.' : 'He is still looking.'}\n${b.finds.map(him).filter(Boolean).join('\n') || 'No names yet.'}`;
   });
   const followed = w.scouts.flatMap((f, i) => { const p = w.players[f.player], s = scoutNo(w, f.scout ?? i); return p ? [`${s.first} ${s.last} is watching ${p.first} ${p.last}, ${p.pos.join('/')}, ${p.age}, of ${clubOfPlayer(w, p.id)?.name ?? 'no club'}: ${f.weeks} weeks so far, ${known(p)}.`] : []; });
   const filed = [...(w.dossiers ?? [])].reverse().flatMap((d) => { const p = w.players[d.player]; return p ? [`${d.by} has finished a report on ${p.first} ${p.last}, ${p.pos.join('/')}, ${p.age}, of ${clubOfPlayer(w, p.id)?.name ?? 'no club'}. ${inBrief(judged(w, p))}`] : []; });
-  const young = prospects(w).map((x) => { const c = clubOfPlayer(w, x.p.id); return `${x.p.first} ${x.p.last}, ${x.p.pos.join('/')}, ${x.p.age}, ${c ? `${c.name}, about ${pounds(guess(asking(w, c, x.p)))}` : 'no club'}. ${x.by.last} says: ${onProspect(w, x).join(' ')}`; });
+  const young = prospects(w).map((x) => { const c = clubOfPlayer(w, x.p.id); return `${x.p.first} ${x.p.last}, ${x.p.pos.join('/')}, ${x.p.age}, ${playsFor(w, x.p, c) ? `${playsFor(w, x.p, c)}, about ${pounds(guess(asking(w, c, x.p)))}` : 'no club'}. ${x.by.last} says: ${onProspect(w, x).join(' ')}`; });
   return [...out, ...followed, ...filed, ...(young.length ? [`Young players we have noticed, the best first:\n${young.join('\n')}`] : [])].join('\n\n') || 'Nobody is out on an assignment, and nothing has been found.';
 }
 const others = (w: World): Player[] => { const mine = new Set(clubOf(w, w.me).squad); return Object.values(w.players).filter((p) => !mine.has(p.id)); };
@@ -223,7 +223,7 @@ function other(w: World, name: unknown): string {
   const said = (w.briefs ?? []).flatMap((b) => { const f = b.finds.find((x) => x.player === p.id); return f && b.trials[p.id] ? [`${scoutNo(w, b.scout).last} on him, looking for ${aMan(b)}: ${verdict(w, b, f)}`] : []; });
   return [
     man({ w, f: null, live: null }, `${p.first} ${p.last}`, [p]), `How well we know him: ${known(p)}.${c ? ` He is on ${pounds(p.wage)} a week, and his contract ${p.contract <= 1 ? 'ends this summer' : `has ${p.contract} years left`}.` : ''}`,
-    no ? `He would not come: he ${no}.` : `${c ? `They might ask about ${pounds(guess(asking(w, c, p)))}, and he` : 'He has no club, and he'} would want about ${pounds(demand(w, p, clubOf(w, w.me)))} a week. ${windowNote(w)}.`,
+    no ? `He would not come: he ${no}.` : `${c || p.away !== undefined ? `They might ask about ${pounds(guess(asking(w, c, p)))}, and he` : 'He has no club, and he'} would want about ${pounds(demand(w, p, clubOf(w, w.me)))} a week. ${windowNote(w)}.`,
     judgement(w, p), ...said,
   ].join('\n\n');
 }
