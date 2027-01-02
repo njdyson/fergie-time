@@ -24,28 +24,32 @@ export function posAt(x: number, y: number): Pos {
 }
 const OUT: Record<Pos, number> = { GK: 0, CB: 0, LB: 0.03, RB: 0.03, DM: 0.3, CM: 0.44, AM: 0.7, LM: 0.48, RM: 0.48, LW: 0.68, RW: 0.68, ST: 1 };
 
-/** Move one slot, keeping the side something you could call a team. */
-export function moveSlot(t: Tactic, i: number, x: number, y: number, p: Player | undefined): string | null {
+type Manned = (i: number) => boolean;
+const everyone: Manned = () => true;
+
+/** Move one slot, keeping the side something you could call a team. A place whose man was sent off counts for nothing. */
+export function moveSlot(t: Tactic, i: number, x: number, y: number, p: Player | undefined, on: Manned = everyone): string | null {
   const s = t.slots[i]!;
   if (s.pos === 'GK') return 'The keeper stays in goal.';
   x = Math.min(0.78, Math.max(0.25, x)); y = Math.min(0.94, Math.max(0.06, y));
   const pos = posAt(x, y), was = s.pos;
   if (pos !== was) {
-    const back = t.slots.filter((q, k) => ['CB', 'LB', 'RB'].includes(k === i ? pos : q.pos)).length;
-    if (back < 3) return 'You need at least three at the back.';
+    // a red card can leave too few at the back, and then anybody else may still be moved
+    const among = (xs: Pos[]): [number, number] => { const rest = t.slots.filter((q, k) => k !== i && on(k) && xs.includes(q.pos)).length; return [rest + Number(xs.includes(was)), rest + Number(xs.includes(pos))]; };
+    const [had, back] = among(['CB', 'LB', 'RB']), [, front] = among(['ST']);
+    if (back < 3 && back < had) return 'You need at least three at the back.';
     if (back > 5) return 'Five at the back is as many as you can have.';
-    const front = t.slots.filter((q, k) => (k === i ? pos : q.pos) === 'ST').length;
     if (front > 3) return 'Three strikers is plenty.';
     s.pos = pos;
     if (!ROLES_FOR[pos].includes(s.role)) s.role = p ? bestRole(asJudged(W(), p), pos) : ROLES_FOR[pos][0]!;
     s.ox = OUT[pos];
   }
   s.x = x; s.y = y; s.oy = ['LB', 'LM', 'LW'].includes(pos) ? Math.max(y, 0.1) : ['RB', 'RM', 'RW'].includes(pos) ? Math.min(y, 0.9) : y;
-  t.name = shapeName(t.slots);
+  t.name = shapeName(t.slots.filter((_, k) => on(k)));
   return null;
 }
 export function shapeName(slots: Slot[]): string {
-  for (const [n, f] of Object.entries(FORMATIONS)) if (f.every((s, i) => slots[i]!.pos === s.pos)) return n;
+  for (const [n, f] of Object.entries(FORMATIONS)) if (f.length === slots.length && f.every((s, i) => slots[i]!.pos === s.pos)) return n;
   const c = (xs: Pos[]): number => slots.filter((s) => xs.includes(s.pos)).length;
   return [c(['CB', 'LB', 'RB']), c(['DM']), c(['CM', 'LM', 'RM']), c(['AM', 'LW', 'RW']), c(['ST'])].filter((n) => n > 0).join('-');
 }
@@ -67,15 +71,17 @@ export interface BoardProps {
   fixed?: boolean;
   /** somebody being dragged from elsewhere is over this man */
   hot?: string | null;
+  /** which places have a man in them. One whose man was sent off is left off the board, out of everybody's way */
+  on?: Manned;
 }
-export function Board({ t, men, club, ball, sel, onPick, onMove, onSwap, bad, energy, onOut, hot, fixed }: BoardProps): JSX.Element {
+export function Board({ t, men, club, ball, sel, onPick, onMove, onSwap, bad, energy, onOut, hot, fixed, on = everyone }: BoardProps): JSX.Element {
   const box = useRef<HTMLDivElement>(null), [drag, setDrag] = useState<{ i: number; x: number; y: number; over: number } | null>(null), from = useRef<{ i: number; x: number; y: number; dx: number; dy: number; moved: boolean } | null>(null), dragged = useRef(false);
   const pt = (e: PointerEvent): { x: number; y: number } => { const r = box.current!.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
   /** well clear of the pitch, and not just a finger over the edge */
   const outside = (e: PointerEvent): boolean => { const r = box.current!.getBoundingClientRect(), m = 20; return !!onOut && (e.clientX < r.left - m || e.clientX > r.right + m || e.clientY < r.top - m || e.clientY > r.bottom + m); };
   const near = (x: number, y: number, i: number): number => {
     let b = -1, d = Math.max(0.055, 25 / box.current!.offsetWidth);
-    t.slots.forEach((s, k) => { if (k === i) return; const q = spot(s, ball, t.line), dd = Math.hypot(parseFloat(q.left) / 100 - x, (parseFloat(q.top) / 100 - y) * 1.15); if (dd < d) { d = dd; b = k; } });
+    t.slots.forEach((s, k) => { if (k === i || !on(k)) return; const q = spot(s, ball, t.line), dd = Math.hypot(parseFloat(q.left) / 100 - x, (parseFloat(q.top) / 100 - y) * 1.15); if (dd < d) { d = dd; b = k; } });
     return b;
   };
   const links: JSX.Element[] = [];
@@ -92,6 +98,7 @@ export function Board({ t, men, club, ball, sel, onPick, onMove, onSwap, bad, en
         {links}
       </svg>
       {t.slots.map((s, i) => {
+        if (!on(i)) return null;
         const p = men[i] ?? null, at = drag?.i === i ? { left: `${drag.x * 100}%`, top: `${drag.y * 100}%` } : spot(s, ball, t.line), why = p && bad ? bad(p, i) : null, e = p && energy ? energy(p.id) : p?.energy ?? 1;
         return (
           <button key={i} data-man={p?.id} class={`man ${p && p.id === sel ? 'sel' : ''} ${drag?.over === i || (p && hot === p.id) ? 'drop' : ''} ${why || !p ? 'warn' : ''} ${drag?.i === i ? 'drag' : ''}`} style={at} data-tip={why ?? undefined} aria-label={`${s.pos}, ${p ? `${p.first} ${p.last}` : 'nobody'}, ${ROLES[s.role].name}${why ? `. ${why}` : ''}`}
@@ -134,9 +141,10 @@ export function Levers({ t, set, page }: { t: Tactic; set: (f: (t: Tactic) => vo
 }
 
 /** What each position is asked to do. It belongs to the position, so it stays put when the man in it changes. */
-export function Jobs({ t, men, open, onOpen, set }: { t: Tactic; men: Array<Player | null>; open: number; onOpen: (i: number) => void; set: (i: number, r: RoleId) => void }): JSX.Element {
+export function Jobs({ t, men, open, onOpen, set, on = everyone }: { t: Tactic; men: Array<Player | null>; on?: Manned; open: number; onOpen: (i: number) => void; set: (i: number, r: RoleId) => void }): JSX.Element {
   return (
     <ul class="list jobs">{t.slots.map((s, i) => {
+      if (!on(i)) return null;
       const p = men[i] ?? null, seen = p && asJudged(W(), p), best = seen && bestRole(seen, s.pos), odd = seen && best && roleFit(seen, best) - roleFit(seen, s.role) > 0.06;
       return <li key={i}><button class="row" aria-expanded={open === i} onClick={() => onOpen(open === i ? -1 : i)}><PosTag pos={s.pos} /><span class="grow" style="min-width:0"><b class="clip" style="display:block;font-weight:620">{ROLES[s.role].name}</b><span class="tiny haze">{p ? p.last : 'Nobody'}{odd && <span class="amber">, better as {ROLES[best].name.toLowerCase()}</span>}</span></span><span class="haze" aria-hidden="true">{open === i ? '▴' : '▾'}</span></button>
         {open === i && p && <div style="padding:8px 0 10px"><RolePick p={p} slot={s} set={(r) => set(i, r)} /></div>}</li>;
