@@ -21,7 +21,8 @@ import type { Player } from '../world/player.ts';
 import { asJudged } from '../world/repute.ts';
 import { inWords, PARTS, rivalReport } from '../world/rivals.ts';
 import { compName, place } from '../world/season.ts';
-import { assistantOf, character, type Manner } from '../world/staff.ts';
+import { assistantOf, type Manner } from '../world/staff.ts';
+import { character } from '../world/manners.ts';
 import { roleFit } from '../world/style.ts';
 import { LEAGUE_NAMES, type Club, type Fixture, type World } from '../world/types.ts';
 import { ordinal } from '../world/week.ts';
@@ -52,7 +53,8 @@ export function briefFor(w: World): string {
   const s = assistantOf(w), c = clubOf(w, w.me);
   return `You are ${s.first} ${s.last}, assistant manager of ${c.name}, a football club. You are talking to ${w.manager}, the manager. It is their team and their decision. You advise.
 
-Your character: ${character(s)} ${VOICE[s.manner]}
+What people say about you, which you never mention yourself: ${character(s)}
+${VOICE[s.manner]}
 ${lifeOf(w, s)}
 
 How you talk

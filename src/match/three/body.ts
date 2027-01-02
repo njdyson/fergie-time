@@ -94,12 +94,11 @@ export function pose(mo: Motion, i: number, t: number, tall: number, id: number,
   if (!w.here) return out;
   const size = tall / 1.8, c = Math.cos(w.face), s = Math.sin(w.face), { v } = w, keeper = i % 11 === 0;
   const into = (x: number, y: number, z: number): V => [((x - w.x) * c + (y - w.y) * s) / size, z / size, (-(x - w.x) * s + (y - w.y) * c) / size];
-  mo.ball(t, ball);
-  const b = into(ball[0], ball[1], ball[2]), away = Math.hypot(b[0], b[2]), m = mo.move(i, t), sure = mo.sure, tau = m ? (t - m.t) / 10 : 0, mood = mo.mood(i, t), since = mood ? t - mo.party(t)!.t : 0;
+  const on = mo.watch(t, ball), b = into(ball[0], ball[1], ball[2]), away = Math.hypot(b[0], b[2]), m = mo.move(i, t), sure = mo.sure, tau = m ? (t - m.t) / 10 : 0, mood = mo.mood(i, t), since = mood ? t - mo.party(t)!.t : 0;
   const met = m ? into(m.x, m.y, m.z) : b;
 
   // ── How he moves, before anything in particular
-  const mf = v > 0.05 ? (w.vx * c + w.vy * s) / v : 1, mr = v > 0.05 ? (-w.vx * s + w.vy * c) / v : 0, taking = m !== null && m.from < m.t && tau < 0, alert = !mood && !taking && v < 2.4 && away < 28 ? (1 - v / 2.4) * (keeper ? 1 : 0.6) : 0;
+  const mf = v > 0.05 ? (w.vx * c + w.vy * s) / v : 1, mr = v > 0.05 ? (-w.vx * s + w.vy * c) / v : 0, taking = m !== null && m.from < m.t && tau < 0, alert = !mood && !taking && v < 2.4 ? (1 - v / 2.4) * (keeper ? 1 : 0.6) * ease((32 - away) / 7) : 0;
   stride(v, w.phase, Rec);
   // going sideways or backwards, his feet go that way and his knees still point forwards
   for (const q of AT.feet) { const along = Rec[q]!; Rec[q] = along * mf; Rec[q + 2] = along * mr + Rec[q + 2]!; }
@@ -158,11 +157,11 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
   const palm = (q: number, p: V, k: number, along: V, to: V, far = ROUND): void => { const a = unit(along), n = unit(plus(to, a, -(to[0] * a[0] + to[1] * a[1] + to[2] * a[2]))); reach[q] = plus(plus(p, n, -far), a, -PALM); fingers[q] = a; palms[q] = n; grip[q] = k; flatHand[q] = k; };
 
   // ── A keeper waiting for it: knees bent, hands out in front of him
-  const set = keeper && !held && !mood && !taking ? alert * ease((30 - away) / 10) * (mo.live(t) ? 1 : 0.4) * (m ? ease(-tau / 0.4) : 1) : 0;
+  const set = keeper && !held && !mood && !taking ? alert * ease((30 - away) / 10) * (0.4 + 0.6 * on) * (m ? ease(-tau / 0.4) : 1) : 0;
   if (set > 0) { up -= 0.09 * set; lean += 0.2 * set; for (const q of [0, 1]) { const o = q ? 1 : -1; feet[q]![2] += o * 0.07 * set; arms[q] = blend(arms[q]!, [0.3, -0.27, o * 0.13], set); } }
 
   // ── Up against somebody: he leans on him, holds him off with the nearer arm and keeps the other one out
-  const busy = !m ? 0 : m.kind === 'trap' || (m.kind === 'lunge' && !m.fast) ? 0.5 : m.kind === 'kick' ? Math.max(ours, ease(1 - Math.abs(tau) / 0.5)) : 1, free_ = keeper || held || mood ? 0 : 1 - busy * (m && m.kind !== 'kick' ? sure : 1);
+  const busy = !m ? 0 : m.kind === 'trap' || (m.kind === 'lunge' && !m.fast) ? 0.5 : m.kind === 'kick' ? Math.max(ours, ease(1 - Math.abs(tau) / 0.5) * sure) : 1, free_ = keeper || held || mood ? 0 : 1 - busy * (m && m.kind !== 'kick' ? sure : 1);
   mo.rub(i, t, rub); const press = rub.k * free_;
   if (press > 0.01) {
     const pf = (rub.x * c + rub.y * s) / size, pr_ = (-rub.x * s + rub.y * c) / size, d = Math.hypot(pf, pr_) || 1, f = pf / d, r = pr_ / d, slow_ = 1 - ease((v - 2) / 3);
@@ -190,7 +189,7 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
       // the recorded kick, with the boot taken to where this ball is and the other foot planted beside it
       const q = m.side > 0 ? 1 : 0, o = 1 - q, big = clamp((m.power - 7) / 17, 0, 1), sd = m.side;
       // the inside of the boot for a pass, laces for a shot, and for a ball off the ground he leans away and swings round at it
-      const soft = ease((15.5 - m.power) / 4) * ease((0.45 - met[1]) / 0.2), lofted = ease((met[1] - 0.4) / 0.5), drive = ease((m.power - 19) / 5) * (1 - lofted), spring = clamp(met[1] - 0.95, 0, 0.35) * Math.max(0, 1 - (tau / 0.3) ** 2) * sure, hit: V = [met[0] - mix(0.1, 0.15, soft), Math.max(0.1, met[1] + 0.02 - spring), met[2] - sd * 0.07 * soft];
+      const soft = ease((15.5 - m.power) / 4) * ease((0.45 - met[1]) / 0.2), lofted = ease((met[1] - 0.38) / 0.32), drive = ease((m.power - 19) / 5) * (1 - lofted), spring = clamp(met[1] - 0.95, 0, 0.35) * Math.max(0, 1 - (tau / 0.3) ** 2) * sure, hit: V = [met[0] - mix(0.1, 0.15, soft), Math.max(0.1, met[1] + 0.02 - spring), met[2] - sd * 0.07 * soft];
       const natural2: V[] = [[...feet[0]!], [...feet[1]!]]; // his feet as recorded
       strike(id + m.t, 0, Q); if (m.side < 0) mirror(Q);
       const near = ease(1 - Math.abs(tau + 0.01) / 0.2) * sure, f = AT.feet[q]!, go: V = blend(feet[q]!, plus(hit, plus([0, 0, 0], plus(at3(f), [Q[f]!, Q[f + 1]!, Q[f + 2]!], -1), ours)), near);
@@ -200,7 +199,7 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
       if (lofted > 0) { const k = lofted * ease((tau + 0.3) / 0.25) * ease((0.45 - tau) / 0.35) * sure; hop += spring; lean -= 0.42 * k; tip -= sd * 0.26 * k;
         // back and out to the side, round and up through the ball, and down in front of him, wherever he has got to by then
         const at0: V = [Math.max(hit[0], mix(0.3, 0.66, ease((tau + 0.1) / 0.1))), hit[1], clamp(hit[2], -0.3, 0.45)];
-        const own = tau > 0 ? natural2[q]! : feet[q]!, w0 = lofted * ease((tau + 0.34) / 0.14) * ease((0.5 - tau) / 0.22) * sure, arc = path([[-0.34, [-0.45, 0.3, sd * 0.2]], [-0.15, [-0.3, mix(0.4, 0.62, lofted), sd * 0.5]], [0, at0], [0.13, [0.74, at0[1] - 0.1, -sd * 0.08]], [0.45, [0.3, 0.14, sd * 0.1]]], tau);
+        const own = tau > 0 ? natural2[q]! : feet[q]!, w0 = lofted * ease((tau + 0.34) / 0.14) * ease((0.5 - tau) / 0.22) * sure, arc = path([[-0.34, [-0.45, 0.3, sd * 0.2]], [-0.15, [-0.3, mix(0.4, 0.62, lofted), sd * 0.5]], [-0.07, [0.2, mix(0.5, at0[1], 0.3), sd * 0.5]], [0, at0], [0.13, [0.74, at0[1] - 0.1, -sd * 0.08]], [0.45, [0.3, 0.14, sd * 0.1]]], tau);
         feet[q] = blend(blend(natural2[q]!, own, Math.max(1 - lofted, ease(1 - Math.abs(tau) / 0.09))), arc, w0); knees[q] = blend(knees[q]!, path([[-0.34, [0.9, -0.3, sd * 0.2]], [-0.12, [0.85, 0.25, sd * 0.35]], [0, [0.35, 0.9, sd * 0.12]], [0.3, [0.8, 0.5, sd * 0.1]]], tau), w0); twist -= sd * 0.35 * k * clamp(tau / 0.15, -1, 1); arms[o] = blend(arms[o]!, [0.12, -0.06, -sd * 0.48], k * 0.8); arms[q] = blend(arms[q]!, [-0.25, -0.2, sd * 0.36], k * 0.7); }
       // struck so hard that it takes him off the ground, and he comes down on the boot he hit it with
       if (drive > 0 && tau > 0) { const u = (tau - 0.06) / 0.3, j = u > 0 && u < 1 ? 4 * u * (1 - u) : 0; hop += 0.13 * j * drive * sure; feet[o] = blend(feet[o]!, [-0.3, 0.26, -sd * 0.1], j * drive * sure * 0.8); }
@@ -226,15 +225,15 @@ const fingers: V[] = [[0, -1, 0], [0, -1, 0]], palms: V[] = [[0, 0, 1], [0, 0, -
     case 'lunge': {
       if (m.fast) {
         // on the ground on one hip, one leg out at the ball and the other folded under him, a hand down behind
-        const q = m.side > 0 ? 1 : 0, o = 1 - q, k = ease((tau + 0.34) / 0.3) * ease((1.2 - tau) / 0.65) * sure, out = ease((tau + 0.24) / 0.2) * ease((0.7 - tau) / 0.45), sd = m.side;
+        const q = m.side > 0 ? 1 : 0, o = 1 - q, k = ease((tau + 0.48) / 0.4) * ease((1.2 - tau) / 0.65) * sure, out = ease((tau + 0.32) / 0.28) * ease((0.7 - tau) / 0.45), sd = m.side;
         up = mix(up, 0.23, k); lean = mix(lean, -0.62 + 0.3 * ease((tau - 0.3) / 0.5), k); tip = mix(tip, -sd * 0.3, k); twist *= 1 - k; sit[0] *= 1 - k; sit[2] *= 1 - k;
-        feet[q] = blend(feet[q]!, blend([0.5, 0.12, sd * 0.1], [clamp(met[0] - 0.02, 0.6, 0.85), 0.13, clamp(met[2], -0.45, 0.45)], out), k); toes[q] = mix(toes[q]!, 0.75, k); knees[q] = blend(knees[q]!, [0.2, 1, 0], k);
+        feet[q] = blend(feet[q]!, blend([0.5, 0.12, sd * 0.1], [clamp(met[0] - 0.02, 0.6, 0.85), 0.13, clamp(met[2], -0.45, 0.45)], out), k); toes[q] = mix(toes[q]!, 0.75, k); knees[q] = blend(knees[q]!, [mix(1, 0.5, out), mix(0.1, 0.8, out), 0], k);
         feet[o] = blend(feet[o]!, [0.1, 0.1, -sd * 0.02], k); toes[o] = mix(toes[o]!, -0.9, k); knees[o] = blend(knees[o]!, [0.9, 0.12, -sd * 0.9], k);
         reach[o] = [-0.42, 0.06, -sd * 0.36]; grip[o] = k; fingers[o] = [-0.7, -0.1, -sd * 0.7]; palms[o] = [0, -1, 0]; flatHand[o] = k; arms[q] = blend(arms[q]!, [0.16, 0.02, sd * 0.5], k);
         break;
       }
-      const q = m.side > 0 ? 1 : 0, k = ease((tau + 0.25) / 0.2) * ease((0.45 - tau) / 0.3) * sure;
-      feet[q] = blend(feet[q]!, [clamp(met[0] - 0.05, 0.45, 0.95), 0.1, clamp(met[2], -0.5, 0.5)], k); toes[q] = mix(toes[q]!, 0.3, k); feet[1 - q] = blend(feet[1 - q]!, [-0.42, 0.12, -m.side * 0.12], k);
+      const q = m.side > 0 ? 1 : 0, k = ease((tau + 0.42) / 0.37) * ease((0.45 - tau) / 0.3) * sure;
+      feet[q] = blend(feet[q]!, [clamp(met[0] - 0.05, 0.45, 0.95), 0.1, clamp(met[2], -0.5, 0.5)], k); toes[q] = mix(toes[q]!, 0.3, k); knees[q] = blend(knees[q]!, [0.7, 0.7, 0], k); feet[1 - q] = blend(feet[1 - q]!, [-0.42, 0.12, -m.side * 0.12], k);
       up -= 0.27 * k; lean += 0.16 * k; for (const z of [0, 1]) arms[z] = blend(arms[z]!, [-0.1, -0.12, (z ? 1 : -1) * 0.5], k); break;
     }
     case 'throw': {

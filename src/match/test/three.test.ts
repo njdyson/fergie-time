@@ -300,6 +300,15 @@ describe('the match in 3D', () => {
     gaps.sort((x, y) => x - y); expect(gaps.length).toBeGreaterThan(10); expect(gaps[Math.floor(gaps.length * 0.8)]!).toBeLessThan(0.3);
   });
 
+  it('swings at a volley without folding the knee shut', () => {
+    const mo = new Motion(wholeMatch(p)), b = makeBody(), q = (j: number): Vector3 => new Vector3(b.at[j * 3], b.at[j * 3 + 1], b.at[j * 3 + 2]), bends: number[] = [], span = wholeMatch(p).tape.n;
+    for (let i = 0; i < 22; i++) for (let from = 0; from < span; from += 300) for (const m of mo.moves(i, from)) {
+      if (m.kind !== 'kick' || m.punt || m.z <= 0.5 || m.t < from || m.t >= from + 300) continue;
+      const leg = m.side > 0 ? 1 : 0;
+      for (let d = -2; d <= 2; d += 0.5) { if (mo.move(i, m.t + d) !== m) continue; pose(mo, i, m.t + d, TALL, i, b); const knee = q(J.knee + leg); bends.push(q(J.hip + leg).sub(knee).angleTo(q(J.ankle + leg).sub(knee)) * 57.3); }
+    }
+    expect(bends.length).toBeGreaterThan(20); expect(Math.min(...bends)).toBeGreaterThan(42);
+  });
   it('bends knees and ankles only the way they go', () => {
     const mo = new Motion(wholeMatch(p)), b = makeBody(), q = (j: number): Vector3 => new Vector3(b.at[j * 3], b.at[j * 3 + 1], b.at[j * 3 + 2]), worst = { down: 0, up: 0, side: 0, knee: 1 }; let n = 0;
     const look = (i: number, t: number): void => {
