@@ -106,7 +106,7 @@ export function xgFrom(ax: number, ay: number, blockers: number, pressure: numbe
   let ang = goalAngle(dx, dy);
   if (ang < 0) ang += Math.PI;
   // fitted to what went in over 12,000 shots in the engine itself (see docs/ENGINE.md): with no goal to aim at there is no chance
-  const z = 0.69 + 1.64 * Math.log(clamp(ang, 0.01, 0.9)) - 0.085 * d + 0.076 * Math.max(0, d - 20) - 0.339 * blockers - 0.81 * pressure + (header ? -1.4 - 0.29 * (d - 8.3) : 0) + 1.5 * keeperOff;
+  const z = 0.33 + 1.1 * Math.log(clamp(ang, 0.01, 0.9)) - 0.094 * d + 0.1 * Math.max(0, d - 20) - 0.1 * blockers - 0.95 * pressure + (header ? -1.42 - 0.38 * (d - 8.3) : 0) + 0.88 * keeperOff;
   return sig(z);
 }
 
