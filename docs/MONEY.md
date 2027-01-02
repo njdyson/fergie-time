@@ -56,4 +56,5 @@ A career from before this is put right once, when it is opened (`oldPrices` in `
 ## What it does not say
 
 - With dice for matches nobody gets better in training, so prices drift down over the seasons in `lab:money`. Compare clubs with each other in the same season, not one season with another.
+- With 44 clubs a season is 42 weeks instead of 34, so everything paid by the week comes to more. What is left over stayed about the same in two worlds over two seasons (`npm run lab:money -- full 2 m1 m2`), so nothing was changed for it.
 - The clubs are not charged wages in the summer, and the manager cannot set ticket prices or ask for a stand.

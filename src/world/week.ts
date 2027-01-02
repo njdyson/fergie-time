@@ -9,9 +9,9 @@ import { available, clubOf, levelOf, patchSide, pickedSide, reflect, selectSide,
 import { staffAfterMatch } from './aides.ts';
 import { marketWeek, story } from './market.ts';
 import { makeBoss, SCHOOLS, schoolTactic } from './clubs.ts';
-import { drawCup, place, table, winnerOf } from './season.ts';
+import { drawCup, FINAL, place, table, winnerOf } from './season.ts';
 import { news } from './news.ts';
-import { CUP_PRIZE, crowdAt, noteBalance, payGate, payWeek } from './money.ts';
+import { cupPrize, crowdAt, noteBalance, payGate, payWeek } from './money.ts';
 import { keepNumbers } from './numbers.ts';
 import { newJob, noteDown } from './seen.ts';
 import { scoutingWeek } from './scouting.ts';
@@ -267,10 +267,12 @@ function meetAgain(w: World, f: Fixture, rep: Report): void {
 
 function cupNext(w: World, played: Fixture[], round: number): void {
   const through = played.filter((f) => f.comp === 'cup').map((f) => winnerOf(f)!).filter(Boolean);
-  w.cupIn = through;
-  const prize = CUP_PRIZE[round]!;
+  // whoever did not have to play yet is still in it
+  const out = new Set(played.filter((f) => f.comp === 'cup').flatMap((f) => [f.home, f.away]));
+  w.cupIn = [...w.cupIn.filter((id) => !out.has(id)), ...through];
+  const prize = cupPrize(round);
   for (const id of through) { const c = clubOf(w, id); c.cash += prize; c.books.prize += prize; }
-  if (round === 4 && through[0]) {
+  if (round === FINAL && through[0]) {
     const c = clubOf(w, through[0]);
     c.honours.push(`${CUP_NAME} ${2025 + w.season}/${(26 + w.season) % 100}`);
     c.rep = clamp(c.rep + 0.02, 0, 1);
@@ -288,7 +290,7 @@ function dugouts(w: World): void {
       const c = clubOf(w, row.id);
       if (c.id === w.me) return;
       const rank = [...w.clubs].filter((x) => x.div === div).sort((a, b) => b.rep - a.rep).indexOf(c);
-      const short = i - rank;
+      const short = ((i - rank) * 16) / t.length;
       if (short < 5 || c.boss.mood > -0.05 || !chance(w.rng, 0.012 * short)) return;
       const old = c.boss.name;
       c.boss = makeBoss(w.rng, w.season);

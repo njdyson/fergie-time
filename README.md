@@ -40,6 +40,12 @@ The icon is `public/icon.svg`. `tools/icon/app.svg` is the same picture running 
 
 A match is a pure function of its two team sheets and a seed. The same input gives the same match, to the tick. (Tested in Node and Chromium on one machine; other browsers may round some maths differently.) That is what makes rewinding and testing possible.
 
+## How big the leagues are
+
+A new career has 32 clubs (16 and 16) or 44 (20 in the First Division and 24 in the Second). It is chosen on the page where you take a job, and cannot change afterwards. Nothing stores the size: a division is however many clubs have that `div`, so count them and never write 16. `SMALL`, `FULL` and the calendar for each are in `src/world/season.ts`.
+
+With 44, everybody plays at 38 weekends and the Second Division plays eight more rounds in midweek, so the same matchday can be a different round in each division: ask `roundOn`. The cup has a preliminary round for the Second Division only. Its number is -1, because 4 is always the final. The matches are played by the same engine, and a 32 club career comes out exactly as it did before there was a choice.
+
 ## Read next
 
 - [How the match engine works](docs/ENGINE.md)

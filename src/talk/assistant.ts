@@ -19,7 +19,7 @@ import { BROAD, cell, DIALS, FAMILY, FIGS, placeOf, playedAs, scoresOf, tallyOf,
 import { dangerMan, oldScores, wordOnThem } from '../world/opponents.ts';
 import type { Player } from '../world/player.ts';
 import { asJudged } from '../world/repute.ts';
-import { inWords, PARTS, rivalReport } from '../world/rivals.ts';
+import { beside, inWords, PARTS, rivalReport } from '../world/rivals.ts';
 import { compName, place, played } from '../world/season.ts';
 import { assistantOf, type Manner } from '../world/staff.ts';
 import { character } from '../world/manners.ts';
@@ -180,7 +180,7 @@ const pages = (w: World): Array<{ s: Season; when: string }> => { const x = w.nu
 export function scouted(w: World, f: Fixture): string {
   const r = rivalReport(w, f);
   if (!r?.seen) return r ? 'Our scout has not seen them play yet.' : 'We have no scout watching them.';
-  const part = PARTS.flatMap(([k, name]) => { const xs = r.found.filter((x) => x.part === k); return xs.length ? [`${name}: ${xs.map((x) => `${inWords(w, x)} (${x.figs.map((g) => `${g.name.toLowerCase()} ${g.them}, usually ${g.usual}`).join('; ')})${x.meets ? ` Likely to meet our ${w.players[x.meets]!.last}.` : ''}`).join(' ')}`] : []; });
+  const part = PARTS.flatMap(([k, name]) => { const xs = r.found.filter((x) => x.part === k); return xs.length ? [`${name}: ${xs.map((x) => `${inWords(w, x)} (${x.figs.map((g) => `${g.name.toLowerCase()} ${g.them}, ${beside(g)}`).join('; ')})${x.meets ? ` Likely to meet our ${w.players[x.meets]!.last}.` : ''}`).join(' ')}`] : []; });
   return `Report by our scout ${r.scout.first} ${r.scout.last}, from ${r.seen} matches of theirs:\n${part.join('\n') || 'Nothing about them stands out.'}`;
 }
 

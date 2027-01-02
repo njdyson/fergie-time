@@ -15,12 +15,15 @@ export type Aim = -1 | 0 | 1;
 /** What you and the board agreed. */
 export interface Deal { aim: Aim }
 export const USUAL_DEAL: Deal = { aim: 0 };
-const rungOf = (w: World, c: Club): number => { const rank = w.clubs.filter((x) => x.div === c.div).sort((a, b) => b.rep - a.rep).indexOf(c) + 1; return rank <= 1 ? 0 : rank <= 3 ? 1 : rank <= 7 ? 2 : rank <= 11 ? 3 : 4; };
+/** The places above are out of sixteen. Winning and going up mean the same however many there are, and so does staying out of the last three. */
+const placeIn = (rung: number, clubs: number): number => { const at = RUNGS[rung]![0]; return at <= 3 ? at : at === 13 ? clubs - 3 : Math.round((at * clubs) / 16); };
+const inDiv = (w: World, c: Club): Club[] => w.clubs.filter((x) => x.div === c.div);
+const rungOf = (w: World, c: Club): number => { const all = inDiv(w, c).sort((a, b) => b.rep - a.rep), rank = all.indexOf(c) + 1, i = RUNGS.findIndex((_, k) => rank <= placeIn(k, all.length)); return i < 0 ? RUNGS.length - 1 : i; };
 /** Whether there is anything further to ask for, or less to promise. */
 export const canAim = (w: World, c: Club, aim: Aim): boolean => RUNGS[rungOf(w, c) - aim] !== undefined;
 export function goal(w: World, c: Club, aim: Aim = 0): World['board'] {
-  const r = RUNGS[rungOf(w, c) - aim] ?? RUNGS[rungOf(w, c)]!;
-  return { text: r[c.div + 1] as string, target: c.div === 1 && r[0] === 13 ? 14 : r[0], confidence: 55, warned: false };
+  const n = inDiv(w, c).length, at = rungOf(w, c), k = RUNGS[at - aim] ? at - aim : at, r = RUNGS[k]!;
+  return { text: r[c.div + 1] as string, target: placeIn(k, n) + (c.div === 1 && r[0] === 13 ? 1 : 0), confidence: 55, warned: false };
 }
 const round50 = (v: number): number => Math.round(v / 50) * 50;
 /** In thousands, what a bigger or smaller promise does to the transfer money. */
