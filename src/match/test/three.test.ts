@@ -28,7 +28,7 @@ describe('the match in 3D', () => {
     three = [p, play('f2'), play('f3')];
     // off the shelf, where there is nothing to go on but positions
     film = openReel(packReel({ half: p.half, kits: [{ body: '#f00', trim: '#fff', ink: '#fff' }, { body: '#00f', trim: '#fff', ink: '#fff' }], seed: 1, passages: passages(p, 'extended') })).passages;
-  });
+  }, 60_000);
   const every = (f: (mo: Motion, i: number, m: Move, x: Passage) => void): void => { for (const x of film) { const mo = new Motion(x); for (let i = 0; i < 22; i++) for (const m of mo.moves(i, x.a)) if (m.t >= x.a && m.t <= x.b) f(mo, i, m, x); } };
 
   it('finds who struck every shot, from the positions alone', () => {
@@ -417,5 +417,18 @@ describe('the match in 3D', () => {
     for (let i = 1; i < at.length; i++) { expect(at[i]!.back).toBeGreaterThan(at[i - 1]!.back); expect(at[i]!.roof).toBeGreaterThan(at[i - 1]!.roof); }
     expect(at.map((p) => p.tiers.length)).toEqual([1, 1, 1, 2]);
     expect(at.map((p) => p.corners)).toEqual([false, false, true, true]);
+  });
+
+  it('has nobody going about with his shoulders behind his hips, and runs backwards by reaching back', () => {
+    const x = wholeMatch(p), m = new Motion(x), b = makeBody(), w = where(); let back = 0, all = 0; const lean: number[] = [];
+    for (let i = 0; i < 22; i++) for (let t = x.a + 5; t < x.a + 3000; t += 3) {
+      m.man(i, t, w); if (!w.here || m.party(t) || m.move(i, t) || m.jolt(i, t)) continue;
+      pose(m, i, t, TALL, i * 37, b); const c = Math.cos(w.face), s = Math.sin(w.face), ahead = (j: number): number => (b.at[j * 3]! - b.at[0]!) * c + (b.at[j * 3 + 2]! - b.at[2]!) * s;
+      lean.push(Math.atan2(ahead(J.neck), b.at[J.neck * 3 + 1]! - b.at[1]!));
+      // a foot in the air in front of him is a goose step
+      if (w.v > 2 && w.vx * c + w.vy * s < -0.8 * w.v) for (const q of [0, 1]) { all++; if (b.at[(J.ankle + q) * 3 + 1]! > 0.25 && ahead(J.ankle + q) > 0.3) back++; }
+    }
+    lean.sort((x, y) => x - y); expect(lean[Math.floor(lean.length / 2)]!).toBeGreaterThan(0.03); expect(lean[Math.floor(lean.length / 20)]!).toBeGreaterThan(-0.1);
+    expect(all).toBeGreaterThan(20); expect(back / all).toBeLessThan(0.02);
   });
 });
