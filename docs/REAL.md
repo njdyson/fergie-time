@@ -35,3 +35,20 @@ node --import tsx lab/real/finish.ts pack.json second portraits real.teams
 2. **How he plays** (`fit.ts`). Ratings do not say who shoots on sight or who never stops tackling. His real figures do, so his nature is changed, and his skills a little, until the game would have him differ from men like him by as much as he does in life.
 3. **A season** is played, only to see how everybody turns out and to fill the columns nobody publishes.
 4. **The day it begins** (`finish.ts`). Everybody goes back to where he really is. Last season's table, his league seasons and his figures are the real ones. Expected goals, take-ons and average ratings are not published, so they are worked out from what the game gives men like him.
+
+## How close it comes
+
+Two seasons played with the 2026/27 file, the second after one correction. For 724 men with 1,200 minutes in both, how well what they do every 90 minutes agrees with life (1 is perfect):
+
+| | Agreement | In life | In here |
+| --- | --- | --- | --- |
+| Shots | 0.81 | 1.35 | 1.18 |
+| Chances made | 0.67 | 0.99 | 0.88 |
+| Goals | 0.66 | 0.14 | 0.12 |
+| Tackles | 0.54 | 1.56 | 1.88 |
+| Assists | 0.33 | 0.10 | 0.08 |
+| Yellow cards | 0.17 | 0.19 | 0.15 |
+
+Passes agree within a position (0.70) but not across them: centre backs pass about half as often here as in life, and strikers two or three times as often. That is the engine, not the ratings.
+
+One season's table agrees with how strong the clubs are at about 0.4 to 0.65, because the second division's sides are so close together in the ratings.
