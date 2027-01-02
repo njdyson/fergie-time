@@ -190,7 +190,7 @@ Later engine rounds build on the new one, so undo those first, newest first. Eac
 | ENGINE, OPPONENT ROUND, 2 January 2027 | Who you play matters, a beaten man is beaten (PR 110) | the merge's first parent |
 | ENGINE, CROWDING, 2 January 2027 | One man goes to the ball, kick-offs in formation (PR 119) | the merge's first parent |
 | ENGINE, STUCK BALL, 2 January 2027 | A shot that runs out of pace is anybody's ball, and the referee steps in if the ball ever stays put (PR 123) | the merge's first parent |
-| ENGINE, CROSSES, 2 January 2027 | Crosses with an arc, and nobody clears it where he cannot see | the merge's first parent |
+| ENGINE, CROSSES, 2 January 2027 | Crosses with an arc, and nobody clears it where he cannot see (PR 126) | the merge's first parent |
 
 **Keep the stuck ball fix whatever else is undone.** The old engine had the fault too: in about one match in 75 a weak shot rolled to a stop short of the line, still counted as a shot in flight that nobody may touch, and both sides stood over it until the whistle. `npm run lab:stuck` looks for it: none in 1,500 matches now.
 
