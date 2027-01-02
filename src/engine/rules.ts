@@ -1,7 +1,7 @@
 /** The referee, the dead ball, and the clock. */
 import { chance, gauss, pickWeighted, rand } from './rng.ts';
 import { Act, type MatchState, type MP, type RestartKind, type RestartState, type Side } from './types.ts';
-import { BOX_HALF, CY, GOAL_HALF, H, LX, TPS, W, c01, clamp, dist, from, fx, fy, hyp, offsideLine } from './pitch.ts';
+import { BOX_HALF, CY, GOAL_HALF, H, LX, LY, TPS, W, c01, clamp, dist, from, fx, fy, hyp, offsideLine } from './pitch.ts';
 import { annoy, ef, lift, occasion, takeUp, teamLift } from './mind.ts';
 import { homeSpot, put } from './offball.ts';
 import { decide } from './onball.ts';
@@ -78,6 +78,8 @@ function behind(r: RestartState, p: MP, x: number, y: number, back: number): voi
   p.ty = clamp(r.kind === 'throw' ? r.y + (r.y < CY ? -0.6 : 0.6) : r.y - ((y - r.y) / d) * back, -1.6, H + 1.6);
 }
 
+/** Where the back line stands for a kick-off, and how far apart the two wide men are, in metres of a full-size pitch. */
+const KICKOFF_BACK = 24, KICKOFF_WIDE = 50;
 /** Everyone walks to where they ought to be. */
 function arrange(S: MatchState): void {
   const r = S.restart!;
@@ -92,7 +94,11 @@ function arrange(S: MatchState): void {
       const inPoss = side === att;
       const h = homeSpot(S, p, inPoss);
       let x = h.x, y = h.y;
-      if (r.kind === 'kickoff') { x = Math.min(p.pos === 'GK' ? 5 : homeSpot(S, p, false).x + 6 * LX, W / 2 - (inPoss ? 0.6 : 9.6 * LX)); y = homeSpot(S, p, false).y; }
+      if (r.kind === 'kickoff') {
+        // the formation as the manager drew it, folded into their own half
+        const at = S.teams[side].tactic.slots[p.slot]!, near = inPoss ? 51.5 : 42.5;
+        x = (p.pos === 'GK' ? 5 : KICKOFF_BACK + c01(at.ox) * (near - KICKOFF_BACK)) * LX; y = p.pos === 'GK' ? CY : CY + (at.oy - 0.5) * KICKOFF_WIDE * LY;
+      }
       put(S, p, x, y, 0.5, Act.SETUP);
     }
   }
@@ -349,6 +355,8 @@ export function goal(S: MatchState, scoring: Side): void {
   const heat = 0.5 + occasion(S);
   if (p && !own) {
     p.st.goals++; p.st.onTarget++;
+    // a cross or a pass that goes all the way in is a shot too, once it has
+    if (!sh) p.st.shots++;
     lift(p, 0.42); p.frus *= 0.3;
     const box = fx(S, p.side, b.fromX) > W - 17;
     void box;

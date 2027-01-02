@@ -20,7 +20,7 @@ export function watch(j: { i: number; over?: object }): Odd {
   const n: Record<string, number> = {}, at: Record<string, string[]> = {};
   const add = (k: string, v = 1, note = ''): void => { n[k] = (n[k] ?? 0) + v; if (note && (at[k] ??= []).length < 3) at[k]!.push(`${j.i}@${S.tick} ${note}`); };
   const pair = new Map<number, { a: number; d: number[]; sum: number }>(), loop = Array.from({ length: 22 }, () => ({ h: 0, v: 0, d: [] as number[] }));
-  let was = S.phase, face = S.P.map((p) => p.face), kind = '', taker = -1;
+  let was = S.phase, face = S.P.map((p) => p.face), kind = '', taker = -1, crowd = 0;
   while (S.phase !== 'end' && S.tick < 80000) {
     if (S.restart) { kind = S.restart.kind; taker = S.restart.taker; }
     step(S);
@@ -31,6 +31,10 @@ export function watch(j: { i: number; over?: object }): Odd {
       add(`taken ${kind}`); if (off > Math.PI / 2) add(`back turned at ${kind}`, 1, `${Math.round(off * 57)}deg`);
     }
     was = S.phase; face = P.map((p) => p.face);
+    // three of them round a ball that is nowhere near their goal, the way small boys play
+    const has = b.own >= 0 ? P[b.own]!.side : b.lastSide, away = S.dir[has] > 0 ? W - b.x : b.x;
+    crowd = live && !b.hands && away > 25 && P.filter((q) => !q.off && q.side !== has && q.pos !== 'GK' && Math.hypot(q.x - b.x, q.y - b.y) < 5).length >= 3 ? crowd + 1 : 0;
+    if (crowd === 10) add('three round the ball for a second', 1, `${b.x.toFixed(0)},${b.y.toFixed(0)}`);
     if (live && b.own >= 0 && !b.hands) {
       const p = P[b.own]!, c = Math.cos(p.face), s = Math.sin(p.face), out = Math.max(p.x < 4 ? -c : p.x > W - 4 ? c : 0, p.y < 4 ? -s : p.y > H - 4 ? s : 0);
       if (p.x < 4 || p.x > W - 4 || p.y < 4 || p.y > H - 4) { add('s on the ball by a line', 0.1); if (out > 0.5) { add('s facing the crowd', 0.1); add(`  facing the crowd, ${NAME[p.act]}`, 0.1, `${p.x.toFixed(0)},${p.y.toFixed(0)}`); } }
