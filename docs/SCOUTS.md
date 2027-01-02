@@ -87,25 +87,30 @@ The scout on the next opponent, or the better of them if both are, writes a repo
 - **He leaves out what he is not sure of.** Each thing he can say has a `settles`, as for players: the matches it takes before half of what shows is the side and not the day. Anything nearer than 0.7 of a spread to ordinary, after allowing for that, goes unsaid.
 - **Where he says little.** What a side does settles in a few matches. What it gives away mostly does not: how many goals they let in, or which flank they let them in from, says next to nothing about the next match after sixteen of them (agreement 0.0 for goals let in, 0.1 for the flank, one world). So there is no "attack down their left". He names the man instead.
 - **Men.** At most one line about each, and nothing said twice. Attackers are mentioned for what they are good at, defenders for what they are not. He adds who of ours is likely to meet him, from both shapes.
-- **No advice.** He does not say what team or tactics to pick.
+- **Who is the better side.** He compares the chances each side makes and gives away, and says so first if there is a clear gap. Against a weaker side he adds that we should not sit back. That is his only word on tactics, because it is the only one that held up (below). Against a side from the other division he says nothing about it.
 
-How often is he right? `npm run lab:rivals -- claims <world>...` splits each side's first 16 matches into odd and even ones, lets him speak from one half and looks at the other. In two worlds, each thing he would have said was still true of the side, compared with the usual one, 191 times out of 205. Guessing would manage about half. `settles` comes from the same run:
+How often is he right? `npm run lab:rivals -- claims <world>...` splits each side's first 16 matches into odd and even ones, lets him speak from one half and looks at the other. `settles` comes from the same run. On the engine after the opponent round, over two worlds, some habits settle as fast as ever and others now hardly at all, so he says those far less often:
 
 | What he counts | Odd and even matches agree | Settles in, matches |
 |---|---|---|
-| Through balls, average pass, crosses | 0.85, 0.84, 0.83 | 1.5 |
-| Men beaten | 0.78 | 2 |
-| Attacks through the middle, possession | 0.73, 0.71 | 3 |
-| Giving it away | 0.69 | 3.5 |
-| Winning it back, tackles won | 0.65, 0.65 | 4 |
-| Danger from headers, headers won | 0.63, 0.63 | 4.5 |
-| Opponents getting past their man | 0.56 | 6 |
-| Attacks down one side | 0.46 left, 0.64 right | 7 |
-| Opponents caught offside | 0.42 | 10 |
+| Average pass, through balls | 0.92, 0.89 | 1 |
+| Men beaten | 0.86 | 1.5 |
+| Giving it away, possession | 0.70, 0.68 | 3.5 |
+| Chances made, less those given away | 0.55 | 6 |
+| Tackles won, winning it back | 0.56, 0.54 | 6, 6.5 |
+| Attacks through the middle | 0.44 | 10 |
+| Headers won | 0.42 | 11 |
+| Opponents caught offside | 0.37 | 14 |
+| Crosses | 0.34 | 15 |
+| Opponents getting past their man | 0.29 | 19 |
+| Attacks down one side | 0.49 left, 0.03 right | 20 |
+| Danger from headers | 0.19 | 35 |
+
+With these, what he would have said was still true of the side 103 times out of 114. Guessing would manage about half. On the engine before, it was 191 out of 205.
 
 ### Does it pay to change tactics for them?
 
-More than it used to. This was measured twice.
+Not yet, beyond one thing: do not sit back against a weaker side. It was measured on two engines.
 
 On the engine of 1 January 2027, hardly. 7,000 matches in two worlds (`npm run lab:rivals -- orders` and `read`) gave one side random orders against an opponent playing its own way. The figures are expected goals, for moving an order from 10 to 90:
 
@@ -122,23 +127,33 @@ On the engine of 1 January 2027, hardly. 7,000 matches in two worlds (`npm run l
 
 Each is give or take 0.04. The last column has the luck taken out, and its true value could be anything up to about 0.1 more. So the best plan is nearly the same whoever you play: knowing an opponent perfectly and setting every order to suit would be worth a few hundredths of a goal a match. Nothing on the report says which order to change either. The best candidate, a high line against a side that gets beaten one against one, showed in the first world and not in the second. Attacking the weaker full back's side gained nothing in the world where that was tried.
 
-That is why the scout gives no advice on tactics. If the engine changes so that a high line suffers against quick forwards, or a weak flank can be picked on, measure this again: the last column is the one to watch.
-
-**On the engine after the opponent round (2 January 2027)** the last column is two to four times as big. One world, 3,200 matches:
+**On the engine after the opponent round (2 January 2027)** more depends on who you play, but it is mostly how good they are, not how they play. 3,400 matches in two worlds, with the version that was kept:
 
 | Order | Against anybody | How much that differs from one opponent to the next |
 |---|---|---|
-| Counter-pressing | 0.00 | 0.32 |
-| Pressing | -0.17 | 0.27 |
-| Mentality | +0.19 | 0.23 |
-| Defensive line | +0.16 | 0.20 |
-| Directness | +0.18 | 0.16 |
-| Width | -0.03 | 0.15 |
-| Compactness | +0.23 | 0.11 |
-| Marking | +0.33 | 0.11 |
-| Tempo | -0.24 | 0.00 |
-| Attack down the left rather than the right | +0.03 | 0.00 |
+| Mentality | +0.22 | 0.40 |
+| Marking | +0.32 | 0.18 |
+| Compactness | +0.25 | 0.18 |
+| Directness | +0.09 | 0.22 |
+| Tempo | -0.23 | 0.16 |
+| Defensive line | +0.30 | 0.09 |
+| Pressing, counter-pressing, width | -0.10, +0.06, -0.09 | 0.00 |
+| Attack down the left rather than the right | -0.03 | 0.00 |
 
-The true values in the last column could be about 0.1 more. What the report says begins to point at the right order, too: a high line looked worth less against sides who play long or beat their man, and counter-pressing worth less against sides who keep the ball and more against those who go long. Each of those is two to three standard errors, out of 180 questions asked, in one world. So measure a second world before the scout says any of it. "Where to attack" was pulled harder in this run than in the version that was kept.
+Each in the first column is give or take 0.06, and the last column could be about 0.1 more.
 
-Telling our men about theirs beforehand was tried too, through what the engine already has for it: a man is wary of one who has beaten him before (`foes`, `respect`). 400 matches, each played with nothing said, with the scout's view of each man, with the opposite of it, wary of everybody and afraid of nobody. None moved the balance of expected goals by more than luck (give or take 0.06), not even the opposite of the truth. So film of the next opponent would be for show, and was not built.
+- **How good they are matters.** Going from 10 to 90 on mentality is worth 0.27 less for every spread the opponent is above ordinary (4.9 standard errors, 2.6 and 4.5 in the two worlds), and 0.17 more for every spread we are. A higher line goes the same way, more weakly.
+- **How they play hardly does.** Once their level is allowed for, no pairing of a habit with an order stood out from the 135 tried. An earlier run of 3,200 matches, with a stronger "where to attack", had pointed to a high line being worth less against sides who play long or beat their man, and to counter-pressing. Neither came back, apart from a lean towards a lower line against sides who play through balls.
+
+**Does acting on it win points?** Not against an ordinary plan. In a third world, 900 fixtures between sides clearly apart in chances made and given away were each played three times: with the club's usual tactics, bolder or more careful to suit the gap (up to 0.25 on mentality and 0.13 on the line), and the other way round. In expected goals, over the usual tactics:
+
+| | To suit | The opposite |
+|---|---|---|
+| The better side (434) | -0.06 | -0.22, and -0.24 points a match |
+| The weaker side (466) | +0.03 | -0.02 |
+
+Each is give or take 0.06 (0.08 for points). So what clubs do as a rule is already about right, and the one mistake that shows is sitting back against a weaker side. Hence the only advice he gives. `npm run lab:rivals -- act` does this again.
+
+All of this was measured before the crowding fix of the same day (PR 119), which changes what pressing, compactness and marking are worth, so read the table of orders as a guide only. The advice itself was checked again after it, in a fourth world with 600 fixtures, and holds: for the better side, sitting back cost 0.26 expected goals (give or take 0.08) and 0.23 points a match (give or take 0.10), and playing to suit gained nothing (+0.01). In that world 57 of 64 things the scout would have said held up.
+
+Telling our men about theirs beforehand was tried too, through what the engine already has for it: a man is wary of one who has beaten him before (`foes`, `respect`). On the engine of 1 January, 400 matches were each played with nothing said, with the scout's view of each man, with the opposite of it, wary of everybody and afraid of nobody. None moved the balance of expected goals by more than luck (give or take 0.06), not even the opposite of the truth. So film of the next opponent would be for show, and was not built.
