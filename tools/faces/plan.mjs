@@ -3,9 +3,8 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { invent } from './people.mjs';
 import { PER_SHEET } from './sheet.mjs';
-/** Most men of each kind wanted: [seen from 18, from 25, only at 33]. Ten seasons of a career with 32 clubs, as eight test careers needed,
- * and on top of that about 700 for the men who come on to the market from outside the leagues: two seasons of arrivals, whose faces come round again, and ten seasons of those who get signed. */
-const NEED = { north: [588, 460, 153], black: [215, 159, 52], mixed: [110, 99, 42], south: [152, 181, 71], maghreb: [35, 43, 15], desi: [19, 10, 4], asia: [24, 48, 23] };
+/** Most men of each kind that any of eight ten-season careers needed: [seen from 18, from 25, only at 33]. */
+const NEED = { north: [547, 277, 80], black: [201, 120, 32], mixed: [100, 54, 19], south: [83, 66, 22], maghreb: [26, 22, 8], desi: [19, 9, 4], asia: [14, 17, 6] };
 const folder = process.argv[2], file = `${folder}/plan.json`, library = new URL('library/', import.meta.url).pathname;
 const read = (name) => { const f = [`${folder}/${name}`, `${library}${name}`].find(existsSync); return f && JSON.parse(readFileSync(f, 'utf8')); };
 const plan = read('plan.json') ?? [], have = plan.flatMap((s) => s.men);
