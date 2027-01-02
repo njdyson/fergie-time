@@ -14,7 +14,7 @@ export const BODY = {
   /** How much harder a cross is to place than a pass as long. */
   cross: 1.327,
   /** How much harder it is to put one in front of a man than to his feet. */
-  thread: 1,
+  thread: 1.2,
   /** How much a man on his toes spoils a first touch. */
   pressTouch: 0.2073,
   /** How much harder it is to bring down a ball out of the air. */
@@ -44,7 +44,7 @@ export const BODY = {
   /** How much slower a man sets off the way he is not facing. */
   hips: 0.5,
   /** How often a ball over the top comes off, next to how it looks. */
-  overTop: 1,
+  overTop: 0.6,
   /** How far short of the spot a ball over the top is made to land, metres. */
   dropShort: 11,
   /** How far a man standing over the ball keeps one opponent from it with his body. */

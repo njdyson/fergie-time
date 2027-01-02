@@ -343,7 +343,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
           const ex = clamp(q.x + Math.cos(ang) * L0, 3, W - 3), ey = clamp(q.y + Math.sin(ang) * L0, 3, H - 3);
           const dd = hyp(ex - bx, ey - by);
           const rt = reachTime(q, ex, ey) - (running ? 0.3 : 0.05);
-          const v0 = Math.min(26, rollLaunch(dd, 3.6));
+          const v0 = Math.min(26, rollLaunch(dd, onTo(q)));
           const lane = laneOdds(S, side, bx, by, ex, ey, v0, rt, blur);
           const T = 0.85 + 0.034 * dd;
           const over = dd > 16 && dd < maxAir ? airOdds(S, side, q, ex, ey, Math.max(T, rt - 0.1), rt, dd) * BODY.overTop * (0.62 + 0.25 * passSkill) : 0;
@@ -533,6 +533,8 @@ function choose(S: MatchState, p: MP, press: number): Choice {
 }
 
 const LEADS = [0.35, 0.65, 1];
+/** How hard a ball should still be rolling when it gets in front of him: the faster he is going the firmer. */
+export const onTo = (q: MP): number => 3.4 + 0.5 * hyp(q.vx, q.vy);
 const CARRY_ANGLES = [0, 0.5, -0.5, 1.05, -1.05, 1.75, -1.75, Math.PI];
 
 /** His own estimate, coloured by how the duel has gone so far today. */

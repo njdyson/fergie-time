@@ -7,7 +7,7 @@ import {
 } from './pitch.ts';
 import { ef, steadiness, behindHim, unset } from './mind.ts';
 import { loft, predict } from './ball.ts';
-import { keeperOf, keeperOut, shotBlockers } from './onball.ts';
+import { keeperOf, keeperOut, onTo, shotBlockers } from './onball.ts';
 import { emit } from './log.ts';
 
 export const HABIT_OF: Partial<Record<KickKind, Habit>> = {
@@ -83,7 +83,7 @@ export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty:
     b.vz = l.vz * (1 + gauss(R) * s * 1.2);
     b.curl = cross ? (rand(R) - 0.5) * 0.06 : 0;
   } else {
-    const va = kind === 'through' ? 3.6 : 8 + 0.11 * d + 2.6 * (S.teams[p.side].tactic.tempo - 0.5);
+    const va = kind === 'through' ? (mate ? onTo(mate) : 3.6) : 8 + 0.11 * d + 2.6 * (S.teams[p.side].tactic.tempo - 0.5);
     const v = Math.min(29, rollLaunch(d, va)) * pace;
     b.vx = Math.cos(ang) * v; b.vy = Math.sin(ang) * v; b.vz = 0; b.z = 0; b.curl = 0;
   }
@@ -193,7 +193,7 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
 function par(how: 'head' | 'close' | 'range', mode: '' | 'free' | 'pen', xg: number): number {
   if (mode) return mode === 'pen' ? 0.8 : 0.16;
   const l = Math.log(xg / (1 - xg));
-  return sig(how === 'head' ? 0.05 + 1.03 * l : how === 'close' ? 0.22 + 1.04 * l : 1.55 + 1.41 * l);
+  return sig(how === 'head' ? -0.02 + 0.97 * l : how === 'close' ? 0.04 + 0.95 * l : 1.2 + 1.36 * l);
 }
 
 export function armKeeper(S: MatchState, mode: '' | 'free' | 'pen' = ''): void {
