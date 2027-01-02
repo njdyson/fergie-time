@@ -13,7 +13,7 @@ import {
 } from './types.ts';
 import {
   CY, H, LX, TPS, W, c01, clamp, from, fx, fy, hyp, lossAt, nearestOpp, offsideLine, pressureOn, reachTime,
-  rollLaunch, rollSpeedAt, sig, worthOf, xgFrom,
+  rollLaunch, rollSpeedAt, sig, worthOf, xgFrom, hang,
 } from './pitch.ts';
 import { COST, ODDS, TRUST, type Sort } from './worth.data.ts';
 import { ef, occasion, steadiness, wrongWay, behindHim, unset } from './mind.ts';
@@ -145,6 +145,8 @@ function laneOdds(S: MatchState, side: Side, x0: number, y0: number, x1: number,
 }
 
 /** Same question for a ball in the air: only the landing matters. */
+/** How much being better in the air is believed to settle it. */
+const UP = 3;
 function airOdds(S: MatchState, side: Side, r: MP, x1: number, y1: number, T: number, recvT: number, d: number): number {
   const end = Math.max(T, recvT);
   let ok = recvT > T + 0.5 ? 0.5 : 0.93;
@@ -154,7 +156,8 @@ function airOdds(S: MatchState, side: Side, r: MP, x1: number, y1: number, T: nu
     if (q.off) continue;
     const tr = reachTime(q, x1, y1);
     if (tr < end + 0.3) {
-      const air = (r.sk.heading + r.sk.jumping - q.sk.heading - q.sk.jumping) * 0.45 + (r.height - q.height) * 1.6;
+      // if they both go up, who wins it? Everybody can see who is a head taller, and who cannot jump
+      const air = UP * (0.72 * (r.sk.heading - q.sk.heading) + 0.36 * (r.sk.jumping - q.sk.jumping) + 1.9 * (r.height - q.height) + 0.24 * (r.sk.strength - q.sk.strength));
       const keeper = q.pos === 'GK' && hyp(q.x - x1, q.y - y1) < 9 ? 0.25 : 0;
       ok *= 1 - c01(0.05 + 0.6 * sig((recvT - tr) / 0.3 - 0.1 - air) + keeper);
     }
@@ -368,7 +371,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     if (!first && !hands && restart !== 'throw' && (crossing || (d > 19 && d < maxAir)) || (hands && d > 24 && d < maxAir)) {
       const see2 = crossing ? 0.75 : see - 0.1;
       if (rand(R) < see2) {
-        const Tf = crossing ? 0.62 + 0.026 * d : 0.8 + 0.035 * d;
+        const Tf = crossing ? hang(d) : 0.8 + 0.035 * d;
         const ahead = crossing ? 0.8 : 0.6;
         const lx = clamp(q.x + q.vx * Tf * ahead, 1.5, W - 1.5), // a long ball drifts, so he keeps it clear of the touchline
           rim = crossing ? 1.5 : 1.5 + 0.09 * d, ly = clamp(q.y + q.vy * Tf * ahead, rim, H - rim);

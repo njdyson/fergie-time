@@ -122,6 +122,8 @@ export function rollLaunch(d: number, va: number): number {
   return Math.sqrt((va * va + q) * Math.exp(2 * ROLL_B * d) - q);
 }
 /** Horizontal launch speed to cover d metres in T seconds through the air. */
+/** Seconds a cross hangs. Lower than this and the first defender heads it away; much higher and they are all waiting for it. */
+export const hang = (d: number): number => 0.9 + 0.032 * d;
 export function airLaunch(d: number, T: number): number {
   return (Math.exp(DRAG * d) - 1) / (DRAG * T);
 }
@@ -203,4 +205,17 @@ export function offsideLine(S: MatchState, attack: Side): number {
   const ball = d > 0 ? S.ball.x : W - S.ball.x;
   // nobody bothers with offside in a small game
   return LX < 0.7 ? W : Math.max(b, ball, W / 2);
+}
+
+/** How far round from the way he faces a man can hit it hard, in radians. */
+const ROUND = 1.9;
+/** Which way it goes when he clears it. Running back at his own goal he cannot hook it up the pitch: he helps it on, out for a throw or a corner, whichever side of the goal is safer. */
+export function clearing(S: MatchState, p: MP, want: number): number {
+  let off = want - p.face; while (off > Math.PI) off -= 2 * Math.PI; while (off < -Math.PI) off += 2 * Math.PI;
+  const most = ROUND + 0.5 * (p.sk.agility - 0.5);
+  if (Math.abs(off) <= most) return want;
+  const b = S.ball, gx = S.dir[p.side] > 0 ? 0 : W, risky = (a: number): boolean => { const c = Math.cos(a) * (gx - b.x); if (c <= 0) return false; const y = b.y + Math.tan(a) * (gx - b.x); return Math.abs(y - CY) < GOAL_HALF + 3; };
+  const near = p.face + Math.sign(off) * most, far = p.face - Math.sign(off) * most;
+  if (!risky(near)) return near;
+  return risky(far) ? Math.atan2(CY + (b.y < CY ? -1 : 1) * (GOAL_HALF + 6) - b.y, gx - b.x) : far;
 }
