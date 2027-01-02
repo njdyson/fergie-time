@@ -5,6 +5,7 @@
  * goal, given how likely he thinks it is to come off. Skill decides what he
  * notices and how well he strikes it. Character bends what he fancies.
  */
+import { BODY } from './body.ts';
 import { type Ways, ways } from './ways.ts';
 import { chance, gauss, rand } from './rng.ts';
 import {
@@ -334,18 +335,24 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
       if (rand(R) < seeT) {
         const hx = S.dir[side] > 0 ? W : 0;
         const ang = Math.atan2(CY + (q.y - CY) * 0.72 - q.y, (hx - q.x) || 0.1);
-        const L0 = 6 + 7 * c01((W - qx) / 45) + q.sk.pace * 3;
-        const tx = clamp(q.x + Math.cos(ang) * L0, 3, W - 3), ty = clamp(q.y + Math.sin(ang) * L0, 3, H - 3);
-        const dd = hyp(tx - bx, ty - by);
-        const rt = reachTime(q, tx, ty) - (running ? 0.3 : 0.05);
-        const v0 = Math.min(26, rollLaunch(dd, 3.6));
-        const lane = laneOdds(S, side, bx, by, tx, ty, v0, rt, blur);
-        const T = 0.85 + 0.034 * dd;
-        const over = dd > 16 && dd < maxAir ? airOdds(S, side, q, tx, ty, Math.max(T, rt - 0.1), rt, dd) * (0.62 + 0.25 * passSkill) : 0;
-        const air = over > lane + 0.06;
-        const aim = 1 / (1 + Math.pow((dd * sgm * foot * (air ? 1.5 : 1)) / 2.4, 2));
-        const ok = Math.max(lane, over) * aim * 0.95;
-        const v = spotValue(S, side, tx, ty, -1, air ? T : Math.max(rt, dd / (v0 * 0.75))) * look;
+        const far = 6 + 7 * c01((W - qx) / 45) + q.sk.pace * 3;
+        // how far in front of him: into his stride, or a long way on for him to chase
+        let most = -1, tx = 0, ty = 0, air = false, ok = 0, v = 0;
+        for (let l = 0; l < 3; l++) {
+          const L0 = far * LEADS[l]!;
+          const ex = clamp(q.x + Math.cos(ang) * L0, 3, W - 3), ey = clamp(q.y + Math.sin(ang) * L0, 3, H - 3);
+          const dd = hyp(ex - bx, ey - by);
+          const rt = reachTime(q, ex, ey) - (running ? 0.3 : 0.05);
+          const v0 = Math.min(26, rollLaunch(dd, 3.6));
+          const lane = laneOdds(S, side, bx, by, ex, ey, v0, rt, blur);
+          const T = 0.85 + 0.034 * dd;
+          const over = dd > 16 && dd < maxAir ? airOdds(S, side, q, ex, ey, Math.max(T, rt - 0.1), rt, dd) * BODY.overTop * (0.62 + 0.25 * passSkill) : 0;
+          const up = over > lane + 0.06;
+          const aim = 1 / (1 + Math.pow((dd * sgm * foot * (up ? 1.5 : 1)) / 2.4, 2));
+          const k = Math.max(lane, over) * aim * 0.95;
+          const w = spotValue(S, side, ex, ey, -1, up ? T : Math.max(rt, dd / (v0 * 0.75))) * look;
+          if (k * w > most) { most = k * w; tx = ex; ty = ey; air = up; ok = k; v = w; }
+        }
         add('through', 'through', i, tx, ty, air, ok, v, keen(v) * fThru, lossAt(S, side, tx, ty));
       }
     }
@@ -525,6 +532,7 @@ function choose(S: MatchState, p: MP, press: number): Choice {
   return { opt: { ...o }, press };
 }
 
+const LEADS = [0.35, 0.65, 1];
 const CARRY_ANGLES = [0, 0.5, -0.5, 1.05, -1.05, 1.75, -1.75, Math.PI];
 
 /** His own estimate, coloured by how the duel has gone so far today. */

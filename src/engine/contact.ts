@@ -73,13 +73,21 @@ export function gain(S: MatchState, p: MP, how: 'control' | 'tackle' | 'claim' |
     // a stroll into the space in front of him while he looks
     const a = upfield(S, p);
     p.tx = clamp(p.x + Math.cos(a) * 4.5, 1, W - 1); p.ty = clamp(p.y + Math.sin(a) * 4.5, 1, H - 1); p.urg = 0.33; p.act = Act.CARRY;
-  } else if (!b.hands) { p.tx = p.x + p.vx * 0.3; p.ty = p.y + p.vy * 0.3; p.urg = 0.3; }
+  } else if (!b.hands) {
+    // taken in his stride if he is going the right way, stopped dead if he is not
+    const on = c01((p.vx * S.dir[p.side]) / 4) * (p.pos === 'GK' ? 0 : 1);
+    p.tx = clamp(p.x + p.vx * (0.3 + on), 1, W - 1); p.ty = clamp(p.y + p.vy * (0.3 + on), 1, H - 1); p.urg = 0.3 + 0.7 * on;
+  }
   S.path.n = 0;
 }
 
 /** With nobody near him a man takes a touch and lifts his head. */
 function lookUp(S: MatchState, p: MP): number {
-  const calm = Math.max(0, 1 - 1.5 * pressureOn(S, p));
+  // not if there is something on: few of them back, or the goal in front of him
+  let back = 0;
+  const x = fx(S, p.side, p.x);
+  for (let i = from((1 - p.side) as Side), e = i + 11; i < e; i++) { const q = S.P[i]!; if (!q.off && fx(S, p.side, q.x) > x) back++; }
+  const calm = Math.max(0, 1 - 1.5 * pressureOn(S, p)) * c01((back - 4) / 4) * (1 - c01((x - W * 0.72) / (W * 0.15)));
   const hurry = 0.6 * p.md.tempo + 0.7 * S.teams[p.side].tactic.tempo;
   return calm * (BODY.settle + 2.7 * BODY.settle * rand(S.rng)) * Math.max(0.15, 1.45 - hurry);
 }

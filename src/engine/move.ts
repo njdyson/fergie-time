@@ -42,7 +42,9 @@ export function move(p: MP, holdBall: boolean, gx = 0, gy = 0, room = 0): void {
   let ax = wx - p.vx, ay = wy - p.vy;
   const need = hyp(ax, ay);
   const slowing = want < hyp(p.vx, p.vy);
-  const lim = (slowing ? brake : acc) * (0.97 + 0.11 * p.sk.agility) * DT;
+  // setting off the way he is not facing, he has to get his hips round first
+  const back = slowing || need < 1e-6 || holdBall ? 0 : Math.max(0, 0.3 - (ax * Math.cos(p.face) + ay * Math.sin(p.face)) / need) / 1.3;
+  const lim = (slowing ? brake : acc * (1 - BODY.hips * back * (1.25 - 0.5 * p.sk.agility))) * (0.97 + 0.11 * p.sk.agility) * DT;
   if (need > lim) { ax *= lim / need; ay *= lim / need; }
   p.vx += ax; p.vy += ay;
   p.x = clamp(p.x + p.vx * DT, -2.5, 107.5);

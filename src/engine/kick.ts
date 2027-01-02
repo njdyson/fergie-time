@@ -3,7 +3,7 @@ import { BODY } from './body.ts';
 import { chance, gauss, rand } from './rng.ts';
 import { Act, type Habit, type KickKind, type MatchState, type MP, type Side } from './types.ts';
 import {
-  CY, DT, GOAL_HALF, W, c01, clamp, from, fx, fy, hyp, offsideLine, pressureOn, rollLaunch, sig, threat, xgFrom,
+  CY, DT, GOAL_HALF, W, c01, clamp, from, fx, fy, hyp, offsideLine, pressureOn, reachTime, rollLaunch, sig, threat, xgFrom,
 } from './pitch.ts';
 import { ef, steadiness, behindHim, unset } from './mind.ts';
 import { loft, predict } from './ball.ts';
@@ -72,10 +72,12 @@ export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty:
   const fromThreat = threat(S, p.side, b.x, b.y);
   if (air) {
     const cross = kind === 'cross';
-    const T = kind === 'throw' ? 0.35 + 0.045 * d : cross ? 0.62 + 0.026 * d : kind === 'through' ? 0.85 + 0.034 * d : 0.8 + 0.035 * d;
+    const T = kind === 'throw' ? 0.35 + 0.045 * d : cross ? 0.62 + 0.026 * d : kind === 'through' ? Math.max(0.85 + 0.034 * d, mate ? Math.min(2.8, reachTime(mate, tx, ty) - 0.3) : 0) : 0.8 + 0.035 * d;
     const z1 = cross ? 1.75 : kind === 'throw' ? 0.6 : 0.25;
     const z0 = kind === 'throw' ? 1.9 : b.z;
-    const l = loft(dx, dy, T, z0, z1);
+    // over the top it has to come down short of him and run on
+    const short = kind === 'through' ? BODY.dropShort / Math.max(d, 12) : 0;
+    const l = loft(dx * (1 - short), dy * (1 - short), kind === 'through' ? Math.max(0.9, T - 0.06 * BODY.dropShort) : T, z0, z1);
     b.z = Math.max(b.z, z0 * 0.99);
     b.vx = Math.cos(ang) * l.vh * pace; b.vy = Math.sin(ang) * l.vh * pace;
     b.vz = l.vz * (1 + gauss(R) * s * 1.2);

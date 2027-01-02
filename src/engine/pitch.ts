@@ -132,10 +132,15 @@ export function airTime(d: number, v0: number): number {
 // ── Players and space ───────────────────────────────────────────────────────
 
 /** Seconds for a player to get to a point, given how he is already moving. */
+/** Seconds it costs a man to turn right round and go. */
+const TURNING = 0.45;
 export function reachTime(p: MP, x: number, y: number): number {
   const dx = x - (p.x + p.vx * 0.3);
   const dy = y - (p.y + p.vy * 0.3);
-  return 0.22 + Math.sqrt(dx * dx + dy * dy) / (p.vmax * 0.8);
+  const d = Math.sqrt(dx * dx + dy * dy);
+  // a man facing the other way has to turn first, unless he is on the move already
+  const back = d < 1 ? 0 : Math.max(0, 0.3 - (dx * Math.cos(p.face) + dy * Math.sin(p.face)) / d) / 1.3;
+  return 0.22 + d / (p.vmax * 0.8) + TURNING * back;
 }
 
 export function dist(a: { x: number; y: number }, b: { x: number; y: number }): number {
