@@ -6,7 +6,7 @@ import { list, money, plural } from './kit.tsx';
 import { Info } from './hint.tsx';
 import { readBrief, type Limits, type Reading } from '../world/brief.ts';
 import { nationName } from '../world/names.ts';
-import { cheapFor, field, modestFor, wanted } from '../world/scouting.ts';
+import { cheapFor, field, jobsOf, modestFor, wanted } from '../world/scouting.ts';
 import { LOOKS } from '../world/seen.ts';
 import { leagues } from '../world/types.ts';
 
@@ -20,16 +20,16 @@ export const limitWords = (l: Limits): Array<[keyof Limits, string]> => ([
 /** What he is going to look for, as he would say it. */
 function plainWords(r: Reading): string {
   const job = wanted(r), must = limitWords(r.limits).filter((x) => x[0] !== 'value').map((x) => x[1]);
-  return `So ${/^[aeiou]/.test(job) ? 'an' : 'a'} ${job}${must.length ? `: ${list(must)}` : ''}. ${r.assumed ? 'You did not say what he should be good at, so I would judge him on' : 'I would judge him on'} ${list(r.want.map((k) => LOOKS[k].noun))}.${r.limits.value ? ' Good value counts in his favour.' : ''}`;
+  return `So ${/^[aeiou]/.test(job) ? 'an' : 'a'} ${job}${must.length ? `: ${list(must)}` : ''}. ${r.assumed ? 'You did not say what he should be good at, so I would judge him on' : 'I would judge him on'} ${jobsOf(r).map((j, _, all) => `${list(j.want.map((k) => LOOKS[k].noun))}${all.length > 1 ? ` as a ${wanted(j)}` : ''}`).join(', and on ')}.${r.limits.value ? ' Good value counts in his favour.' : ''}`;
 }
 /** The button that sends him. `told`: he has said it back himself, so it need not be spelled out again. */
-export function Ready({ r, told, busy, send }: { r: Reading; told: boolean; busy: boolean; send: () => void }): JSX.Element {
+export function Ready({ r, told, out = false, busy, send }: { r: Reading; told: boolean; /** he is looking already, for somebody else */ out?: boolean; busy: boolean; send: () => void }): JSX.Element {
   const n = r.group ? field(W(), r).length : 0;
   return (
     <div class="col" style="gap:10px">
       {!told && <div class="says" style="margin-top:0" role="status"><p>{r.group ? plainWords(r) : 'Which position do you mean?'}</p>{r.cannot.length > 0 && <p class="amber">I can't judge {r.cannot.join('; or ')}.</p>}{r.lost.length > 0 && <p class="amber">I did not follow {r.lost.map((x) => `"${x}"`).join(', ')}.</p>}</div>}
       {r.group && <div class="row wrap between"><span class="small mist" role="status">{n ? `${plural(n, 'player')} would come, can be afforded and could do a job at our level.` : 'Nobody we could get fits that. Ask for a little less.'}{told && <Info about="what he is looking for" text={plainWords(r)} />}</span>
-        <button class="btn main small" disabled={busy || !n} onClick={send}>Send him looking</button></div>}
+        <button class="btn main small" disabled={busy || !n} onClick={send}>{out ? 'Change his search' : 'Send him looking'}</button></div>}
     </div>
   );
 }

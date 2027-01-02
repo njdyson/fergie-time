@@ -54,7 +54,9 @@ What he wrote is kept on the device (the last 150 pieces, `fergie-words` in loca
 
 ## Telling a scout
 
-For a brief the model only listens. It writes a brief in the background (`noteDown`), is told how many players fit, and says back what it understood. There are no boxes to tick: Nick wants it to be purely a conversation. He goes when the manager says so (`set_off`) or presses the button. Watching, drills, trials and judging are done by the game as before, so a scout is no better for having a key, only easier to talk to. Without a key, or when nobody answers, `readBrief` in `src/world/brief.ts` picks out the words it knows.
+For a brief the model only listens. It writes a brief in the background (`noteDown`), is told how many players fit, and says back what it understood. There are no boxes to tick: Nick wants it to be purely a conversation.
+
+A few words are enough. He fills the gaps himself, goes at once (`set_off`) and says what he is looking for, because the manager can change it by saying so, also while he is out (`changeBrief`: what he has seen still counts). He may ask one short question, and only if nothing said gives him a position. "Either" is an answer: a brief can have up to three positions (`Wish.also`). The result of every look up reminds him of this, since the first version asked the same question three times. If he is following one player or on the next opponent he says what he would leave, and goes once he is told he may. Watching, drills, trials and judging are done by the game as before, so a scout is no better for having a key, only easier to talk to. Without a key, or when nobody answers, `readBrief` in `src/world/brief.ts` picks out the words it knows.
 
 ## The key
 

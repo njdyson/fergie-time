@@ -9,7 +9,8 @@ import { PlainBrief, Ready } from './brief.tsx';
 import { forgetKey, keepKey, key } from './key.ts';
 import { clubOf, trade } from '../world/brains.ts';
 import type { Reading } from '../world/brief.ts';
-import { follow, giveBrief, onJob, rankFinds } from '../world/scouting.ts';
+import { changeBrief, endBrief, follow, giveBrief, onJob, rankFinds } from '../world/scouting.ts';
+import { putOn } from '../world/backroom.ts';
 import { goesWith, suggests } from '../world/aides.ts';
 import { assistantOf, staffById, titleOf, type Staff } from '../world/staff.ts';
 import type { World } from '../world/types.ts';
@@ -21,7 +22,7 @@ import { converse, type Desk } from '../talk/converse.ts';
 import { MODEL, Trouble, type Turn, type Why } from '../talk/model.ts';
 import { liveFrom, type Now } from '../talk/now.ts';
 import { onlyToday, tacticAfter, terms, wrong, type Offer } from '../talk/offer.ts';
-import { jobOf, scoutDesk, scoutKnows, scoutNow } from '../talk/scout.ts';
+import { jobOf, onNow, scoutDesk, scoutKnows, scoutNow } from '../talk/scout.ts';
 
 /** Something he suggests, with a button. `take` does it, or says why it cannot be done any more. */
 interface Put { name: string; terms: string[]; note?: string; done: string; take: () => string | null; taken: boolean }
@@ -58,9 +59,13 @@ const number = (w: World, s: Staff): number => (w.staff ?? []).filter((x) => x.j
 /** Off he goes with a brief, if he is free. */
 function sendOff(s: Staff, r: Reading): boolean {
   const n = number(W(), s);
-  const job = jobOf(W(), n);
-  if (job) { say(`${s.first} is ${job}.`, true); return false; }
-  const b = act((w) => { const x = giveBrief(w, r); if (x) { x.scout = n; rankFinds(w, x); } return x; });
+  const b = act((w) => {
+    const on = w.briefs?.find((x) => x.scout === n);
+    if (on) return changeBrief(w, on.id, r);
+    // whatever else he was on, he has been told to leave it
+    w.scouts = w.scouts.filter((x, i) => (x.scout ?? i) !== n); putOn(w, s.id, 'talent');
+    const x = giveBrief(w, r); if (x) { x.scout = n; rankFinds(w, x); } return x;
+  });
   if (!b) { say('He needs to know which position you mean.', true); return false; }
   workScouts(); say(`${s.first} ${s.last} is on it.`);
   change(s, nowOf(s), (c) => ({ brief: null, asked: [], news: [...c.news, 'You have been sent to look for the player you wrote down.'] }));
@@ -80,8 +85,8 @@ function seat(s: Staff, c: Chat, text: string, puts: Put[], heard: Heard): { kno
     }),
   };
   if (s.job === 'scout') return {
-    knows: `${scoutNow(w, number(w, s))} ${scoutKnows(w, c.brief).replace(/^\[|\]$/g, '')}`,
-    desk: scoutDesk(w, s, [...c.asked, text].join(', ').slice(0, 400), { r: c.brief, heard: (r) => { heard.brief = r; }, off: () => { heard.off = true; }, watch: (id) => { same(); goAndWatch(s, id); } }),
+    knows: `${scoutNow(w, number(w, s))} ${scoutKnows(w, c.brief ?? onNow(w, number(w, s))).replace(/^\[|\]$/g, '')}`,
+    desk: scoutDesk(w, s, [...c.asked, text].join(', ').slice(0, 400), { r: c.brief, heard: (r) => { heard.brief = r; }, off: () => { heard.off = true; }, back: () => { same(); act((x) => { const b = x.briefs?.find((y) => y.scout === number(x, s)); if (b) endBrief(x, b.id); }); }, watch: (id) => { same(); goAndWatch(s, id); } }),
   };
   return { knows: whereWeAre(here()), desk: deskOf(briefFor(w), here, (o) => { const n = here(); offer({ name: o.name, terms: terms(n, o), ...(onlyToday(n, o) ? { note: 'How we play changes for this match only.' } : {}), done: 'The players know.', take: () => takeChange(o) }); }) };
 }
@@ -149,7 +154,7 @@ function starters(s: Staff, m: Session | null): string[] {
   if (s.duty === 'youth') return ['Who is there in the academy?', 'Which of our young players is coming on?', 'Who needs a rest?'];
   if (s.duty === 'rivals' && !onJob(w, number(w, s))) return ['How do they play?', 'Who should I worry about?', 'Where can we hurt them?'];
   if (s.job === 'coach') return ['How did training go?', w.ground ? 'What is the plan this week?' : 'Who is looking sharp?', 'Who needs a rest?'];
-  if (s.job === 'scout') return jobOf(w, number(w, s)) ? ['How are you getting on?', 'Who should we sign?'] : ['We need a striker who takes his chances', 'We need a quick full back, good value', 'Any good young players about?'];
+  if (s.job === 'scout') return jobOf(w, number(w, s)) ? ['How are you getting on?', 'Who should we sign?', 'Make it somebody younger'] : ['We need a striker who takes his chances', 'A left back or a left winger, whoever is best', 'Any good young players about?'];
   if (!m) return ['How do we beat them?', 'Who would you pick?', 'Who should I worry about?'];
   const lead = m.score()[m.side] - m.score()[1 - m.side]!;
   return m.stage === 'full' ? ['What went right?', 'What went wrong?'] : ['What are you seeing?', 'Who needs to come off?', lead > 0 ? 'How do we hold on to this?' : lead < 0 ? 'How do we get back into it?' : 'How do we win this?'];
@@ -169,7 +174,7 @@ export function Talk({ s = assistantOf(W()) }: { s?: Staff }): JSX.Element {
           : <div key={i} class="his"><div class="says">{x.text.split(/\n+/).map((p, k) => <p key={k}>{p}</p>)}</div>{x.puts.map((p) => <Suggested key={p.name} p={p} go={() => take(s, p)} />)}</div>)}
         {c.busy && <div class="his"><div class="says">{c.busy.text ? c.busy.text.split(/\n+/).map((p, k) => <p key={k}>{p}</p>) : <p class="mist">{s.first} is thinking<span class="dots" aria-hidden="true" /></p>}</div></div>}
         {c.lost && <div class="col" style="gap:8px" role="alert"><p class="mine">{c.lost.text}</p><p class="small amber">{SORRY[c.lost.why]}</p>{c.lost.why === 'key' ? <KeyForm /> : <div class="row"><button class="btn small" onClick={() => void ask(s, c.lost!.text)}>Ask again</button>{c.lost.why === 'money' && <a class="link small" href={MODEL.console} target="_blank" rel="noreferrer">Add credit</a>}</div>}</div>}
-        {scout && !job && c.brief && !c.busy && <Ready r={c.brief} told busy={false} send={() => sendOff(s, c.brief!)} />}
+        {scout && (!job || onJob(w, number(w, s))) && c.brief && !c.busy && <Ready r={c.brief} told out={!!w.briefs?.some((b) => b.scout === number(w, s))} busy={false} send={() => sendOff(s, c.brief!)} />}
       </div>
       {fresh && <div class="row wrap starts">{starters(s, m).map((x) => <button key={x} class="btn small" onClick={() => send(x)}>{x}</button>)}</div>}
       <form onSubmit={(e) => { e.preventDefault(); if (!c.busy && text.trim()) send(text); }}>

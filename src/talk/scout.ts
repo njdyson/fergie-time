@@ -6,13 +6,13 @@
  * as it always was and not by him.
  */
 import type { Pos } from '../engine/types.ts';
-import type { Limits, Reading, Wish } from '../world/brief.ts';
+import type { Job, Limits, Reading, Wish } from '../world/brief.ts';
 import { NEEDS } from '../world/brief.ts';
 import { clubOf, squadOf } from '../world/brains.ts';
 import { NATIONS, nationName } from '../world/names.ts';
 import { asking, clubOfPlayer, demand, playsFor, refuses, windowNote } from '../world/market.ts';
 import type { Player } from '../world/player.ts';
-import { beingWatched, cheapFor, field, GOES, inBrief, judged, modestFor, ourMen, verdict, wanted, type Find } from '../world/scouting.ts';
+import { beingWatched, cheapFor, field, GOES, inBrief, jobsOf, judged, modestFor, ourMen, verdict, wanted, type Find } from '../world/scouting.ts';
 import { LOOKS, rank, TRAITS, traitsFor, type Trait } from '../world/seen.ts';
 import { scoutNo, scoutsOf, type Staff } from '../world/staff.ts';
 import { character } from '../world/manners.ts';
@@ -28,7 +28,7 @@ const SPOTS: Record<string, [Group, Pos[] | null]> = {
   goalkeeper: ['GK', null], 'centre back': ['CB', null], 'left back': ['FB', ['LB']], 'right back': ['FB', ['RB']], 'full back, either side': ['FB', null],
   'holding midfielder': ['DM', null], 'central midfielder': ['CM', null], 'attacking midfielder': ['AM', null], 'left winger': ['W', ['LW', 'LM']], 'right winger': ['W', ['RW', 'RM']], 'winger, either side': ['W', null], striker: ['ST', null],
 };
-const spotOf = (r: Wish): string | undefined => Object.keys(SPOTS).find((k) => { const [g, pos] = SPOTS[k]!; return g === r.group && (pos?.[0] ?? null) === (r.pos?.[0] ?? null); });
+const spotOf = (r: Pick<Job, 'pos'> & { group: Group | null }): string | undefined => Object.keys(SPOTS).find((k) => { const [g, pos] = SPOTS[k]!; return g === r.group && (pos?.[0] ?? null) === (r.pos?.[0] ?? null); });
 const LEAGUES = { ours: 'our own', top: 'the top one', lower: 'the lower one' } as const;
 
 export function scoutBrief(w: World, s: Staff): string {
@@ -40,22 +40,28 @@ ${VOICE[s.manner]}
 ${lifeOf(w, s)}
 
 How to take a brief
-- Call note_down once you know which position is wanted. Each time replaces the whole note, so when the manager adds or changes something, write down everything again with the change made.
+- The manager is busy. A few words are enough for you to start: fill the gaps yourself like a scout who knows his job, go, and say what you are looking for. They can change it at any time by saying so, so a wrong guess costs nothing and a question does.
+- When they want somebody found, call note_down and then set_off straight away, in the same answer. Do not ask whether to go. Only if they are plainly thinking aloud, or say to wait, write it down without going.
+- Never ask about anything they have already answered, in any words. "Either", "any", "both", "whatever is best" and "you decide" are answers: write down every position that would do, up to three, or choose yourself.
+- A "left sided player" is a left back or a left winger, so write down both, and the same on the right. A "midfielder" is a central midfielder, a "defender" a centre back.
+- Ask a question only if nothing at all they have said tells you a position, and then one short one. If the answer does not settle it, look at our players, choose where we are shortest or oldest, and say why.
+- Each note replaces the whole of the last one, so when the manager adds or changes something, write down everything again with the change made, and set off again. That works while you are out looking too: you keep what you have seen.
 - Write down what the manager means, not only the words. "Someone to get on the end of crosses" is a striker who is good in the air. "Legs in midfield" is a central midfielder who does not tire and works hard.
 - Only write limits the manager asked for. Do not add an age, a price or a height of your own. Ordinary words have ordinary meanings: a young player is 22 or younger, an experienced one 28 or older, a tall one 1.85m or more.
 - Good value, a bargain, or not wanting to overpay means good_value. Cheap means cheap. They are different: good value may cost a lot if he is worth more.
 - Pick at most four qualities, the most important first. If the manager named none, leave qualities empty and you will look for what the job usually needs.
+- Somebody who goes straight into the team, or improves it, is better_than_ours.
+- Everybody you look at can be afforded, so do not bring up our budget, or what counts as cheap, unless they ask.
 - If they want someone like one of our players, or better than him, or to take over from him, look him up with our_player first.
-- The manager sees only what you say, not the note. So say back the position, what you will judge players on, and every limit, in your own words. If you left something out or had to guess, say that too.
-- When the manager tells you to go, or is plainly happy and done, call set_off. Never before that, and never because you think the brief is good enough. Then say a few words and no more.
-- If you cannot tell which position is wanted, do not guess. Ask one short question.
+- The manager sees only what you say, not the note. So say who you are off to look for: every position, what you will judge players on, and every limit, in your own words. If you left something out or had to guess, say that too. Do not end with a question.
+- If they want you to stop looking, call call_off.
 - If they ask for something you cannot judge from watching matches, such as character, injuries, how good he will become, or a loan, write down the rest and say plainly which part you cannot promise. Clubs here only buy and sell. Never pretend that you noted something you did not.
 
 What the scouts have found
 - Use findings for who has been found or is being watched, and other_player for one man at another club. Look before you answer, and never make up a figure, a name or something that happened.
 - Your judgement of a man comes with the look up. Give it in your own words, and where it says you have not seen enough, say that instead of guessing.
 - Say how sure you are. If a player has hardly been watched, say so, and offer to go and watch him. Once the manager agrees, or if they ask you to, call watch_him. It takes weeks, so say you will send a report, and do not guess what it will say.
-- You can do one job at a time. What you are on now is in the note before each message. While you are on an assignment, or on the sides we play next, you cannot take a brief or watch somebody else, so say what you are on, and who is free if anybody is. A scout on talent looks for good young players until he is given an assignment, and goes back to it afterwards.
+- You can do one job at a time. What you are on now is in the note before each message. A change to the search you are on is never a problem. If you are following one player, or on the sides we play next, a new search means leaving that, so say what you would leave and who is free, and go once the manager says so. A scout on talent looks for good young players until he is given an assignment, and goes back to it afterwards.
 - You cannot tell how good a player will become. If you have a hunch about a young one, it is in findings. Give it as a hunch, and have none about anybody else. What a club asks for is only what you expect, until somebody makes an offer.
 
 How you talk
@@ -72,10 +78,10 @@ const txt = (description: string): object => ({ type: 'string', description }), 
 const MORE: Partial<Record<Trait, string>> = { quick: 'pace', upDown: 'runs up and back, attacks and defends', lasts: 'stamina, as strong late on', works: 'work rate, pressing', wins: 'tackling, defending', reads: 'interceptions, positioning', safe: 'tidy, good short passing', forward: 'passes that gain ground', creates: 'assists, sets up shots', crosses: 'how many', delivers: 'how good his crosses are', beats: 'dribbling, tricky', chances: 'gets into scoring positions, goals', finishes: 'puts chances away', clean: 'few fouls and cards', claims: 'a keeper who commands his box', stops: 'saves shots' };
 export const SCOUT_TOOLS: Tool[] = [
   {
-    name: 'note_down', about: 'Write down who you will look for. This replaces the whole note. You are told how many players fit.',
+    name: 'note_down', about: 'Write down who you will look for. This replaces the whole note, also when you are out looking already. You are told how many players fit.',
     takes: {
-      type: 'object', required: ['position'], properties: {
-        position: { type: 'string', enum: Object.keys(SPOTS), description: 'Right sided or left sided matters for full backs and wingers. For centre backs and central midfielders a side means the foot he uses.' },
+      type: 'object', required: ['positions'], properties: {
+        positions: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', enum: Object.keys(SPOTS) }, description: 'Every position that would do, the likeliest first. Usually one. Two or three when the manager would take either, or does not mind. Right sided or left sided matters for full backs and wingers. For centre backs and central midfielders a side means the foot he uses.' },
         qualities: { type: 'array', maxItems: 4, items: { type: 'string', enum: TRAITS }, description: `What he must do well, most important first. ${TRAITS.map((k) => `${k}: ${LOOKS[k].name.toLowerCase()}${MORE[k] ? ` (${MORE[k]})` : ''}`).join('; ')}.` },
         oldest: num('The oldest he may be.'), youngest: num('The youngest he may be.'),
         fee_up_to: num('The most we would pay for him, in pounds. 2 million is 2000000.'), wage_up_to: num('The most he may want a week, in pounds.'),
@@ -88,7 +94,8 @@ export const SCOUT_TOOLS: Tool[] = [
       },
     },
   },
-  { name: 'set_off', about: 'Go and look for the player you have written down. Only when the manager has told you to go.', takes: { type: 'object', properties: {} } },
+  { name: 'set_off', about: 'Go and look for the player you have written down, or change the search you are on to it. Call it right after note_down when the manager wants somebody found.', takes: { type: 'object', properties: { leave: yes('Only when you are following one player or on the sides we play next, and the manager has said you can leave that.') } } },
+  { name: 'call_off', about: 'Stop the search you are on. Only when the manager wants it stopped.', takes: { type: 'object', properties: {} } },
   { name: 'findings', about: 'What all the scouts are on, and everything they have found so far: for each brief the names in order with what was made of them, every player being followed, the finished reports on single players, and the young players the scouts on talent have noticed.', takes: { type: 'object', properties: {} } },
   { name: 'other_player', about: 'What is known about one player who is not ours: his club, age, scores, season in figures, what he might cost, how well we know him, what you make of each side of his game, and what a scout has said about him.', takes: { type: 'object', properties: { name: txt('His surname, or his full name.') }, required: ['name'] } },
   { name: 'watch_him', about: 'Go and watch one player at another club for some weeks, and report when you know him. Only when the manager has asked for it or agreed to it.', takes: { type: 'object', properties: { name: txt('His surname, or his full name.') }, required: ['name'] } },
@@ -98,11 +105,14 @@ export const SCOUT_TOOLS: Tool[] = [
 
 /** What he wrote down, made into a brief. He can write anything, so nothing is taken on trust. */
 export function noteDown(text: string, input: unknown): Reading {
-  const x = obj(input), spot = Object.hasOwn(SPOTS, String(x.position)) ? SPOTS[String(x.position)]! : null;
-  if (!spot) throw new Error(`The position has to be one of: ${Object.keys(SPOTS).join('; ')}.`);
-  const [group, pos] = spot, can = traitsFor(group), asked = [...new Set(Array.isArray(x.qualities) ? x.qualities.map(String) : [])].slice(0, 4), L: Limits = {};
-  const bad = asked.filter((k) => !can.includes(k as Trait));
-  if (bad.length) throw new Error(`Nobody judges a ${String(x.position)} on ${bad.join(' or ').slice(0, 80)}. For him it can be: ${can.join(', ')}.`);
+  const x = obj(input), names = [...new Set((Array.isArray(x.positions) ? x.positions : [x.positions ?? x.position]).map(String))].slice(0, 3), all = names.map((k) => (Object.hasOwn(SPOTS, k) ? SPOTS[k]! : null));
+  if (!all.length || all.some((k) => !k)) throw new Error(`Each position has to be one of: ${Object.keys(SPOTS).join('; ')}.`);
+  // "full back, either side" takes in the left back
+  const spots = all.map((k) => k!).filter(([g, pos], _, xs) => !pos || !xs.some(([h, q]) => h === g && !q));
+  const asked = [...new Set(Array.isArray(x.qualities) ? x.qualities.map(String) : [])].slice(0, 4), L: Limits = {};
+  const bad = asked.filter((k) => !spots.some(([g]) => traitsFor(g).includes(k as Trait)));
+  if (bad.length) throw new Error(`Nobody judges a ${names.join(' or a ')} on ${bad.join(' or ').slice(0, 80)}. For him it can be: ${[...new Set(spots.flatMap(([g]) => traitsFor(g)))].join(', ')}.`);
+  const jobs = spots.map(([group, pos]): Job => { const want = (asked as Trait[]).filter((k) => traitsFor(group).includes(k)); return { group, pos, want: want.length ? want : [...NEEDS[group]] }; }), { group, pos, want } = jobs[0]!;
   const n = (k: string, lo: number, hi: number): number | undefined => {
     const v = x[k];
     if (v === undefined || v === null) return undefined;
@@ -128,12 +138,17 @@ export function noteDown(text: string, input: unknown): Reading {
   if (x.cheap === true && L.fee === undefined) L.cheap = true;
   if (x.modest_wages === true && L.wage === undefined) L.modest = true;
   for (const [k, to] of [['good_value', 'value'], ['no_club', 'free'], ['could_be_available', 'sale'], ['contract_nearly_up', 'ends'], ['better_than_ours', 'better']] as const) if (x[k] === true) L[to] = true;
-  return { text, group, pos, want: asked.length ? (asked as Trait[]) : [...NEEDS[group]], limits: L, assumed: !asked.length, cannot: [], lost: [] };
+  return { text, group, pos, want, limits: L, ...(jobs.length > 1 ? { also: jobs.slice(1) } : {}), assumed: !asked.length, cannot: [], lost: [] };
+}
+/** What he is out on now, as if he had just written it down. */
+export function onNow(w: World, n: number): Reading | null {
+  const b = w.briefs?.find((x) => x.scout === n);
+  return b ? { text: b.text, group: b.group, pos: b.pos, want: b.want, limits: b.limits, ...(b.also?.length ? { also: b.also } : {}), assumed: jobsOf(b).every((j) => j.want.join() === NEEDS[j.group!].join()), cannot: [], lost: [] } : null;
 }
 /** The other way round, to remind him of it. */
 export function asNoted(r: Reading): string {
   const L = r.limits, out: Record<string, unknown> = {
-    position: spotOf(r), qualities: r.assumed ? undefined : r.want, oldest: L.maxAge, youngest: L.minAge, fee_up_to: L.fee === undefined ? undefined : L.fee * 1000, wage_up_to: L.wage === undefined ? undefined : L.wage * 1000,
+    positions: jobsOf(r).map(spotOf), qualities: r.assumed ? undefined : [...new Set(jobsOf(r).flatMap((j) => j.want))].slice(0, 4), oldest: L.maxAge, youngest: L.minAge, fee_up_to: L.fee === undefined ? undefined : L.fee * 1000, wage_up_to: L.wage === undefined ? undefined : L.wage * 1000,
     cheap: L.cheap, good_value: L.value, modest_wages: L.modest, at_least_metres: L.tall, at_most_metres: L.small, foot: L.both ? 'both' : L.foot ? (L.foot < 0 ? 'left' : 'right') : undefined,
     countries: L.nations?.map(nationName), league: L.league && LEAGUES[L.league], no_club: L.free, could_be_available: L.sale, contract_nearly_up: L.ends, better_than_ours: L.better,
   };
@@ -141,12 +156,19 @@ export function asNoted(r: Reading): string {
 }
 
 const pounds = (k: number): string => `£${(k * 1000).toLocaleString('en-GB')}`;
+/** Wanting somebody better is a hope, not a rule. If nobody better is to be had, he looks for the nearest thing and says so, instead of coming back with a question. */
+function nearest(w: World, r: Reading): { x: Reading; near: string } {
+  if (!r.limits.better || field(w, r).length) return { x: r, near: '' };
+  const { better: _, ...limits } = r.limits, x = { ...r, limits };
+  return field(w, x).length ? { x, near: 'Nobody better than what we have would come and can be afforded, so you will look for the nearest to it. Tell the manager that. ' } : { x: r, near: '' };
+}
 /** How many there are, and if there are hardly any, which limit is in the way. */
 function fits(w: World, r: Reading): string {
   const n = field(w, r).length, them = ourMen(w, r).map((p) => `${p.last}, ${p.age}`).join(' and ');
   const tight = n > 3 ? [] : (Object.keys(r.limits) as Array<keyof Limits>).filter((k) => k !== 'value').map((k) => { const limits = { ...r.limits }; delete limits[k]; return { k, n: field(w, { ...r, limits }).length }; }).filter((x) => x.n > n).sort((a, b) => b.n - a.n);
   const named: Partial<Record<keyof Limits, string>> = { maxAge: 'the oldest age', minAge: 'the youngest age', fee: 'the fee', wage: 'the wage', tall: 'the height', small: 'the height', nations: 'the country', ends: 'the contract', sale: 'being available', free: 'having no club', better: 'being better than ours', modest: 'modest wages', both: 'using both feet' };
-  return `Written down. You will judge him on ${r.want.map((k) => LOOKS[k].noun).join(', ')}${r.assumed ? ', because nothing was asked for and that is what the job needs' : ''}. ${n === 1 ? '1 player' : `${n || 'No'} players`} at other clubs would come, can be afforded and could do a job at our level.${tight.length ? ` Without ${named[tight[0]!.k] ?? `the ${tight[0]!.k}`} there would be ${tight[0]!.n}.` : ''}${them ? ` We have ${them} there now.` : ''}`;
+  const on = jobsOf(r).map((j) => `${jobsOf(r).length > 1 ? `${aMan(j)} on ` : ''}${j.want.map((k) => LOOKS[k].noun).join(', ')}`).join('; ');
+  return `Written down: ${aMan(r)}. You will judge ${jobsOf(r).length > 1 ? '' : 'him on '}${on}${r.assumed ? ', because nothing was asked for and that is what the job needs' : ''}. ${n === 1 ? '1 player' : `${n || 'No'} players`} at other clubs would come, can be afforded and could do a job at our level.${tight.length ? ` Without ${named[tight[0]!.k] ?? `the ${tight[0]!.k}`} there would be ${tight[0]!.n}.` : ''}${them ? ` We have ${them} there now.` : ''} Do not ask the manager about any of this. If they want somebody found, set off now.`;
 }
 
 /** What he should know before he hears a word, which changes from week to week. */
@@ -170,7 +192,7 @@ const idle = (w: World): string[] => scoutsOf(w).map((_, i) => i).filter((i) => 
 /** How things stand with him and the others, in front of every message. */
 export function scoutNow(w: World, n: number): string {
   const job = jobOf(w, n), free = idle(w);
-  return job ? `You are ${job} at the moment. ${free.length ? `Free: ${free.join(' and ')}.` : 'All the scouts are busy. The manager can call one of you off, or move one off the sides we play next, in the scouting office.'}` : 'You are looking for good young players at the moment, and free to take an assignment.';
+  return job ? `You are ${job} at the moment.${w.briefs?.some((b) => b.scout === n) ? ' The manager can change that search, or stop it, just by telling you.' : ''} ${free.length ? `Free: ${free.join(' and ')}.` : 'All the scouts are busy. The manager can call one of you off, or move one off the sides we play next, in the scouting office.'}` : 'You are looking for good young players at the moment, and free to take an assignment.';
 }
 
 const known = (p: Player): string => (p.known >= 0.85 ? 'fully scouted' : p.known > 0.5 ? 'we know him fairly well' : p.known > 0.3 ? 'we know a little about him' : 'we hardly know him');
@@ -180,7 +202,7 @@ function findings(w: World): string {
       const p = w.players[f.player], c = p && clubOfPlayer(w, p.id);
       return p ? `${i + 1}. ${p.first} ${p.last}, ${p.pos.join('/')}, ${p.age}, ${playsFor(w, p, c) ? `${playsFor(w, p, c)}, about ${pounds(guess(asking(w, c, p)))}` : 'no club'}. ${b.trials[p.id] ? verdict(w, b, f) : 'Only watched for his own club so far.'} ${f.marks.map((m) => `${LOOKS[m.k].name}: ${rank(m.z, m.k)}${m.sure < 0.5 ? ', not sure yet' : ''}`).join('; ')}.` : '';
     };
-    return `${s.first} ${s.last} is looking for ${aMan(b)}, to judge on ${b.want.map((k) => LOOKS[k].noun).join(', ')}. ${b.goes >= GOES ? 'He has seen enough, and keeps the list up to date.' : 'He is still looking.'}\n${b.finds.map(him).filter(Boolean).join('\n') || 'No names yet.'}`;
+    return `${s.first} ${s.last} is looking for ${aMan(b)}, to judge on ${[...new Set(jobsOf(b).flatMap((j) => j.want))].map((k) => LOOKS[k].noun).join(', ')}. ${b.goes >= GOES ? 'He has seen enough, and keeps the list up to date.' : 'He is still looking.'}\n${b.finds.map(him).filter(Boolean).join('\n') || 'No names yet.'}`;
   });
   const followed = w.scouts.flatMap((f, i) => { const p = w.players[f.player], s = scoutNo(w, f.scout ?? i); return p ? [`${s.first} ${s.last} is watching ${p.first} ${p.last}, ${p.pos.join('/')}, ${p.age}, of ${clubOfPlayer(w, p.id)?.name ?? 'no club'}: ${f.weeks} weeks so far, ${known(p)}.`] : []; });
   const filed = [...(w.dossiers ?? [])].reverse().flatMap((d) => { const p = w.players[d.player]; return p ? [`${d.by} has finished a report on ${p.first} ${p.last}, ${p.pos.join('/')}, ${p.age}, of ${clubOfPlayer(w, p.id)?.name ?? 'no club'}. ${inBrief(judged(w, p))}`] : []; });
@@ -206,14 +228,16 @@ function other(w: World, name: unknown): string {
   ].join('\n\n');
 }
 
-/** `r` is what is written down already. `heard` is called every time he writes, and the last one counts. `off` is called when he goes. */
-export function scoutDesk(w: World, s: Staff, text: string, on: { r: Reading | null; heard: (r: Reading) => void; off: () => void; /** he goes to watch one man */ watch: (id: string) => void }): Desk {
-  let r = on.r, sent = false;
+/** `r` is what is written down already. `heard` is called every time he writes, and the last one counts. `off` is called when he goes, which may be from one search to another. */
+export function scoutDesk(w: World, s: Staff, text: string, on: { r: Reading | null; heard: (r: Reading) => void; off: () => void; /** he stops the search he is on */ back: () => void; /** he goes to watch one man */ watch: (id: string) => void }): Desk {
+  let sent = false;
   const n = (w.staff ?? []).filter((x) => x.job === 'scout').findIndex((x) => x.id === s.id), must = (): void => { const job = jobOf(w, n); if (job || sent) throw new Error(`You cannot, because you are ${job ?? 'about to go and look for somebody'}. ${idle(w).length ? `Free: ${idle(w).join(' and ')}.` : 'The others are busy too.'}`); };
+  let r = on.r ?? onNow(w, n);
+  const looking = (): boolean => !!w.briefs?.some((b) => b.scout === n);
   return {
     system: scoutBrief(w, s), tools: SCOUT_TOOLS,
     use(name, input) {
-      if (name === 'note_down' || name === 'set_off' || name === 'watch_him') must();
+      if (name === 'watch_him') must();
       if (name === 'findings') return findings(w);
       if (name === 'other_player') return other(w, obj(input).name);
       if (name === 'watch_him') {
@@ -222,12 +246,15 @@ export function scoutDesk(w: World, s: Staff, text: string, on: { r: Reading | n
         if (w.scouts.some((x) => x.player === p.id)) throw new Error('One of you is watching him already.');
         on.watch(p.id); return `You will go and watch ${p.last}. You write to the manager when you know him, which takes some weeks.`;
       }
-      if (name === 'note_down') { const x = noteDown(text, input), say = fits(w, x); r = x; on.heard(x); return say; }
+      if (name === 'note_down') { const { x, near } = nearest(w, noteDown(text, input)), job = looking() ? null : jobOf(w, n), say = `${near}${fits(w, x)}${job ? ` But you are ${job}, and would have to leave that. ${idle(w).length ? `Free: ${idle(w).join(' and ')}.` : 'Nobody else is free.'}` : ''}`; r = x; on.heard(x); return say; }
       if (name === 'set_off') {
         if (!r?.group) throw new Error('You do not know who you are looking for yet.');
         if (!field(w, r).length) throw new Error('There is nobody to go and see. Say so, and say what you would loosen.');
-        sent = true; on.off(); return 'You are on your way.';
+        const job = looking() ? null : jobOf(w, n);
+        if (job && obj(input).leave !== true) throw new Error(`You are ${job}, and would have to leave that. Say so, and go once the manager says you can. ${idle(w).length ? `Free: ${idle(w).join(' and ')}.` : 'Nobody else is free.'}`);
+        sent = true; on.off(); return `You are on your way, looking for ${aMan(r)}. Say so in a sentence or two, and ask nothing.`;
       }
+      if (name === 'call_off') { if (!looking()) throw new Error('You are not out looking for anybody.'); on.back(); r = null; return 'You have stopped looking.'; }
       if (name === 'next_opponent') { const f = nextUp(w); return f ? `${clubOf(w, f.home === w.me ? f.away : f.home).name}. ${scouted(w, f)}` : 'We have no match on the next matchday.'; }
       if (name === 'our_player') return man({ w, f: null, live: null }, obj(input).name);
       throw new Error('There is nothing like that to look at.');
