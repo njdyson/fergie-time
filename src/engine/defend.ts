@@ -201,7 +201,7 @@ export function steer(S: MatchState, p: MP): void {
       p.tx = cx + ux * stand; p.ty = cy + uy * stand;
       // the last few yards are taken under control, by men who know how
       const inFront = (p.x - q.x) * ux + (p.y - q.y) * uy > 0;
-      p.urg = clamp(0.64 + 0.42 * t.press + 0.24 * (p.md.workRate - 0.5) + 0.22 * deepness(S, p), 0.45, 1) * (0.7 + 0.3 * p.wind) * (inFront ? 1 - 0.55 * read * c01((5 - away) / 3) : 1);
+      p.urg = clamp(0.54 + 0.36 * t.press + 0.24 * (p.md.workRate - 0.5) + 0.26 * deepness(S, p), 0.45, 1) * (0.7 + 0.3 * p.wind) * (inFront ? 1 - 0.55 * read * c01((5 - away) / 3) : 1);
       // in front he gives ground as the man comes on, or stands his ground; the bolder he is the less he gives
       const give = inFront ? 1 - bite : 1;
       p.gx = q.vx * give; p.gy = q.vy * give;

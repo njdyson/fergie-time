@@ -267,8 +267,9 @@ function crowd(S: MatchState, p: MP, x: number, y: number): number {
 /** Stay level until it is played, as well as he can judge it. */
 export function holdLine(S: MatchState, p: MP): void {
   const b = S.ball;
-  p.urg = 1;
   const played = b.own < 0 && b.lastSide === p.side;
+  // flat out once it is on its way, and not before: until then he is getting himself moving
+  p.urg = played ? 1 : 0.74;
   if (played) { p.think = S.tick + 3; return; }
   const line = offsideLine(S, p.side);
   const ax = fx(S, p.side, p.x);
