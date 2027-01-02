@@ -169,7 +169,7 @@ function bidsFromAway(w: World, apart?: ReadonlySet<string>): void {
     if (mine && chance(R, OTHERS)) { const p = pick(R, sq); if (p && !p.listed && p.joined !== w.season) ask.push(p); }
     for (const p of ask) {
       const s = suitor(w, p), fee = tidy(asking(w, c, p) * s.share);
-      if (!mine) { if (c.squad.length > 21 && canSpare(w, c, p)) sellAway(w, c, p, fee); continue; }
+      if (!mine) { if (c.squad.length > 24 && canSpare(w, c, p)) sellAway(w, c, p, fee); continue; }
       if (w.offers.length < MANY && !w.offers.some((o) => o.player === p.id)) offer(w, p, s.club, fee, `They play ${s.club.id.startsWith('low') ? 'below us' : 'abroad'}, and have been looking for a man like him.`);
     }
   }

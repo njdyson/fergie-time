@@ -57,7 +57,7 @@ Rivals only buy a man who would improve their side, so the spare men of a Second
 - **They sell.** About six men a week come up for sale in the window and two a week while everybody waits for the next one, each with seasons behind him and a price made the same way as anybody's. They go when the window shuts. Half are of a standing to suit the player's club. Rivals can buy them.
 - **Two men a week are out of contract** and wait eight matchdays. They can be signed at any time of year.
 
-Over four seasons with matches decided by dice, in three worlds, no group of clubs ran short of money and squads kept their size. The biggest clubs hold somewhat more cash than before.
+Over four seasons with matches decided by dice, in three worlds, no group of clubs ran short of money and squads came down from about 26 men to 24, so clubs save about 2% more of what they earn. The biggest clubs hold somewhat more cash than before.
 
 ## Careers under way
 
