@@ -122,7 +122,11 @@ export function makeReport(S: MatchState, events: readonly MatchEvent[], flow: n
       case 'block': if (last) last.out = 'block'; break;
       case 'post': if (last) last.out = 'post'; break;
       case 'goal': {
-        if (last) last.out = 'goal';
+        if (e.note === 'straight') {
+          // a cross or a pass that went all the way in: nobody called it a shot until it did, and the one before it is not the goal
+          const dir = shotDir(S, e.side, e.t > half), x = dir > 0 ? e.x2 : W - e.x2;
+          shots.push(last = { t: e.t, min: m.min, side: e.side, id: e.id, name: names.get(e.id) ?? '', x, y: dir > 0 ? e.y2 : H - e.y2, xg: 0, out: 'goal', how: x > W - 16.5 ? 'box' : 'far' });
+        } else if (last) last.out = 'goal';
         const g: GoalNote = { min: m.min, label: m.label, side: e.side, id: e.id, name: names.get(e.id) ?? '', assist: e.qid ? names.get(e.qid) ?? '' : '', own: false, pen: last?.how === 'pen', header: e.note === 'header', xg: e.v, t: e.t };
         goals.push(g);
         note('goal', `${g.name}${g.pen ? ' (pen)' : ''}`);

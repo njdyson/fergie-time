@@ -366,7 +366,7 @@ export function goal(S: MatchState, scoring: Side): void {
       q.bonds[p.id] = c01((q.bonds[p.id] ?? 0.2) + 0.012);
       p.bonds[q.id] = c01((p.bonds[q.id] ?? 0.2) + 0.012);
     }
-    emit(S, 'goal', p, sh && sh.passer >= 0 ? S.P[sh.passer]! : null, sh?.xg ?? 0, sh?.header ? 'header' : '', -1, -1, scoring);
+    emit(S, 'goal', p, sh && sh.passer >= 0 ? S.P[sh.passer]! : null, sh?.xg ?? 0, !sh ? 'straight' : sh.header ? 'header' : '', sh ? -1 : b.fromX, sh ? -1 : b.fromY, scoring);
   } else {
     if (p) { p.st.ownGoals++; lift(p, -0.4); }
     emit(S, 'ownGoal', p, null, 0, '', -1, -1, scoring);
