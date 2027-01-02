@@ -1,10 +1,10 @@
 # Real teams
 
-A new career can be with invented clubs, or with the real ones of 2026/27. **Nobody real is named in this repository, because it is public.** The names, ratings and portraits are in one private file, which the owner puts on the server from the game. Keep it that way: no names in code, tests, commit messages or pull requests.
+A new career can be with invented clubs, or with the real ones of 2026/27. The names, ratings and portraits are all in one packed file, `real/real.teams`. The repository is public, so anybody can download it: the owner knows that and chose it. Keep names to that file all the same, and out of code, tests, commit messages and pull requests.
 
 ## For the owner
 
-On the title screen choose New career, then Real beside Teams, and choose the `.teams` file. It is kept beside the database on the server (`data/real`), so new versions of the game leave it alone. Only people with an account can read it (`server/routes/real.ts`). Choosing a newer file replaces it; "Take them away" deletes it. A career carries its own copy of every player, so only the portraits are missed if it goes.
+There is nothing to do: when the server starts with a `real/real.teams` it has not seen before, it puts the teams in `data/real`, and New career then offers Real beside Teams. On the site only people with an account can read them (`server/routes/real.ts`). "Change the file" puts another `.teams` file in their place, and "Take them away" deletes them. Either lasts until `real/real.teams` itself changes. A career carries its own copy of every player, so only the portraits are missed if it goes.
 
 ## What is in the file
 

@@ -29,7 +29,7 @@ Pushing to `main` deploys to the live site within a couple of minutes (`.github/
 
 Anyone with the game open is told a new version is out, between matches only (`src/ui/version.tsx`). Until they refresh they are still running the old one, which is why a build leaves the previous files in `dist`.
 
-Nobody gets the live game without an account, and accounts need an invite code (README, "Who can play"). The server refuses every built file to strangers, so keep `src/door.tsx`, `src/ui/signin.tsx` and `src/ui/account.ts` free of anything from the game. The repository is public: nothing private belongs in it, whatever the gate does. That includes real teams mode: no real club or player is named in code, tests, commits or pull requests (`docs/REAL.md`).
+Nobody gets the live game without an account, and accounts need an invite code (README, "Who can play"). The server refuses every built file to strangers, so keep `src/door.tsx`, `src/ui/signin.tsx` and `src/ui/account.ts` free of anything from the game. The repository is public: nothing private belongs in it, whatever the gate does. The one exception the owner chose is the packed `real/real.teams`; no real club or player is named in code, tests, commits or pull requests (`docs/REAL.md`).
 
 ## Player faces
 

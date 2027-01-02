@@ -10,7 +10,7 @@ import { careersRouter } from './routes/careers.js';
 import { filmRouter } from './routes/film.js';
 import { versionRouter } from './routes/version.js';
 import { invitesRouter } from './routes/invites.js';
-import { realRouter } from './routes/real.js';
+import { bringReal, realRouter } from './routes/real.js';
 import { gate } from './gate.js';
 
 const app = express();
@@ -52,6 +52,8 @@ getDb();
 
 const PORT = process.env.PORT ?? 3001;
 
+// the real teams that come with the game, which the tests do without
+if (!process.env.VITEST) bringReal(path.join(__dirname, '..', 'real', 'real.teams'), path.join(DATA_DIR, 'real'));
 app.listen(PORT, () => {
   console.log(`Server listening on port ${PORT}`);
 });

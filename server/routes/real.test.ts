@@ -3,6 +3,10 @@ import request from 'supertest';
 import { app } from '../index.js';
 import { closeDb, getDb } from '../db.js';
 import { makeInvite } from '../invites.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { bringReal } from './real.js';
 
 const wipe = (): void => { getDb().exec("DELETE FROM saves WHERE team_name LIKE 'treal-%'"); };
 beforeEach(wipe);
@@ -28,6 +32,15 @@ describe('the real teams file', () => {
     expect((await friend.get('/api/real/faces/99.webp')).status).toBe(404);
     expect((await friend.delete('/api/real')).status).toBe(403); expect((await boss.delete('/api/real')).status).toBe(200);
     expect((await friend.get('/api/real')).body).toEqual({ ready: false });
+  });
+  it('is put in place once when it comes with the game, and never over what the owner did since', () => {
+    const at = fs.mkdtempSync(path.join(os.tmpdir(), 'treal-')), file = path.join(at, 'real.teams'), dir = path.join(at, 'real'), world = path.join(dir, 'world.bin');
+    const write = (...ps: Buffer[]): void => fs.writeFileSync(file, Buffer.concat(ps.flatMap((p) => { const n = Buffer.alloc(4); n.writeUInt32BE(p.length); return [n, p]; })));
+    expect(bringReal(file, dir)).toBe(false);
+    write(part(['faces/1.webp', 'a face']), part(['world.bin', 'first'])); expect(bringReal(file, dir)).toBe(true); expect(fs.readFileSync(world, 'utf8')).toBe('first'); expect(fs.existsSync(path.join(dir, 'faces/1.webp'))).toBe(true);
+    fs.rmSync(dir, { recursive: true }); expect(bringReal(file, dir)).toBe(false); expect(fs.existsSync(world)).toBe(false);
+    write(part(['world.bin', 'second'])); expect(bringReal(file, dir)).toBe(true); expect(fs.readFileSync(world, 'utf8')).toBe('second');
+    fs.rmSync(at, { recursive: true });
   });
   it('writes nothing outside its own folder, and nothing that is cut short', async () => {
     const boss = await signed('treal-c', true);
