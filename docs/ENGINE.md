@@ -221,7 +221,7 @@ Out of range, in the last lab run:
 
 Four things in the engine did this. A keeper's dive only goes so far, and time beyond that used to be worth nothing to him; now he moves his feet first. From very close he has no time to spread himself. Free kicks are struck up and over the wall. And a man who shoots with his back to goal shoots wilder and softer.
 
-**Still wrong: a selfish star.** The top scorer had 52 goals from 42.3 expected in 31 matches. He is the best finisher in the world with a very big ego, and he takes 11 shots a match, over 4 of them from range. Players seem to undervalue keeping the ball in front of goal, and that has not been measured yet. Strikers take 42 to 48% of their side's expected goals when they play alone up front.
+@@STAR@@
 
 **Do they move like people?** (`npm run lab:odd -- 24`) Each match, on average:
 
