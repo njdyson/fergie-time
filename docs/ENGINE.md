@@ -185,7 +185,7 @@ Later engine rounds build on the new one, so undo those first, newest first. Eac
 |---|---|---|
 | NEW ENGINE, 2 January 2027 | Players judge by what matches taught them (PR 108) | `796a34c` |
 | ENGINE, OPPONENT ROUND, 2 January 2027 | Who you play matters, a beaten man is beaten (PR 110) | the merge's first parent |
-| ENGINE, CROWDING, 2 January 2027 | One man goes to the ball, kick-offs in formation | the merge's first parent |
+| ENGINE, CROWDING, 2 January 2027 | One man goes to the ball, kick-offs in formation (PR 119) | the merge's first parent |
 
 Undoing the opponent round alone also brings back a fault in training, where the ball was struck the instant it arrived: keep `give` in `src/world/drills.ts` as it is now.
 
