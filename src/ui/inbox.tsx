@@ -5,7 +5,7 @@
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { onMessage } from '../talk/words.ts';
-import { clubOf } from '../world/brains.ts';
+import { clubName } from '../world/elsewhere.ts';
 import { answer, timeLeft } from '../world/market.ts';
 import { sorted } from '../world/news.ts';
 import { staffById, titleOf } from '../world/staff.ts';
@@ -98,5 +98,5 @@ export function OfferButtons({ id }: { id: number }): JSX.Element | null {
   if (!o) return <span class="small haze">This offer is closed.</span>;
   const p = w.players[o.player]!;
   return <><button class="btn small" onClick={() => setSure(true)}>Accept {money(o.fee)}</button><button class="btn small quiet" onClick={() => say(act((x) => answer(x, id, false)))}>Turn it down</button>
-    {sure && <Dialog title={`Sell ${p.last}?`} onClose={() => setSure(false)}><p class="note">{clubOf(w, o.from).name} will pay {money(o.fee)}. We think he is worth about {money(p.value)}. He goes straight away.</p><div class="row end"><button class="btn quiet" onClick={() => setSure(false)}>Not yet</button><button class="btn main" onClick={() => { setSure(false); say(act((x) => answer(x, id, true))); }}>Sell him</button></div></Dialog>}</>;
+    {sure && <Dialog title={`Sell ${p.last}?`} onClose={() => setSure(false)}><p class="note">{clubName(w, o.from)} will pay {money(o.fee)}. We think he is worth about {money(p.value)}. He goes straight away.</p><div class="row end"><button class="btn quiet" onClick={() => setSure(false)}>Not yet</button><button class="btn main" onClick={() => { setSure(false); say(act((x) => answer(x, id, true))); }}>Sell him</button></div></Dialog>}</>;
 }
