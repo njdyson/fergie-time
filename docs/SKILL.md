@@ -185,6 +185,28 @@ Selling (putting men up for sale and taking good offers) less turning every offe
 
 The `veteran` is the expert who also reads the table of past seasons on a man's page. His five signings left a side 0.3 rating points stronger than the expert's (68.6 against 68.3; knowing every true rating gives 69.1).
 
+### Is the player's club favoured? And rivals who use the window
+
+Asked in January 2027 by a manager top of the Second Division after little effort. On the engine as of PR 119, 48 Second Division clubs in three worlds were run by their own manager and by a person who does very little, in the same nine fixtures. Somebody who leaves the side to the assistant did as well as the club's own manager (1.3 points a season better, give or take 1.1), with or without team talks. So a match does not favour him. One shopping trip by price, age and contract was worth 6.2 points a season (give or take 0.9), because rivals hardly used the window: each looked only at the position furthest below his own average, at 130 men picked at random, and mostly found nobody.
+
+Rivals now look for the signing that would improve their side most, in any of their four weakest positions, up to twice a week, and do three weeks of business in the summer before the player can (`marketWeek`, `summerWindow`). They still believe half of what they see and half of what they hear. `lab/skill-favour.ts` then played 48 clubs through eight fixtures each way, 3,072 matches:
+
+| | Before | After |
+|---|---|---|
+| Moves in the opening window, all 32 clubs | 23 | 53, and the summer's |
+| Spent by a Second Division club | £4.0m | £11.5m |
+| Price reader's eleven over the club's own manager's, rating points | +1.3 (0.15) | +0.4 (0.14) |
+| Figures and past seasons, the same | +1.9 (0.16) | +0.9 (0.17) |
+| Price reader, points a season over buying nobody | +6.8 (1.1) | +4.5 (1.1) |
+| Figures and past seasons, the same | +6.4 (1.0) | +3.1 (1.1) |
+
+The give or take is in brackets. Points are those the chances deserved.
+
+- The player's lead in the strength of his side is cut by half or more. The lead in points fell as well, by 2 to 3 a season, but each of those falls could be out by about 1.7.
+- On paper, reading the figures is worth half a rating point over reading prices, as before. The points do not show it in one season (1.5 fewer, give or take 1.2); the four season test above did, against the old rivals, and has not been run again.
+- Over four seasons with matches decided by dice, no group of clubs ran out of money, and prices did not run away (`npm run lab:money`).
+- The player gets more offers for his own men, about 5 in the opening window where there were 2.
+
 ### With cheaper players
 
 In January 2027 prices came down and the curve was made steeper ([MONEY.md](MONEY.md)). What a price says about a player did not change, but a club can now buy more, so the one summer test was run again at 62 clubs in two fresh worlds, no matches played. `expert` here is the weights learned in other worlds.

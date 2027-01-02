@@ -46,6 +46,8 @@ export async function playDay(w: World, play: (m: MatchSetup[]) => Promise<Repor
 export function endYear(w: World): void {
   const from = Object.fromEntries(w.clubs.map((c) => [c.id, c.rep]));
   nextSeason(w);
+  // what was bought and sold that summer was before your time
+  for (const c of w.clubs) { c.books.bought = 0; c.books.sold = 0; }
   givePasts(w, from);
   delete w.began;
   w.inbox = []; w.summary = null;
