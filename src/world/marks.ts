@@ -7,9 +7,9 @@
 import type { Work } from './ground.ts';
 import type { Player } from './player.ts';
 
-/** race: seconds for 10 and for 30 metres. run: seconds he kept his pace up for, and metres covered. gym: kilos squatted. jump: centimetres. throw: metres. range: his hardest shot, in kilometres an hour. */
-export type Test = 'race' | 'run' | 'gym' | 'jump' | 'throw' | 'range';
-const TESTS: readonly Work[] = ['race', 'run', 'gym', 'jump', 'throw', 'range'] satisfies Test[];
+/** race: seconds for 10 and for 30 metres. five: seconds for five kilometres. gym: kilos squatted. jump: centimetres. throw: metres. range: his hardest shot, in kilometres an hour. */
+export type Test = 'race' | 'five' | 'gym' | 'jump' | 'throw' | 'range';
+const TESTS: Partial<Record<Work, Test>> = { race: 'race', run: 'five', gym: 'gym', jump: 'jump', throw: 'throw', range: 'range' };
 /** Each reading starts with when it was: a hundred times the season, plus the matchday. */
 export type Marks = Partial<Record<Test, number[][]>>;
 /** Readings kept for each man: a whole season, so that his best of it is never lost. */
@@ -22,8 +22,9 @@ export const LATEST = 6;
 export const ENOUGH = 3;
 
 export function keepMarks(p: Player, work: Work, when: number, marks: number[]): void {
-  if (!TESTS.includes(work)) return;
-  const all = ((p.marks ??= {})[work as Test] ??= []);
+  const k = TESTS[work];
+  if (!k) return;
+  const all = ((p.marks ??= {})[k] ??= []);
   all.push([when, ...marks]);
   if (all.length > KEEP) all.splice(0, all.length - KEEP);
 }
@@ -90,13 +91,14 @@ export function formAt(p: Player, k: Job): Form | null {
 
 /** One figure from the stopwatch or the bar. */
 export interface Gauge { k: Test; of: (row: number[]) => number; /** is a bigger one better? */ up: boolean }
+/** The drill a reading comes from. */
+export const workOf = (k: Test): Work => (k === 'five' ? 'run' : k);
 export const GAUGES = {
   // the last twenty of his thirty metres, in kilometres an hour
   top: { k: 'race', of: (r) => 72 / (r[2]! - r[1]!), up: true },
   ten: { k: 'race', of: (r) => r[1]!, up: false },
   thirty: { k: 'race', of: (r) => r[2]!, up: false },
-  lasts: { k: 'run', of: (r) => r[1]!, up: true },
-  far: { k: 'run', of: (r) => r[2]!, up: true },
+  five: { k: 'five', of: (r) => r[1]!, up: false },
   squat: { k: 'gym', of: (r) => r[1]!, up: true },
   jump: { k: 'jump', of: (r) => r[1]!, up: true },
   throw: { k: 'throw', of: (r) => r[1]!, up: true },
@@ -123,7 +125,7 @@ export const clock = (v: number): string => { const t = Math.round(v); return `$
 const sec = (v: number): string => `${v.toFixed(2)} s`;
 export const TIMED: Array<{ name: string; g: Gauge; show: (v: number) => string }> = [
   { name: 'Top sprint speed', g: GAUGES.top, show: (v) => `${v.toFixed(1)} km/h` }, { name: '10 metres', g: GAUGES.ten, show: sec }, { name: '30 metres', g: GAUGES.thirty, show: sec },
-  { name: 'Long run, kept going', g: GAUGES.lasts, show: clock }, { name: 'Long run, distance', g: GAUGES.far, show: (v) => `${Math.round(v).toLocaleString('en-GB')} m` }, { name: 'Squat', g: GAUGES.squat, show: (v) => `${Math.round(v)} kg` },
+  { name: '5 km run', g: GAUGES.five, show: clock }, { name: 'Squat', g: GAUGES.squat, show: (v) => `${Math.round(v)} kg` },
   { name: 'Box jump', g: GAUGES.jump, show: (v) => `${Math.round(v)} cm` }, { name: 'Long throw', g: GAUGES.throw, show: (v) => `${Math.round(v)} m` }, { name: 'Hardest shot', g: GAUGES.shot, show: (v) => `${Math.round(v)} km/h` },
 ];
 export const JOBS: Array<[Job, string, string]> = [

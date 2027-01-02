@@ -88,7 +88,7 @@ function session(c: Club, men: Player[], here: Player[], goes: (k: Work) => numb
   const match = men.length >= 9 ? goes('game') : 0, left = [...men];
   while (left.length > 1) { const p = left.shift()!, k = left.findIndex((q) => q.id === p.partner || q.partner === p.id); add('pass', [p, left.splice(Math.max(0, k), 1)[0]!], goes('pass') + (match ? 0 : goes('game')) + (men.length < 6 ? goes('small') : 0)); }
   for (let i = 0; i + 1 < field.length; i += 4) add('race', field.slice(i, i + 4), goes('race'));
-  // a long run and the gym are for everybody, a dozen or so at a time
+  // the 5 km run and the gym are for everybody, a dozen or so at a time
   for (const k of ['run', ...GYM] as Work[]) { const lots = Math.ceil(men.length / 14); for (let i = 0; i < lots; i++) add(k, men.filter((_, j) => j % lots === i), goes(k)); }
   // small games, as many as it takes for everyone to be in one
   if (men.length >= 6 && goes('small')) {

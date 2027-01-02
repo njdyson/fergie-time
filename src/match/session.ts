@@ -14,6 +14,7 @@ import { minuteLabel } from '../world/report.ts';
 import { LiveLink } from './pool.ts';
 import { Tape } from './tape.ts';
 import { pickClips, type Clip, type Watch } from './highlights.ts';
+import { marksOf, type Mark } from './marks.ts';
 import { commentate, type Words } from './words.ts';
 import type { Op, Outcome, Sample } from './live.ts';
 
@@ -53,6 +54,8 @@ export class Session {
   readonly beat = signal(0);
   /** set when a goal goes in, for the big letters */
   readonly flash = signal<{ n: number; side: Side; name: string; own: boolean } | null>(null);
+  /** everybody booked or sent off so far, and when it came up on the screen, in real time */
+  readonly cards = signal<Array<{ m: Mark; at: number; left: number }>>([]);
   private lastBeat = 0;
   private stopAt = 0;
   private halfDone = false;
@@ -155,6 +158,10 @@ export class Session {
   half(): number { return this.outcome?.half ?? this.tape.events.find((e) => e.kind === 'halfTime')?.t ?? Infinity; }
   sample(): Sample | null { return this.tape.sampleAt(Math.floor(this.t)); }
 
+  /** What there has been so far that somebody might want to find again. */
+  marks(to = this.t): Mark[] { return marksOf(this.tape.events, (_, id) => this.nameOf(id), 0, to); }
+  nameOf(id: string): string { for (const t of [this.setup.home, this.setup.away]) for (const q of [...t.xi, ...t.bench]) if (q.id === id) return q.name; return ''; }
+
   /** Move the clock on by dt seconds of real time. */
   advance(dt: number): void {
     if (this.stage !== 'play' || !this.playing) return;
@@ -181,7 +188,9 @@ export class Session {
       if (e.t > this.t) break;
       if (e.t > before && (e.kind === 'goal' || e.kind === 'ownGoal') && this.t - before < 400) this.flash.value = { n: e.t, side: e.side, name: e.id, own: e.kind === 'ownGoal' };
     }
-    this.nudge(this.stage !== 'play' || this.cur !== was);
+    const shown = marksOf(this.tape.events.filter((e) => e.t > before && e.t <= this.t && (e.kind === 'yellow' || e.kind === 'red')), (_, id) => this.nameOf(id));
+    if (shown.length) this.cards.value = [...this.cards.value, ...shown.map((m) => ({ m, at: performance.now(), left: this.tape.sampleAt(m.t)?.men.slice(m.side * 11, m.side * 11 + 11).filter((x) => !x.off).length ?? 11 }))];
+    this.nudge(shown.length > 0 || this.stage !== 'play' || this.cur !== was);
   }
   private nudge(now = false): void { const n = performance.now(); if (now || n - this.lastBeat > 180) { this.lastBeat = n; this.beat.value++; } }
   /** The ball has been dead a while and will be for a while yet. */

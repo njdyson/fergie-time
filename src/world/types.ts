@@ -7,7 +7,7 @@ import type { Numbers } from './numbers.ts';
 import type { Brief } from './scouting.ts';
 import type { Staff } from './staff.ts';
 import type { Training } from './coaching.ts';
-import type { Day, Pending, Steer, Recipe } from './plan.ts';
+import type { Day, Mine, Pending, Steer, Recipe } from './plan.ts';
 import type { Session } from './growing.ts';
 import type { Academy } from './academy.ts';
 import type { Spotted } from './talent.ts';
@@ -144,6 +144,8 @@ export interface World {
   standing?: Record<number, Day[]>;
   /** sessions I have changed for good: the drills in each */
   recipes?: Partial<Record<Drill, Recipe>>;
+  /** sessions of my own */
+  sessions?: Mine[];
   board: Goalpost;
   offers: Offer[];
   /** which scale of prices this career is on: see `oldPrices` in market.ts */

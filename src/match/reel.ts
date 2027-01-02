@@ -26,7 +26,7 @@ function room(c: Chunk, more: number): void {
 
 function strip(turn: Turn): Strip {
   // a small pitch is marked out in the middle of the big one
-  const dx = turn.work === 'small' ? 50 * (FULL_W - SMALL.w) : 0, dy = turn.work === 'small' ? 50 * (FULL_H - SMALL.h) : 0, match = turn.work === 'game' || turn.work === 'small';
+  const dx = turn.work === 'small' ? 50 * (FULL_W - SMALL.w) : 0, dy = turn.work === 'small' ? 50 * (FULL_H - SMALL.h) : 0, match = turn.work === 'game' || turn.work === 'small' || turn.work === 'run';
   const c = blank(1000), cuts: number[] = [], said: Strip['said'] = [];
   hold(turn, (S, words, score) => {
     for (let i = 0; i < (words === undefined || match ? 1 : PAUSE); i++) {

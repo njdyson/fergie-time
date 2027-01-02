@@ -14,7 +14,7 @@ const sessions = (w: World, drill: Drill, n: number): void => { for (let k = 0; 
 
 describe('the stopwatch and the bar', () => {
   it('finds the quick, the fit and the strong', () => {
-    for (const [drill, k, fig, skill, up] of [['fitness', 'race', 1, 'pace', false], ['running', 'run', 0, 'stamina', true], ['gym', 'gym', 0, 'strength', true], ['gym', 'jump', 0, 'jumping', true], ['gym', 'throw', 0, 'strength', true]] as Array<[Drill, Test, number, SkillKey, boolean]>) {
+    for (const [drill, k, fig, skill, up] of [['fitness', 'race', 1, 'pace', false], ['running', 'five', 0, 'stamina', false], ['gym', 'gym', 0, 'strength', true], ['gym', 'jump', 0, 'jumping', true], ['setPieces', 'throw', 0, 'strength', true]] as Array<[Drill, Test, number, SkillKey, boolean]>) {
       const w = fresh(), was = new Map(mine(w).map((p) => [p.id, p.skills[skill]])); sessions(w, drill, 3);
       const r = readings(mine(w), k).sort((a, b) => (up ? 1 : -1) * (b.usual[fig]! - a.usual[fig]!)), mean = (xs: typeof r): number => xs.reduce((s, x) => s + was.get(x.p.id)!, 0) / xs.length;
       expect(r.length).toBeGreaterThan(15); expect(mean(r.slice(0, 5)) - mean(r.slice(-5))).toBeGreaterThan(0.12);
