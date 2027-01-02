@@ -119,6 +119,9 @@ The same currency runs through everything, so nobody is told what to do.
 - **One man goes to the ball.** A second who cannot be there sooner sees nothing in it for him (`mine` in `defend.ts`), and sticking with a job counts for nothing once it is somebody else's. The man backing him up stands five to eight metres behind, and the rest hold their places up to `ROOM` (9 m) from the ball, minding the men round it. All of this fades in front of their own goal (`clear`), where it takes more than one man to shut out a shot: without that a season had 3.14 goals a game. In the version of 2 January (PR 108, and 110 after it) the learned urge to press was multiplied onto what was left of a job already taken, so two or more went 56% of the time and three of them stood round the ball for a second about 90 times a match. `npm run lab:odd` and `gather.test.ts` watch for it.
 - **The size of the pitch** can be changed for small-sided games in training with `onPitch` (`src/engine/pitch.ts`). A new distance that means a share of the pitch should be multiplied by `LX` or `LY`; one that belongs to the ball or a body should not. `xgFrom` was fitted on full-size goals, so do not read much into chances in a small game. See [TRAINING.md](TRAINING.md).
 - **How good a chance is** (`xgFrom` in `src/engine/pitch.ts`) was fitted to what went in over about 8,000 shots played by the engine. It depends on how much of the goal the player can see, how far off he is and how hard he is pressed. Nobody is told what a shot is worth in real football. Before that, players rated chances from beside the goal line far too highly and took about five such shots a match. Now it is about 0.4.
+- **A cross has an arc** (`hang` in `pitch.ts`). It used to come in at about head height all the way, and the first defender cut out half of them in under a second. Over 2,400 crosses, attackers now get there first 50% of the time against backs who are poor in the air and 41% against good ones. From corners it is 83% and 43%, and the chances are worth nearly twice as much. In open play they are hardly better (2.5 goals per 100 crosses against 2.0, within luck), because players cross to a man who is free and only one cross in four or five ends with two men going up.
+- **Nobody clears it where he cannot see** (`clearing` in `pitch.ts`). Running back at his own goal a man cannot hook the ball up the pitch. He helps it on, out for a throw or a corner.
+- **Tried for more corners, and not there because it changed nothing:** full backs going to ground to block a cross, a defender in trouble choosing to put it behind, the nearest man going up with whoever a cross is for, and much closer marking in the box. Defenders on the ball near their own goal keep it 84% of the time with a man right on them, which may be the real reason there are so few.
 - **First-time finishes and headers** go through the same choice as any other ball.
 - **Runners try to stay onside** as well as they can judge the line, and go flat out only once the ball is on its way.
 - **Nobody runs through a man.** One stood in the way slows the man on the ball, who has to pass, go round or take him on. Standing over it he can shield it from one opponent but not from two, and strength decides how well.
@@ -186,6 +189,10 @@ Later engine rounds build on the new one, so undo those first, newest first. Eac
 | NEW ENGINE, 2 January 2027 | Players judge by what matches taught them (PR 108) | `796a34c` |
 | ENGINE, OPPONENT ROUND, 2 January 2027 | Who you play matters, a beaten man is beaten (PR 110) | the merge's first parent |
 | ENGINE, CROWDING, 2 January 2027 | One man goes to the ball, kick-offs in formation (PR 119) | the merge's first parent |
+| ENGINE, STUCK BALL, 2 January 2027 | A shot that runs out of pace is anybody's ball, and the referee steps in if the ball ever stays put (PR 123) | the merge's first parent |
+| ENGINE, CROSSES, 2 January 2027 | Crosses with an arc, and nobody clears it where he cannot see (PR 126) | the merge's first parent |
+
+**Keep the stuck ball fix whatever else is undone.** The old engine had the fault too: in about one match in 75 a weak shot rolled to a stop short of the line, still counted as a shot in flight that nobody may touch, and both sides stood over it until the whistle. `npm run lab:stuck` looks for it: none in 1,500 matches now.
 
 Undoing the opponent round alone also brings back a fault in training, where the ball was struck the instant it arrived: keep `give` in `src/world/drills.ts` as it is now.
 
@@ -219,18 +226,18 @@ node --import tsx lab/tale.ts <seed>   # read one match as commentary
 
 Measured on this version unless it says otherwise; the chance of a goal (`xgFrom`) was moved by 4% after the last run. The skill effects, matches needed to tell men apart, crowding, best plan, right plan against the right opponent, deep block, identical teenagers, styles and chasing a game are all from older versions and have not been repeated.
 
-**Is it football?** 35 to 38 of 42 measures land in range, run to run, over 220 matches between random sides and styles. A full season played with the real engine, 511 matches, gave 2.59 goals a game (the English top flight had 2.93 in 2024/25), 45% home wins and 24% draws. Seasons on near-identical engines differ by up to 0.5 goals, so one says little on its own.
+**Is it football?** 35 to 38 of 42 measures land in range, run to run, over 220 matches between random sides and styles. A full season played with the real engine, 511 matches, gave 2.70 goals a game (the English top flight had 2.93 in 2024/25), 47% home wins and 23% draws. Seasons on near-identical engines differ by up to 0.5 goals, so one says little on its own.
 
 Out of range, in the last lab run:
 
 | Measure | Here | Aim |
 |---|---|---|
-| Crosses | 20.8 | 22 to 42 |
-| Take-ons | 24.7 | 25 to 45 |
-| Penalties | 0.15 | 0.15 to 0.4 |
-| Corners | 5.6 | 8 to 12 |
-| Offsides | 1.7 | 2.5 to 5.5 |
-| Ball in play, minutes | 61.7 | 51 to 61 |
+| Corners | 6.9 | 8 to 12 |
+| Offsides | 1.5 | 2.5 to 5.5 |
+| Take-ons | 24.9 | 25 to 45 |
+| Headed shots | 23.0% | 11 to 20% |
+| Draws (23% in the season) | 29.3% | 20 to 29% |
+| Goals after 75 minutes | 18.6% | 20 to 31% |
 
 **Averages can hide a great deal.** Every total above looked right while, about 77 times a match, somebody ran up and down the touchline with the ball for eight seconds or more. It was only seen by drawing a few passages. Two rows now watch for it: spells of eight seconds on the ball (about 14 a match, anywhere on the pitch) and the share of time on the ball within four metres of a touchline (15%; it was 24% in the version before this one). The ranges for both are guesses, not data.
 
@@ -251,7 +258,7 @@ Out of range, in the last lab run:
 
 Four things in the engine decide this. A keeper's dive only goes so far, and time beyond that used to be worth nothing to him; now he moves his feet first. From very close he has no time to spread himself. Free kicks are struck up and over the wall. And a man who shoots with his back to goal shoots wilder and softer.
 
-**Does one star score everything?** Not any more. In the version before this one the best finisher in the world, with a very big ego, had 52 goals in 31 matches. The top scorers now have 26 (24.0 expected) and 23 (19.4). The likely reason is that players have now learned what keeping the ball in front of goal is worth; that was not tested on its own.
+**Does one star score everything?** Not any more. In the version before this one the best finisher in the world, with a very big ego, had 52 goals in 31 matches. The top scorers now have 22 (19.8 expected) and 21 (12.5). The likely reason is that players have now learned what keeping the ball in front of goal is worth; that was not tested on its own.
 
 **Do they move like people?** (`npm run lab:odd -- 24`) Each match, on average:
 
@@ -352,7 +359,7 @@ Width is plain to see in the figures even where it is not proven in goals: again
 
 The opponent round measured three of these again, 1,000 matches each: fast forwards against a high line +0.18, give or take 0.25; going long against a high press +0.11, give or take 0.25; width against men weak in the air -0.12, give or take 0.23. The first two point the right way both times and are still not proven alone.
 
-**Does the best plan depend on who you play?** More than it did. In 3,200 league matches with random orders (`lab/rivals.ts`, see [SCOUTS.md](SCOUTS.md)), what an order is worth varies from one opponent to the next by 0.20 to 0.32 expected goals for the line, mentality, pressing and counter-pressing. On the old engine it was 0.06 to 0.15.
+**Does the best plan depend on who you play?** More than it did. In 3,200 league matches with random orders (`lab/rivals.ts`, see [SCOUTS.md](SCOUTS.md)), what an order is worth varies from one opponent to the next by 0.20 to 0.32 expected goals for the line, mentality, pressing and counter-pressing. On the old engine it was 0.06 to 0.15. Two more worlds with the version that was kept (3,400 matches, before the crowding fix) agree on mentality (0.40) but not on pressing and counter-pressing (0.00), and say it is mostly how good the opponent is that counts, not how he plays.
 
 **Can one weak man be picked on?** Barely. With a full back 25 points worse at defending than the men beside him, going at him gained +0.07 expected goals over going the other way, give or take 0.09 (`node --import tsx lab/pickon.ts 750`, 1,500 matches). An attack down his side is worth roughly a tenth more, and the order moves only a few attacks a match. Pulled three times as hard, it cost any side that used it 0.1 to 0.3, whoever it played. In the league matches, where full backs differ by less, nothing shows.
 

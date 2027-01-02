@@ -5,7 +5,7 @@ import { agreeTo, decline, playYear, startWork, taking, W, year } from './store.
 import { Crest, money, Pips, StaffFace, Tabs } from './kit.tsx';
 import { clubOf } from '../world/brains.ts';
 import { nationName } from '../world/names.ts';
-import { seasonName, table, winnerOf } from '../world/season.ts';
+import { played, seasonName, table, winnerOf } from '../world/season.ts';
 import { ageOf, titleOf } from '../world/staff.ts';
 import { ordinal } from '../world/week.ts';
 import { canAim, chairman, goal, introduces, moneyFor, staffOf, type Aim } from '../world/welcome.ts';
@@ -80,7 +80,7 @@ function Season({ w, c, over }: { w: World; c: Club; over: boolean }): JSX.Eleme
     return <section class="panel"><header><h2>How it finished</h2></header>{h && <p><b>{ordinal(h.pos)}</b> in the {leagues(w)[h.div]}, with {h.pts} points.{s?.up.includes(c.id) ? ` They are going up to the ${leagues(w)[0]}.` : s?.down.includes(c.id) ? ` They are going down to the ${leagues(w)[1]}.` : ''}</p>}
       {s && <ul class="list small" style="margin-top:10px"><li><span class="mist">{leagues(w)[0]} champions:</span> {clubOf(w, s.champion).name}</li><li><span class="mist">{leagues(w)[1]} champions:</span> {clubOf(w, s.second).name}</li><li><span class="mist">Top scorer:</span> {s.scorer[0]}, {s.scorer[2]} goals</li><li><span class="mist">Player of the season:</span> {s.player[0]}</li></ul>}</section>;
   }
-  const t = table(w, c.div), i = t.findIndex((r) => r.id === c.id), from = Math.max(0, Math.min(t.length - 5, i - 2)), games = w.fixtures.filter((f) => f.score && (f.home === c.id || f.away === c.id)).slice(-4).reverse();
+  const t = table(w, c.div), i = t.findIndex((r) => r.id === c.id), from = Math.max(0, Math.min(t.length - 5, i - 2)), games = played(w, c.id).slice(-4).reverse();
   return (
     <section class="panel"><header><h2>Their season</h2><Pips form={c.form} /></header>
       <table><tbody>{t.slice(from, from + 5).map((r, k) => <tr key={r.id} class={r.id === c.id ? 'mine' : ''}><td class="r">{from + k + 1}</td><td><span class="row"><Crest club={clubOf(w, r.id)} size={22} />{clubOf(w, r.id).name}</span></td><td class="r num">{r.gd > 0 ? '+' : ''}{r.gd}</td><td class="r num"><b>{r.pts}</b></td></tr>)}</tbody></table>

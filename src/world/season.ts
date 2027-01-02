@@ -8,6 +8,8 @@ export const SMALL: Size = [16, 16], FULL: Size = [20, 24];
 export const sizeOf = (clubs: Club[]): Size => { const first = clubs.filter((c) => c.div === 0).length; return [first, clubs.length - first]; };
 /** Everybody plays everybody twice. */
 export const roundsFor = (clubs: number): number => 2 * (clubs - 1);
+/** A club's matches so far this season, in the order they were played. `fixtures` is not in that order: a cup round is drawn later, so it sits after the whole league season. */
+export const played = (w: Pick<World, 'fixtures'>, club: string): Fixture[] => w.fixtures.filter((f) => f.score && (f.home === club || f.away === club)).sort((a, b) => a.md - b.md);
 
 /** 4 is always the final, so a cup with more than thirty-two clubs begins before 0. */
 const CUP_ROUNDS = ['First round', 'Second round', 'Quarter-final', 'Semi-final', 'Final'];

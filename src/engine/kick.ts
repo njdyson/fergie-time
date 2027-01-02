@@ -3,7 +3,7 @@ import { BODY } from './body.ts';
 import { chance, gauss, rand } from './rng.ts';
 import { Act, type Habit, type KickKind, type MatchState, type MP, type Side } from './types.ts';
 import {
-  CY, DT, GOAL_HALF, W, c01, clamp, from, fx, fy, hyp, offsideLine, pressureOn, reachTime, rollLaunch, sig, threat, xgFrom,
+  CY, DT, GOAL_HALF, W, c01, clamp, from, fx, fy, hyp, offsideLine, pressureOn, reachTime, rollLaunch, sig, threat, xgFrom, hang, clearing,
 } from './pitch.ts';
 import { ef, steadiness, behindHim, unset } from './mind.ts';
 import { loft, predict } from './ball.ts';
@@ -72,7 +72,7 @@ export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty:
   const fromThreat = threat(S, p.side, b.x, b.y);
   if (air) {
     const cross = kind === 'cross';
-    const T = kind === 'throw' ? 0.35 + 0.045 * d : cross ? 0.62 + 0.026 * d : kind === 'through' ? Math.max(0.85 + 0.034 * d, mate ? Math.min(2.8, reachTime(mate, tx, ty) - 0.3) : 0) : 0.8 + 0.035 * d;
+    const T = kind === 'throw' ? 0.35 + 0.045 * d : cross ? hang(d) : kind === 'through' ? Math.max(0.85 + 0.034 * d, mate ? Math.min(2.8, reachTime(mate, tx, ty) - 0.3) : 0) : 0.8 + 0.035 * d;
     const z1 = cross ? 1.75 : kind === 'throw' ? 0.6 : 0.25;
     const z0 = kind === 'throw' ? 1.9 : b.z;
     // over the top it has to come down short of him and run on
@@ -104,7 +104,7 @@ export function strikeClear(S: MatchState, p: MP, tx: number, ty: number, header
   const b = S.ball, R = S.rng;
   const d = hyp(tx - b.x, ty - b.y);
   const reach = header ? 13 + 13 * ef(p, 'heading') : Math.min(d, 34 + 24 * ef(p, p.pos === 'GK' ? 'kicking' : 'strength'));
-  const ang = Math.atan2(ty - b.y, tx - b.x) + gauss(R) * (header ? 0.42 : 0.2);
+  const ang = clearing(S, p, Math.atan2(ty - b.y, tx - b.x)) + gauss(R) * (header ? 0.42 : 0.2);
   const T = header ? 0.9 + rand(R) * 0.4 : 1.1 + 0.03 * reach;
   const l = loft(reach, 0, T, b.z, 0);
   flagOffside(S, p);
