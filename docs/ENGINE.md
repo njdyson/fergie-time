@@ -166,7 +166,13 @@ All randomness comes from one small generator stored inside the match state, and
 
 ## Going back to the old engine
 
-On 2 January 2027 players started judging by what matches taught them (PR 108). Two tags mark the change on `main`: `old-engine-2-jan-2027` is the last version before it and `new-engine-2-jan-2027` is the merge itself. To undo only the engine and keep everything merged since, run `git revert -m 1 new-engine-2-jan-2027` on a branch and merge that. Later engine rounds build on the new one, so undo those first. Careers and film are stored the same way in both: a career was played on in the new engine, then the old one, then the new one again, saved and opened each time.
+On 2 January 2027 players started judging by what matches taught them (PR 108). The merge on `main` is titled **NEW ENGINE, 2 January 2027**, and `796a34c` is the last version before it. To undo only the engine and keep everything merged since, work on a branch:
+
+```
+git revert -m 1 $(git log origin/main --merges --grep="^NEW ENGINE, 2 January 2027" --format=%H)
+```
+
+Later engine rounds build on the new one, so undo those first, newest first. Careers and film are stored the same way in both: a career was played on in the new engine, then the old one, then the new one again, saved and opened each time.
 
 ## The lab
 
