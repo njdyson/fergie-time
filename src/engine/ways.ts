@@ -50,7 +50,7 @@ export const WAYS = {
   /** Backing up the man who goes. */
   cover: -0.08258,
   /** Picking a man up. */
-  mark: -0.8875,
+  mark: -0.2,
   /** Minding the place he would leave. */
   hole: 0.9981,
   /** How far off its own goal the back line stands, in metres. */
@@ -86,7 +86,7 @@ export const WAYS = {
   /** How much closer an eye they keep on the man who can hurt them most. */
   marked: 3,
   /** How much less he fancies hanging on for each second after the first few, with somebody near, as a log. */
-  linger: 0.7285,
+  linger: 1.2,
 };
 export type Ways = typeof WAYS;
 /** What each side plays by. The same for both, except in the lab. */
