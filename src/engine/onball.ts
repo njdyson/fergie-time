@@ -417,6 +417,8 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     const o = nearestOpp(S, p);
     const opp = o.i >= 0 ? S.P[o.i]! : null;
     const fCarry = fancy(S, p, 'carry');
+    // with nobody to give it to, hanging on is all there is
+    if (!pool.some((q, i) => i < n && q.who >= 0)) held = 0;
     const speed = p.vmax * withBall(p, roomAt(o.d));
     const base = Math.atan2(CY + (p.y - CY) * 0.6 - p.y, gx - p.x);
     const s1 = from((1 - side) as Side);

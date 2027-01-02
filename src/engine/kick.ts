@@ -193,7 +193,7 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
 function par(how: 'head' | 'close' | 'range', mode: '' | 'free' | 'pen', xg: number): number {
   if (mode) return mode === 'pen' ? 0.8 : 0.16;
   const l = Math.log(xg / (1 - xg));
-  return sig(how === 'head' ? -0.02 + 0.97 * l : how === 'close' ? 0.04 + 0.95 * l : 1.2 + 1.36 * l);
+  return sig(how === 'head' ? -0.31 + 0.866 * l : how === 'close' ? 0.1 + 1.026 * l : 0.73 + 1.304 * l);
 }
 
 export function armKeeper(S: MatchState, mode: '' | 'free' | 'pen' = ''): void {
