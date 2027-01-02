@@ -5,7 +5,7 @@ import { Act, type Habit, type KickKind, type MatchState, type MP, type Side } f
 import {
   CY, DT, GOAL_HALF, W, c01, clamp, from, fx, fy, hyp, offsideLine, pressureOn, rollLaunch, sig, threat, xgFrom,
 } from './pitch.ts';
-import { ef, steadiness, behindHim } from './mind.ts';
+import { ef, steadiness, behindHim, unset } from './mind.ts';
 import { loft, predict } from './ball.ts';
 import { keeperOf, keeperOut, shotBlockers } from './onball.ts';
 import { emit } from './log.ts';
@@ -57,7 +57,7 @@ export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty:
   if (kind === 'cross') s *= BODY.cross;
   // the further it has to go, the more of himself he has to put into it
   else if (!deadBall) s *= 1 + BODY.farPass * Math.max(0, d - 18);
-  if (first) s *= 1.45 - 0.35 * ef(p, 'technique');
+  if (first) s *= 1.45 - 0.35 * ef(p, 'technique'); else if (!deadBall && !S.ball.hands) s *= unset(S, p);
   if (!deadBall) s *= footCost(p, ang) * behindHim(p, ang);
   if (deadBall) s *= 0.8;
   const mate = who >= 0 ? S.P[who]! : null;

@@ -6,33 +6,33 @@ export const BODY = {
   /** How much a man on his toes spoils a pass. */
   pressPass: 0.2,
   /** How much wilder a pass gets for every metre past 18. */
-  farPass: 0.1111,
+  farPass: 0.1021,
   /** And a shot, for every metre past 20. */
-  farShot: 0.06582,
+  farShot: 0.06417,
   /** How much a man on his toes spoils a shot. */
-  pressShot: 1.065,
+  pressShot: 1.076,
   /** How much harder a cross is to place than a pass as long. */
-  cross: 1.228,
+  cross: 1.209,
   /** How much a man on his toes spoils a first touch. */
-  pressTouch: 0.1556,
+  pressTouch: 0.1538,
   /** How much harder it is to bring down a ball out of the air. */
-  dropTouch: 0.3604,
+  dropTouch: 0.3597,
   /** How often a man cuts out a ball that comes straight at him. */
-  read: 0.9155,
+  read: 0.9165,
   /** How much less for every metre it is away. */
-  readReach: 0.8913,
+  readReach: 0.9,
   /** And for every metre a second it is moving. */
-  readPace: 0.03995,
+  readPace: 0.04032,
   /** How often a man in the way of a shot stops it. */
-  block: 0.2616,
+  block: 0.2629,
   /** How often he can, stood right on top of the shooter. */
-  blockNear: 0.3735,
+  blockNear: 0.378,
   /** How readily a man goes in for the ball. */
   goIn: 0.02,
   /** How often a tackle that misses the ball is a foul. */
-  foul: 0.2137,
+  foul: 0.13,
   /** How much harder it is to go past a man than he thinks. */
-  beaten: 2.231,
+  beaten: 2.2,
   /** How well a man does who just sticks a foot in. */
   standing: 0.1,
   /** How much it helps to be nearer the ball. */
@@ -45,6 +45,10 @@ export const BODY = {
   withBall: 0.36,
   /** How often a man on his back gets a foot to a pass before he does. */
   poke: 0.05,
+  /** Tenths of a second it takes an unhurried man to take a touch and look up, at the least. */
+  settle: 18,
+  /** How much wilder a ball is struck the moment it comes to him than once it is set. */
+  unset: 0.6,
   /** How far a man stood in front of him stops a runner in his tracks. */
   inTheWay: 1,
 };

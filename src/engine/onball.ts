@@ -15,7 +15,7 @@ import {
   rollLaunch, rollSpeedAt, sig, worthOf, xgFrom,
 } from './pitch.ts';
 import { COST, ODDS, TRUST, type Sort } from './worth.data.ts';
-import { ef, occasion, steadiness, wrongWay, behindHim } from './mind.ts';
+import { ef, occasion, steadiness, wrongWay, behindHim, unset } from './mind.ts';
 import { ROLES, flankOf } from './roles.ts';
 import { footCost } from './kick.ts';
 
@@ -35,11 +35,13 @@ const pool: Option[] = [];
 let n = 0;
 export const comesOff = (sort: Sort, p: number): number => { const [a, b] = ODDS[sort], q = clamp(p, 0.01, 0.99); return sig(a + b * Math.log(q / (1 - q))); };
 /** And what such a promise has usually been worth. */
-export const brings = (sort: Sort, promise: number): number => Math.min(0.9, Math.exp(TRUST[sort][0] + TRUST[sort][1] * Math.log(Math.max(1e-5, promise)) + TRUST[sort][2] * stand + lean[`like_${sort}`] + lean.bold * (Math.log(Math.max(1e-5, promise)) + 4.5) + lean.settle * (stand + 4.5)));
+export const brings = (sort: Sort, promise: number): number => Math.min(0.9, Math.exp(TRUST[sort][0] + TRUST[sort][1] * Math.log(Math.max(1e-5, promise)) + TRUST[sort][2] * stand + lean[`like_${sort}`] - (sort === 'carry' || sort === 'hold' ? lean.release * (close - 0.8) : 0) + lean.bold * (Math.log(Math.max(1e-5, promise)) + 4.5) + lean.settle * (stand + 4.5)));
 /** What the ball is worth where he has it now, as a log: a promise made in front of goal is a better one. */
 let stand = 0;
 /** The leanings his side plays by. */
 let lean: Ways = ways[0];
+/** How close they are to him. */
+let close = 0;
 /** How much he minds losing it, while he is making up his mind. */
 let fear = 1;
 /**
@@ -247,6 +249,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
   const obey = 0.35 + 0.65 * m.discipline;
   const press = restart ? 0 : pressureOn(S, p);
   const hands = S.ball.hands === 1;
+  close = Math.min(2, press);
   const bx = S.ball.x, by = S.ball.y;
   const ax = fx(S, side, bx), ay = fy(S, side, by);
   const lead = S.score[side] - S.score[1 - side]!;
@@ -268,7 +271,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
   const offX = offsideLine(S, side);
   const noOffside = restart === 'throw' || restart === 'corner' || restart === 'goalKick';
   const passSkill = ef(p, 'passing');
-  const steady = steadiness(S, p, Math.min(1.4, press));
+  const steady = steadiness(S, p, Math.min(1.4, press)) * (first || hands || restart ? 1 : unset(S, p));
   const sgm = (0.02 + 0.095 * Math.pow(1 - passSkill, 1.4)) * steady * (first ? 1.3 : 1);
   const fShort = fancy(S, p, 'short'), fLong = fancy(S, p, 'long'), fThru = fancy(S, p, 'through');
   const fSwitch = fancy(S, p, 'switch'), fCross = fancy(S, p, 'cross');

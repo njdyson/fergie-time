@@ -81,7 +81,7 @@ export function gain(S: MatchState, p: MP, how: 'control' | 'tackle' | 'claim' |
 function lookUp(S: MatchState, p: MP): number {
   const calm = Math.max(0, 1 - 1.5 * pressureOn(S, p));
   const hurry = 0.6 * p.md.tempo + 0.7 * S.teams[p.side].tactic.tempo;
-  return calm * (13 + 36 * rand(S.rng)) * Math.max(0.15, 1.45 - hurry);
+  return calm * (BODY.settle + 2.7 * BODY.settle * rand(S.rng)) * Math.max(0.15, 1.45 - hurry);
 }
 
 function spill(S: MatchState, p: MP, keep: number, spread: number, pop: number): void {
