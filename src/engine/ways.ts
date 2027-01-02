@@ -6,9 +6,9 @@
  */
 export const WAYS = {
   /** Leaning towards short, as a log: what the odds alone do not tell him. */
-  like_short: 0.3061,
+  like_short: 0.55,
   /** Leaning towards long, as a log: what the odds alone do not tell him. */
-  like_long: 0.05551,
+  like_long: -0.1,
   /** Leaning towards switch, as a log: what the odds alone do not tell him. */
   like_switch: 0.09993,
   /** Leaning towards through, as a log: what the odds alone do not tell him. */
@@ -18,7 +18,7 @@ export const WAYS = {
   /** Leaning towards throw, as a log: what the odds alone do not tell him. */
   like_throw: 0.2671,
   /** Leaning towards carry, as a log: what the odds alone do not tell him. */
-  like_carry: 1.66,
+  like_carry: 1.6,
   /** Leaning towards takeOn, as a log: what the odds alone do not tell him. */
   like_takeOn: -0.3524,
   /** Leaning towards hold, as a log: what the odds alone do not tell him. */

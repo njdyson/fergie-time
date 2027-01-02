@@ -157,7 +157,7 @@ export function freeTouches(S: MatchState, x0: number, y0: number, z0: number): 
     if (!isShot && p.side !== b.lastSide && b.kind !== '' && S.tick - b.kickedAt < 4 && hyp(p.x - b.fromX, p.y - b.fromY) < 3.2) {
       // the passer plays it round him; now and then he sticks out a leg
       const block = z > 0.45 ? 0.05 : 0.07 + 0.1 * p.sk.anticipation;
-      if (b.kind === 'cross' && chance(R, 0.27 + 0.14 * p.sk.positioning)) { deflectWide(S, p); return; }
+      if (b.kind === 'cross' && chance(R, 0.45 + 0.14 * p.sk.positioning)) { deflectWide(S, p); return; }
       if (!chance(R, block)) { p.busy = S.tick + 3; continue; }
     }
     C.push({ p, d: d / reach, f, z });
@@ -204,7 +204,7 @@ function deflectWide(S: MatchState, p: MP): void {
   noteCutOut(S, p);
   const out = -S.dir[p.side];
   const near = fx(S, p.side, b.x) < 27;
-  const a = near && chance(R, 0.74) ? Math.atan2((b.y > CY ? 1 : -1) * (0.3 + rand(R)), out * (1.2 + rand(R))) : Math.atan2(b.y > CY ? 1 : -1, (rand(R) - 0.5) * 1.6);
+  const a = near && chance(R, 0.85) ? Math.atan2((b.y > CY ? 1 : -1) * (0.3 + rand(R)), out * (1.2 + rand(R))) : Math.atan2(b.y > CY ? 1 : -1, (rand(R) - 0.5) * 1.6);
   const v = near ? 7 + rand(R) * 6 : 4 + rand(R) * 6;
   b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.vz = rand(R) * 4; b.curl = 0;
   b.own = -1; b.last = p.idx; b.lastSide = p.side; b.kicker = -1; b.kind = ''; b.target = -1; b.offs = 0; b.sp = -1; b.xg = 0;
