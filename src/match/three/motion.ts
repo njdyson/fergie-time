@@ -302,7 +302,7 @@ export class Motion {
     for (let k = 0, first = true; k < r.n; k++) {
       const p = Math.max(0, k - 1), q = Math.min(r.n - 1, k + 1); vx[k] = ((x[q]! - x[p]!) * 10) / (q - p || 1); vy[k] = ((y[q]! - y[p]!) * 10) / (q - p || 1); v[k] = Math.hypot(vx[k]!, vy[k]!);
       const ball = Math.atan2(r.ball[k * 3 + 1]! - y[k]!, r.ball[k * 3]! - x[k]!), want = ball + angle(Math.atan2(vy[k]!, vx[k]!) - ball) * ease((v[k]! - 2.4) / 2);
-      was = first ? want : was + clamp(angle(want - was) * 0.3, -0.45, 0.45); first = false; face[k] = was; phase[k] = (k ? phase[k - 1]! : 0.3) + 0.1 / cycle(v[k]!);
+      was = first ? want : was + clamp(angle(want - was) * 0.3, -0.45, 0.45); first = false; face[k] = was; phase[k] = (k ? phase[k - 1]! : 0.3) + 0.1 / cycle(v[k]!, v[k]! > 0.05 ? (vx[k]! * Math.cos(was) + vy[k]! * Math.sin(was)) / v[k]! : 1);
     }
   }
 
@@ -693,7 +693,7 @@ const [ex, ey] = this.spot(m), z = k * N + i, cx = ex - x[z]!, cy = ey - y[z]!;
         else { const w = ease((v - (gk ? 3.5 : 1.6)) / 2.6); want = toBall + angle(along - toBall) * w; }
         if (first) { face = want; first = false; } else face += clamp(angle(want - face) * 0.42, -0.75, 0.75);
         r.face[o] = face;
-        phase += 0.1 / cycle(v); r.phase[o] = phase;
+        phase += 0.1 / cycle(v, v > 0.05 ? Math.cos(along - face) : 1); r.phase[o] = phase;
       }
     }
   }
