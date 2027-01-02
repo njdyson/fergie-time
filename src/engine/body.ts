@@ -32,11 +32,11 @@ export const BODY = {
   /** How often he can, stood right on top of the shooter. */
   blockNear: 0.42,
   /** How readily a man goes in for the ball. */
-  goIn: 0.0095,
+  goIn: 0.016,
   /** How often a tackle that misses the ball is a foul. */
-  foul: 0.2964,
+  foul: 0.2,
   /** How much harder it is to go past a man than he thinks. */
-  beaten: 1.059,
+  beaten: 1.6,
   /** How well a man does who just sticks a foot in. */
   standing: 0.1,
   /** How much it helps to be nearer the ball. */
