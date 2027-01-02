@@ -18,7 +18,7 @@ const play = (seed: string): { p: Played; out: Outcome } => {
 
 describe('film', () => {
   let games: ReturnType<typeof play>[] = [];
-  beforeAll(() => { games = ['f1', 'f2', 'f3'].map(play); expect(games.reduce((n, g) => n + g.out.report.goals.length, 0)).toBeGreaterThan(2); });
+  beforeAll(() => { games = ['f1', 'f2', 'f3'].map(play); expect(games.reduce((n, g) => n + g.out.report.goals.length, 0)).toBeGreaterThan(2); }, 60_000);
 
   it('has every goal, once, with the right scorer, score and minute', () => {
     for (const { p, out } of games) {

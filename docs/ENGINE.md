@@ -164,6 +164,10 @@ All randomness comes from one small generator stored inside the match state, and
 - **Forecasts.** The assistant copies the match as it stands, plays it to the end many times with and without your change, and counts. He cannot see the real future: his copies use different luck.
 - **The lab.**
 
+## Going back to the old engine
+
+On 2 January 2027 players started judging by what matches taught them (PR 108). Two tags mark the change on `main`: `old-engine-2-jan-2027` is the last version before it and `new-engine-2-jan-2027` is the merge itself. To undo only the engine and keep everything merged since, run `git revert -m 1 new-engine-2-jan-2027` on a branch and merge that. Later engine rounds build on the new one, so undo those first. Careers and film are stored the same way in both: a career was played on in the new engine, then the old one, then the new one again, saved and opened each time.
+
 ## The lab
 
 The first version had 735 passing tests and 90% of its league matches finished 0-0. The tests checked parts, and nothing checked that the whole looked like football. So there is a lab:
