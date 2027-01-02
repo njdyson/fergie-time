@@ -51,6 +51,18 @@ export function getDb(): DatabaseType {
       FOREIGN KEY (account, career) REFERENCES careers(account, id) ON DELETE CASCADE
     )
   `);
+  // who may come in: an owner makes codes, each code makes one account, and an account can be shut out again
+  const has = new Set((db.prepare('PRAGMA table_info(saves)').all() as Array<{ name: string }>).map((c) => c.name));
+  for (const c of ['owner', 'blocked']) if (!has.has(c)) db.exec(`ALTER TABLE saves ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS invites (
+      code TEXT PRIMARY KEY,
+      note TEXT NOT NULL DEFAULT '',
+      made_at INTEGER NOT NULL,
+      used_by INTEGER REFERENCES saves(id) ON DELETE SET NULL,
+      used_at INTEGER
+    )
+  `);
 
   return db;
 }
