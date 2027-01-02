@@ -401,6 +401,8 @@ export function checkOut(S: MatchState, px: number, py: number, pz: number): boo
       if (lat < GOAL_HALF + 0.12 && cz < 2.56 && shooter) {
         // woodwork
         emit(S, 'post', shooter, null, sh!.xg, cz > 2.3 ? 'bar' : 'post');
+        // the keeper went for it, and has to get up again
+        for (let i = from(defending), e = i + 11; i < e; i++) { const k = S.P[i]!; if (k.pos === 'GK' && !k.off) { k.down = S.tick + 10; k.busy = S.tick + 12; } }
         b.x = gx === 0 ? 0.3 : W - 0.3; b.y = cy; b.z = Math.min(cz, 2.4);
         const v = hyp(b.vx, b.vy);
         const a = gauss(R) * 0.9 + (gx === 0 ? 0 : Math.PI);
