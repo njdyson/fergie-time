@@ -9,6 +9,8 @@ import type { Staff } from './staff.ts';
 import type { Training } from './coaching.ts';
 import type { Day, Pending, Steer, Recipe } from './plan.ts';
 import type { Session } from './growing.ts';
+import type { Academy } from './academy.ts';
+import type { Spotted } from './talent.ts';
 
 export type Comp = 'l0' | 'l1' | 'cup';
 
@@ -66,6 +68,19 @@ export interface Club {
   /** money in and out this season, and in the one before */
   books: Books;
   lastBooks?: Books;
+  /** what the board have done with the ground. Without one, nothing yet: see `homeOf` in money.ts */
+  home?: Home;
+}
+
+export interface Home {
+  /** the size of ground the people who follow the club would suit */
+  fans: number;
+  /** ticket prices beside what a club of this name usually charges */
+  price: number;
+  /** seats added since the career began, which cost less to look after */
+  added: number;
+  /** the season they last built for, and how many seats; the season prices last changed, and the ticket before that, in thousands */
+  built?: number; last?: number; moved?: number; was?: number;
 }
 
 export type Drill = 'balanced' | 'possession' | 'smallSided' | 'finishing' | 'defending' | 'fitness' | 'running' | 'gym' | 'crossing' | 'setPieces' | 'penalties' | 'rest' | 'matchPrep';
@@ -81,9 +96,17 @@ export interface Offer {
 }
 
 export type MsgKind = 'board' | 'offer' | 'injury' | 'result' | 'market' | 'player' | 'youth' | 'world' | 'cup' | 'award' | 'coach';
-export interface Msg { id: number; season: number; md: number; kind: MsgKind; title: string; body: string; read: boolean; player?: string; club?: string; offer?: number; /** the member of staff who wrote it */ from?: string }
+/** Where a message goes: `now` wants something from the manager, `club` is ours, `fit` and `left` are ours and told together, `league` is about other clubs. */
+export type Desk = 'now' | 'club' | 'fit' | 'left' | 'league';
+export interface Msg {
+  id: number; season: number; md: number; kind: MsgKind; title: string; body: string; read: boolean; player?: string; club?: string; offer?: number; /** the member of staff who wrote it */ from?: string;
+  /** without one it goes by its kind: see `deskOf` */
+  desk?: Desk;
+  /** a report that is waiting on another screen. The message only says so, and goes once the report has been looked at */
+  at?: 'coach' | 'scouts';
+}
 
-export interface ScoutJob { player: string; weeks: number; /** which of the scouts went: 0, 1 or 2 */ scout?: number }
+export interface ScoutJob { player: string; weeks: number; /** which of the scouts went, by his place among them */ scout?: number }
 
 export interface SeasonSummary { season: number; champion: string; second: string; cup: string; up: string[]; down: string[]; scorer: [string, string, number]; player: [string, string, number]; mine: { club: string; div: 0 | 1; pos: number; pts: number } }
 
@@ -130,10 +153,14 @@ export interface World {
   scouts: ScoutJob[];
   /** finished reports on single players, the newest last, and who wrote each */
   dossiers?: Array<{ player: string; by: string }>;
+  /** young players our talent scouts have noticed: see talent.ts */
+  spotted?: Record<string, Spotted>;
   /** what the scouts have been asked to find */
   briefs?: Brief[];
   /** what the coach has seen of my own players in training: see coaching.ts */
   training?: Training | null;
+  /** the lads the coach has shown me, who are nobody's players yet: see academy.ts */
+  academy?: Academy;
   /** the training still to come before the next match, and my own squad's last session: see growing.ts */
   ground?: Pending | null;
   session?: Session | null;

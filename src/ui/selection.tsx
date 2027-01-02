@@ -83,7 +83,7 @@ export function Selection(): JSX.Element {
   return (
     <div class="cols side">
       <section class="panel lit col" ref={pitch} style="scroll-margin-top:70px">
-        <div class="row between wrap"><label class="row"><span class="mist small">Shape</span><select class="slim" value={FORMATIONS[t.name] ? t.name : ''} onChange={(e) => { if (e.currentTarget.value) form(e.currentTarget.value); }}>{!FORMATIONS[t.name] && <option value="">{t.name}, your own</option>}{Object.keys(FORMATIONS).map((f) => <option key={f}>{f}</option>)}</select></label>
+        <div class="row between wrap shape"><label class="row"><span class="mist small">Shape</span><select class="slim" aria-label="Shape" value={FORMATIONS[t.name] ? t.name : ''} onChange={(e) => { if (e.currentTarget.value) form(e.currentTarget.value); }}>{!FORMATIONS[t.name] && <option value="">{t.name}, your own</option>}{Object.keys(FORMATIONS).map((f) => <option key={f}>{f}</option>)}</select></label>
           <Seg label="Show the shape" of={[['on', 'With the ball'], ['off', 'Without it']]} value={ball ? 'on' : 'off'} onPick={(k) => setBall(k === 'on')} /><Info about="the pitch" text={'Press a player for his profile.\nDrag him to change the shape, or on to somebody else to swap them.\nWhite lines join players who know each other\'s game.'} /></div>
         {mover && <div class="swapping" role="status"><span>Who changes places with <b>{mover.last}</b>?</span><button class="btn small" onClick={() => setMoving(null)}>Cancel</button></div>}
         <Board t={t} men={men} club={c} ball={ball} sel={moving ?? men[open]?.id ?? null} onPick={press} bad={(p, i) => trouble(p, t.slots[i]!.pos)} hot={carry?.over} onOut={off}

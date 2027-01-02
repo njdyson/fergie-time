@@ -40,18 +40,21 @@ node --import tsx lab/level.ts /tmp/y ya,yb,yc,yd t,t-2 write   # always after l
 node --import tsx lab/careers.ts /tmp/y/t.year              # the careers that come out, beside the played season
 ```
 
-How true it is, measured 2027-01-01 on a world it had not learned from, among men who played 1,200 minutes. 1 is perfect agreement with the season he really played. The first column is that same season played a second time, so it is the most anything could score.
+How true it is, measured 2027-01-02 on a world it had not learned from, among men who played 1,200 minutes. 1 is perfect agreement with the season he really played. The first column is that same season played a second time, so it is the most anything could score. The second is what the game uses: made up from who he is, moved a little by how his played season went.
 
 | Figure | Played again | Made up |
 |---|---|---|
-| Goals | 0.67 | 0.54 |
-| Shots | 0.82 | 0.75 |
-| Chances made | 0.65 | 0.58 |
-| Passes | 0.87 | 0.83 |
-| Tackles | 0.72 | 0.66 |
-| Dribbles | 0.84 | 0.69 |
-| Match rating | 0.76 | 0.60 |
-| Assists | 0.27 | 0.15 |
-| Clean sheets | 0.59 | 0.33 |
+| Goals | 0.64 | 0.37 |
+| Shots | 0.83 | 0.76 |
+| Chances made | 0.62 | 0.49 |
+| Passes | 0.84 | 0.79 |
+| Tackles | 0.65 | 0.54 |
+| Dribbles | 0.85 | 0.66 |
+| Saves | 0.59 | 0.53 |
+| Match rating | 0.65 | 0.59 |
+| Assists | 0.20 | 0.20 |
+| Clean sheets | 0.44 | 0.19 |
 
-Level with played seasons too. Regulars of 23 to 31 in the same world, made up against played, a season: strikers' goals 0.97 in the worlds it learned from and 0.83 in one it had not seen, keepers' saves 0.98 and ratings within 0.08 in that unseen one. Two things keep it there: minutes an appearance are learned by position, because strikers are taken off and keepers are not, and `lab/level.ts` learns what is still out, keeping only what was out in every world. Still off: a striker's best years reach about 30 goals where a played season now and then reaches 35. Assists are mostly luck in the engine, so they say little in either.
+Goals are further from the played season than they were on the last engine (0.54), and the reason has not been looked into.
+
+Level with played seasons too. Regulars of 23 to 31 in that unseen world, made up against played: strikers' goals 0.93, keepers' saves 0.87 and ratings within 0.06 for every position. Goals by defensive midfielders come out at half what they play to, but those are few. Two things keep it there: minutes an appearance are learned by position, because strikers are taken off and keepers are not, and `lab/level.ts` learns what is still out, keeping only what was out in every world. Still off: a striker's best years reach about 30 goals where a played season now and then reaches 35. Assists are mostly luck in the engine, so they say little in either.

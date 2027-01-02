@@ -6,27 +6,30 @@
  * only says it better, and differently from last time.
  */
 import type { Report } from '../world/report.ts';
-import { reportOn, type CoachReport } from '../world/coaching.ts';
+import type { CoachReport } from '../world/coaching.ts';
 import { clubOf } from '../world/brains.ts';
 import type { oldScores } from '../world/opponents.ts';
 import { aJob } from '../world/places.ts';
 import { onPens, spotKicks } from '../world/pens.ts';
 import { coachSays, SAID, type Thinking } from '../world/plan.ts';
 import type { Player } from '../world/player.ts';
+import { factOf, onMind, saysOf } from '../world/aides.ts';
 import { onHisMind, traitsOf } from '../world/character.ts';
 import { moodOf } from '../world/mood.ts';
 import { fact, outlook } from '../world/voice.ts';
 import { inBrief, judged, verdict, wanted, type Brief, type Find } from '../world/scouting.ts';
 import { inWords, PARTS, type RivalReport } from '../world/rivals.ts';
 import { LOOKS, rank } from '../world/seen.ts';
-import { character, coachOf, type Staff } from '../world/staff.ts';
+import { coachOf, type Staff } from '../world/staff.ts';
+import { character } from '../world/manners.ts';
 import type { Msg, World } from '../world/types.ts';
 import type { Remark } from '../match/review.ts';
 import type { Side } from '../engine/types.ts';
 import { VOICE } from './assistant.ts';
 import { Trouble, type Model, type Turn } from './model.ts';
 import { judgement } from './scout.ts';
-import { believes, HEARD, shape, TONGUE, viewOf } from './view.ts';
+import { onProspect, type Prospect } from '../world/talent.ts';
+import { believes, HEARD, lifeOf, shape, TONGUE, viewOf } from './view.ts';
 
 export interface Piece {
   /** what sort of thing it is, so that he does not repeat himself from one to the next */
@@ -86,6 +89,10 @@ const SCOUT = ['Open with whether you would sign him, then the reason.', 'Descri
 export const onFollowed = (w: World, p: Player, done: boolean): Piece => ({
   kind: 'followed', of: p.id, shape: shape(`${p.id}${done}`, SCOUT), facts: judgement(w, p).split(/(?<=[.;]) /), task: `${done ? 'Your report' : 'What you can say so far'} on ${about(p)}, a player at another club that you ${done ? 'have been watching' : 'are still watching'}. One to three short sentences.`, plain: [inBrief(judged(w, p))],
 });
+/** A scout on a young player he has noticed. The hunch has to survive in his own words. */
+export const onYoung = (w: World, x: Prospect): Piece => ({
+  kind: 'young', of: x.p.id, shape: shape(`${x.p.id}young`, SCOUT), facts: [...onProspect(w, x), ...judgement(w, x.p).split(/(?<=[.;]) /)], task: `What you think of ${about(x.p)}, a young player at another club whom you noticed while looking for talent. One to three short sentences. Say how far you think he could go, and that it is only a hunch.`, plain: [onProspect(w, x).join(' ')],
+});
 /** A scout on a man he found for a brief. */
 export const onFind = (w: World, b: Brief, f: Find): Piece => ({
   kind: 'find', task: `What you think of ${about(w.players[f.player]!)}, a player at another club that you found when the manager asked for ${/^[aeiou]/.test(wanted(b)) ? 'an' : 'a'} ${wanted(b)}. One to three short sentences. Say whether you would go for him.`, plain: [verdict(w, b, f)], of: f.player, shape: shape(`${f.player}${b.id}`, SCOUT),
@@ -107,9 +114,6 @@ export const onOldScores = (rows: ReturnType<typeof oldScores>): Piece => ({
 });
 /** A message one of them sent. Everybody he named has to be in it still. */
 export function onMessage(w: World, m: Msg): Piece {
-  // his word on a man is the same one that is on the man's page
-  const p = m.player ? w.players[m.player] : undefined, r = m.kind === 'coach' && p && m.title === `${coachOf(w).first} on ${p.last}` ? reportOn(w, p) : null;
-  if (p && r && r.season === m.season && r.md === m.md) return onPlayer(w, p, r);
   const has = (p: Player): boolean => new RegExp(`(^|[^\\p{L}])${p.last.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'u').test(m.body), near = [m.player, ...(w.me ? clubOf(w, w.me).squad : [])].map((id) => (id ? w.players[id] : undefined)).filter((p): p is Player => !!p);
   return { kind: 'message', task: `A short message to the manager. Its heading is "${m.title}", which they have read, so do not repeat it. Say everything in the facts, and if they say where to find something, say that too. One to four short sentences.`, plain: [m.body], must: [...new Set(near.filter(has).map((p) => p.last))] };
 }
@@ -123,12 +127,20 @@ export const onLife = (w: World, p: Player): Piece => {
   };
 };
 
+/** One of the staff, on how things are going for him. */
+export const onWork = (w: World, s: Staff): Piece => ({
+  kind: 'work', task: 'How things are going for you in your job here, said to the manager, who has just asked. One to three short sentences.', plain: saysOf(s, w),
+  more: onMind(s, w).slice(0, 4).map((m) => `${factOf(m)}: ${m.v <= -0.4 ? 'this hurt' : m.v < 0 ? 'this bothered you' : m.v < 0.4 ? 'this pleased you' : 'this meant a great deal to you'}`),
+});
+
 // ── Putting it in his words ─────────────────────────────────────────────────
 
 const JOB: Record<Staff['job'], string> = { assistant: 'assistant manager', coach: 'coach', scout: 'scout' };
 export const whoWrites = (w: World, s: Staff): string => `You are ${s.first} ${s.last}, ${JOB[s.job]} at ${clubOf(w, w.me).name}, a football club. You are writing to ${w.manager}, the manager.
 
-Your character: ${character(s)} ${VOICE[s.manner]}
+What people say about you, which you never mention yourself: ${character(s)}
+${VOICE[s.manner]}
+${lifeOf(w, s)}
 How you talk: ${TONGUE[s.manner]} Somebody who knows you would recognise it from one line.
 You on other days, to show how you sound. Never use these lines or their wording:
 ${HEARD[s.manner].map((x) => `"${x}"`).join('\n')}

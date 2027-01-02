@@ -15,12 +15,13 @@ import { HABIT_INDEX, HABITS, type Habit, type Pos, type SkillKey, type Slot, ty
 import { squadOf, useIn } from './brains.ts';
 import { addReps, GYM, hold, lad, SMALL, SMALL_SLOTS, type Held, type Reps, type Turn, type Work } from './ground.ts';
 import { keepGames, keepGoes, keepMarks } from './marks.ts';
+import { weekWas } from './aides.ts';
 import { news } from './news.ts';
 import { coachThinks, EXTRA, goesIn, recipeIn, unitOf, walk, weighs, type Day, type Pending, type Recipe } from './plan.ts';
 import { DRILLED, nowKnown, placeFor, PRACTICE, trainsAs, trainThere } from './places.ts';
-import { rate, SKILL_KEYS, type Player } from './player.ts';
+import { keySkills, rate, SKILL_KEYS, type Player } from './player.ts';
 import { newJob } from './seen.ts';
-import { guidance, teaching } from './staff.ts';
+import { guidance, pupil, teaching } from './staff.ts';
 import { groupOf } from './style.ts';
 import type { Club, World } from './types.ts';
 
@@ -144,11 +145,14 @@ const LEGS: SkillKey[] = ['pace', 'accel', 'agility', 'stamina', 'jumping'];
 const WISE: SkillKey[] = ['anticipation', 'positioning', 'concentration', 'vision', 'command'];
 export const drive = (c: Club, p: Player): number => springs(p.age) * Math.sqrt(c01((p.ceiling - rate(p)) / 0.09)) * (0.7 + 0.6 * c.coaching) * (0.8 + 0.4 * p.mind.workRate) * (p.injury > 0 ? 0.15 : 1);
 
-function grow(R: Rng, w: World, c: Club, p: Player, days: number, reps: Reps): void {
-  const wk = days / 7, all = drive(c, p), ours = c.id === w.me, played = c01((reps.concentration?.[0] ?? 0) / 6);
+/** What a week of training gives a man to learn from, on average: most of the goes he gets at the skills of his position, and six in ten coming off. For those whose training nobody saw. */
+export const ordinaryWeek = (pos: Pos, share = 0.45): Reps => Object.fromEntries(keySkills(pos).map((k) => [k, [share * USUAL[k][0], 0.6 * share * USUAL[k][0]]]));
+
+export function grow(R: Rng, w: World, c: Club, p: Player, days: number, reps: Reps): void {
+  const wk = days / 7, all = drive(c, p), ours = c.id === w.me, played = c01((reps.concentration?.[0] ?? 0) / 6), who = pupil(c, p);
   for (const k of SKILL_KEYS) {
     // our own coaches each know one side of the game better than the rest
-    const g = ours ? all * (0.7 + 0.6 * teaching(w, c, k)) / (0.7 + 0.6 * c.coaching) : all;
+    const g = ours ? all * (0.7 + 0.6 * teaching(w, c, k, who)) / (0.7 + 0.6 * c.coaching) : all;
     let d = 0.0019 * USUAL[k][1] * g * dose(k, reps[k]) * (p.focus === k ? 1.25 : 1) * (0.4 + 1.2 * rand(R));
     // bodies fill out, and wear out
     if (p.age <= 21 && (k === 'strength' || LEGS.includes(k))) d += 0.0002 * g * wk;
@@ -169,7 +173,7 @@ function grow(R: Rng, w: World, c: Club, p: Player, days: number, reps: Reps): v
     const i = p.coach.habit, h = p.habits[i]!;
     // some listen, some nod
     const listens = 0.35 + 0.55 * p.mind.discipline + 0.3 * p.content - 0.3 * p.mind.ego;
-    p.habits[i] = r3(clamp(h + p.coach.dir * 0.034 * wk * clamp(listens, 0.1, 1.1) * (0.7 + 0.6 * guidance(w, c)) * (1 - Math.abs(h) * (Math.sign(h) === p.coach.dir ? 0.9 : 0)), -0.95, 0.95));
+    p.habits[i] = r3(clamp(h + p.coach.dir * 0.034 * wk * clamp(listens, 0.1, 1.1) * (0.7 + 0.6 * guidance(w, c, who)) * (1 - Math.abs(h) * (Math.sign(h) === p.coach.dir ? 0.9 : 0)), -0.95, 0.95));
   }
 }
 
@@ -213,6 +217,7 @@ export function landGround(w: World, held: Held[], turns: Turn[] = [], who: Who 
   const sum = new Map(Object.entries(g.others ?? {})), key = (work: Work, p: Player): string => work + groupOf(trainsAs(p));
   for (const t of held) for (const l of t.lessons) { const p = w.players[l.id]; if (!p) continue; const s = sum.get(key(t.work, p)) ?? { n: 0, h: HABITS.map(() => 0) }; s.n += l.n; l.hab.forEach((d, i) => { s.h[i]! += d; }); sum.set(key(t.work, p), s); }
   if (who === 'them') g.others = Object.fromEntries([...sum].map(([k, s]) => [k, { n: s.n, h: s.h.map(r3) }])); else w.ground = null;
+  if (who !== 'them' && w.me) weekWas(w, !!g.mine?.some(Boolean));
   const by = new Map<string, Held[]>();
   for (const t of held) by.set(t.club, [...(by.get(t.club) ?? []), t]);
   for (const c of clubs) {

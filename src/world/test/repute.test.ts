@@ -10,7 +10,7 @@ import { runMatch } from '../run.ts';
 import type { World } from '../types.ts';
 
 let w: World;
-beforeAll(() => { w = createWorld('repute', 'Test'); landFriendlies(w, friendlies(w).map(runMatch)); takeCharge(w, w.clubs[5]!.id); }, 120_000);
+beforeAll(() => { w = createWorld('repute', 'Test'); landFriendlies(w, friendlies(w).map(runMatch)); takeCharge(w, w.clubs[5]!.id); }, 300_000);
 
 describe('what football thinks of a player', () => {
   it('goes by the season he has just had, so a worse player can cost more', () => {

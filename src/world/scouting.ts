@@ -1,5 +1,6 @@
 /**
- * The scouts' week. A scout either follows one player or works to a brief.
+ * The scouts' assignments. A scout either follows one player or works to a brief. When he has neither he looks
+ * for good young players (talent.ts), and one who is on the sides we play next (rivals.ts) takes no assignment.
  *
  * For a brief he goes through what has been seen of everyone in that position,
  * picks the likeliest few, and tries to picture them in our side. The picture is
@@ -17,8 +18,9 @@ import { opinion, type Player } from './player.ts';
 import type { Report } from './report.ts';
 import type { DrillKind } from './drills.ts';
 import { addRows, figuresOf, LOOKS, mark, matchesIn, rank, rowOf, shiftsOf, traitsFor, usual, usualFigures, type Mark, type Row, type Shift, type Trait, type Usual } from './seen.ts';
-import { LIMIT, scoutNo, scoutsOf } from './staff.ts';
+import { effort, LIMIT, scoutNo, scoutsOf } from './staff.ts';
 import { groupOf } from './style.ts';
+import { talentWeek } from './talent.ts';
 import type { Club, World } from './types.ts';
 
 /** The most a club can have. How many there are now is `scoutsOf(w).length`. */
@@ -55,11 +57,16 @@ export interface Brief extends Wish {
 export const looks = (eye: number): number => 2 + Math.round(3 * eye);
 
 export const busyScouts = (w: World): number => w.scouts.length + (w.briefs?.length ?? 0);
-/** The lowest numbered scout with nothing to do, or -1. */
-export function freeScout(w: World): number {
-  const out = new Set([...w.scouts.map((s, i) => s.scout ?? i), ...(w.briefs ?? []).map((b) => b.scout)]);
-  for (let i = 0; i < scoutsOf(w).length; i++) if (!out.has(i)) return i;
-  return -1;
+/** Is this one on an assignment? */
+export const onJob = (w: World, n: number): boolean => w.scouts.some((s, i) => (s.scout ?? i) === n) || !!w.briefs?.some((b) => b.scout === n);
+/** The lowest numbered scout who can take an assignment, or -1. */
+export const freeScout = (w: World): number => scoutsOf(w).findIndex((s, n) => s.duty !== 'rivals' && !onJob(w, n));
+/** Why nobody can be sent, or null if somebody can. */
+export function nobodyToSend(w: World): string | null {
+  const all = scoutsOf(w);
+  if (freeScout(w) >= 0) return null;
+  if (!all.length) return 'You have no scouts. Hire one in the staff market.';
+  return all.some((s, n) => s.duty !== 'rivals' && onJob(w, n)) ? 'Your scouts are busy. Call one back first.' : 'Your scouts are on the sides we play next. Put one on talent first, under Scouts in the transfer market.';
 }
 
 // ── One player ──────────────────────────────────────────────────────────────
@@ -87,13 +94,14 @@ export function scoutingWeek(w: World, days: number, mins: Map<string, number>):
   for (const j of w.scouts) {
     const p = w.players[j.player];
     if (!p) { done.push(j.player); continue; }
-    p.known = Math.max(p.known, Math.min(0.92, r3(p.known + learned(scoutNo(w, j.scout ?? 0).eye, days, mins.get(p.id) ?? 0))));
+    p.known = Math.max(p.known, Math.min(0.92, r3(p.known + learned(effort(scoutNo(w, j.scout ?? 0)), days, mins.get(p.id) ?? 0))));
     j.weeks++;
-    if (p.known >= 0.85) { done.push(j.player); file(w, p.id, scoutNo(w, j.scout ?? 0).last); news(w, 'coach', `Scout report ready: ${p.first} ${p.last}`, `We know what we need to know about the ${clubOfPlayer(w, p.id)?.name ?? 'free agent'} man. ${inBrief(judged(w, p))} The report is under Scouts in the transfer market.`, { player: p.id, from: scoutNo(w, j.scout ?? 0).id }); }
+    if (p.known >= 0.85) { done.push(j.player); file(w, p.id, scoutNo(w, j.scout ?? 0).last); news(w, 'coach', `Scout report ready: ${p.first} ${p.last}`, '', { player: p.id, from: scoutNo(w, j.scout ?? 0).id, at: 'scouts' }); }
   }
   w.scouts = w.scouts.filter((j) => !done.includes(j.player));
   // living with a man teaches you about him
   for (const p of squadOf(w, me)) p.known = Math.min(1, r3(p.known + 0.012 * (days / 7)));
+  talentWeek(w, mins);
   for (const b of w.briefs ?? []) {
     // new matches may bring new names, until he has seen enough and settles on the men he tried
     if (b.goes < GOES) { rankFinds(w, b); b.due = true; } else keepTried(w, b);
@@ -315,8 +323,8 @@ export function landTrials(w: World, id: number, results: Array<{ men: string[];
   keepTried(w, b);
   for (const f of b.finds) { const p = w.players[f.player]!; p.known = Math.max(p.known, Math.min(0.7, Math.round((p.known + 0.12) * 1000) / 1000)); }
   const top = b.finds[0] && w.players[b.finds[0].player], from = scoutNo(w, b.scout).id;
-  if (top && !b.told) news(w, 'coach', `${b.finds.length} ${b.finds.length === 1 ? 'name' : 'names'} for you: ${wanted(b)}`, `${top.first} ${top.last} is the pick so far. ${verdict(w, b, b.finds[0]!)} The full list is under Scouts in the transfer market.`, { player: top.id, from });
-  else if (top && was !== top.id) news(w, 'coach', `A new first choice: ${top.first} ${top.last}`, verdict(w, b, b.finds[0]!), { player: top.id, from });
+  if (top && !b.told) news(w, 'coach', `${b.finds.length} ${b.finds.length === 1 ? 'name' : 'names'} for you: ${wanted(b)}`, `${top.first} ${top.last} is the pick so far.`, { player: top.id, from, at: 'scouts' });
+  else if (top && was !== top.id) news(w, 'coach', `A new first choice: ${top.first} ${top.last}`, `He goes to the top of the list for ${/^[aeiou]/.test(wanted(b)) ? 'an' : 'a'} ${wanted(b)}.`, { player: top.id, from, at: 'scouts' });
   b.told ||= !!top;
   return b;
 }

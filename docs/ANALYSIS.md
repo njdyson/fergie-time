@@ -27,7 +27,7 @@ Goals mix up four things: how good the chance was, how well it was hit, how good
 - **Finishing, in the box, from range and headers:** the value of the shot once struck, less what most men make of a chance like that, for every ten tries. The three are kept apart because they need different skills. The keeper and anybody who blocks it have no part in it.
 - **Goals kept out:** what an ordinary keeper would have let in from the shots on target he faced, less what went in.
 
-Nobody's true qualities are used, only what the shot did. What most men make of a chance was fitted to 11,000 shots by league sides, so nought is about the average man in the league. It is a figure, not a verdict: see how far to trust it, below.
+Nobody's true qualities are used, only what the shot did. What most men make of a chance was fitted to 12,000 shots by league sides, so nought is about the average man in the league. It is a figure, not a verdict: see how far to trust it, below.
 
 ## How far to trust a figure
 

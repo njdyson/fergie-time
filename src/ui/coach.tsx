@@ -1,10 +1,12 @@
 /** What the coach makes of one of ours. */
 import type { JSX } from 'preact';
-import { coachAt, lookAt, W } from './store.ts';
+import { useEffect } from 'preact/hooks';
+import { coachAt, lookAt, noteSeen, W } from './store.ts';
 import { Meter, plural, StaffFace } from './kit.tsx';
 import { Info } from './hint.tsx';
 import { cannotLook, figuresFor, matchFigures, reportOn, ROUNDS, TEST, training, type Figure, type Score } from '../world/coaching.ts';
 import type { Player } from '../world/player.ts';
+import { reportRead } from '../world/news.ts';
 import { matchesIn } from '../world/seen.ts';
 import { coachOf } from '../world/staff.ts';
 import { Words } from './words.tsx';
@@ -13,6 +15,7 @@ import { ordinal } from '../world/week.ts';
 
 export function CoachView({ p }: { p: Player }): JSX.Element {
   const w = W(), s = coachOf(w), t = training(w), r = reportOn(w, p), no = cannotLook(w, p), busy = !!t?.due.includes(p.id), at = coachAt.value;
+  useEffect(() => { if (r && !busy) noteSeen((x) => reportRead(x, 'coach', p.id)); });
   return (
     <section class="panel">
       <div class="row top" style="gap:14px"><StaffFace s={s} size={64} /><div class="grow"><h2>{s.first} {s.last}</h2><p class="small mist">Your coach</p></div></div>
@@ -26,7 +29,7 @@ export function CoachView({ p }: { p: Player }): JSX.Element {
 
 const pct = (x: number): string => `${Math.round(100 * x)}%`;
 /** One result: the number that matters, and what it came from. */
-function show(k: Figure['k'], s: Score): [string, string] {
+export function show(k: Figure['k'], s: Score): [string, string] {
   if (k === 'quick') return [`${(3 / s.v).toFixed(2)}s`, ''];
   if (k === 'lasts') return [`${s.ok} of ${s.n}`, `${pct(s.v)} of top pace`];
   return [pct(s.ok / s.n), `${s.ok} of ${s.n}`];
@@ -34,7 +37,7 @@ function show(k: Figure['k'], s: Score): [string, string] {
 const average = (f: Figure): string => (f.k === 'quick' ? `${(3 / f.avg.v).toFixed(2)}s` : f.k === 'lasts' ? `${Math.round(f.avg.share * f.him.n)} of ${f.him.n}` : pct(f.avg.share));
 /** Drills where how it was struck says more than whether it came off. */
 const STRUCK: Array<Figure['k']> = ['pass', 'cross', 'shoot', 'save'], q = (v: number): string => (100 * v).toFixed(1);
-const WHAT: Record<Figure['k'], string> = { quick: 'Thirty metres', lasts: 'Sprints before he fades', pass: 'Passes on target', cross: 'Crosses on the spot', shoot: 'Shots scored', beat: 'Times he got past', tackle: 'Times he stopped him', save: 'Shots kept out' };
+export const WHAT: Record<Figure['k'], string> = { quick: 'Thirty metres', lasts: 'Sprints before he fades', pass: 'Passes on target', cross: 'Crosses on the spot', shoot: 'Shots scored', beat: 'Times he got past', tackle: 'Times he stopped him', save: 'Shots kept out' };
 
 function Figures({ p, rounds }: { p: Player; rounds: number }): JSX.Element {
   const w = W(), fs = figuresFor(w, p), ms = matchFigures(w, p), who = p.pos[0] === 'GK' ? 'keepers' : 'outfield players';

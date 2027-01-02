@@ -1,3 +1,4 @@
+import { BODY } from './body.ts';
 import { HABIT_INDEX, type Habit, type MatchState, type MP, type Pos, type Side, type SkillKey } from './types.ts';
 import { active, c01, clamp, from } from './pitch.ts';
 import { atHome, flankOf } from './roles.ts';
@@ -59,6 +60,9 @@ export function steadiness(S: MatchState, p: MP, press: number, moment = 0): num
   return Math.max(0.55, e);
 }
 
+/** A ball that has just come to him has to be got out of his feet, and his feet sorted out, before he can strike it as he would like. */
+export const unset = (S: MatchState, p: MP): number => 1 + BODY.unset * (1.5 - ef(p, 'technique')) * Math.exp(-Math.max(0, S.tick - p.gotAt) / 8);
+
 /** A poor touch leaves it under his feet. Until he has dug it out he can do nothing with it but lose it. */
 export function digging(S: MatchState, p: MP): boolean {
   return S.ball.hands === 0 && S.tick - p.gotAt <= 9 * (1 - ef(p, 'technique'));
@@ -103,3 +107,7 @@ export function learnDuel(att: MP, def: MP, attWon: boolean): void {
   att.respect[a] = clamp(att.respect[a]! + (attWon ? -0.2 : 0.24), -1, 1);
   def.respect[d] = clamp(def.respect[d]! + (attWon ? 0.26 : -0.16), -1, 1);
 }
+
+/** A man plays what is in front of him. What is behind him he can only hook or flick at, unless he turns first. */
+export const behindHim = (p: MP, way: number): number => 1 + BT * (0.5 - 0.5 * Math.cos(way - p.face));
+const BT = 0.24;

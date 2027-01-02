@@ -3,7 +3,9 @@ import { go, me, tab, W } from './store.ts';
 import { StaffFace, Tabs } from './kit.tsx';
 import { Accounts, MoneyPanel } from './accounts.tsx';
 import { Info } from './hint.tsx';
-import { ageOf, character, titleOf } from '../world/staff.ts';
+import { phone } from './screen.ts';
+import { ageOf, titleOf } from '../world/staff.ts';
+import { character } from '../world/manners.ts';
 import { nationName } from '../world/names.ts';
 import { ordinal as ordinalOf } from '../world/week.ts';
 import { mood } from './home.tsx';
@@ -22,7 +24,7 @@ export function Office(): JSX.Element {
             <div class="meter" style="height:10px"><i style={{ width: `${w.board.confidence}%`, background: w.board.confidence > 45 ? 'var(--good)' : w.board.confidence > 22 ? 'var(--amber)' : 'var(--bad)' }} /></div>
             <p style="margin-top:12px"><b>{mood(w.board.confidence)}.</b> <span class="mist">They asked you to {w.board.text.toLowerCase()}. You are {ordinalOf(place(w, c.id))} in the {LEAGUE_NAMES[c.div]}.</span></p>
           </section>
-          <MoneyPanel more={() => go('club', 'money')} />
+          {!phone.value && <MoneyPanel more={() => go('club', 'money')} />}
         </div>
         <div class="stack">
           <section class="panel"><header><h2>Your staff</h2><button class="btn small" onClick={() => go('market', 'staff')}>Hire or let go</button></header>

@@ -12,7 +12,8 @@ import { inkOn } from '../match/pitchview.ts';
 import { playsAt, type Side } from '../world/plays.ts';
 import type { Group } from '../world/style.ts';
 import { portrait, staffPortrait } from '../world/faces.ts';
-import { character, type Staff } from '../world/staff.ts';
+import { type Staff } from '../world/staff.ts';
+import { character } from '../world/manners.ts';
 import { openClub, openPlayer, W } from './store.ts';
 import { fresh, TIRED } from '../world/fresh.ts';
 
@@ -36,8 +37,8 @@ export function Crest({ club, size = 34 }: { club: Pick<Club, 'id' | 'short' | '
 }
 
 /** His portrait. The shirt in the picture is see-through, so his club's colour behind it is the shirt he wears. */
-export function Face({ p, size = 34, big }: { p: Player; size?: number; big?: boolean }): JSX.Element {
-  const src = portrait(p), shirt = clubOfPlayer(W(), p.id)?.colours[0] ?? '#5a6796', cls = big ? 'face big' : 'face', h = Math.round(size * 1.2);
+export function Face({ p, size = 34, big, club }: { p: Player; size?: number; big?: boolean; /** whose shirt, for somebody not on any club's books yet */ club?: Club }): JSX.Element {
+  const src = portrait(p), shirt = (club ?? clubOfPlayer(W(), p.id))?.colours[0] ?? '#5a6796', cls = big ? 'face big' : 'face', h = Math.round(size * 1.2);
   if (!src) return <svg class={cls} width={size} height={h} viewBox="0 0 50 60" aria-hidden="true"><path d="M4 60c1-12 9-16 21-16s20 4 21 16z" fill={shirt} /><path d="M25 10c8 0 12 6 12 14s-5 17-12 17-12-9-12-17 4-14 12-14z" fill="#8796c9" /></svg>;
   return <img class={cls} key={src} src={src} style={{ backgroundColor: shirt }} width={size} height={h} alt="" loading="lazy" decoding="async" />;
 }
@@ -54,6 +55,8 @@ export function PlayTags({ p, g, side }: { p: Player; g: Group | ''; side: Side 
   const as = g || side ? playsAt(p, g, side) : undefined;
   return <>{[p.pos[0]!, ...(as && as !== p.pos[0] ? [as] : [])].map((x, i) => <div key={x} style="margin-top:3px"><PosTag pos={x} off={i > 0} /></div>)}</>;
 }
+/** Opens the rest of the filters where there is no room to have them all on show. */
+export const MoreFilters = ({ on, open, set, slim }: { /** how many are in use */ on: number; open: boolean; set: (v: boolean) => void; /** a picture in place of the word */ slim?: boolean }): JSX.Element => <button class="btn" aria-label={slim ? `Filters${on ? `, ${on} in use` : ''}` : undefined} style={slim ? 'padding:0 11px' : undefined} aria-expanded={open} onClick={() => set(!open)}>{slim ? <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M6.5 12h11M10 18h4" /></svg> : 'Filters'}{on ? slim ? <b class="num">{on}</b> : ` (${on})` : ''}</button>;
 /** The number on his back. */
 export const Num = ({ p }: { p: { num: number } }): JSX.Element => <span class="shirtno" data-tip="Squad number">{p.num}</span>;
 export function Pips({ form }: { form: string }): JSX.Element {
@@ -69,7 +72,10 @@ export const PlayerLink = ({ p, full }: { p: Player; full?: boolean }): JSX.Elem
 export const ClubLink = ({ c }: { c: Club }): JSX.Element => <button class="link" onClick={(e) => { e.stopPropagation(); openClub(c.id); }}>{c.name}</button>;
 
 export function Tabs({ of, value, onPick, off = [] }: { of: Array<[string, string, number?]>; value: string; onPick: (k: string) => void; /** not open yet */ off?: string[] }): JSX.Element {
-  return <div class="subnav" role="tablist">{of.map(([k, l, n]) => <button key={k} role="tab" aria-selected={k === value} disabled={off.includes(k)} onClick={() => onPick(k)}>{l}{n ? <span class="dot">{n}</span> : null}</button>)}</div>;
+  const row = useRef<HTMLDivElement>(null);
+  // there may be more of them than a phone can show, so the one you are on is kept in sight
+  useEffect(() => { const el = row.current, on = el?.querySelector<HTMLElement>('[aria-selected="true"]'); if (el && on && el.scrollWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - el.offsetLeft - (el.clientWidth - on.offsetWidth) / 2; }, [value, of.length]);
+  return <div class="subnav" role="tablist" ref={row}>{of.map(([k, l, n]) => <button key={k} role="tab" aria-selected={k === value} disabled={off.includes(k)} onClick={() => onPick(k)}>{l}{n ? <span class="dot">{n}</span> : null}</button>)}</div>;
 }
 export function Seg<T extends string>({ of, value, onPick, label }: { of: Array<[T, string]>; value: T; onPick: (k: T) => void; label: string }): JSX.Element {
   return <div class="seg" role="group" aria-label={label}>{of.map(([k, l]) => <button key={k} aria-pressed={k === value} onClick={() => onPick(k)}>{l}</button>)}</div>;
@@ -94,7 +100,7 @@ export function useSort<T>(rows: T[], cols: Sorter<T>[], first: string, down = t
   const c = cols.find((x) => x.key === s.k) ?? cols[0]!;
   const out = [...rows].sort((a, b) => { const x = c.get(a), y = c.get(b), v = typeof x === 'string' ? x.localeCompare(y as string) : x - (y as number); return s.down ? -v : v; });
   // a phone hides most of the headings, so there it is a list to choose from
-  const by = <label class="field hide-l" style="flex:1 1 150px"><span>Sort by</span><select value={s.k} onChange={(e) => { const k = e.currentTarget.value, x = cols.find((y) => y.key === k)!; set({ k, down: typeof x.get(rows[0] ?? ({} as T)) !== 'string' }); }}>{cols.map((x) => <option key={x.key} value={x.key}>{LONG[x.key] ?? x.label}</option>)}</select></label>;
+  const by = <label class="field sortby hide-l" style="flex:1 1 150px"><span>Sort by</span><select value={s.k} onChange={(e) => { const k = e.currentTarget.value, x = cols.find((y) => y.key === k)!; set({ k, down: typeof x.get(rows[0] ?? ({} as T)) !== 'string' }); }}>{cols.map((x) => <option key={x.key} value={x.key}>{LONG[x.key] ?? x.label}</option>)}</select></label>;
   return { rows: out, by, head: (x) => <th key={x.key} class={`${x.r ? 'r' : ''} ${x.hide ? 'hide-s' : ''}`} aria-sort={s.k === x.key ? (s.down ? 'descending' : 'ascending') : undefined}><button data-tip={LONG[x.key] === x.label ? undefined : LONG[x.key]} onClick={() => set({ k: x.key, down: s.k === x.key ? !s.down : typeof x.get(rows[0] ?? ({} as T)) !== 'string' })}>{x.label}{s.k === x.key ? (s.down ? ' ▾' : ' ▴') : ''}</button></th> };
 }
 

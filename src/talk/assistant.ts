@@ -21,11 +21,13 @@ import type { Player } from '../world/player.ts';
 import { asJudged } from '../world/repute.ts';
 import { inWords, PARTS, rivalReport } from '../world/rivals.ts';
 import { compName, place } from '../world/season.ts';
-import { assistantOf, character, type Manner } from '../world/staff.ts';
+import { assistantOf, type Manner } from '../world/staff.ts';
+import { character } from '../world/manners.ts';
 import { roleFit } from '../world/style.ts';
 import { LEAGUE_NAMES, type Club, type Fixture, type World } from '../world/types.ts';
 import { ordinal } from '../world/week.ts';
 import type { Desk } from './converse.ts';
+import { lifeOf } from './view.ts';
 import type { Tool } from './model.ts';
 import { benchNow, type Now } from './now.ts';
 import { sideNow, terms, wrong, type Offer } from './offer.ts';
@@ -51,7 +53,9 @@ export function briefFor(w: World): string {
   const s = assistantOf(w), c = clubOf(w, w.me);
   return `You are ${s.first} ${s.last}, assistant manager of ${c.name}, a football club. You are talking to ${w.manager}, the manager. It is their team and their decision. You advise.
 
-Your character: ${character(s)} ${VOICE[s.manner]}
+What people say about you, which you never mention yourself: ${character(s)}
+${VOICE[s.manner]}
+${lifeOf(w, s)}
 
 How you talk
 - Like a real assistant manager on the bench or in the office: plain spoken English, two to four short sentences. Longer only if you are asked for detail. In a match, keep it very short, because the match goes on while you talk.
@@ -175,7 +179,7 @@ const pages = (w: World): Array<{ s: Season; when: string }> => { const x = w.nu
 /** The scout's report, with the figures it rests on. */
 export function scouted(w: World, f: Fixture): string {
   const r = rivalReport(w, f);
-  if (!r?.seen) return r ? 'Our scout has not seen them play yet.' : 'We have no scout to watch them.';
+  if (!r?.seen) return r ? 'Our scout has not seen them play yet.' : 'We have no scout watching them.';
   const part = PARTS.flatMap(([k, name]) => { const xs = r.found.filter((x) => x.part === k); return xs.length ? [`${name}: ${xs.map((x) => `${inWords(w, x)} (${x.figs.map((g) => `${g.name.toLowerCase()} ${g.them}, usually ${g.usual}`).join('; ')})${x.meets ? ` Likely to meet our ${w.players[x.meets]!.last}.` : ''}`).join(' ')}`] : []; });
   return `Report by our scout ${r.scout.first} ${r.scout.last}, from ${r.seen} matches of theirs:\n${part.join('\n') || 'Nothing about them stands out.'}`;
 }

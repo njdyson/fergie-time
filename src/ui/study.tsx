@@ -5,6 +5,7 @@ import { nextFixture, W } from './store.ts';
 import { ClubLink, Crest, PlayerLink, plural, Seg, status } from './kit.tsx';
 import { Key, Marks, OUT, useTip } from './charts.tsx';
 import { Info } from './hint.tsx';
+import { phone } from './screen.ts';
 import { RivalPanel } from './rival.tsx';
 import { clubOf, squadOf } from '../world/brains.ts';
 import { ordinal } from '../world/week.ts';
@@ -34,9 +35,9 @@ export function Study({ s }: { s: Season }): JSX.Element {
           {map && <section class="panel"><header><h2>{who === 'own' ? 'Where they get the ball' : 'Where opponents get the ball'}<Info about="this picture" text={`Compared with the usual side in the ${LEAGUE_NAMES[c.div]}. The three figures are for the last third of the pitch.\n${who === 'own' ? 'Their left is your right.' : 'The attackers\' left is where this side\'s right back plays.'}`} /></h2></header>
             <Seg label="Whose ball" of={[['own', 'When they have it'], ['opp', 'When opponents have it']]} value={who} onPick={setWho} /><Zones w={w} s={s} c={c} vs={vs} who={who} /></section>}
           {map && <Shots w={w} vs={vs} />}
-          <Table w={w} s={s} c={c} five={span === 'five'} />
+          {!phone.value && <Table w={w} s={s} c={c} five={span === 'five'} />}
         </div>
-        <div class="stack"><Leaning s={s} c={c} /><Shapes vs={vs} /><When vs={vs} /></div>
+        <div class="stack"><Leaning s={s} c={c} />{!phone.value && <><Shapes vs={vs} /><When vs={vs} /></>}</div>
       </div>}
     </>
   );

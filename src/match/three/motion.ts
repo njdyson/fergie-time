@@ -31,6 +31,14 @@ export interface Move {
   tilt: number;
   /** did he get to it */
   got: boolean;
+  /** what a keeper does with it: keeps hold of it, turns it away with a hand, or punches it clear */
+  how: 'hold' | 'push' | 'punch';
+  /** kicked out of a keeper's hands: he lets it drop and strikes it on the way down */
+  punt: boolean;
+  /** for a restart, when he was there and waiting to take it; otherwise the same as t */
+  from: number;
+  /** coming in, or going down, at a run: a tackle is a slide and a fall is headlong */
+  fast: boolean;
 }
 export type Mood = 0 | 1 | 2; // nothing, delighted, dejected
 /** How a goal is celebrated: arms round each other, a slide on the knees, a line in front of the stand, or a leap. */
@@ -40,8 +48,10 @@ const RITES: Rite[] = ['slide', 'line', 'leap', 'huddle'];
 export interface Party { t: number; side: Side; hero: number; rite: Rite; mates: number[]; /** where he runs to */ x: number; y: number }
 export const CLOSE: Record<Rite, number> = { huddle: 5, slide: 4, line: 4, leap: 5 };
 
-const N = 22, LEAD = 90, TAIL = 34, WINDOW = 600, PARTY = 64;
-const angle = (a: number): number => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+/** the most ticks somebody is shown waiting over a dead ball */
+const WAIT = 150;
+const N = 22, LEAD = 160, TAIL = 160, WINDOW = 600, PARTY = 64;
+export const angle = (a: number): number => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const ease = (k: number): number => { const x = clamp(k, 0, 1); return x * x * (3 - 2 * x); };
 
 /** One stretch of film, worked out. */
@@ -50,14 +60,34 @@ class Reach {
   x: Float32Array; y: Float32Array; face: Float32Array; phase: Float32Array; v: Float32Array; vx: Float32Array; vy: Float32Array;
   ball: Float32Array; here: Uint8Array;
   moves: Move[][] = Array.from({ length: N }, () => []);
+  pangs: Pang[][] = Array.from({ length: N }, () => []);
+  jolts: Jolt[][] = Array.from({ length: N }, () => []);
+  /** where they are all looking: the ball, except that when it is put down for a restart their eyes take a moment to find it */
+  seen: Float32Array;
+  /** whether the game is going on, without a sudden edge to it */
+  on: Float32Array;
+  /** the referee: where he is, which way he faces, and what he is telling everybody */
+  ref: Record<'x' | 'y' | 'face' | 'phase' | 'v' | 'vx' | 'vy', Float32Array>; calls: Call[] = [];
+  /** for each man: how hard he is up against an opponent, and that much of the way to him */
+  rub: Float32Array;
   constructor(a: number, b: number) {
     this.a = a; this.n = b - a + 1;
     const f = (): Float32Array => new Float32Array(this.n * N);
     this.x = f(); this.y = f(); this.face = f(); this.phase = f(); this.v = f(); this.vx = f(); this.vy = f();
-    this.ball = new Float32Array(this.n * 3); this.here = new Uint8Array(this.n * N);
+    this.ball = new Float32Array(this.n * 3); this.here = new Uint8Array(this.n * N); this.rub = new Float32Array(this.n * N * 3);
+    this.seen = new Float32Array(this.n * 3); this.on = new Float32Array(this.n);
+    const g = (): Float32Array => new Float32Array(this.n); this.ref = { x: g(), y: g(), face: g(), phase: g(), v: g(), vx: g(), vy: g() };
   }
 }
 
+/** How somebody takes what has just happened: his own chance gone, a friend's, a foul on one of his, or a foul he gave away. */
+export interface Pang { t: number; to: number; kind: 'rue' | 'mate' | 'appeal' | 'plea' }
+/** What the referee signals: he blows from t, and then points along (x, y) until `to`. */
+export interface Call { t: number; to: number; x: number; y: number; blows: boolean }
+/** Knocked off his stride: when, which way, and how hard. */
+export interface Jolt { t: number; x: number; y: number; hard: number }
+/** An opponent he is up against: how hard, from 0 to 1, and how far away along the pitch and across it. */
+export interface Rub { k: number; x: number; y: number }
 export interface Where { here: boolean; x: number; y: number; face: number; phase: number; v: number; vx: number; vy: number; /** how hard he is speeding up, forwards and to his right */ af: number; ar: number }
 
 export class Motion {
@@ -82,6 +112,7 @@ export class Motion {
       const d = w.phase[(from - w.a) * N + i]! - r.phase[(from - lo) * N + i]!;
       for (let k = i; k < r.phase.length; k += N) r.phase[k] = r.phase[k]! + d;
     }
+    if (w && lo > w.a && from < w.a + w.n) { const d = w.ref.phase[from - w.a]! - r.ref.phase[from - lo]!; for (let k = 0; k < r.n; k++) r.ref.phase[k] = r.ref.phase[k]! + d; }
     this.now = r; this.kept = [r, ...this.kept.slice(0, 2)];
     return r;
   }
@@ -89,8 +120,8 @@ export class Motion {
   // ── Asking ────────────────────────────────────────────────────────────────
 
   man(i: number, t: number, o: Where): Where {
-    const r = this.at(t), f = clamp(t - r.a, 0, r.n - 1), k = Math.min(r.n - 1, Math.floor(f)), q = Math.min(r.n - 1, k + 1), u = f - k, A = k * N + i, B = q * N + i;
-    o.here = r.here[A] === 1 && r.here[B] === 1;
+    const all = this.at(t), ref = i === REF, r = ref ? { ...all.ref, n: all.n, a: all.a } : all, N_ = ref ? 1 : N, i_ = ref ? 0 : i, f = clamp(t - r.a, 0, r.n - 1), k = Math.min(r.n - 1, Math.floor(f)), q = Math.min(r.n - 1, k + 1), u = f - k, A = k * N_ + i_, B = q * N_ + i_;
+    o.here = ref || (all.here[A] === 1 && all.here[B] === 1);
     const mix = (s: Float32Array): number => s[A]! + (s[B]! - s[A]!) * u, curve = (s: Float32Array, d: Float32Array): number => {
       if (Math.abs(s[B]! - s[A]!) > 2.5) return u < 0.5 ? s[A]! : s[B]!;
       const h = u * u, c = h * u; // through each point at the speed he was going
@@ -98,7 +129,7 @@ export class Motion {
     };
     o.x = curve(r.x, r.vx); o.y = curve(r.y, r.vy); o.phase = mix(r.phase); o.v = mix(r.v); o.vx = mix(r.vx); o.vy = mix(r.vy);
     o.face = r.face[A]! + angle(r.face[B]! - r.face[A]!) * u;
-    const gain = (s: Float32Array, j: number): number => clamp((s[Math.min(r.n - 1, j + 1) * N + i]! - s[Math.max(0, j - 1) * N + i]!) / 0.2, -8, 8);
+    const gain = (s: Float32Array, j: number): number => clamp((s[Math.min(r.n - 1, j + 1) * N_ + i_]! - s[Math.max(0, j - 1) * N_ + i_]!) / 0.2, -8, 8);
     const ax = gain(r.vx, k) * (1 - u) + gain(r.vx, q) * u, ay = gain(r.vy, k) * (1 - u) + gain(r.vy, q) * u, c = Math.cos(o.face), s = Math.sin(o.face);
     o.af = ax * c + ay * s; o.ar = -ax * s + ay * c;
     return o;
@@ -109,20 +140,39 @@ export class Motion {
     for (let c = 0; c < 3; c++) o[c] = r.ball[k * 3 + c]! + (r.ball[q * 3 + c]! - r.ball[k * 3 + c]!) * u;
     return o;
   }
+  /** Where everybody is looking goes into `o`; the answer is how much the game is going on, from 0 to 1. */
+  watch(t: number, o: [number, number, number]): number {
+    const r = this.at(t), f = clamp(t - r.a, 0, r.n - 1), k = Math.floor(f), q = Math.min(r.n - 1, k + 1), u = f - k;
+    for (let c = 0; c < 3; c++) o[c] = r.seen[k * 3 + c]! * (1 - u) + r.seen[q * 3 + c]! * u;
+    return r.on[k]! * (1 - u) + r.on[q]! * u;
+  }
   /** How much the last answer from `move` has him to itself: nothing at the moment one thing gives way to the next. */
   sure = 1;
   /** What he is in the middle of: the move nearest to now, if it is near enough to show. */
   move(i: number, t: number): Move | null {
-    let best: Move | null = null, d = 1e9, next = 1e9;
+    this.sure = 1; if (i >= N) return null;
+    let best: Move | null = null, second: Move | null = null, d = 1e9, next = 1e9;
     for (const m of this.at(t).moves[i]!) {
-      const s = (t - m.t) / 10, [lo, hi] = SPAN[m.kind];
+      const s = (t - m.t) / 10, [soon, usual] = SPAN[m.kind], slide = m.kind === 'lunge' && m.fast, hi = slide ? 1.3 : usual, lo = m.kind === 'throw' || m.kind === 'kick' ? Math.min(soon, (m.from - m.t) / 10) : slide ? -0.48 : m.kind === 'lunge' ? -0.42 : soon;
       if (s < lo || s > hi) continue;
-      // a contact still to come matters more than one just gone
-      const far = s < 0 ? -s * 0.8 : s;
-      if (far < d) { next = d; d = far; best = m; } else if (far < next) next = far;
+      // a contact still to come matters more than one just gone, most of all a volley, which takes some getting up to; and one nearly over lets go by degrees
+      const far = (s < 0 ? -s * (m.kind === 'kick' && m.z > 0.4 ? 0.6 : 0.8) : m.kind === 'chest' ? s * 2 : s) + Math.max(0, 0.2 - Math.min(s - lo, hi - s));
+      if (far < d) { next = d; second = best; d = far; best = m; } else if (far < next) { next = far; second = m; }
     }
-    this.sure = ease((next - d) / 0.15);
+    // one gives way to the other over as long as there is between them, and no longer than it needs
+    if (best && second) this.sure = ease((next - d) / clamp(Math.abs(best.t - second.t) * 0.07, 0.08, 0.3));
     return best;
+  }
+  /** What the referee is signalling. */
+  call(t: number): Call | null { return this.at(t).calls.find((c) => t >= c.t && t < c.to) ?? null; }
+  pang(i: number, t: number): Pang | null { return i >= N ? null : this.at(t).pangs[i]!.find((p) => t >= p.t && t < p.to) ?? null; }
+  /** The last knock he took, if he is still feeling it. */
+  jolt(i: number, t: number): Jolt | null { return i >= N ? null : this.at(t).jolts[i]!.find((j) => t >= j.t - 1 && t < j.t + JOLT) ?? null; }
+  /** Who he is up against, if anybody. */
+  rub(i: number, t: number, o: Rub): Rub {
+    if (i >= N) { o.k = o.x = o.y = 0; return o; }
+    const r = this.at(t), f = clamp(t - r.a, 0, r.n - 1), k = Math.floor(f), q = Math.min(r.n - 1, k + 1), u = f - k, at = (c: number): number => r.rub[(k * N + i) * 3 + c]! * (1 - u) + r.rub[(q * N + i) * 3 + c]! * u;
+    o.k = at(0); o.x = o.k > 1e-4 ? at(1) / o.k : 0; o.y = o.k > 1e-4 ? at(2) / o.k : 0; return o;
   }
   moves(i: number, t: number): readonly Move[] { return this.at(t).moves[i]!; }
   /** The man with the ball in his hands, or -1. */
@@ -130,6 +180,7 @@ export class Motion {
     const k = clamp(Math.floor(t), 1, this.p.tape.n), o = this.p.tape.owner(k);
     return o >= 0 && this.p.tape.pos[k * POS + 2]! > 60 ? o : -1;
   }
+  live(t: number): boolean { return this.p.tape.playing(clamp(Math.floor(t), 1, this.p.tape.n)); }
   owner(t: number): number { return this.p.tape.owner(clamp(Math.floor(t), 1, this.p.tape.n)); }
   /** The goal being celebrated, if one is. */
   party(t: number): Party | null {
@@ -158,7 +209,7 @@ export class Motion {
     }
     return null;
   }
-  mood(i: number, t: number): Mood { const g = this.party(t); return !g || t < g.t + 2 ? 0 : (i < 11 ? 0 : 1) === g.side ? 1 : 2; }
+  mood(i: number, t: number): Mood { if (i >= N) return 0; const g = this.party(t); return !g || t < g.t + 2 ? 0 : (i < 11 ? 0 : 1) === g.side ? 1 : 2; }
 
   private hero(g: { t: number; side: Side; id: string; own: boolean }): number {
     const { men, tape } = this.p;
@@ -184,11 +235,21 @@ export class Motion {
     }
     this.fly(r, raw);
     this.read(r, raw);
+    this.punts(r);
+    this.contest(r, raw);
+    this.feel(r, raw);
+    for (const ms of r.moves) ms.forEach((m) => { m.fast = this.fast(r, r.moves.indexOf(ms), m, raw); });
     for (const s of [r.x, r.y]) for (let pass = 0; pass < 2; pass++) smooth(s, r.here, n);
-    for (let i = 0; i < N; i++) this.nudge(r, i);
+    // a ball out of the air is often hooked away across him: he need not get right round behind it first
+    for (let i = 0; i < N; i++) for (const m of r.moves[i]!) if (m.kind === 'kick' && m.z > 0.4) { const o = clamp(m.t - r.a, 0, n - 1) * N + i, dx = m.x - r.x[o]!, dy = m.y - r.y[o]!; if (Math.hypot(dx, dy) > 0.15) m.face += clamp(angle(Math.atan2(dy, dx) - m.face), -1.25, 1.25); }
+    for (let i = 0; i < N; i++) { this.wait(r, i); this.nudge(r, i); }
     this.spread(r);
     for (const g of this.p.goals) if (g.t < b && g.t + PARTY > a && g.t > a) this.celebrate(r, g);
     this.turn(r, raw);
+    this.tussle(r);
+    this.officiate(r, raw);
+    this.dribble(r);
+    this.attend(r);
     return r;
   }
 
@@ -207,6 +268,63 @@ export class Motion {
       for (let q = 0; q < ox.length; q++) { ox[q] = ox[q]! + dx[q]!; oy[q] = oy[q]! + dy[q]!; }
     }
     for (let q = 0; q < ox.length; q++) { r.x[q] = r.x[q]! + ox[q]!; r.y[q] = r.y[q]! + oy[q]!; }
+  }
+
+  /**
+   * There is no referee on the tape, so he is made up: behind the play and to one side of it, seeing it a little late, and out of
+   * everybody's way. Each place he is in depends only on the few seconds round it, so he is the same wherever the film is joined.
+   */
+  private officiate(r: Reach, raw: (k: number, c: number) => number): void {
+    const { tape } = this.p, { x, y, v, vx, vy, face, phase } = r.ref, live = (k: number): boolean => tape.playing(clamp(r.a + k, 1, tape.n));
+    const even = (s: Float32Array, w: number): void => { const o = s.slice(); let sum = 0, m = 0; for (let k = -w; k < r.n; k++) { if (k + w < r.n) { sum += o[k + w]!; m++; } if (k - w - 1 >= 0) { sum -= o[k - w - 1]!; m--; } if (k >= 0) s[k] = sum / m; } };
+    for (let k = 0; k < r.n; k++) { x[k] = clamp(raw(k - 12, 0), 0, W); y[k] = clamp(raw(k - 12, 1), 0, H); }
+    for (const s of [x, y]) for (let n = 0; n < 3; n++) even(s, 14);
+    for (let k = 0; k < r.n; k++) { x[k] = W / 2 + (x[k]! - W / 2) * 0.72; y[k] = H / 2 + (y[k]! - H / 2) * 0.5 - 9; }
+    // clear of the ball by a long way, and of everybody by an arm's length
+    const give = (k: number, px: number, py: number, room: number, by: number): void => { const dx = x[k]! - px, dy = y[k]! - py, d = Math.hypot(dx, dy); if (d < room) { const f = ((room - d) * by) / Math.max(d, 0.3); x[k] = x[k]! + dx * f; y[k] = y[k]! + dy * f; } };
+    for (let go = 0; go < 4; go++) {
+      for (let k = 0; k < r.n; k++) { give(k, r.ball[k * 3]!, r.ball[k * 3 + 1]!, 7, 0.6); for (let i = 0; i < N; i++) if (r.here[k * N + i]) give(k, r.x[k * N + i]!, r.y[k * N + i]!, 2.2, 0.8); }
+      for (const s of [x, y]) for (let n = 0; n < 2; n++) even(s, [9, 7, 6, 5][go]!);
+    }
+    for (let k = 0; k < r.n; k++) { give(k, r.ball[k * 3]!, r.ball[k * 3 + 1]!, 2, 0.8); for (let i = 0; i < N; i++) if (r.here[k * N + i]) give(k, r.x[k * N + i]!, r.y[k * N + i]!, 1.1, 0.9); }
+    for (const s of [x, y]) { even(s, 2); even(s, 2); }
+    // what he blows for, and which way he points: the way the side with the ball is going, at the corner or the goal kick, or back to the middle
+    for (let k = 2; k < r.n - 2; k++) {
+      if (live(k) || !live(k - 1)) continue;
+      const t = r.a + k, goal = this.p.goals.some((g) => Math.abs(g.t - t) <= 2); let hurt = -1; for (let i = 0; i < N; i++) if (r.moves[i]!.some((m) => m.kind === 'fall' && Math.abs(m.t - t) < 4)) hurt = i;
+      let back = k; while (back < r.n - 1 && !live(back)) back++;
+      const bx = raw(back, 0), by = raw(back, 1), corner = Math.min(bx, W - bx) < 1.5 && Math.min(by, H - by) < 1.5, kick = Math.min(bx, W - bx) < 7 && Math.abs(by - H / 2) < 11; let dx = 0, dy = 0;
+      if (goal) { dx = W / 2 - x[k]!; dy = H / 2 - y[k]!; } else if (hurt >= 0) { dx = (hurt < 11) === tape.homeRight(clamp(t - 1, 1, tape.n)) ? 1 : -1; } else if (corner || kick) { dx = bx - x[k]!; dy = by - y[k]!; } else continue;
+      const d = Math.hypot(dx, dy) || 1; r.calls.push({ t: t + 1, to: t + (goal ? 30 : hurt >= 0 ? 28 : 22), x: dx / d, y: dy / d, blows: goal || hurt >= 0 });
+    }
+    let was = 0;
+    for (let k = 0, first = true; k < r.n; k++) {
+      const p = Math.max(0, k - 1), q = Math.min(r.n - 1, k + 1); vx[k] = ((x[q]! - x[p]!) * 10) / (q - p || 1); vy[k] = ((y[q]! - y[p]!) * 10) / (q - p || 1); v[k] = Math.hypot(vx[k]!, vy[k]!);
+      const ball = Math.atan2(r.ball[k * 3 + 1]! - y[k]!, r.ball[k * 3]! - x[k]!), want = ball + angle(Math.atan2(vy[k]!, vx[k]!) - ball) * ease((v[k]! - 2.4) / 2);
+      was = first ? want : was + clamp(angle(want - was) * 0.3, -0.45, 0.45); first = false; face[k] = was; phase[k] = (k ? phase[k - 1]! : 0.3) + 0.1 / cycle(v[k]!);
+    }
+  }
+
+  /** Opponents shoulder to shoulder near the ball lean on each other, and a man who runs into one, or has the ball taken off him, is knocked off his stride. */
+  private tussle(r: Reach): void {
+    const { tape } = this.p, jolt = (i: number, k: number, x: number, y: number, hard: number): void => { const t = r.a + k, d = Math.hypot(x, y) || 1, js = r.jolts[i]!; if (!js.some((j) => Math.abs(j.t - t) < JOLT + 2) && !r.moves[i]!.some((m) => m.t > t - 4 && m.t < t + 6 && m.kind !== 'trap')) js.push({ t, x: x / d, y: y / d, hard }); };
+    for (let i = 0; i < N; i++) for (const m of r.moves[i]!) {
+      const k = m.t - r.a, was = m.kind === 'lunge' && m.got && k > 0 && k < r.n ? tape.owner(clamp(m.t - 1, 1, tape.n)) : -1;
+      if (was >= 0 && (was < 11) !== (i < 11) && was % 11) jolt(was, k, r.x[k * N + was]! - r.x[k * N + i]!, r.y[k * N + was]! - r.y[k * N + i]!, 1);
+    }
+    for (let k = 1; k < r.n; k++) {
+      if (!tape.playing(clamp(r.a + k, 1, tape.n)) || this.hands(r.a + k) >= 0) continue;
+      const bx = r.ball[k * 3]!, by = r.ball[k * 3 + 1]!;
+      for (let i = 1; i < 11; i++) { const a = k * N + i; if (!r.here[a]) continue; for (let j = 12; j < N; j++) {
+        const b = k * N + j, x = r.x[b]! - r.x[a]!, y = r.y[b]! - r.y[a]!; if (!r.here[b] || Math.abs(x) > 1.2 || Math.abs(y) > 1.2) continue;
+        const d = Math.hypot(x, y), far = Math.min(Math.hypot(bx - r.x[a]!, by - r.y[a]!), Math.hypot(bx - r.x[b]!, by - r.y[b]!)), s = ease((1.2 - d) / 0.45) * ease((6 - far) / 3); if (s <= 0) continue;
+        for (const [o, g] of [[a, 1], [b, -1]] as const) if (s > r.rub[o * 3]!) { r.rub[o * 3] = s; r.rub[o * 3 + 1] = x * g * s; r.rub[o * 3 + 2] = y * g * s; }
+        const close = d > 0.05 ? -((r.vx[b - N]! - r.vx[a - N]!) * x + (r.vy[b - N]! - r.vy[a - N]!) * y) / d : 0;
+        if (d < 0.8 && close > 2.6) { const hard = clamp((close - 1.8) / 4, 0.25, 0.8); jolt(i, k, -x, -y, hard); jolt(j, k, x, y, hard); }
+      } }
+    }
+    // nobody is up against somebody one moment and not the next
+    for (let pass = 0; pass < 6; pass++) for (let c = 0; c < N * 3; c++) { let was = r.rub[c]!; for (let o = c + N * 3; o < r.rub.length - N * 3; o += N * 3) { const now = r.rub[o]!; r.rub[o] = was * 0.25 + now * 0.5 + r.rub[o + N * 3]! * 0.25; was = now; } }
   }
 
   /** The ball, and what becomes of it once it is out of play. */
@@ -256,9 +374,10 @@ export class Motion {
     const add = (i: number, k: number, kind: MoveKind, more: Partial<Move> = {}): void => {
       const list = r.moves[i]!, t = r.a + k;
       if (list.some((m) => Math.abs(m.t - t) < 2)) return;
-      if (kind === 'head' && i % 11 === 0) kind = 'gather'; // a keeper uses his hands
+      if (kind === 'kick' && raw(k, 2) > 1.4 && this.hands(t) !== i && this.hands(t - 1) !== i) kind = 'head'; // nobody's boot goes up there
+      if (kind === 'head' && i % 11 === 0) { kind = 'gather'; more = { ...more, how: [1, 2, 3].some((n) => this.hands(t + n) === i) ? 'hold' : raw(k, 2) > 1.75 ? 'punch' : 'push' }; } // a keeper uses his hands
       const face = Math.atan2(raw(k, 1) - raw(k, 4 + i * 2), raw(k, 0) - raw(k, 3 + i * 2));
-      list.push({ t, kind, x: raw(k, 0), y: raw(k, 1), z: raw(k, 2), face, power: 0, side: this.feet[i]!, tilt: 0, got: true, ...more });
+      list.push({ t, kind, x: raw(k, 0), y: raw(k, 1), z: raw(k, 2), face, power: 0, side: this.feet[i]!, tilt: 0, got: true, how: 'hold', from: t, fast: false, punt: false, ...more });
       list.sort((p, q) => p.t - q.t);
     };
     for (let k = 1; k < r.n - 1; k++) {
@@ -287,7 +406,7 @@ export class Motion {
       if (struck < 0 && !kicked && is < 0 && (!live(k - 1) || was >= 0) && out > 0.35) struck = was >= 0 && gap(k, was) < 1.6 ? was : live(k - 1) ? -1 : near(k, -1);
       if (struck >= 0 && out > 0.15) {
         const line = (raw(k, 1) < 1 || raw(k, 1) > H - 1) && raw(k, 0) > 1.5 && raw(k, 0) < W - 1.5, throwIn = !live(k - 1) && line;
-        add(struck, k, throwIn ? 'throw' : z > 1.3 && own(k - 1) < 0 ? 'head' : 'kick', { face: Math.atan2(oy, ox), power: out * 10, ...(throwIn ? { z: 2.05 } : {}) });
+        add(struck, k, throwIn ? 'throw' : z > 1.3 && own(k - 1) < 0 ? 'head' : 'kick', { face: Math.atan2(oy, ox), power: out * 10, });
         continue;
       }
       if (is >= 0 && was !== is) {
@@ -322,6 +441,53 @@ export class Motion {
         if (goal || (lat < 3.4 && Math.abs(r.ball[j * 3 + 1]! - H / 2) < 5.2 && r.ball[j * 3 + 2]! < 3)) this.stop(r, raw, j, g, false, add);
         break;
       }
+      // two goes at the same ball are one movement
+      r.moves[g] = r.moves[g]!.filter((m) => m.got || !r.moves[g]!.some((n) => n.got && Math.abs(n.t - m.t) < 7));
+    }
+  }
+
+  private punts(r: Reach): void {
+    for (const i of [0, 11]) for (const m of r.moves[i]!) {
+      const k = m.t - r.a; if (m.kind !== 'kick' || k < 4 || ![0, 1, 2].some((n) => this.hands(m.t - n) === i)) continue;
+      m.punt = true; m.z = 0.38; [0.38, 0.62, 0.82].forEach((z, n) => { r.ball[(k - n) * 3 + 2] = z; });
+    }
+  }
+
+  /** Whoever is marking a man who heads it goes up with him, and gets there second. */
+  private contest(r: Reach, raw: (k: number, c: number) => number): void {
+    for (let i = 0; i < N; i++) for (const m of r.moves[i]!) {
+      if (m.kind !== 'head' || !m.got || m.z < 1.85) continue;
+      const k = m.t - r.a, at = (j: number): [number, number] => [raw(k, 3 + j * 2), raw(k, 4 + j * 2)], [x, y] = at(i); let rival = -1, d = 1.5;
+      for (let j = i < 11 ? 12 : 1; j < (i < 11 ? N : 11); j++) { const [u, v] = at(j), q = Math.hypot(u - x, v - y); if (q < d && r.here[k * N + j] && !r.moves[j]!.some((n) => Math.abs(n.t - m.t) < 9)) { d = q; rival = j; } }
+      if (rival < 0) continue;
+      const [u, v] = at(rival); r.moves[rival]!.push({ ...m, face: Math.atan2(m.y - v, m.x - u), z: m.z - 0.14, power: 0, side: this.feet[rival]!, got: false }); r.moves[rival]!.sort((p, q) => p.t - q.t);
+    }
+  }
+
+  /** What the last few seconds have done to them. Only what anybody in the ground could see. */
+  private feel(r: Reach, raw: (k: number, c: number) => number): void {
+    const { tape } = this.p, live = (k: number): boolean => tape.playing(clamp(r.a + k, 1, tape.n));
+    const mates = (i: number, k: number, far: number): number[] => { const d = (j: number): number => Math.hypot(raw(k, 3 + j * 2) - raw(k, 3 + i * 2), raw(k, 4 + j * 2) - raw(k, 4 + i * 2)), own = i < 11 ? 0 : 11; return Array.from({ length: 10 }, (_, j) => own + 1 + j).filter((j) => j !== i && r.here[k * N + j] && d(j) < far).sort((a, b) => d(a) - d(b)); };
+    const pang = (i: number, k: number, n: number, kind: Pang['kind']): void => { const t = r.a + k; if (!r.pangs[i]!.some((p) => t < p.to && t + n > p.t)) r.pangs[i]!.push({ t, to: t + n, kind }); };
+    for (let i = 0; i < N; i++) for (const m of r.moves[i]!) {
+      const k = m.t - r.a;
+      if (m.kind === 'fall') {
+        mates(i, k, 28).slice(0, 3).forEach((j, n) => pang(j, k + 3 + n * 2, 20 + n * 3, 'appeal'));
+        for (let j = i < 11 ? 11 : 0; j < (i < 11 ? N : 11); j++) if (r.moves[j]!.some((n) => n.kind === 'lunge' && Math.abs(n.t - m.t) < 3)) pang(j, k + 9, 20, 'plea');
+        continue;
+      }
+      if (i % 11 === 0 || !m.got || (m.kind !== 'kick' && m.kind !== 'head') || m.power < (m.kind === 'head' ? 8 : 13)) continue;
+      // was it at goal?
+      const c = Math.cos(m.face), gx = c > 0 ? W : 0, out = Math.abs(gx - m.x), wide = Math.abs(m.y + Math.tan(m.face) * (gx - m.x) - H / 2);
+      if (out > 34 || Math.abs(c) < 0.25 || wide > 9) continue;
+      const keeper = [0, 11].reduce((a, g) => (Math.abs(raw(k, 3 + g * 2) - gx) < Math.abs(raw(k, 3 + a * 2) - gx) ? g : a), 0);
+      if ((keeper < 11) === (i < 11)) continue; // his own goal
+      for (let j = k + 2; j < Math.min(r.n - 30, k + 26); j++) {
+        if (this.p.goals.some((g) => g.t >= m.t && g.t < m.t + 40)) break;
+        const gone = !live(j) && Math.min(raw(j - 1, 0), W - raw(j - 1, 0)) < 3, saved = r.moves[keeper]!.some((n) => n.t === r.a + j && n.got && (n.kind === 'dive' || n.kind === 'gather'));
+        if (!gone && !saved) { if (!live(j) || (tape.owner(clamp(r.a + j, 1, tape.n)) >= 0 && tape.owner(clamp(r.a + j, 1, tape.n)) !== keeper)) break; continue; }
+        pang(i, j + 2, gone ? 34 : 22, 'rue'); mates(i, j, 22).slice(0, 2).forEach((q, n) => pang(q, j + 5 + n * 3, 22, 'mate')); break;
+      }
     }
   }
 
@@ -330,9 +496,83 @@ export class Motion {
     const p = Math.max(0, k - 5), x0 = raw(p, 3 + i * 2), y0 = raw(p, 4 + i * 2), bx = r.ball[k * 3]!, by = r.ball[k * 3 + 1]!, z = got ? Math.max(0.12, raw(k - 1, 2)) : r.ball[k * 3 + 2]!;
     // square to where the shot came from
     const q = Math.max(0, k - 4), face = Math.atan2(r.ball[q * 3 + 1]! - y0, r.ball[q * 3]! - x0), lat = -(bx - x0) * Math.sin(face) + (by - y0) * Math.cos(face), far = Math.abs(lat), side = lat < 0 ? -1 : 1;
-    if (far < 0.75) { add(i, k, 'gather', { x: bx, y: by, z, face, side, got }); return; }
+    const { tape } = this.p, keeps = [1, 2, 3].some((n) => this.hands(r.a + k + n) === i), busy = z > 1.75 && Array.from({ length: N }, (_, j) => j).some((j) => j !== i && tape.act(clamp(r.a + k, 1, tape.n), j) >= 0 && Math.hypot(raw(k, 3 + j * 2) - bx, raw(k, 4 + j * 2) - by) < 2.5);
+    const how = !got || keeps ? 'hold' as const : busy && far < 1.4 ? 'punch' as const : 'push' as const;
+    if (far < 0.75 || how === 'punch') { add(i, k, 'gather', { x: bx, y: by, z, face, side, got, how }); return; }
     const hip = clamp(0.5 + z * 0.3, 0.45, 1.05), tilt = Math.min(1.62, Math.acos(clamp((z - hip) / 1.15, -0.05, 0.95)), Math.asin(Math.min(1, (far + 0.35) / 1.15)) + (z < 0.7 ? 0.5 : 0.1));
-    add(i, k, 'dive', { x: bx, y: by, z, face, side, tilt, got });
+    add(i, k, 'dive', { x: bx, y: by, z, face, side, tilt, got, how });
+  }
+
+  /**
+   * A man about to take a dead ball is often on top of it on the tape, and stays there. He should be a couple of steps behind it,
+   * looking where he means to send it, and come in to strike it. Film that has him there already is left alone.
+   */
+  private wait(r: Reach, i: number): void {
+    const { tape } = this.p, { x, y } = r;
+    for (const m of r.moves[i]!) {
+      const k = m.t - r.a; if ((m.kind !== 'kick' && m.kind !== 'throw') || k < 2 || k >= r.n || tape.playing(Math.max(1, m.t - 1))) continue;
+      const far = (q: number): number => Math.hypot(x[q * N + i]! - m.x, y[q * N + i]! - m.y);
+      let from = k; while (from > 0 && k - from < WAIT && !tape.playing(r.a + from - 1) && r.here[(from - 1) * N + i] && far(from - 1) < 3.4) from--;
+      for (const n of r.moves[i]!) if (n.t < m.t) from = Math.min(k, Math.max(from, n.t + 9 - r.a)); // he finishes what he was doing
+      m.from = r.a + from; if (k - from < 8) continue;
+      // how far back, and round to the side so that the foot he kicks with comes through it
+      const back = m.kind === 'throw' ? 0.75 : clamp(0.9 + (m.power - 8) * 0.09, 0.9, 2.3), room = (turn: number): number => { let least = 9; for (const q of [0.5, 0.75, 1]) { const px = m.x - Math.cos(m.face + turn) * back * q, py = m.y - Math.sin(m.face + turn) * back * q; least = Math.min(least, Math.hypot(Math.min(px, W - px), Math.min(py, H - py))); } return least; };
+      const turns = m.kind === 'throw' ? [0] : [0.5 * m.side, 0.95 * m.side, 0.1 * m.side, -0.4 * m.side, 1.3 * m.side], turn = turns.find((a) => room(a) > 0.5) ?? 0, tx = m.x - Math.cos(m.face + turn) * back, ty = m.y - Math.sin(m.face + turn) * back;
+      const run = m.kind === 'throw' ? 9 : Math.round(4 + back * 3.4), before = Math.max(from, k - run - 2);
+      if (far(before) > 0.9) continue;
+      const settle = Math.min(18, (k - run - from) * 0.6); if (settle < 4) continue;
+      const at = before * N + i, ox = tx - x[at]!, oy = ty - y[at]!;
+const [ex, ey] = this.spot(m), z = k * N + i, cx = ex - x[z]!, cy = ey - y[z]!;
+      for (let q = from; q < Math.min(r.n, k + 9); q++) {
+        const g = q < k ? ease((q - from - 3) / settle) : ease((k + 9 - q) / 9), c = clamp((q - (k - run)) / run, 0, 1), on = c * c * (1.6 - 0.6 * c), o = q * N + i;
+        x[o] = x[o]! + (ox + (cx - ox) * on) * g; y[o] = y[o]! + (oy + (cy - oy) * on) * g;
+      }
+    }
+  }
+
+  /** Was he running when he went in, and did he stop there? */
+  private fast(r: Reach, i: number, m: Move, raw: (k: number, c: number) => number): boolean {
+    if (m.kind !== 'lunge' && m.kind !== 'fall') return false;
+    if (r.moves[i]!.some((n) => n.t > m.t && n.t < m.t + 10)) return false; // he has something else to do
+    const k = m.t - r.a, went = (a: number, b: number): number => Math.hypot(raw(b, 3 + i * 2) - raw(a, 3 + i * 2), raw(b, 4 + i * 2) - raw(a, 4 + i * 2));
+    return m.kind === 'fall' ? went(k - 5, k - 1) > 1.5 : i % 11 > 0 && went(k - 6, k - 2) > 2 && went(k + 2, k + 9) < 1.8;
+  }
+
+  private attend(r: Reach): void {
+    const { tape } = this.p, { seen, ball, on } = r; seen.set(ball);
+    for (let k = 1; k < r.n; k++) {
+      const d = [0, 1, 2].map((c) => ball[k * 3 + c]! - ball[k * 3 - 3 + c]!); if (Math.hypot(d[0]!, d[1]!) < 4) continue;
+      for (let j = -FIND; j < FIND; j++) { const q = k + j; if (q < 0 || q >= r.n) continue; const w = ease((j + 0.5 + FIND) / (FIND * 2)) - (j < 0 ? 0 : 1); for (let c = 0; c < 3; c++) seen[q * 3 + c] = seen[q * 3 + c]! + d[c]! * w; }
+    }
+    for (let k = 0; k < r.n; k++) { let s = 0; for (let j = -4; j <= 4; j++) s += tape.playing(clamp(r.a + k + j, 1, tape.n)) ? 1 : 0; on[k] = s / 9; }
+  }
+
+  /** On the tape a man on the run has the ball a fixed way in front of him. He really pushes it on with one foot and catches it up. */
+  private dribble(r: Reach): void {
+    const { tape } = this.p, own = (k: number): number => tape.owner(clamp(r.a + k, 1, tape.n)), on = new Float32Array(r.n);
+    for (let k = 0; k < r.n; k++) {
+      const i = own(k); if (i < 0 || !tape.playing(clamp(r.a + k, 1, tape.n)) || r.ball[k * 3 + 2]! > 0.05) continue;
+      let free = 6; for (let q = 1; q < 6; q++) if (own(k - q) !== i || own(k + q) !== i) { free = q; break; }
+      for (const m of r.moves[i]!) free = Math.min(free, Math.abs(m.t - r.a - k));
+      on[k] = ease((free - 1) / 5) * ease((r.v[k * N + i]! - 2) / 3);
+    }
+    for (let k = 0; k < r.n; k++) {
+      if (!on[k]) continue;
+      const o = k * N + own(k), side = this.feet[own(k)]!, s = (((r.phase[o]! - (side > 0 ? 0.42 : 0.92)) % 1) + 1) % 1, far = on[k]! * (-0.1 + 0.34 * 4 * s * (1 - s)), a = r.face[o]!;
+      r.ball[k * 3] = r.ball[k * 3]! + Math.cos(a) * far - Math.sin(a) * 0.05 * side * on[k]!; r.ball[k * 3 + 1] = r.ball[k * 3 + 1]! + Math.sin(a) * far + Math.cos(a) * 0.05 * side * on[k]!;
+    }
+  }
+
+  /** Where he has to be to do it. */
+  private spot(m: Move): [number, number] {
+    const c = Math.cos(m.face), s = Math.sin(m.face); let tx = m.x, ty = m.y;
+    if (m.kind === 'dive') { const q = Math.sin(m.tilt) * 1.15 + (m.got ? 0 : 0.3); tx += s * m.side * q; ty -= c * m.side * q; }
+    else {
+      // a ball up in the air is met at the end of a long leg
+      const on = m.kind === 'kick' ? (m.punt ? 0.2 : 0.5 * ease((m.z - 0.35) / 0.5)) : m.kind === 'trap' ? 0.3 * ease((m.z - 0.35) / 0.5) : 0, f = { kick: 0.34, head: 0.16, trap: 0.42, chest: 0.3, lunge: 0.72, throw: 0.34, gather: 0.42, fall: 0 }[m.kind as Exclude<MoveKind, 'dive'>], a = m.kind === 'kick' || m.kind === 'trap' || m.kind === 'lunge' ? (0.13 + (m.kind === 'kick' ? clamp((m.z - 0.4) * 0.3, 0, 0.16) : 0)) * m.side : 0;
+      tx -= c * (f + on) - s * a; ty -= s * (f + on) + c * a;
+    }
+    return [tx, ty];
   }
 
   /** The last half metre, so that he is where he has to be to touch the ball. */
@@ -340,18 +580,12 @@ export class Motion {
     const ms = r.moves[i]!, { x, y } = r, dx = new Float32Array(r.n), dy = new Float32Array(r.n);
     ms.forEach((m, j) => {
       const k = m.t - r.a, o = k * N + i;
-      if (k < 0 || k >= r.n || m.kind === 'fall') return;
-      const c = Math.cos(m.face), s = Math.sin(m.face);
-      let tx = m.x, ty = m.y;
-      if (m.kind === 'dive') { const q = Math.sin(m.tilt) * 1.15 + (m.got ? 0 : 0.3); tx += s * m.side * q; ty -= c * m.side * q; }
-      else {
-        const f = { kick: 0.34, head: 0.16, trap: 0.42, chest: 0.3, lunge: 0.72, throw: -0.1, gather: 0.42, fall: 0 }[m.kind as Exclude<MoveKind, 'dive'>], a = m.kind === 'kick' || m.kind === 'trap' || m.kind === 'lunge' ? 0.13 * m.side : 0;
-        tx -= c * f - s * a; ty -= s * f + c * a;
-      }
+      if (k < 0 || k >= r.n || m.kind === 'fall' || (m.kind === 'head' && !m.got)) return;
+      const [tx, ty] = this.spot(m);
       let ox = tx - x[o]!, oy = ty - y[o]!;
-      const d = Math.hypot(ox, oy), most = m.kind === 'dive' ? 2.6 : this.p.tape.playing(Math.max(1, m.t - 1)) ? 1.5 : 4.6;
+      const d = Math.hypot(ox, oy), most = m.kind === 'dive' ? 2.6 : m.kind === 'kick' && m.z > 0.4 ? 2.2 : this.p.tape.playing(Math.max(1, m.t - 1)) ? 1.5 : 4.6;
       if (d > most) { ox *= most / d; oy *= most / d; }
-      const wait = m.kind === 'dive' ? 5 : Math.max(4, Math.min(d, most) / 0.42), lo = Math.max(k - wait, (ms[j - 1]?.t ?? -1e9) - r.a), rest = m.kind === 'dive' ? 24 : Math.max(5, Math.min(d, most) / 0.3), hi = Math.min(k + rest, (ms[j + 1]?.t ?? 1e9) - r.a);
+      const wait = m.kind === 'dive' ? 5 : m.kind === 'throw' ? 7 : Math.max(4, Math.min(d, most) / 0.42), lo = Math.max(k - wait, (ms[j - 1]?.t ?? -1e9) - r.a), rest = m.kind === 'dive' ? 27 : Math.max(5, Math.min(d, most) / 0.3), hi = Math.min(k + rest, (ms[j + 1]?.t ?? 1e9) - r.a);
       for (let q = Math.max(0, Math.ceil(lo)); q <= Math.min(r.n - 1, hi); q++) {
         const w = q <= k ? ease((q - lo) / Math.max(1e-6, k - lo)) : ease((hi - q) / Math.max(1e-6, hi - k));
         dx[q] = dx[q]! + ox * (q === k ? 1 : w); dy[q] = dy[q]! + oy * (q === k ? 1 : w);
@@ -425,7 +659,8 @@ export class Motion {
           const out = y[o]! < H / 2 ? -Math.PI / 2 : Math.PI / 2, hero = i === party.hero, lined = party.rite === 'line' && (hero || party.mates.indexOf(i) < CLOSE.line), ho = k * N + party.hero;
           want = v > 1.4 ? along : (i < 11 ? 0 : 1) !== party.side ? face : hero ? (party.rite === 'slide' ? face : out) : lined ? out : i % 11 ? Math.atan2(y[ho]! - y[o]!, x[ho]! - x[o]!) : face;
         }
-        else if (m && m.kind !== 'fall' && close <= (m.kind === 'dive' || m.kind === 'gather' ? 5 : 2) && close >= (m.kind === 'dive' ? -14 : -2)) want = m.face;
+        else if (m && m.kind !== 'fall' && close <= (m.kind === 'lunge' && m.fast ? 4 : m.kind === 'dive' || m.kind === 'gather' || (m.kind === 'kick' && (m.z > 0.4 || m.punt)) ? 6 : 2) && close >= (m.kind === 'dive' ? -20 : m.kind === 'lunge' && m.fast ? -8 : -2)) want = m.face;
+        else if (m && m.from < m.t && t >= m.from && t < m.t) want = m.face; // about to take it
         else if (has) want = Math.atan2(raw(k, 1) - raw(k, 4 + i * 2), raw(k, 0) - raw(k, 3 + i * 2));
         else { const w = ease((v - (gk ? 3.5 : 1.6)) / 2.6); want = toBall + angle(along - toBall) * w; }
         if (first) { face = want; first = false; } else face += clamp(angle(want - face) * 0.42, -0.75, 0.75);
@@ -436,12 +671,18 @@ export class Motion {
   }
 }
 
+/** how long, either side, it takes them to find a ball that has been moved */
+const FIND = 5;
 /** how long after the goal he goes down on his knees */
 /** how close two men can stand, in metres */
 const ROOM = 0.6;
 export const SLIDE = 20;
+/** the referee, wherever a player's number would go */
+export const REF = 23;
+/** how long a knock lasts */
+export const JOLT = 9;
 /** Seconds before and after contact that a move shows for. */
-export const SPAN: Record<MoveKind, [number, number]> = { kick: [-0.45, 0.6], head: [-0.5, 0.5], trap: [-0.25, 0.25], chest: [-0.3, 0.35], lunge: [-0.25, 0.45], throw: [-1.6, 0.4], dive: [-0.42, 2.3], gather: [-0.4, 0.6], fall: [-0.1, 3.2] };
+export const SPAN: Record<MoveKind, [number, number]> = { kick: [-0.45, 0.6], head: [-0.5, 0.5], trap: [-0.25, 0.25], chest: [-0.3, 0.35], lunge: [-0.25, 0.45], throw: [-1.6, 0.4], dive: [-0.5, 2.7], gather: [-0.4, 0.6], fall: [-0.1, 3.2] };
 
 /** A quarter, a half, a quarter, leaving jumps as jumps. */
 function smooth(s: Float32Array, here: Uint8Array, n: number): void {

@@ -9,13 +9,14 @@ import { seasonTotal } from '../world/week.ts';
 import { CUP_NAME, LEAGUE_NAMES, type Fixture } from '../world/types.ts';
 import type { SeasonLine } from '../world/player.ts';
 import { Archive, WatchIcon } from './film.tsx';
+import { phone } from './screen.ts';
 
 export function League(): JSX.Element {
   const t = tab.value.league ?? 'table', set = (k: string): void => { tab.value = { ...tab.value, league: k }; }, [div, setDiv] = useState<0 | 1>(me().div);
   return (
     <>
       <h1>{t === 'cup' ? CUP_NAME : t === 'film' ? 'Goals and chances' : t === 'past' ? 'Roll of honour' : LEAGUE_NAMES[div]}</h1>
-      <Tabs of={[['table', 'Table'], ['games', 'Fixtures and results'], ['numbers', 'Leading players'], ['cup', CUP_NAME], ['film', 'Goals and chances'], ['past', 'Roll of honour']]} value={t} onPick={set} />
+      <Tabs of={phone.value ? [['table', 'Table'], ['games', 'Fixtures'], ['numbers', 'Players'], ['cup', 'Cup'], ['film', 'Goals'], ['past', 'Honours']] : [['table', 'Table'], ['games', 'Fixtures and results'], ['numbers', 'Leading players'], ['cup', CUP_NAME], ['film', 'Goals and chances'], ['past', 'Roll of honour']]} value={t} onPick={set} />
       {t !== 'cup' && t !== 'film' && t !== 'past' && <Seg label="Division" of={[['0', LEAGUE_NAMES[0]], ['1', LEAGUE_NAMES[1]]]} value={String(div) as '0' | '1'} onPick={(k) => setDiv(Number(k) as 0 | 1)} />}
       {t === 'table' && <Table div={div} />}{t === 'games' && <Games div={div} />}{t === 'numbers' && <Numbers div={div} />}{t === 'cup' && <Cup />}{t === 'film' && <Archive />}{t === 'past' && <Past />}
     </>

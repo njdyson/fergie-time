@@ -10,17 +10,22 @@ import { J, makeBody, pose } from '../three/body.ts';
 import { Bones, BONES, HEADS, read } from '../three/figure.ts';
 import { build, features, study } from '../three/men.ts';
 import { plan } from '../three/ground.ts';
-import { Motion, type Move, type Where } from '../three/motion.ts';
+import { Motion, REF, type Move, type Where } from '../three/motion.ts';
 import { Pace, STEPS } from '../three/pace.ts';
 
 const where = (): Where => ({ here: false, x: 0, y: 0, face: 0, phase: 0, v: 0, vx: 0, vy: 0, af: 0, ar: 0 });
 const TALL = 1.8;
 
 describe('the match in 3D', () => {
-  let p: Played, film: Passage[];
+  let p: Played, film: Passage[], three: Played[];
+  const play = (seed: string): Played => {
+    const m = labMatch(seed, labTeam('fa', 0.7, '4-3-3'), labTeam('fb', 0.55, '4-4-2')), tape = new Tape(), out = new LiveMatch(m).play((c) => tape.add(c));
+    return { tape, words: commentate(tape.events, m, out.half, out.report.flow, out.report), half: out.half, ticks: out.ticks };
+  };
   beforeAll(() => {
-    const m = labMatch('f1', labTeam('fa', 0.7, '4-3-3'), labTeam('fb', 0.55, '4-4-2')), tape = new Tape(), out = new LiveMatch(m).play((c) => tape.add(c));
-    p = { tape, words: commentate(tape.events, m, out.half, out.report.flow, out.report), half: out.half, ticks: out.ticks };
+    p = play('f1');
+    // one match has only a handful of saves in it
+    three = [p, play('f2'), play('f3')];
     // off the shelf, where there is nothing to go on but positions
     film = openReel(packReel({ half: p.half, kits: [{ body: '#f00', trim: '#fff', ink: '#fff' }, { body: '#00f', trim: '#fff', ink: '#fff' }], seed: 1, passages: passages(p, 'extended') })).passages;
   });
@@ -50,10 +55,16 @@ describe('the match in 3D', () => {
       const at = (j: number): number => Math.hypot(b.at[j * 3]! - m.x, b.at[j * 3 + 1]! - m.z, b.at[j * 3 + 2]! - m.y);
       (off[m.kind] ??= []).push(m.kind === 'head' ? at(J.head) : m.kind === 'dive' ? Math.min(at(J.hand), at(J.hand + 1)) : Math.min(at(J.toe), at(J.toe + 1), at(J.ankle), at(J.ankle + 1)));
     });
+    const dives: number[] = [];
+    for (const p of three) { const all = new Motion(wholeMatch(p)), seen = new Set<string>(); for (let a = 1; a < p.ticks; a += 600) for (const i of [0, 11]) for (const m of [...all.moves(i, a)]) {
+      if (m.kind !== 'dive' || !m.got || seen.has(`${i}:${m.t}`)) continue;
+      seen.add(`${i}:${m.t}`); pose(all, i, m.t, TALL, 1, b);
+      dives.push(Math.min(...[J.hand, J.hand + 1].map((j) => Math.hypot(b.at[j * 3]! - m.x, b.at[j * 3 + 1]! - m.z, b.at[j * 3 + 2]! - m.y))));
+    } }
     const typical = (xs: number[]): number => xs.sort((x, y) => x - y)[Math.floor(xs.length * 0.8)]!;
     expect(typical(off.kick!)).toBeLessThan(0.3);
     expect(typical(off.head!)).toBeLessThan(0.45);
-    expect(typical(off.dive!)).toBeLessThan(0.45);
+    expect(typical(dives)).toBeLessThan(0.45);
   });
 
   it('keeps boots still on the grass while a man runs', () => {
@@ -70,6 +81,52 @@ describe('the match in 3D', () => {
     expect(slid.length).toBeGreaterThan(100);
     // as a share of how fast he is going
     expect(slid[slid.length >> 1]!).toBeLessThan(0.15);
+  });
+
+  it('has whoever takes a dead ball stand back from it, looking where it will go', () => {
+    const whole = wholeMatch(p), mo = new Motion(whole), w = where(), gap: number[] = [], off: number[] = [], on: number[] = [];
+    for (let a = 1; a < 20000; a += 600) for (let i = 0; i < 22; i++) for (const m of mo.moves(i, a)) {
+      if (m.kind !== 'kick' || m.t < a || m.t >= a + 600 || m.t - m.from < 60) continue;
+      mo.man(i, m.t - 20, w); gap.push(Math.hypot(w.x - m.x, w.y - m.y)); off.push(Math.abs(Math.atan2(Math.sin(w.face - m.face), Math.cos(w.face - m.face))));
+      mo.man(i, m.t, w); on.push(Math.hypot(w.x - m.x, w.y - m.y));
+    }
+    expect(gap.length).toBeGreaterThan(8);
+    expect(Math.min(...gap)).toBeGreaterThan(0.7); expect(Math.max(...off)).toBeLessThan(0.3); expect(Math.max(...on)).toBeLessThan(0.6);
+  });
+
+  it('takes a throw with a hand on each side of the ball, from behind his head', () => {
+    const whole = wholeMatch(p), mo = new Motion(whole), b = makeBody(), w = where(); let n = 0;
+    for (let a = 1; a < 20000; a += 600) for (let i = 0; i < 22; i++) for (const m of mo.moves(i, a)) {
+      if (m.kind !== 'throw' || m.t < a || m.t >= a + 600 || m.t - m.from < 40) continue;
+      n++;
+      for (const t of [m.t - 25, m.t - 8, m.t - 3.6, m.t]) { pose(mo, i, t, TALL, i, b); for (const q of [0, 1]) { const d = Math.hypot(...[0, 1, 2].map((c) => b.at[(J.hand + q) * 3 + c]! - b.held[c]!)); expect(d).toBeGreaterThan(0.12); expect(d).toBeLessThan(0.24); } }
+      pose(mo, i, m.t - 3.6, TALL, i, b); mo.man(i, m.t - 3.6, w);
+      expect((b.held[0] - b.at[J.head * 3]!) * Math.cos(w.face) + (b.held[2] - b.at[J.head * 3 + 2]!) * Math.sin(w.face)).toBeLessThan(-0.05);
+      // and it leaves his hands where the tape picks it up
+      const ball = mo.ball(m.t); pose(mo, i, m.t, TALL, i, b); expect(Math.hypot(b.held[0] - ball[0], b.held[1] - 0.125 - ball[2], b.held[2] - ball[1])).toBeLessThan(0.25);
+    }
+    expect(n).toBeGreaterThan(5);
+  });
+
+  it('has a man on the run push the ball on and catch it up, and never lose it', () => {
+    const mo = new Motion(wholeMatch(p)), w = where(), all: number[] = [];
+    for (let t = 200; t < 12000; t++) {
+      const i = p.tape.owner(t); if (i < 0 || !p.tape.playing(t) || [-6, -3, 3, 6].some((d) => p.tape.owner(t + d) !== i) || mo.moves(i, t).some((m) => Math.abs(m.t - t) < 7)) continue;
+      mo.man(i, t, w); const b = mo.ball(t); if (w.v > 5.5 && b[2] < 0.05) all.push(Math.hypot(b[0] - w.x, b[1] - w.y));
+    }
+    all.sort((x, y) => x - y); const at = (k: number): number => all[Math.floor(all.length * k)]!;
+    expect(all.length).toBeGreaterThan(60); expect(at(0.9) - at(0.1)).toBeGreaterThan(0.15); expect(at(0.02)).toBeGreaterThan(0.35); expect(at(0.98)).toBeLessThan(2.1); // further ahead of him the faster he is going
+  });
+
+  it('slides into a tackle only at a run, and only if he has time to get up', () => {
+    const mo = new Motion(wholeMatch(p)), w = where(), b = makeBody(); let slid = 0, stood = 0;
+    for (let a = 1; a < p.ticks; a += 600) for (let i = 0; i < 22; i++) for (const m of [...mo.moves(i, a)]) {
+      if (m.kind !== 'lunge' || m.t < a || m.t >= a + 600) continue;
+      if (!m.fast) { stood++; continue; }
+      slid++; mo.man(i, m.t - 4, w); expect(w.v).toBeGreaterThan(3); expect(mo.moves(i, a).some((n) => n.t > m.t && n.t < m.t + 10)).toBe(false);
+      pose(mo, i, m.t + 1, TALL, i, b); expect(b.at[J.hips * 3 + 1]!).toBeLessThan(0.5); pose(mo, i, m.t + 14, TALL, i, b); expect(b.at[J.hips * 3 + 1]!).toBeGreaterThan(0.75);
+    }
+    expect(slid).toBeGreaterThan(0); expect(stood).toBeGreaterThan(slid);
   });
 
   it('moves every limb smoothly from one moment to the next', () => {
@@ -212,6 +269,122 @@ describe('the match in 3D', () => {
     const crawling = new Pace(0); for (let i = 0; i < 400; i++) crawling.tick(0.1, null, 3.4); expect(crawling.step).toBe(STEPS.length - 1);
     // one hitch is not a slow device
     const p = new Pace(0); for (let i = 0; i < 400; i++) p.tick(i % 50 ? 0.0167 : 0.08, null, 3.4); expect(p.step).toBe(0);
+  });
+
+  it('has a keeper hold on to what he keeps, and nothing else', () => {
+    const b = makeBody(), n = { hold: 0, push: 0, punch: 0 };
+    for (const p of three) { const mo = new Motion(wholeMatch(p)), seen = new Set<string>(); for (let a = 1; a < p.ticks; a += 600) for (const i of [0, 11]) for (const m of [...mo.moves(i, a)]) {
+      if ((m.kind !== 'dive' && m.kind !== 'gather') || !m.got || seen.has(`${i}:${m.t}`)) continue;
+      seen.add(`${i}:${m.t}`); n[m.how]++;
+      expect([1, 2, 3].some((k) => mo.hands(m.t + k) === i), `${m.kind} at ${m.t}`).toBe(m.how === 'hold');
+      // down with it, he has it at his chest and not at arm's length
+      if (m.kind === 'dive' && m.how === 'hold' && mo.hands(m.t + 9) === i) { pose(mo, i, m.t + 9, TALL, 3, b); const c = [0, 1, 2].map((k) => (b.at[J.hips * 3 + k]! + b.at[J.neck * 3 + k]! * 2) / 3); expect(Math.hypot(b.held[0] - c[0]!, b.held[1] - c[1]!, b.held[2] - c[2]!)).toBeLessThan(0.5); }
+    } }
+    expect(n.hold).toBeGreaterThan(3); expect(n.push + n.punch).toBeGreaterThan(2);
+  });
+
+  it('reaches a ball in the air with a long leg, and never folds one up against his chest', () => {
+    const mo = new Motion(wholeMatch(p)), seen = new Set<string>(), b = makeBody(), q = (j: number): Vector3 => new Vector3(b.at[j * 3], b.at[j * 3 + 1], b.at[j * 3 + 2]), gaps: number[] = [], folds: number[] = [];
+    for (let a = 1; a < p.ticks; a += 600) for (let i = 0; i < 22; i++) for (const m of [...mo.moves(i, a)]) {
+      if ((m.kind !== 'kick' && m.kind !== 'lunge') || (m.z < 0.3 && m.kind === 'kick') || seen.has(`${i}:${m.t}`)) continue;
+      seen.add(`${i}:${m.t}`); const leg = m.side > 0 ? 1 : 0;
+      for (let t = m.t - 4; t <= m.t + 5; t += 0.5) {
+        if (mo.move(i, t) !== m) continue;
+        pose(mo, i, t, TALL, 3, b); if (!b.here) continue;
+        const hip = q(J.hip + leg), fold = q(J.neck).sub(hip).angleTo(q(J.knee + leg).sub(hip)) * 57.3; expect(fold, `${m.kind} ${i} at ${t}`).toBeGreaterThan(40); folds.push(fold);
+        if (t === m.t && m.kind === 'kick') gaps.push(Math.min(...[J.ankle + leg, J.toe + leg].map((j) => q(j).distanceTo(new Vector3(m.x, m.z + 0.125, m.y)))));
+      }
+    }
+    // a knee may come right up for an instant on a high volley, but hardly ever
+    expect(folds.filter((f) => f < 50).length).toBeLessThan(folds.length * 0.005);
+    gaps.sort((x, y) => x - y); expect(gaps.length).toBeGreaterThan(10); expect(gaps[Math.floor(gaps.length * 0.8)]!).toBeLessThan(0.3);
+  });
+
+  it('swings at a volley without folding the knee shut', () => {
+    const mo = new Motion(wholeMatch(p)), b = makeBody(), q = (j: number): Vector3 => new Vector3(b.at[j * 3], b.at[j * 3 + 1], b.at[j * 3 + 2]), bends: number[] = [], span = wholeMatch(p).tape.n;
+    for (let i = 0; i < 22; i++) for (let from = 0; from < span; from += 300) for (const m of mo.moves(i, from)) {
+      if (m.kind !== 'kick' || m.punt || m.z <= 0.5 || m.t < from || m.t >= from + 300) continue;
+      const leg = m.side > 0 ? 1 : 0;
+      for (let d = -2; d <= 2; d += 0.5) { if (mo.move(i, m.t + d) !== m) continue; pose(mo, i, m.t + d, TALL, i, b); const knee = q(J.knee + leg); bends.push(q(J.hip + leg).sub(knee).angleTo(q(J.ankle + leg).sub(knee)) * 57.3); }
+    }
+    expect(bends.length).toBeGreaterThan(20); expect(Math.min(...bends)).toBeGreaterThan(42);
+  });
+  it('bends knees and ankles only the way they go', () => {
+    const mo = new Motion(wholeMatch(p)), b = makeBody(), q = (j: number): Vector3 => new Vector3(b.at[j * 3], b.at[j * 3 + 1], b.at[j * 3 + 2]), worst = { down: 0, up: 0, side: 0, knee: 1 }; let n = 0;
+    const look = (i: number, t: number): void => {
+      pose(mo, i, t, TALL, 3, b); if (!b.here) return;
+      for (const leg of [0, 1]) {
+        const knee = q(J.knee + leg), ankle = q(J.ankle + leg), shin = ankle.clone().sub(knee).normalize(), cap = new Vector3(...b.knees[leg]!), toe = q(J.toe + leg).sub(ankle).normalize();
+        // the knee sticks out the way the kneecap faces
+        const mid = knee.clone().sub(q(J.hip + leg).add(ankle).multiplyScalar(0.5)); if (mid.length() > 0.08) worst.knee = Math.min(worst.knee, mid.normalize().dot(cap));
+        const front = cap.addScaledVector(shin, -cap.dot(shin)).normalize(), bend = Math.atan2(toe.dot(shin), toe.dot(front)) * 57.3; n++;
+        if (q(J.toe + leg).y > 0.06) worst.down = Math.max(worst.down, bend); if (ankle.y > 0.4) worst.up = Math.max(worst.up, -bend);
+        worst.side = Math.max(worst.side, Math.abs(Math.asin(toe.dot(front.cross(shin)))) * 57.3);
+      }
+    };
+    for (let t = 1; t < p.ticks; t += 41) for (let i = 0; i < 22; i++) look(i, t);
+    for (let a = 1; a < p.ticks; a += 900) for (let i = 0; i < 22; i++) for (const m of mo.moves(i, a)) for (let d = -3; d <= 3; d++) look(i, m.t + d);
+    expect(n).toBeGreaterThan(10000); expect(worst.down).toBeLessThan(60); expect(worst.up).toBeLessThan(35); expect(worst.side).toBeLessThan(40); expect(worst.knee).toBeGreaterThan(0.6);
+  });
+
+  it('leaves a boot where it came down while he turns or stops over it', () => {
+    const mo = new Motion(wholeMatch(p)), b = makeBody(), b2 = makeBody(), q = { here: false, x: 0, y: 0, phase: 0, v: 0, vx: 0, vy: 0, face: 0, af: 0, ar: 0 }, slid: number[] = [];
+    for (let t = 20; t < p.ticks - 20; t += 7) for (let i = 1; i < 11; i++) {
+      mo.man(i, t, q); if (!q.here || q.v < 2 || Math.hypot(q.af, q.ar) < 4 || mo.move(i, t) || mo.mood(i, t)) continue;
+      // the middle of a step, on the left and then the right
+      const at = (((q.phase % 1) + 1) % 1), leg = Math.abs(at - 0.09) < 0.04 ? 0 : Math.abs(at - 0.59) < 0.04 ? 1 : -1; if (leg < 0) continue;
+      pose(mo, i, t, TALL, 3, b); pose(mo, i, t + 0.2, TALL, 3, b2); const j = (J.ankle + leg) * 3; slid.push(Math.hypot(b.at[j]! - b2.at[j]!, b.at[j + 2]! - b2.at[j + 2]!) / 0.02);
+    }
+    slid.sort((x, y) => x - y); expect(slid.length).toBeGreaterThan(100); expect(slid[slid.length >> 1]!).toBeLessThan(0.3);
+  });
+
+  it('leans on a man he is up against, and is knocked back by one who takes the ball off him', () => {
+    const mo = new Motion(wholeMatch(p)), b = makeBody(), o = { k: 0, x: 0, y: 0 }, to: number[] = [], back: number[] = [], seen = new Set<string>();
+    // how far his neck is from over his hips, that way
+    const over = (x: number, y: number): number => ((b.at[3]! - b.at[0]!) * x + (b.at[5]! - b.at[2]!) * y) / (Math.hypot(x, y) || 1);
+    for (let t = 2; t < p.ticks - 20; t += 3) for (let i = 0; i < 22; i++) {
+      const j = mo.jolt(i, t); mo.rub(i, t, o);
+      if (j && j.hard === 1 && !mo.move(i, j.t + 2) && !seen.has(`${i}:${j.t}`)) { seen.add(`${i}:${j.t}`); pose(mo, i, j.t + 2, TALL, i, b); back.push(over(j.x, j.y)); }
+      else if (!j && o.k > 0.6 && !mo.move(i, t)) { pose(mo, i, t, TALL, i, b); to.push(over(o.x, o.y)); }
+    }
+    const mean = (xs: number[]): number => xs.reduce((x, y) => x + y, 0) / xs.length;
+    expect(to.length).toBeGreaterThan(50); expect(mean(to)).toBeGreaterThan(0.02);
+    expect(back.length).toBeGreaterThan(3); expect(mean(back)).toBeGreaterThan(0.05);
+  });
+
+  it('has a referee who keeps up with play, out of the way, and is in the same place however the film is cut', () => {
+    const mo = new Motion(wholeMatch(p)), again = new Motion(wholeMatch(p)), o = where(), q = where(), b: [number, number, number] = [0, 0, 0]; let n = 0, close = 0, under = 0, fast = 0; const far: number[] = [];
+    again.man(REF, 5000, q);
+    for (let t = 2; t < 9000; t += 3) {
+      mo.man(REF, t, o); mo.ball(t, b); n++; expect(o.here).toBe(true); far.push(Math.hypot(o.x - b[0], o.y - b[1]));
+      if (far[far.length - 1]! < 2.5) under++; if (o.v > 9) fast++;
+      for (let i = 0; i < 22; i++) { mo.man(i, t, q); if (q.here && Math.hypot(q.x - o.x, q.y - o.y) < 0.6) close++; }
+    }
+    far.sort((x, y) => x - y);
+    expect(far[n >> 1]!).toBeLessThan(24); expect(under / n).toBeLessThan(0.01); expect(close / n).toBeLessThan(0.01); expect(fast / n).toBeLessThan(0.005);
+    // either side of where two stretches of film meet
+    for (const t of [600, 1200, 4800]) { mo.man(REF, t + 0.9, o); const x = o.x, y = o.y; mo.man(REF, t + 1.1, o); expect(Math.hypot(o.x - x, o.y - y)).toBeLessThan(0.4); }
+    const falls: number[] = []; for (let t = 1; t < p.ticks; t += 600) for (let i = 0; i < 22; i++) for (const m of mo.moves(i, t)) if (m.kind === 'fall' && m.t >= t && m.t < t + 600) falls.push(m.t);
+    expect(falls.length).toBeGreaterThan(2); expect(falls.filter((t) => mo.call(t + 4)?.blows).length / falls.length).toBeGreaterThan(0.8);
+  });
+
+  it('stands still with his feet apart', () => {
+    const mo = new Motion(wholeMatch(p)), b = makeBody(), q = { here: false, x: 0, y: 0, phase: 0, v: 0, vx: 0, vy: 0, face: 0, af: 0, ar: 0 }; let n = 0;
+    for (let t = 1; t < p.ticks; t += 53) for (let i = 0; i < 22; i++) {
+      mo.man(i, t, q); if (!q.here || q.v > 0.25 || mo.move(i, t) || mo.pang(i, t)) continue;
+      pose(mo, i, t, TALL, 3, b); if (!b.here) continue;
+      n++; expect(Math.hypot(b.at[J.ankle * 3 + 3]! - b.at[J.ankle * 3]!, b.at[J.ankle * 3 + 5]! - b.at[J.ankle * 3 + 2]!), `${i} at ${t}`).toBeGreaterThan(0.14);
+    }
+    expect(n).toBeGreaterThan(100);
+  });
+
+  it('has them take a miss to heart, but not a goal', () => {
+    const mo = new Motion(wholeMatch(p)), goals = p.tape.events.filter((e) => e.kind === 'goal'); let n = 0;
+    for (let t = 1; t < p.ticks; t += 10) for (let i = 0; i < 22; i++) {
+      const g = mo.pang(i, t); if (!g || g.kind !== 'rue') continue;
+      n++; expect(i % 11).toBeGreaterThan(0); expect(goals.some((e) => Math.abs(e.t - g.t) < 8)).toBe(false);
+    }
+    expect(n).toBeGreaterThan(5);
   });
 
   it('never asks a graphics chip for a power of something that could be below nothing', () => {

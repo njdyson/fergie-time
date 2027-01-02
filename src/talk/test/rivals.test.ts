@@ -26,7 +26,7 @@ beforeAll(() => {
 describe('the scout on the side we play next', () => {
   it('can be asked about them in the drawer', () => {
     const md = w.md; w.md = next.md;
-    const said = scoutDesk(w, scoutsOf(w)[0]!, 'x', { r: null, heard: () => undefined, off: () => undefined, watch: () => undefined }).use('next_opponent', {});
+    const said = scoutDesk(w, scoutsOf(w)[1]!, 'x', { r: null, heard: () => undefined, off: () => undefined, watch: () => undefined }).use('next_opponent', {});
     expect(said).toContain(clubOf(w, next.away).name); expect(said).toMatch(/Report by our scout/); w.md = md;
   });
   it('says how they play, who to watch and where to hurt them, with a figure behind everything', () => {

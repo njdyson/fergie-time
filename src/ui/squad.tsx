@@ -3,7 +3,7 @@ import { signal } from '@preact/signals';
 import { useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { act, me, openPlayer, theNorms, W } from './store.ts';
-import { BROAD_NOTE, BroadCells, broadCols, Dialog, Face, Glance, Meter, money, PlayerLink, PlayTags, Rate, type Sorter, status, useSort } from './kit.tsx';
+import { BROAD_NOTE, BroadCells, broadCols, Dialog, Face, Glance, Meter, money, MoreFilters, PlayerLink, PlayTags, Rate, type Sorter, status, useSort } from './kit.tsx';
 import { Info } from './hint.tsx';
 import { GN } from './market.tsx';
 import { squadOf } from '../world/brains.ts';
@@ -50,7 +50,7 @@ export function Squad(): JSX.Element {
   return (
     <>
       <section class="panel">
-        <div class="row hide-l" style="align-items:flex-end;gap:12px">{by}<button class="btn" aria-expanded={open} onClick={() => setOpen(!open)}>Filters{on ? ` (${on})` : ''}</button></div>
+        <div class="row hide-l" style="align-items:flex-end;gap:12px">{by}<MoreFilters on={on} open={open} set={setOpen} /></div>
         <div class={`sift ${open ? 'open' : ''}`}>
           {pick('Position', a.g, GROUPS.map((g) => [g, GN[g]]), (k) => set({ g: k as Group | '' }))}
           {pick('Side', a.side, SIDES, (k) => set({ side: k as Side }))}
@@ -61,7 +61,7 @@ export function Squad(): JSX.Element {
           <label class="field"><span>Name or number</span><input type="search" value={a.q} onInput={(e) => set({ q: e.currentTarget.value })} /></label>
         </div>
       </section>
-      <section class="panel flush"><div class="row between wrap" style="padding:12px 20px 4px"><span class="small mist" role="status">{on ? `${found.length} of ${sq.length} players` : `${sq.length} players`}<Info about="these columns" text={[(a.g || a.side) && 'Includes men who can play there as a second position.', ['att', 'pas', 'def', 'phy', 'form'].includes(a.stat) && 'Men who have not played enough to have that figure are left out.', BROAD_NOTE].filter(Boolean).join('\n')} />{on > 0 && <button class="link" style="margin-left:12px" onClick={() => { ask.value = ANY; }}>Clear filters</button>}</span><button class="btn small" onClick={() => setShirts('')}>Change numbers</button></div>
+      <section class="panel flush"><div class="row between wrap" style="padding:12px 20px 4px"><span class="small mist" role="status">{on ? `${found.length} of ${sq.length} players` : `${sq.length} players`}<Info about="these columns" text={[(a.g || a.side) && 'Includes men who can play there as a second position.', ['att', 'pas', 'def', 'phy', 'form'].includes(a.stat) && 'Men who have not played enough to have that figure are left out.', BROAD_NOTE].filter(Boolean).join('\n')} />{on > 0 && <button class="link" style="margin-left:12px" onClick={() => { ask.value = ANY; }}>Clear filters</button>}</span><button class="btn small hide-xs" onClick={() => setShirts('')}>Change numbers</button></div>
         <div class="scroll"><table class="squad"><thead><tr>{cols.map(head)}</tr></thead><tbody>{rows.map((p) => { const s = status(p), t = seasonTotal(p, w.season), tags = <PlayTags p={p} g={a.g} side={a.side} />; return (
           <tr key={p.id} class="press" onClick={() => openPlayer(p.id)}><td><button class="shirtno" aria-label={`${p.last} wears ${p.num}. Change his number`} data-tip="Change his number" onClick={(e) => { e.stopPropagation(); setShirts(p.id); }}>{p.num}</button><div class="hide-l">{tags}</div></td><td class="hide-s">{tags}</td><td><span class="row"><Face p={p} size={44} /><span style="min-width:0"><PlayerLink p={p} full /><div class="tiny haze">{title(p, nm)}{s ? <span class={s.tone === 'bad' ? 'bad' : 'amber'}>, {s.text.toLowerCase()}</span> : ''}{p.listed ? ', for sale' : ''}</div><Glance p={p} cls="hide-l" /></span></span></td><td class="r">{p.age}</td><BroadCells p={p} /><td class="hide-s" style="width:74px"><Meter v={p.energy} label="Energy" /></td><td class="r formed"><Rate v={avg(p)} /></td><td class="r hide-s">{t.apps}</td><td class="r hide-s">{t.goals}</td><td class="r hide-s">{t.assists}</td><td class="hide-s small mist">{p.unhappy ? <span class="bad">Wants away</span> : p.content > 0.7 ? 'Happy' : p.content > 0.4 ? 'Fine' : p.content > 0.2 ? 'Restless' : 'Fed up'}</td><td class="r hide-s">{money(p.wage)}</td><td class="r hide-s">{p.contract <= 1 ? <span class="amber">This summer</span> : `${p.contract} yrs`}</td><td class="r">{money(p.value)}</td></tr>); })}{!found.length && <tr><td colSpan={cols.length} class="empty">Nobody fits. Loosen a filter.</td></tr>}</tbody></table></div></section>
       {shirts !== null && <Shirts first={shirts} onClose={() => setShirts(null)} />}
