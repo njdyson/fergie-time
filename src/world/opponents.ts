@@ -2,7 +2,7 @@
 import { available, clubOf, prepare, squadOf } from './brains.ts';
 import { goesIn, recipeIn } from './plan.ts';
 import { opinion, type Player } from './player.ts';
-import { scoutsOf } from './staff.ts';
+import { watcher } from './staff.ts';
 import type { Club, Fixture, World } from './types.ts';
 
 /** Players on both sides who have not forgotten each other. Of mine, only those who could play. */
@@ -17,6 +17,6 @@ const threatOf = (p: Player): number => opinion(p) + (['ST', 'LW', 'RW', 'AM'].i
 /** What training for the match turned up about their plans. A week of it tells us everything, a good scout tells us one thing. */
 export function wordOnThem(w: World, f: Fixture): { notes: string[]; worked: boolean } {
   const c = clubOf(w, w.me), home = f.home === w.me, o = clubOf(w, home ? f.away : f.home);
-  const keen = w.session?.week?.some((d) => goesIn(recipeIn(d), d.load, 'game') >= 8) ? 9 : Math.max(0, ...scoutsOf(w).map((s) => s.eye)) > 0.65 ? 1 : 0;
+  const keen = w.session?.week?.some((d) => goesIn(recipeIn(d), d.load, 'game') >= 8) ? 9 : (watcher(w)?.eye ?? 0) > 0.65 ? 1 : 0;
   return { notes: prepare(w, o, c, !home).notes.slice(0, keen), worked: keen > 0 };
 }

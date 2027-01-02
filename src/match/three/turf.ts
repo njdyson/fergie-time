@@ -48,7 +48,7 @@ export class Turf {
         // one too short to see is folded away
         if (k < .2) transformed = vec3(o.x, -1., o.y);
         vAt = o; vUp = vec2(position.y / .034, seed.w); vChalk = chalkAt(transformed.xz);`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vAt; varying vec2 vUp; varying float vChalk;\n${TURF}`).replace('#include <map_fragment>', 'diffuseColor.rgb = mix(turfAt(vAt, 0.) * mix(.95, 2.5, vUp.x) * (.78 + .44 * vUp.y) * vec3(1.08, 1., .9), vec3(.9, 1., .88) * mix(.5, 1., vUp.x), vChalk * .9) * lightAt(vAt); diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))), diffuseColor.rgb, .8);')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vAt; varying vec2 vUp; varying float vChalk;\n${TURF}`).replace('#include <map_fragment>', 'vec3 own_ = turfAt(vAt, 0.); own_.r = min(own_.r, own_.g * .4); diffuseColor.rgb = mix(own_ * mix(.7, 1.3, vUp.x) * (.7 + .5 * vUp.y) * vec3(.8, 1., 1.02), vec3(.9, 1., .88) * mix(.5, 1., vUp.x), vChalk * .9) * lightAt(vAt); diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))), diffuseColor.rgb, .8);')
         // both sides of a blade face the sky, as far as the light is concerned
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
     };

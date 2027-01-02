@@ -6,7 +6,7 @@ import { Crest, money, Pips, StaffFace, Tabs } from './kit.tsx';
 import { clubOf } from '../world/brains.ts';
 import { nationName } from '../world/names.ts';
 import { seasonName, table, winnerOf } from '../world/season.ts';
-import { ageOf, JOB_NAME } from '../world/staff.ts';
+import { ageOf, titleOf } from '../world/staff.ts';
 import { ordinal } from '../world/week.ts';
 import { canAim, chairman, goal, introduces, moneyFor, staffOf, type Aim } from '../world/welcome.ts';
 import { LEAGUE_NAMES, type Club, type World } from '../world/types.ts';
@@ -49,7 +49,7 @@ export function Lobby(): JSX.Element {
 }
 
 function Staff({ w, c }: { w: World; c: Club }): JSX.Element {
-  return <section class="panel"><ul class="list">{staffOf(w, c.id).map((s) => <li key={s.id} class="row top" style="gap:15px;padding:13px 0"><StaffFace s={s} size={72} club={c} /><div class="grow"><b>{s.first} {s.last}</b><div class="small mist">{JOB_NAME[s.job]}, {ageOf(w, { ...s, since: w.season })}, {nationName(s.nation)}</div><p style="margin-top:6px">“{introduces(s)}”</p></div></li>)}</ul></section>;
+  return <section class="panel"><ul class="list">{staffOf(w, c.id).map((s) => <li key={s.id} class="row top" style="gap:15px;padding:13px 0"><StaffFace s={s} size={72} club={c} /><div class="grow"><b>{s.first} {s.last}</b><div class="small mist">{titleOf(w, s)}, {ageOf(w, { ...s, since: w.season })}, {nationName(s.nation)}</div><p style="margin-top:6px">“{introduces(s)}”</p></div></li>)}</ul></section>;
 }
 
 function Board({ w, c }: { w: World; c: Club }): JSX.Element {

@@ -12,7 +12,7 @@ import { figure, type Figure } from './figure.ts';
 import { Ground, SKY, type Club } from './ground.ts';
 import { Lens } from './lens.ts';
 import { Men, type Likeness } from './men.ts';
-import { CLOSE, Motion, type Where } from './motion.ts';
+import { CLOSE, Motion, REF, type Where } from './motion.ts';
 import { Chip, Pace, STEPS } from './pace.ts';
 import { Shade } from './shade.ts';
 import { Turf } from './turf.ts';
@@ -29,14 +29,14 @@ export class Stage {
   private cam = new T.PerspectiveCamera(30, 1.6, 0.08, 700);
   private ground: Ground;
   private men: Men;
-  private shade = new Shade(N);
+  private shade = new Shade(N + 1);
   private turf: Turf;
   private lens: Lens; private soft = 0;
   private ball: T.Mesh;
   private ring: T.Mesh;
   private trail: T.Mesh;
   private tag: T.Sprite; private tagged = '';
-  private bodies = Array.from({ length: N }, makeBody);
+  private bodies = Array.from({ length: N + 1 }, makeBody);
   private likes: Likeness[] = [];
   private motion: Motion | null = null;
   private film: Passage | null = null;
@@ -44,11 +44,12 @@ export class Stage {
   private shot = ''; private lastT = -1; private clock = 0;
   private cv: HTMLCanvasElement;
   private pace: Pace; private chip: Chip; private still = 0; private last = '';
+  private seed: number;
   private who: (id: string, num: number, name: string) => Likeness;
 
   /** Use `open`: a stage cannot be set without its players. */
   constructor(cv: HTMLCanvasElement, fig: Figure, about: About) {
-    this.cv = cv; this.who = about.who;
+    this.cv = cv; this.who = about.who; this.seed = about.seed;
     const phone = Math.min(window.innerWidth, window.innerHeight) < 700;
     this.gl = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
     const g2 = this.gl.getContext() as WebGL2RenderingContext; this.lens = new Lens(!!g2.getExtension('EXT_color_buffer_float')); this.chip = new Chip(g2); this.pace = new Pace(Pace.remembered(phone ? 3 : 2));
@@ -59,8 +60,9 @@ export class Stage {
     this.men = new Men(about.kits, fig); this.turf = new Turf(phone); this.scene.add(this.men.root, this.shade.mesh, this.turf.mesh);
     this.ball = new T.Mesh(new T.SphereGeometry(0.125, 24, 18), new T.MeshStandardMaterial({ map: leather(), roughness: 0.4, emissive: '#ffffff', emissiveIntensity: 0.1 })); this.ball.castShadow = true; this.scene.add(this.ball);
     this.ring = new T.Mesh(new T.RingGeometry(0.5, 0.58, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); this.scene.add(this.ring);
-    const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(new Float32Array(TRAIL * 6), 3)); tg.setAttribute('k', new T.BufferAttribute(new Float32Array(TRAIL * 2).map((_, i) => 1 - Math.floor(i / 2) / (TRAIL - 1)), 1)); tg.setIndex(Array.from({ length: TRAIL - 1 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3]).flat());
-    this.trail = new T.Mesh(tg, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { on: { value: 0 } }, vertexShader: 'attribute float k; varying float f; void main(){ f = k; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float on; varying float f; void main(){ gl_FragColor = vec4(vec3(.55,.9,1.) * f * f * on, 1.); }' })); this.trail.frustumCulled = false; this.scene.add(this.trail);
+    const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.BufferAttribute(new Float32Array(TRAIL * 6), 3)); tg.setAttribute('k', new T.BufferAttribute(new Float32Array(TRAIL * 2).map((_, i) => 1 - Math.floor(i / 2) / (TRAIL - 1)), 1)); tg.setAttribute('side', new T.BufferAttribute(new Float32Array(TRAIL * 2).map((_, i) => (i % 2 ? -1 : 1)), 1)); tg.setIndex(Array.from({ length: TRAIL - 1 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3]).flat());
+    this.trail = new T.Mesh(tg, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { on: { value: 0 } }, vertexShader: 'attribute float k, side; varying float f, edge, far; void main(){ f = k; edge = side; vec4 p = modelViewMatrix * vec4(position, 1.); far = -p.z; gl_Position = projectionMatrix * p; }', fragmentShader: // soft at the sides, and gone by the time it would be across somebody's face
+      'uniform float on; varying float f, edge, far; void main(){ gl_FragColor = vec4(vec3(.55,.9,1.) * f * f * on * (1. - edge * edge) * 1.3 * smoothstep(5., 16., far), 1.); }' })); this.trail.frustumCulled = false; this.scene.add(this.trail);
     this.tag = new T.Sprite(new T.SpriteMaterial({ transparent: true, depthTest: false, sizeAttenuation: false })); this.tag.renderOrder = 5; this.scene.add(this.tag);
   }
 
@@ -75,6 +77,7 @@ export class Stage {
       if (this.likes[i]?.id === id && this.likes[i]?.num === num) continue;
       const l = this.who(id, num, name); this.likes[i] = l; this.men.dress(i, l);
     }
+    if (!this.likes[N]) this.men.dress(N, (this.likes[N] = { id: `ref${this.seed}`, num: 0, name: '', face: '', tall: 1.8, foot: 1 }));
     this.motion!.feet = this.likes.map((l) => l.foot);
   }
 
@@ -103,7 +106,7 @@ export class Stage {
     this.clock += dt; this.dress(t);
 
     const star = this.star(t, focus), eyes = view === 'eyes', party = m.party(t), cut = Math.abs(t - this.lastT) > 12 || this.lastT < 0;
-    for (let i = 0; i < N; i++) { const l = this.likes[i]!; pose(m, i, t, l.tall, hash(l.id), this.bodies[i]!); const a = this.bodies[i]!.at, far = Math.hypot(a[0]! - this.cam.position.x, a[1]! - this.cam.position.y, a[2]! - this.cam.position.z); this.men.stand(i, this.bodies[i]!, l.tall / 1.8, this.near(i, far) ? 'out' : eyes && i === star ? 'eyes' : 'all', (ch * dpr * scale * 1.8) / (far * 2 * Math.tan((this.cam.fov * Math.PI) / 360)), cut ? 0 : dt, this.clock); this.shade.lay(i, this.bodies[i]!, l.tall / 1.8); }
+    for (let i = 0; i <= N; i++) { const l = this.likes[i]!; pose(m, i === N ? REF : i, t, l.tall, hash(l.id), this.bodies[i]!); const a = this.bodies[i]!.at, far = Math.hypot(a[0]! - this.cam.position.x, a[1]! - this.cam.position.y, a[2]! - this.cam.position.z); this.men.stand(i, this.bodies[i]!, l.tall / 1.8, this.near(i, far) ? 'out' : eyes && i === star ? 'eyes' : 'all', (ch * dpr * scale * 1.8) / (far * 2 * Math.tan((this.cam.fov * Math.PI) / 360)), cut ? 0 : dt, this.clock); this.shade.lay(i, this.bodies[i]!, l.tall / 1.8); }
 
     // the ball: in somebody's hands, or where the tape has it
     const b = m.ball(t, BALL), h = this.holding(t);
@@ -112,7 +115,7 @@ export class Stage {
     this.ball.position.set(b[0], b[2] + 0.125, b[1]);
     if (!cut && gone > 0.002 && gone < 2) { const roll = Math.hypot(b[0] - this.at.x, b[1] - this.at.z) / 0.125; this.ball.rotateOnWorldAxis(AXIS.set(dy / gone, 0, -dx / gone), Math.min(roll, 1.1)); }
     this.at.copy(this.ball.position);
-    this.shade.lay(N, null, 1, this.ball.position); this.shade.done();
+    this.shade.lay(N + 1, null, 1, this.ball.position); this.shade.done();
     this.streak(m, t, h ? 0 : clamp((gone / 0.04 - 13) / 9, 0, 1));
     this.net(t);
 

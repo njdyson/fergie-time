@@ -3,14 +3,15 @@ import { tab } from './store.ts';
 import { Tabs } from './kit.tsx';
 import { Selection, Style } from './selection.tsx';
 import { Squad } from './squad.tsx';
+import { Youth } from './youth.tsx';
 
 export function Team(): JSX.Element {
   const t = tab.value.team ?? 'side';
   return (
     <>
-      <h1>{t === 'squad' ? 'Squad' : 'Team'}</h1>
-      <Tabs of={[['side', 'Selection'], ['style', 'Style'], ['squad', 'Squad']]} value={t} onPick={(k) => { tab.value = { ...tab.value, team: k }; }} />
-      {t === 'squad' ? <Squad /> : t === 'style' ? <Style /> : <Selection />}
+      <h1>{t === 'squad' ? 'Squad' : t === 'academy' ? 'Academy' : 'Team'}</h1>
+      <Tabs of={[['side', 'Selection'], ['style', 'Style'], ['squad', 'Squad'], ['academy', 'Academy']]} value={t} onPick={(k) => { tab.value = { ...tab.value, team: k }; }} />
+      {t === 'squad' ? <Squad /> : t === 'style' ? <Style /> : t === 'academy' ? <Youth /> : <Selection />}
     </>
   );
 }

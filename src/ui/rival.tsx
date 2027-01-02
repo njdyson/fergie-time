@@ -7,9 +7,10 @@ import { Info } from './hint.tsx';
 import { Words } from './words.tsx';
 import { onRival } from '../talk/words.ts';
 import { PARTS, rivalReport, type Finding, type RivalReport } from '../world/rivals.ts';
+import { scoutsOf } from '../world/staff.ts';
 import type { Fixture } from '../world/types.ts';
 
-export function useRival(f: Fixture | null): RivalReport | null { const w = W(); return useMemo(() => (f ? rivalReport(w, f) : null), [w, f?.id, w.md, w.season, w.staff?.map((s) => s.id).join(), w.numbers?.now.games.length, w.clubs.find((c) => c.id === w.me)?.xi.join()]); }
+export function useRival(f: Fixture | null): RivalReport | null { const w = W(); return useMemo(() => (f ? rivalReport(w, f) : null), [w, f?.id, w.md, w.season, w.staff?.map((s) => s.id + s.duty).join(), w.numbers?.now.games.length, w.clubs.find((c) => c.id === w.me)?.xi.join()]); }
 
 function Said({ x }: { x: Finding }): JSX.Element { const p = x.who ? W().players[x.who] : undefined; return p ? <><PlayerLink p={p} /> {x.say}</> : <>{x.say}</>; }
 const from = (r: RivalReport): string => (!r.seen ? 'He has not seen them play yet' : `From ${r.seen === 1 ? 'their last match' : `their last ${r.seen} matches`}${r.old === r.seen ? ', all last season' : r.old ? `, ${r.old} of them last season` : ''}`);
@@ -17,7 +18,7 @@ const from = (r: RivalReport): string => (!r.seen ? 'He has not seen them play y
 /** In full, with the figure under everything he says and all he counted underneath. */
 export function RivalPanel({ f }: { f: Fixture }): JSX.Element {
   const w = W(), r = useRival(f);
-  if (!r) return <section class="panel"><header><h2>Scout report</h2><button class="btn small" onClick={() => go('market', 'staff')}>Hire a scout</button></header><p class="empty">You have no scouts, so nobody has been to watch them. The figures below are still yours to read.</p></section>;
+  if (!r) { const any = scoutsOf(w).length > 0; return <section class="panel"><header><h2>Scout report</h2><button class="btn small" onClick={() => go('market', any ? 'scouts' : 'staff')}>{any ? 'Choose a scout for it' : 'Hire a scout'}</button></header><p class="empty">{any ? 'None of your scouts is watching the sides you play next.' : 'You have no scouts, so nobody has been to watch them.'} The figures below are still yours to read.</p></section>; }
   const men = r.found.flatMap((x) => (x.who ? [w.players[x.who]!] : []));
   return (
     <section class="panel"><div class="row top" style="gap:14px"><StaffFace s={r.scout} size={64} /><div class="grow"><h2>Scout report<Info about="this report" text={`What ${r.scout.first} has noticed, and the figure behind it.\nUsually | the average side in their division, or the average man in his position\nHe only brings up what is well away from ordinary and what he has seen enough of. He can still be wrong, so check him against the whole season below.`} /></h2><p class="small mist">{r.scout.first} {r.scout.last}. {from(r)}.</p></div></div>

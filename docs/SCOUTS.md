@@ -61,9 +61,25 @@ A scout brings back clips of the men he is following and the names he has put fo
 
 Matches with a scout in the stand are played with a tape running (`src/match/scoutfilm.ts`), the passages are cut out and the tape is thrown away. The result is exactly the one it would have been. Each match comes to a few kilobytes per man, kept with the career's other film, not in the save. His last three matches are kept, until the end of the season unless he is still being watched or is on the shortlist.
 
+## Good young players
+
+A scout on talent with no assignment goes to two to four matches a round, by his eye, at clubs picked by chance (`src/world/talent.ts`). He notes everybody of 21 and under who gets a game, and the eight he likes best are on the Scouts tab: those who would come, whom we could pay for, and who he thinks could play for us one day.
+
+How far a lad could go is a hunch, never a figure. It is as good as the scout's eye and gets surer as he sees the lad again. The grades beside it come from matches, like any other report. He writes only about a lad he calls special and has seen more than once, and once about each.
+
+`npm run lab:talent` lets one scout look for 20 rounds at 12 clubs. Where the men on his list could really end up, beside our side:
+
+| Scout's eye | Called special | On average | The rest of the list | Could become better than our side: special, the rest |
+|---|---|---|---|---|
+| 0.2 | 3.3 a club | +11 | +5 | 100%, 84% |
+| 0.5 | 2.7 | +13 | +7 | 100%, 90% |
+| 0.8 | 1.8 | +14 | +8 | 100%, 97% |
+
+Everybody that young who plays regularly averages +7, so the hunch is worth having, and a better scout's more so. The list takes about five rounds to fill, and he writes about twice in the 20.
+
 ## The side we play next
 
-The scout with the best eye writes a report on the next opponent (`src/world/rivals.ts`), shown in full on Analysis > Opponent, and in short on Home and before the match. He and the assistant can also be asked about it. It has three parts: how they play, who to watch and where they can be hurt. Under each line is the figure it rests on and what is usual in their division, or for a man, in his position.
+The scout on the next opponent, or the better of them if both are, writes a report on the next opponent (`src/world/rivals.ts`), shown in full on Analysis > Opponent, and in short on Home and before the match. He and the assistant can also be asked about it. It has three parts: how they play, who to watch and where they can be hurt. Under each line is the figure it rests on and what is usual in their division, or for a man, in his position.
 
 - **He goes by matches only.** He has watched their last 4 to 12, by how good his eye is, going back into last season if there are not enough. He never sees a rating, nor the orders their manager gives. A test changes both and checks that not a word moves.
 - **He leaves out what he is not sure of.** Each thing he can say has a `settles`, as for players: the matches it takes before half of what shows is the side and not the day. Anything nearer than 0.7 of a spread to ordinary, after allowing for that, goes unsaid.

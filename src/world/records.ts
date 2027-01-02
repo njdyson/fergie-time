@@ -41,12 +41,13 @@ function near(r: Rng, w: World, rep: number): string {
   const all: Array<Pick<Club, 'id' | 'rep'>> = [...w.clubs, ...BELOW], by = all.map((c) => ({ id: c.id, v: Math.abs(c.rep - rep) + 0.25 * rand(r) })).sort((a, b) => a.v - b.v);
   return by[0]!.id;
 }
-const FIELDS: Field[] = ['defence', 'attack', 'fitness', 'keepers'];
+/** About a third of them know young players best, because every club has a youth coach. */
+const FIELDS: Field[] = ['defence', 'attack', 'fitness', 'keepers', 'youth', 'youth'];
 /** Fill in whatever is not known about him yet, as things stood before this season. He has dice of his own. `now` is the club he is at. */
 export function giveRecord(w: World, s: Staff, rep: number, season: number, now: string | null): void {
   const r = makeRng(`${w.seed}-record-${s.id}`);
   // the man who runs the training is not a goalkeeping coach
-  if (s.job === 'coach') s.field ??= FIELDS[int(r, 0, now === w.me || s.club === undefined ? 2 : 3)]!;
+  if (s.job === 'coach') s.field ??= FIELDS[int(r, 0, now === w.me || s.club === undefined ? 2 : 5)]!;
   if (!s.record) {
     const years = clamp(Math.round((s.age - 36) * (0.25 + 0.35 * rand(r))), 1, 14);
     s.record = [];

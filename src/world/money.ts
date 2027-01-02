@@ -6,11 +6,10 @@
  * from where you finished. An ordinary club about breaks even before it buys or
  * sells anybody: `npm run lab:money` checks that, and docs/MONEY.md says why.
  */
-import { clamp } from '../engine/pitch.ts';
 import { clubOf, squadOf } from './brains.ts';
 import { place } from './season.ts';
 import { staffWages } from './staff.ts';
-import type { Books, Club, Fixture, World } from './types.ts';
+import type { Books, Club, Fixture, Home, World } from './types.ts';
 
 export const blankBooks = (): Books => ({ gate: 0, cupGate: 0, tv: 0, sponsors: 0, prize: 0, league: 0, wages: 0, staff: 0, upkeep: 0, bought: 0, sold: 0, other: 0 });
 /** Weeks from the first match to the last payday. */
@@ -20,15 +19,15 @@ const WEEKS = 34;
 
 export const tvWeek = (div: 0 | 1, rep: number): number => (div === 0 ? 450 : 265) + 230 * rep;
 export const sponsorWeek = (div: 0 | 1, rep: number): number => ((div === 0 ? 2200 : 1800) + 6500 * rep * rep) / WEEKS;
-/** The ground, the academy, the travelling and everybody who is not in the squad. A big ground costs far more than a small one, and more is expected of a first division club. */
-export const upkeepWeek = (div: 0 | 1, seats: number): number => ((div === 0 ? 6000 : 0) + 7.5 * (seats / 1000) ** 2) / WEEKS;
+/** The ground, the academy, the travelling and everybody who is not in the squad. A big ground costs far more than a small one, and more is expected of a first division club. New seats (`added`) are cheap to look after. */
+export const upkeepWeek = (div: 0 | 1, seats: number, added = 0): number => ((div === 0 ? 6000 : 0) + 7.5 * ((seats - added) / 1000) ** 2 + 0.06 * added) / WEEKS;
 /** A season of all three. */
-export const seasonPay = (div: 0 | 1, rep: number, seats: number): number => WEEKS * (tvWeek(div, rep) + sponsorWeek(div, rep) - upkeepWeek(div, seats));
+export const seasonPay = (div: 0 | 1, rep: number, seats: number, added = 0): number => WEEKS * (tvWeek(div, rep) + sponsorWeek(div, rep) - upkeepWeek(div, seats, added));
 export const playerWages = (w: World, c: Club): number => squadOf(w, c).reduce((s, p) => s + p.wage, 0);
 
 /** Sponsors and the running of the club, for so many days. */
 export function settle(c: Club, days: number): void {
-  const k = days / 7, sponsors = Math.round(k * sponsorWeek(c.div, c.rep)), upkeep = Math.round(k * upkeepWeek(c.div, c.seats));
+  const k = days / 7, sponsors = Math.round(k * sponsorWeek(c.div, c.rep)), upkeep = Math.round(k * upkeepWeek(c.div, c.seats, homeOf(c).added));
   c.books.sponsors += sponsors; c.books.upkeep += upkeep; c.cash += sponsors - upkeep;
 }
 /** The bills and the money that comes in whatever happens. */
@@ -41,23 +40,27 @@ export function payWeek(w: World, c: Club, days: number): void {
 
 // ── Crowds ──────────────────────────────────────────────────────────────────
 
+/** The ground as the board have left it: see boardroom.ts. */
+export const homeOf = (c: Club): Home => c.home ?? { fans: c.seats, price: 1, added: 0 };
 /** How much of the ground should fill, before the weather has its say. */
 export interface Pull { /** an ordinary day against the smallest visitors */ usual: number; /** the last five results */ form: number; /** where we are in the table, which counts for more as the season goes on */ table: number; visitors: number; cup: number }
 export function pullOf(w: World, f: Fixture): Pull {
   const h = clubOf(w, f.home), a = clubOf(w, f.away);
   return {
-    usual: 0.62, form: (0.16 * [...h.form].slice(-5).reduce((s, x) => s + (x === 'W' ? 1 : x === 'D' ? 0.3 : -0.4), 0)) / 5,
+    usual: 0.62 - 0.3 * (homeOf(h).price - 1), form: (0.16 * [...h.form].slice(-5).reduce((s, x) => s + (x === 'W' ? 1 : x === 'D' ? 0.3 : -0.4), 0)) / 5,
     table: w.md ? ((0.08 * (8.5 - place(w, h.id))) / 7.5) * Math.min(1, w.md / 12) : 0, visitors: 0.26 * a.rep, cup: f.comp === 'cup' ? -0.12 + 0.09 * f.round : 0,
   };
 }
 const AT_THE_FINAL = 60000;
 export function crowdAt(w: World, f: Fixture, weather = 0): number {
   if (f.comp === 'cup' && f.round === 4) return AT_THE_FINAL;
-  const p = pullOf(w, f);
-  return Math.round(clubOf(w, f.home).seats * clamp(p.usual + p.form + p.table + p.visitors + p.cup + weather, 0.25, 1));
+  const p = pullOf(w, f), h = clubOf(w, f.home);
+  return Math.round(Math.min(h.seats, homeOf(h).fans * Math.max(0.25, p.usual + p.form + p.table + p.visitors + p.cup + weather)));
 }
-/** What a crowd pays. Bigger clubs charge more. */
-export const takeFrom = (home: Club, crowd: number): number => Math.round(crowd * (0.017 + 0.012 * home.rep));
+/** An average ticket, in thousands of pounds. Bigger clubs charge more. */
+export const ticket = (c: Club): number => (0.017 + 0.012 * c.rep) * homeOf(c).price;
+/** What a crowd pays. */
+export const takeFrom = (home: Club, crowd: number): number => Math.round(crowd * ticket(home));
 /** The home side keeps the gate in the league. In the cup it is shared. */
 export function payGate(w: World, f: Fixture): void {
   const home = clubOf(w, f.home), take = takeFrom(home, f.gate);
@@ -85,7 +88,7 @@ export function outlook(w: World): Outlook {
   const c = clubOf(w, w.me), b: Books = { ...c.books }, day = w.calendar[w.md], last = w.calendar[w.calendar.length - 1]!;
   const weeks = day ? (last.day + 7 - day.day) / 7 : 0, asked = w.md < 6, at = asked ? w.board.target : place(w, c.id);
   for (const f of w.fixtures) if (!f.score && f.comp !== 'cup' && f.home === c.id) b.gate += takeFrom(c, crowdAt(w, f));
-  b.tv += weeks * tvWeek(c.div, c.rep); b.sponsors += weeks * sponsorWeek(c.div, c.rep); b.upkeep += weeks * upkeepWeek(c.div, c.seats);
+  b.tv += weeks * tvWeek(c.div, c.rep); b.sponsors += weeks * sponsorWeek(c.div, c.rep); b.upkeep += weeks * upkeepWeek(c.div, c.seats, homeOf(c).added);
   b.wages += weeks * playerWages(w, c); b.staff += weeks * staffWages(w); b.league = leaguePrize(c.div, at);
   return { books: b, cash: c.cash + result(b) - result(c.books), at, asked };
 }

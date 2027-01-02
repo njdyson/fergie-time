@@ -3,9 +3,10 @@ import { signal } from '@preact/signals';
 import { useMemo, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { me, openClub, openPlayer, W } from './store.ts';
-import { Face, PlayerLink, plural, Seg } from './kit.tsx';
+import { Face, MoreFilters, PlayerLink, plural, Seg } from './kit.tsx';
 import { useTip } from './charts.tsx';
 import { Info } from './hint.tsx';
+import { phone } from './screen.ts';
 import { explain, ROUGH, trust } from './explain.ts';
 import { GN } from './market.tsx';
 import { GROUPS } from '../world/market.ts';
@@ -41,17 +42,21 @@ const useMen = (s: Season): { a: Ask; men: Man[]; all: Man[] } => {
   return { a, ...useMemo(() => { const q = a.q.trim().toLowerCase(), men = gather(w, s, a); return { men: q ? men.filter((m) => `${m.p.first} ${m.p.last} ${m.c?.name ?? ''}`.toLowerCase().includes(q)) : men, all: peers(w, s, a) }; }, [key, s]) };
 };
 
-function Filters({ s }: { s: Season }): JSX.Element {
-  const a = ask.value, set = (x: Partial<Ask>): void => { ask.value = { ...a, ...x }; };
-  return (
+/** On a phone the question that matters most is on show, and the rest wait behind a button. */
+function Filters({ s, more }: { s: Season; more?: JSX.Element }): JSX.Element {
+  const a = ask.value, set = (x: Partial<Ask>): void => { ask.value = { ...a, ...x }; }, [open, setOpen] = useState(false), on = [a.div, a.mins, a.age, a.q.trim()].filter(Boolean).length;
+  const as = <select aria-label="Played as" value={a.g} onChange={(e) => set({ g: e.currentTarget.value as Group | '' })}>{GROUPS.map((g) => <option key={g} value={g}>{GN[g]}</option>)}<option value="">Any outfield position</option></select>;
+  const rest = (
     <div class="row wrap asks" style="align-items:flex-end;gap:12px">
-      <label class="field" style="flex:0 1 190px"><span>Played as</span><select value={a.g} onChange={(e) => set({ g: e.currentTarget.value as Group | '' })}>{GROUPS.map((g) => <option key={g} value={g}>{GN[g]}</option>)}<option value="">Any outfield position</option></select></label>
+      {!phone.value && <label class="field" style="flex:0 1 190px"><span>Played as</span>{as}</label>}
       <label class="field" style="flex:0 1 170px"><span>Where</span><select value={a.div} onChange={(e) => set({ div: e.currentTarget.value as Ask['div'] })}><option value="">Both divisions</option><option value="0">{LEAGUE_NAMES[0]}</option><option value="1">{LEAGUE_NAMES[1]}</option><option value="me">Our own players</option></select></label>
       <label class="field" style="flex:0 1 215px"><span>Minutes played</span><select value={a.mins} onChange={(e) => set({ mins: Number(e.currentTarget.value) })}><option value={0}>A third or more ({least(s, { ...a, mins: 0 })})</option>{[1, 90, 270, 450, 900, 1800].map((x) => <option key={x} value={x}>{x === 1 ? 'Any at all' : `${x} or more`}</option>)}</select></label>
       <label class="field" style="flex:0 1 110px"><span>Age up to</span><select value={a.age} onChange={(e) => set({ age: Number(e.currentTarget.value) })}><option value={0}>Any</option>{[19, 21, 23, 26, 29].map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
       <label class="field" style="flex:1 1 150px"><span>Name or club</span><input type="search" value={a.q} onInput={(e) => set({ q: e.currentTarget.value })} /></label>
     </div>
   );
+  if (!phone.value) return rest;
+  return <><div class="row" style="gap:8px"><span class="grow">{as}</span>{more && <span class="grow">{more}</span>}<MoreFilters slim on={on} open={open} set={setOpen} /></div>{open && rest}</>;
 }
 
 interface Col_ { f: Fig; pool: number; sorted: number[]; real: number | null }
@@ -75,17 +80,18 @@ export function Players({ s }: { s: Season }): JSX.Element {
   const head = (k: string, l: string, r = true, less = false, tip?: string): JSX.Element => <th key={k} class={r ? 'r' : ''} aria-sort={by.k === k ? (by.down ? 'descending' : 'ascending') : undefined}><button data-tip={tip} onClick={() => setBy({ k, down: by.k === k ? !by.down : k !== 'name' && !less })}>{l}{by.k === k ? (by.down ? ' ▾' : ' ▴') : ''}</button></th>;
   const says = (c: Col_): string => [explain(c.f), trust(c.real)].filter(Boolean).join('\n'), on = cols.find((c) => c.f.key === by.k);
   const pick = (id: string): void => { picked.value = picked.value.includes(id) ? picked.value.filter((x) => x !== id) : [...picked.value, id].slice(-3); };
-  const chosen = picked.value.filter((id) => w.players[id] && s.men[id]);
+  // setting men side by side takes more width than an upright phone has
+  const beside = !phone.value, chosen = beside ? picked.value.filter((id) => w.players[id] && s.men[id]) : [];
+  const fams: Array<[Family, string]> = (['goal', 'pass', 'ball', 'win', 'run', 'keep'] as Family[]).filter((k) => (k === 'keep') === (a.g === 'GK') || (k !== 'keep' && k !== 'goal')).map((k) => [k, FAMILY[k]]), pickFam = (k: Family): void => { setFam(k); setBy({ k: FIGS.find((x) => x.fam === k)!.key, down: true }); };
   return (
     <>
-      <section class="panel col" style="gap:14px"><Filters s={s} />
-        <div class="row wrap between"><div style="overflow-x:auto;max-width:100%"><Seg label="Which figures" of={(['goal', 'pass', 'ball', 'win', 'run', 'keep'] as Family[]).filter((k) => (k === 'keep') === (a.g === 'GK') || (k !== 'keep' && k !== 'goal')).map((k) => [k, FAMILY[k]])} value={family} onPick={(k) => { setFam(k); setBy({ k: FIGS.find((x) => x.fam === k)!.key, down: true }); }} /></div>
-        </div></section>
+      <section class="panel col" style="gap:14px"><Filters s={s} more={<select aria-label="Which figures" value={family} onChange={(e) => pickFam(e.currentTarget.value as Family)}>{fams.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>} />
+        {!phone.value && <div style="overflow-x:auto;max-width:100%"><Seg label="Which figures" of={fams} value={family} onPick={pickFam} /></div>}</section>
       {chosen.length > 0 && <Beside s={s} ids={chosen} g={a.g} all={all} drop={pick} />}
       <section class="panel flush">
-        <p class="small mist" style="padding:12px 20px 0" role="status">{plural(rows.length, 'player')}. Tick up to three to see them side by side.<Info about="this table" text={`${on ? `${on.f.name} | ${says(on)}\n` : ''}Brighter squares | better among ${a.g ? GN[a.g].toLowerCase() : 'outfield players'} with enough minutes.\nGrey squares | mostly luck so far.\nRest on a heading for what it means, or on a figure for the range his usual level is probably in. With a finger, tap a figure, or sort by a heading and open this again.`} /></p>
-        <div class="scroll"><table class="heat"><thead><tr><th><span class="sr">Compare</span></th>{head('name', 'Name', false)}<th class="r hide-s" aria-sort={by.k === 'age' ? (by.down ? 'descending' : 'ascending') : undefined}><button onClick={() => setBy({ k: 'age', down: by.k === 'age' ? !by.down : false })}>Age{by.k === 'age' ? (by.down ? ' ▾' : ' ▴') : ''}</button></th>{head('mins', 'Mins')}{cols.map((c) => head(c.f.key, c.f.name, true, c.f.less, says(c)))}</tr></thead>
-          <tbody>{rows.slice(0, n).map((m) => <tr key={m.p.id} class={m.c?.id === w.me ? 'mine' : ''}><td><input type="checkbox" aria-label={`Compare ${m.p.last}`} checked={picked.value.includes(m.p.id)} onChange={() => pick(m.p.id)} /></td>
+        <p class="small mist" style="padding:12px 20px 0" role="status">{plural(rows.length, 'player')}{beside ? '. Tick up to three to see them side by side.' : ''}<Info about="this table" text={`${on ? `${on.f.name} | ${says(on)}\n` : ''}Brighter squares | better among ${a.g ? GN[a.g].toLowerCase() : 'outfield players'} with enough minutes.\nGrey squares | mostly luck so far.\nRest on a heading for what it means, or on a figure for the range his usual level is probably in. With a finger, tap a figure, or sort by a heading and open this again.${beside ? '' : '\nTurn the phone on its side, or use a bigger screen, to set players side by side.'}`} /></p>
+        <div class="scroll"><table class="heat"><thead><tr>{beside && <th><span class="sr">Compare</span></th>}{head('name', 'Name', false)}<th class="r hide-s" aria-sort={by.k === 'age' ? (by.down ? 'descending' : 'ascending') : undefined}><button onClick={() => setBy({ k: 'age', down: by.k === 'age' ? !by.down : false })}>Age{by.k === 'age' ? (by.down ? ' ▾' : ' ▴') : ''}</button></th>{head('mins', 'Mins')}{cols.map((c) => head(c.f.key, c.f.name, true, c.f.less, says(c)))}</tr></thead>
+          <tbody>{rows.slice(0, n).map((m) => <tr key={m.p.id} class={m.c?.id === w.me ? 'mine' : ''}>{beside && <td><input type="checkbox" aria-label={`Compare ${m.p.last}`} checked={picked.value.includes(m.p.id)} onChange={() => pick(m.p.id)} /></td>}
             <td class="named"><PlayerLink p={m.p} full /><div class="tiny haze">{a.g ? '' : `${m.as}, `}{m.c ? <button onClick={() => openClub(m.c!.id)}>{m.c.name}</button> : 'No club'}</div></td><td class="r hide-s">{m.p.age}</td><td class="r">{cell(m.t.n, 'mins').toLocaleString('en-GB')}</td>
             {cols.map((c) => { const v = valueOf(c.f, m.t.n), r = range(c, m.t); return <td key={c.f.key} class="r" style={v === null ? undefined : { background: shade(c, v) }} data-tip={r ? `His usual level is probably between ${r[0]} and ${r[1]}.` : undefined}>{v === null ? <span class="haze">-</span> : c.f.show(v)}</td>; })}</tr>)}
             {!rows.length && <tr><td colSpan={cols.length + 4} class="empty">Nobody fits. Ask for fewer minutes, or loosen a filter.</td></tr>}</tbody></table></div>

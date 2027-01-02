@@ -7,6 +7,7 @@
  */
 import { clubOf, squadOf } from '../world/brains.ts';
 import { compared, standing, TEST, type CoachMark, type CoachReport, type TestKey } from '../world/coaching.ts';
+import { factOf, natureOf, onMind, showsIt } from '../world/aides.ts';
 import { learned, onHisMind } from '../world/character.ts';
 import { SKILL_NAME, type Player } from '../world/player.ts';
 import { jobName } from '../world/places.ts';
@@ -14,6 +15,13 @@ import type { Staff } from '../world/staff.ts';
 import type { World } from '../world/types.ts';
 import { fact } from '../world/voice.ts';
 import { seasonTotal } from '../world/week.ts';
+
+/** What he is like underneath and how things are for him. It colours what he says, and it is never a reason to shade the truth. */
+export function lifeOf(w: World, s: Staff): string {
+  const on = onMind(s, w).slice(0, 4).map((m) => `${factOf(m)}, which ${m.v <= -0.4 ? 'hurt' : m.v < 0 ? 'bothered you' : m.v < 0.4 ? 'pleased you' : 'meant a great deal to you'}`), now = showsIt(s, w).map((x) => x.text);
+  return `Your nature, which shows in how you talk. Never describe yourself with these words: ${natureOf(s).map((x) => x.word).join(', ')}.
+How things are for you here: ${now.length ? `${now.join('. ')}.` : 'no complaints.'}${on.length ? ` On your mind: ${on.join('; ')}.` : ''}${s.inner?.warned ? ' You have told the manager that you may leave in the summer.' : ''} In those notes "he" is you and "you" is the manager. Let it colour your tone a little. Bring it up only if the manager asks how you are, or it bears on what you are talking about. It never changes what is true: you do not hold anything back, or make anything sound better or worse, because of how you feel.`;
+}
 
 /** The same for the same words, and spread evenly. */
 export function sum(t: string): number { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); return (h ^ (h >>> 13)) >>> 0; }
@@ -28,7 +36,7 @@ const CREEDS: Creed[] = [
   { says: 'You love a player who takes his man on, and you would rather he tried and lost it than played safe.', sees: ['beat', 'quick'] },
   { says: 'You care about the fit of a side more than about one man. You always think about who he plays with and who he keeps out.', sees: [] },
 ];
-const FIELD: Record<NonNullable<Staff['field']>, number[]> = { defence: [2, 5], attack: [3, 4, 1], fitness: [0], keepers: [2, 1] };
+const FIELD: Record<NonNullable<Staff['field']>, number[]> = { defence: [2, 5], attack: [3, 4, 1], fitness: [0], keepers: [2, 1], youth: [4, 1] };
 const creed = (s: Staff): Creed => { const of = s.field ? FIELD[s.field] : CREEDS.map((_, i) => i); return CREEDS[of[sum(`${s.id}creed`) % of.length]!]!; };
 export const believes = (s: Staff): string => creed(s).says;
 

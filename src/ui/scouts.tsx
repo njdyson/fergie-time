@@ -1,7 +1,7 @@
 /** The scouting office: who is on what, and what they found. Telling them what we need is in talk.tsx. */
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { act, scoutsAt, theNorms, W } from './store.ts';
+import { act, noteSeen, scoutsAt, theNorms, W } from './store.ts';
 import { Face, list, Meter, money, PlayerLink, PosTag, StaffFace } from './kit.tsx';
 import { Info } from './hint.tsx';
 import { limitWords } from './brief.tsx';
@@ -10,9 +10,10 @@ import { asking } from '../world/market.ts';
 import { endBrief, figures, GOES, marksOf, ourMan, overall, wanted, type Brief, type Find, type Line } from '../world/scouting.ts';
 import { Words } from './words.tsx';
 import { onFind } from '../talk/words.ts';
+import { reportRead } from '../world/news.ts';
 import { LOOKS, rank } from '../world/seen.ts';
 import { FilmButton } from './scoutfilm.tsx';
-import { Grade, GRADES, PlayerReports, YourScouts } from './scoutreports.tsx';
+import { Grade, GRADES, PlayerReports, Prospects, YourScouts } from './scoutreports.tsx';
 import { title } from '../world/style.ts';
 
 /** Which scout this is. */
@@ -20,10 +21,11 @@ function ScoutTag({ n }: { n: number }): JSX.Element { const s = scoutNo(W(), n)
 
 export function Scouts(): JSX.Element {
   const w = W(), bs = w.briefs ?? [];
+  useEffect(() => noteSeen((x) => reportRead(x, 'scouts')));
   return (
     <div class="stack">
       <YourScouts />
-      <div class="cols two"><div class="stack">{[...bs].reverse().map((b) => <Report key={b.id} b={b} />)}{!bs.length && <section class="panel"><header><h2>Searches</h2></header><p class="empty">Nobody is out looking. Talk to a scout who is free and tell him who we need.</p></section>}</div><PlayerReports /></div>
+      <div class="cols two"><div class="stack">{[...bs].reverse().map((b) => <Report key={b.id} b={b} />)}{!bs.length && <section class="panel"><header><h2>Assignments</h2></header><p class="empty">Nobody is out on one. Talk to a scout on talent and tell him who you need.</p></section>}<PlayerReports /></div><Prospects /></div>
     </div>
   );
 }

@@ -16,6 +16,7 @@
     "lab:money": "node --import tsx lab/money.ts",
     "lab:season": "node --import tsx lab/season.ts",
     "lab:minds": "node --import tsx lab/minds.ts",
+    "lab:aides": "node --import tsx lab/aides.ts",
     "lab:styles": "node --import tsx lab/matrix.ts",
     "lab:sense": "node --import tsx lab/sense.ts",
     "lab:small": "node --import tsx lab/small.ts",
@@ -36,6 +37,8 @@
     "lab:learning": "node --import tsx lab/learning.ts",
     "lab:odd": "node --import tsx lab/odd.ts",
     "lab:places": "node --import tsx lab/places.ts",
+    "lab:talent": "node --import tsx lab/talent.ts",
+    "lab:academy": "node --import tsx lab/academy.ts",
     "lab:bands": "node --import tsx lab/bands.ts"
   },
   "devDependencies": {

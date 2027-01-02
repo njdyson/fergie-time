@@ -9,6 +9,7 @@ import { Title } from './title.tsx';
 import { Start } from './start.tsx';
 import { Lobby } from './lobby.tsx';
 import { Home } from './home.tsx';
+import { waiting } from './inbox.tsx';
 import { Team } from './team.tsx';
 import { Training } from './training.tsx';
 import { League } from './league.tsx';
@@ -24,6 +25,8 @@ import { Sacked, Summer } from './summer.tsx';
 import { Newer } from './version.tsx';
 import { Drawer } from './talk.tsx';
 import { StaffMenu } from './staffmenu.tsx';
+import { Menu, MenuButton } from './menu.tsx';
+import { small } from './screen.ts';
 
 const PAGES: Array<[Page, string]> = [['home', 'Home'], ['team', 'Team'], ['training', 'Training'], ['league', 'League'], ['room', 'Analysis'], ['market', 'Market'], ['club', 'Club']];
 
@@ -52,26 +55,28 @@ export async function goOn(): Promise<void> {
 }
 
 function Shell(): JSX.Element {
-  const w = W(), c = me(), p = page.value, unread = w.inbox.filter((x) => !x.read).length;
+  const w = W(), c = me(), p = page.value, post = waiting();
   const body: Record<Page, () => JSX.Element> = { home: Home, team: Team, training: Training, league: League, room: Room, market: Market, club: Office, settings: Settings };
   const Body = body[p], day = w.calendar[w.md];
-  const badge = (k: Page): number => (k === 'home' ? unread : k === 'market' ? w.offers.length : 0);
+  const date = day ? DAY.format(dateOf(w.season, day.day)) : 'End of season';
+  const badge = (k: Page): JSX.Element | null => { const n = k === 'home' ? post.now : k === 'market' ? w.offers.length : 0; return n ? <span class="dot">{n}</span> : k === 'home' && post.other ? <span class="dot new" role="img" aria-label="New messages" /> : null; };
   return (
     <div class="shell" style={{ '--club': c.colours[0], '--club-2': c.colours[1] }}>
       <header class="topbar">
-        <button class="who" onClick={() => go('home')} aria-label="Home">
+        <MenuButton title={p === 'home' ? c.name : p === 'settings' ? 'Settings' : PAGES.find(([k]) => k === p)![1]} under={date} badge={post.now + w.offers.length ? <span class="dot">{post.now + w.offers.length}</span> : badge('home')} />
+        {!small.value && <button class="who" onClick={() => go('home')} aria-label="Home">
           <Crest club={c} size={38} />
-          <span class="col" style="gap:1px;min-width:0"><b class="clip">{c.name}</b><span class="small mist clip">{day ? DAY.format(dateOf(w.season, day.day)) : 'End of season'}<span class="hide-s">, {seasonName(w.season)}</span></span></span>
-        </button>
-        <nav class="nav" aria-label="Main">{PAGES.map(([k, l]) => <button key={k} aria-current={k === p ? 'page' : undefined} onClick={() => go(k)}>{l}{badge(k) ? <span class="dot">{badge(k)}</span> : null}</button>)}</nav>
+          <span class="col" style="gap:1px;min-width:0"><b class="clip">{c.name}</b><span class="small mist clip">{date}, {seasonName(w.season)}</span></span>
+        </button>}
+        <nav class="nav" aria-label="Main">{PAGES.map(([k, l]) => <button key={k} aria-current={k === p ? 'page' : undefined} onClick={() => go(k)}>{l}{badge(k)}</button>)}</nav>
         <span class="grow" />
         <SaveNote />
         <StaffMenu />
-        <button class="cog" aria-label="Settings and exit" aria-current={p === 'settings' ? 'page' : undefined} data-tip="Settings and exit" onClick={() => go('settings')}><Cog /></button>
+        <button class="cog hide-s" aria-label="Settings and exit" aria-current={p === 'settings' ? 'page' : undefined} data-tip="Settings and exit" onClick={() => go('settings')}><Cog /></button>
         <button class="btn main" onClick={goOn}>{nextUp(w).label}</button>
       </header>
       <main class="page"><Body /></main>
-      <nav class="tabbar" aria-label="Main">{PAGES.map(([k, l]) => <button key={k} aria-current={k === p ? 'page' : undefined} onClick={() => go(k)}>{l}{badge(k) ? <span class="dot">{badge(k)}</span> : null}</button>)}</nav>
+      <Menu of={PAGES.map(([k, l]) => ({ page: k, name: l, badge: badge(k) }))} />
     </div>
   );
 }

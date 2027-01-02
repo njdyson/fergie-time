@@ -230,7 +230,7 @@ export const wageFor = (p: Player): number => Math.max(1, Math.round(Math.exp((o
 
 const hash = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 /** 0 to 1, fixed for the man and the word, and different in every career. */
-export const lot = (p: Player, k: string): number => {
+export const lot = (p: { look: number }, k: string): number => {
   // stirred well, so that no two of a man's lots have anything to do with each other
   let h = hash(`${p.look}${k}`);
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);

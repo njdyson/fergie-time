@@ -41,6 +41,36 @@ export function plan(seats: number): { tiers: Tier[]; corners: boolean; back: nu
   return { tiers: [[FIRST, UP, FIRST + d, t1], [s, t1 + 2.6, s + e, top]], corners, back: s + e, roof: top + 6, lip: FIRST + d * 0.75 };
 }
 
+/**
+ * Somebody in the crowd, in a space 64 by 128. Red is how bright his shirt is, green his skin and blue his hair, so each can be given any colour.
+ * 0 to 3 are sitting, 4 to 6 up on their feet, and 7 is an empty seat.
+ */
+function fan(c: CanvasRenderingContext2D, k: number): void {
+  const red = (v: number): string => `rgb(${v},0,0)`, green = (v: number): string => `rgb(0,${v},0)`, across = (x0: number, x1: number, f: (v: number) => string, hi: number, lo: number): CanvasGradient => { const g = c.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, f(lo)); g.addColorStop(0.35, f(hi)); g.addColorStop(1, f(lo * 0.8)); return g; };
+  const limb = (pts: Array<[number, number]>, f: (v: number) => string, v: number, w: number): void => { c.lineCap = c.lineJoin = 'round'; for (const [ww, vv] of [[w, v * 0.55], [w * 0.55, v]] as const) { c.lineWidth = ww; c.strokeStyle = f(vv); c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); } };
+  if (k === 7) { c.fillStyle = across(14, 50, red, 120, 80); c.beginPath(); c.roundRect(15, 84, 34, 44, 5); c.fill(); c.fillStyle = red(55); c.fillRect(15, 112, 34, 4); return; }
+  const up = k > 3, lean = [0, -2, 2, 0, 0, 1, -1][k]!, hx = 32 + lean, long = k === 1 || k === 5, hood = k === 2;
+  // the seat back behind him, then his chest and shoulders, darker towards his lap
+  if (!up) { c.fillStyle = red(48); c.fillRect(11, 92, 42, 36); }
+  if (long) { c.fillStyle = 'rgb(0,0,200)'; c.beginPath(); c.ellipse(hx, 42, 12.5, 17, 0, 0, 7); c.fill(); }
+  c.fillStyle = across(12, 52, red, 255, 130); c.beginPath(); c.moveTo(15, 128); c.lineTo(13, 76); c.quadraticCurveTo(15, 61, 27 + lean * 0.5, 57); c.lineTo(37 + lean * 0.5, 57); c.quadraticCurveTo(49, 61, 51, 76); c.lineTo(49, 128); c.fill();
+  const low = c.createLinearGradient(0, 80, 0, 128); low.addColorStop(0, 'rgba(0,0,0,0)'); low.addColorStop(1, 'rgba(0,0,0,0.6)'); c.fillStyle = low; c.fillRect(13, 80, 38, 48);
+  // neck, in the shade of his chin
+  c.fillStyle = green(120); c.fillRect(hx - 4, 48, 8, 11); if (hood) { c.strokeStyle = red(150); c.lineWidth = 5; c.beginPath(); c.arc(32, 55, 8, 0.1, Math.PI - 0.1); c.stroke(); }
+  // head: lit from above, with eyes and a mouth that are no more than shadows
+  const face = c.createRadialGradient(hx - 2, 36, 2, hx, 40, 15); face.addColorStop(0, green(255)); face.addColorStop(0.6, green(215)); face.addColorStop(1, green(110)); c.fillStyle = face; c.beginPath(); c.ellipse(hx, 40, 9, 12, 0, 0, 7); c.fill();
+  c.fillStyle = green(120); c.fillRect(hx - 6, 38, 4, 2); c.fillRect(hx + 2, 38, 4, 2); c.fillRect(hx - 1, 41, 2, 4); if (up) { c.fillStyle = green(50); c.beginPath(); c.ellipse(hx, 47.5, 2.6, 2.2, 0, 0, 7); c.fill(); } else c.fillRect(hx - 3, 47, 6, 1.4);
+  if (k === 3) { c.fillStyle = red(215); c.beginPath(); c.ellipse(hx, 33, 10, 8.5, 0, Math.PI, 0); c.fill(); c.fillStyle = red(120); c.fillRect(hx - 10, 31, 20, 3); } // a hat
+  else { c.fillStyle = 'rgb(0,0,255)'; c.beginPath(); c.ellipse(hx, 35, 10, 9, 0, Math.PI, 0); c.quadraticCurveTo(hx + 4, 30, hx - 10, 35); c.fill(); }
+  if (k === 0) { limb([[16, 72], [13, 94], [27, 104]], red, 200, 8); limb([[48, 72], [51, 94], [37, 104]], red, 150, 8); limb([[27, 105], [32, 107]], green, 200, 6); }
+  if (k === 1) { limb([[16, 72], [14, 92], [40, 91]], red, 210, 8); limb([[48, 72], [50, 92], [26, 96]], red, 165, 8); }
+  if (k === 2) { limb([[16, 72], [11, 98], [18, 116]], red, 195, 8); limb([[48, 72], [53, 98], [46, 116]], red, 145, 8); limb([[18, 117], [20, 121]], green, 190, 6); limb([[46, 117], [44, 121]], green, 150, 6); }
+  if (k === 3) { limb([[16, 72], [13, 90], [27, 78]], red, 200, 8); limb([[48, 72], [51, 90], [37, 78]], red, 150, 8); limb([[29, 76], [33, 72]], green, 215, 7); }
+  if (k === 4) { limb([[17, 68], [8, 48], [11, 30]], red, 215, 8); limb([[47, 68], [56, 48], [53, 30]], red, 165, 8); limb([[11, 28], [13, 12]], green, 220, 6); limb([[53, 28], [51, 12]], green, 180, 6); }
+  if (k === 5) { limb([[17, 68], [8, 46], [10, 22]], red, 215, 8); limb([[47, 68], [56, 46], [54, 22]], red, 165, 8); c.fillStyle = across(6, 58, red, 255, 170); c.fillRect(6, 8, 52, 9); c.fillStyle = red(90); for (const x of [14, 28, 42]) c.fillRect(x, 8, 6, 9); limb([[10, 17], [10, 14]], green, 220, 6); limb([[54, 17], [54, 14]], green, 180, 6); } // a scarf held out
+  if (k === 6) { limb([[17, 68], [9, 46], [14, 26]], red, 215, 8); limb([[14, 24], [15, 12]], green, 220, 7); limb([[47, 72], [53, 90], [38, 82]], red, 160, 8); limb([[37, 81], [35, 78]], green, 190, 7); }
+}
+
 const DEEP = 2.0, HIGH = 2.44, HALF = 3.66;
 /** How far behind the line the net hangs at a given height. The ball is stopped here too: see motion.ts. */
 const hang = (y: number): number => DEEP - 0.36 * y;
@@ -83,7 +113,7 @@ export class Ground {
   }
 
   private grass(): void {
-    const r = dice(5), blades = picture(canvas(256, 256, (c) => { c.fillStyle = '#8f8f8f'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 9000; i++) { const v = Math.floor(105 + r() * 80); c.strokeStyle = `rgba(${v},${v},${v},0.5)`; const x = r() * 256, y = r() * 256; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - 0.5) * 4, y - 2 - r() * 5); c.stroke(); } }));
+    const r = dice(5), blades = picture(canvas(256, 256, (c) => { c.fillStyle = '#8f8f8f'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 9000; i++) { const v = Math.floor(70 + (i / 9000) * 70 + r() * 75); c.strokeStyle = `rgba(${v},${v},${v},0.62)`; const x = r() * 256, y = r() * 256; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - 0.5) * 4, y - 2 - r() * 5); c.stroke(); } }));
     blades.wrapS = blades.wrapT = T.RepeatWrapping; blades.anisotropy = 8;
     const m = new T.MeshLambertMaterial({ map: blades, color: '#ffffff' });
     m.onBeforeCompile = (s) => {
@@ -91,7 +121,7 @@ export class Ground {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vAt;\n${TURF}`).replace('#include <map_fragment>', `#include <map_fragment>
         // up close there is a finer nap to it
         float off = length(vViewPosition), nap = texture2D(map, vAt * 1.9).r, patchy = textureLod(map, vAt * .021, 0.).r - .5;
-        diffuseColor.rgb = turfAt(vAt, patchy) * (mix(diffuseColor.r, nap, .5 * smoothstep(40., 8., off)) * 2.7 + .1) * lightAt(vAt);
+        diffuseColor.rgb = turfAt(vAt, patchy) * (mix(diffuseColor.r, nap, .8 * smoothstep(34., 6., off)) * 2.7 + .1) * lightAt(vAt);
         // a wet pitch under lights has a pale sheen to it
         diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))) * vec3(.95, 1.02, 1.12), diffuseColor.rgb, .78);`);
     };
@@ -162,7 +192,7 @@ export class Ground {
     const board = (len: number, x: number, z: number, turn: number, m: T.Material, into: T.Group): void => { const p = new T.PlaneGeometry(len, 0.95), uv = p.attributes.uv!; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (len / 30)); const b = new T.Mesh(p, m); b.position.set(x, 0.5, z); b.rotation.y = turn; into.add(b); const back = new T.Mesh(new T.BoxGeometry(len, 0.98, 0.1), dark); back.position.set(x - Math.sin(turn) * 0.07, 0.49, z - Math.cos(turn) * 0.07); back.rotation.y = turn; into.add(back); };
     board(W + 4, W / 2, -5, 0, low, g); board(H + 2, -5.6, CY, Math.PI / 2, alt, g); board(H + 2, W + 5.6, CY, -Math.PI / 2, alt, g); board(W + 4, W / 2, H + 5, Math.PI, low, this.near); g.add(this.near);
 
-    // supporters: one flat picture each, sitting or with his arms in the air
+    // supporters: one flat picture each, sitting or up with his arms in the air. The shading is in the picture, so that they look round and cost nothing more
     const r = dice(seed), at: number[] = [], shirt: number[] = [], skin: number[] = [], more: number[] = [], tones = ['#f0c8a8', '#d9a47c', '#a8714a', '#6d4429', '#f4d3b8', '#c98f66'].map((c) => new T.Color(c)), paint = (c: string): T.Color => new T.Color(c);
     const hc = [home.colours[0], home.colours[0], '#2c376a', '#1b2347', '#232a4a', '#3a4468', home.colours[1], '#596699'].map(paint), ac = [away.colours[0], away.colours[0], '#2c376a', '#1b2347', '#3a4468', away.colours[1]].map(paint);
     for (const [o1, y1, o2, y2] of tiers) {
@@ -173,32 +203,26 @@ export class Ground {
           if (!bits(0, i % TURN !== TURN - 1)) continue;
           const a = ring[i]!, b = ring[(i + 1) % ring.length]!, len = Math.hypot(b.x - a.x, b.z - a.z), n = Math.floor(len / seat);
           for (let j = 0; j < n; j++) {
-            if (r() < 0.1 || (len > 30 && Math.abs(((j + 0.5) * seat) % 21) < 1)) continue; // empty seats, and the stairs
-            const u = (j + 0.2 + 0.6 * r()) / n, x = a.x + (b.x - a.x) * u, z = a.z + (b.z - a.z) * u, theirs = x > W + 4 && z < CY - 8, c = (theirs ? ac : hc)[Math.floor(r() ** 1.15 * (theirs ? ac : hc).length)]!, s = tones[Math.floor(r() * tones.length)]!, d = 0.6 + 0.5 * r();
-            at.push(x, y, z); shirt.push(c.r * d, c.g * d, c.b * d); skin.push(s.r * d, s.g * d, s.b * d); more.push(Math.atan2(a.nx + (b.nx - a.nx) * u, a.nz + (b.nz - a.nz) * u), r(), theirs ? 1 : 0);
+            if (len > 30 && Math.abs(((j + 0.5) * seat) % 21) < 1) { r(); continue; } // the stairs
+            const empty = r() < 0.1;
+            const u = (j + (empty ? 0.5 : 0.2 + 0.6 * r())) / n, x = a.x + (b.x - a.x) * u, z = a.z + (b.z - a.z) * u, theirs = x > W + 4 && z < CY - 8, c = empty ? hc[0]! : (theirs ? ac : hc)[Math.floor(r() ** 1.15 * (theirs ? ac : hc).length)]!, s = tones[Math.floor(r() * tones.length)]!, d = 0.6 + 0.5 * r();
+            at.push(x, y, z); shirt.push(c.r * d, c.g * d, c.b * d); skin.push(s.r * d, s.g * d, s.b * d); more.push(Math.atan2(a.nx + (b.nx - a.nx) * u, a.nz + (b.nz - a.nz) * u), r(), empty ? 2 : theirs ? 1 : 0);
           }
         }
       }
     }
-    const body = (c: CanvasRenderingContext2D, x: number, up: boolean): void => {
-      // red is shirt, green is skin, blue is hair
-      c.fillStyle = '#f00'; c.beginPath(); c.moveTo(x + 14, 128); c.lineTo(x + 12, 74); c.quadraticCurveTo(x + 14, 58, x + 32, 56); c.quadraticCurveTo(x + 50, 58, x + 52, 74); c.lineTo(x + 50, 128); c.fill();
-      c.lineWidth = 8; c.lineCap = 'round';
-      if (up) { c.strokeStyle = '#f00'; c.beginPath(); c.moveTo(x + 16, 66); c.lineTo(x + 9, 38); c.moveTo(x + 48, 66); c.lineTo(x + 55, 38); c.stroke(); c.strokeStyle = '#0f0'; c.beginPath(); c.moveTo(x + 9, 36); c.lineTo(x + 12, 12); c.moveTo(x + 55, 36); c.lineTo(x + 52, 12); c.stroke(); }
-      c.fillStyle = '#0f0'; c.beginPath(); c.ellipse(x + 32, 40, 10, 13, 0, 0, 7); c.fill(); c.fillRect(x + 28, 48, 8, 11); c.fillStyle = '#00f'; c.beginPath(); c.ellipse(x + 32, 33, 11, 9, 0, Math.PI, 0); c.fill();
-    };
-    const people = new T.CanvasTexture(canvas(128, 128, (c) => { body(c, 0, false); body(c, 64, true); })), quad = new T.PlaneGeometry(1, 1.55); quad.translate(0, 0.62, 0);
+    const people = new T.CanvasTexture(canvas(1024, 256, (c) => { for (let k = 0; k < 8; k++) { c.save(); c.beginPath(); c.rect(k * 128, 0, 128, 256); c.clip(); c.translate(k * 128, 0); c.scale(2, 2); fan(c, k); c.restore(); } })), quad = new T.PlaneGeometry(1, 1.55); quad.translate(0, 0.62, 0); people.anisotropy = 4;
     const geo = new T.InstancedBufferGeometry(); geo.index = quad.index; geo.setAttribute('position', quad.attributes.position!); geo.setAttribute('uv', quad.attributes.uv!);
     for (const [k, v] of [['at', at], ['shirt', shirt], ['skin', skin], ['more', more]] as const) geo.setAttribute(k, new T.InstancedBufferAttribute(new Float32Array(v), 3));
     geo.instanceCount = at.length / 3;
     this.crowd = new T.ShaderMaterial({
       uniforms: { who: { value: people }, time: { value: 0 }, joy: { value: new T.Vector2() } }, alphaTest: 0.5, side: T.DoubleSide,
       vertexShader: `attribute vec3 at, shirt, skin, more; uniform float time; uniform vec2 joy; varying vec2 vUv; varying vec3 vShirt, vSkin; varying float vDim;
-        void main(){ vDim = mix(1.15, .55, smoothstep(2., 26., at.y)); float j = more.z > .5 ? joy.y : joy.x, lively = step(more.y, j * j * .8), beat = abs(sin(time * (4.2 + more.y * 2.4) + more.y * 40.));
-          vec3 p = position; p.y += lively * (.12 + beat * .22) + (1. - lively) * .012 * sin(time * (1. + more.y) + more.y * 50.); p.x += .015 * sin(time * (.7 + more.y) + more.y * 90.);
-          float c = cos(more.x), s = sin(more.x); p = vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c) + at;
+        void main(){ vDim = mix(1.15, .55, smoothstep(2., 26., at.y)); float j = more.z > .5 ? joy.y : joy.x, lively = step(more.y, j * j * .8) * step(more.z, 1.5), beat = abs(sin(time * (4.2 + more.y * 2.4) + more.y * 40.));
+          vec3 p = position; if (more.z < 1.5) p.x *= fract(more.y * 53.) > .5 ? 1. : -1.; p.y += lively * (.12 + beat * .22) + (1. - lively) * .012 * sin(time * (1. + more.y) + more.y * 50.); p.x += .015 * sin(time * (.7 + more.y) + more.y * 90.);
+          if (more.z > 1.5) p.y = position.y; float c = cos(more.x), s = sin(more.x); p = vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c) + at;
           if (distance(at, cameraPosition) < 13.) p = at;
-          vUv = vec2(uv.x * .5 + lively * .5, uv.y); vShirt = shirt; vSkin = skin;
+          vUv = vec2((uv.x + (more.z > 1.5 ? 7. : lively > .5 ? 4. + floor(fract(more.y * 37.) * 3.) : floor(fract(more.y * 91.) * 4.))) / 8., uv.y); vShirt = shirt; vSkin = skin;
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
       fragmentShader: `uniform sampler2D who; varying vec2 vUv; varying vec3 vShirt, vSkin; varying float vDim;
         void main(){ vec4 t = texture2D(who, vUv); if (t.a < .45) discard; vec3 c = vShirt * t.r + vSkin * t.g + vec3(.02,.018,.02) * t.b; 
