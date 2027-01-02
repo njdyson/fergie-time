@@ -241,7 +241,7 @@ function meet(S: MatchState, p: MP, d: number, z: number): boolean {
     const q = o.i >= 0 ? S.P[o.i]! : null;
     if (q && o.d < 1.9 && q.busy <= S.tick && q.down <= S.tick) {
       const edge = 0.9 * (ef(q, 'marking') - 0.55) + 0.45 * ef(q, 'marking') + 0.3 * ef(q, 'anticipation') + 0.25 * ef(q, 'strength') - 0.4 * ef(p, 'strength') - 0.35 * ef(p, 'technique') - 0.25 * ef(p, 'agility');
-      if (chance(R, clamp(BODY.poke * (1 - o.d / 2.3) + 0.6 * edge, 0.03, 0.85))) {
+      if (chance(R, clamp((BODY.poke + BODY.pokeDeep * c01((26 - gd) / 12)) * (1 - o.d / 2.3) + 0.6 * edge, 0.03, 0.85))) {
         if (chance(R, (0.1 + 0.14 * q.md.aggression - 0.1 * q.sk.marking) * (inOwnBox(S, q) ? 0.12 : 1))) { creditPass(S, p); foul(S, q, p, 0.2); return true; }
         q.st.interceptions++;
         lift(q, 0.03); annoy(p, 0.03);

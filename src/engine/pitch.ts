@@ -133,7 +133,7 @@ export function airTime(d: number, v0: number): number {
 
 /** Seconds for a player to get to a point, given how he is already moving. */
 /** Seconds it costs a man to turn right round and go. */
-const TURNING = 0.45;
+const TURNING = 0.25;
 export function reachTime(p: MP, x: number, y: number): number {
   const dx = x - (p.x + p.vx * 0.3);
   const dy = y - (p.y + p.vy * 0.3);

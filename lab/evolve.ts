@@ -32,7 +32,7 @@ const FLESH: Record<keyof typeof BODY, [sd: number, lo: number, hi: number, log?
 /** What a manager can order has to sit where it wins most, or the best order would be as far as it goes. Nothing leans on these but winning. */
 const ORDERS = new Set(['lineBase', 'lineRise', 'up', 'depth', 'width', 'wary', 'forward', 'behind', 'front', 'mark']);
 /** What changes how men play, and not just how it comes out, is set by hand: steered on what a nudge does today, it runs off the wrong way once they have got used to it. */
-const FIXED = new Set<string>(['goIn', 'standing', 'nearer', 'shield', 'hips', 'dropShort', 'thread', 'nick', 'heavy', 'withBall', 'openField', 'inTheWay', 'poke', 'settle', 'unset']);
+const FIXED = new Set<string>(['goIn', 'standing', 'nearer', 'shield', 'hips', 'dropShort', 'thread', 'overTop', 'nick', 'heavy', 'withBall', 'openField', 'inTheWay', 'poke', 'pokeDeep', 'settle', 'unset']);
 /** What real matches look like, and how much each counts. Checked figures and loose guides alike are in lab/realism.ts. */
 const REAL: [name: string, lo: number, hi: number, weight: number, of: (t: Nums, e: Nums, s: ReturnType<typeof playOut>) => number][] = [
   ['goals', 2.4, 3.2, 3, (t, e, s) => s.score[0] + s.score[1]], ['shots', 22, 29, 3, (t) => t.shots!], ['onTarget', 7.5, 10.5, 1, (t) => t.onTarget!], ['blocked', 5, 9, 1.5, (t) => t.blocks!], ['xg', 2.4, 3.2, 1, (t) => t.xg!],

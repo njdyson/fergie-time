@@ -42,7 +42,7 @@ export const BODY = {
   /** How much it helps to be nearer the ball. */
   nearer: 1.6,
   /** How much slower a man sets off the way he is not facing. */
-  hips: 0.7,
+  hips: 0.5,
   /** How often a ball over the top comes off, next to how it looks. */
   overTop: 1,
   /** How far short of the spot a ball over the top is made to land, metres. */
@@ -54,9 +54,11 @@ export const BODY = {
   /** How far a running man knocks it ahead of himself. */
   heavy: 0.7,
   /** Share of his own pace a man keeps with the ball at his feet, before his dribbling is added. */
-  withBall: 0.36,
+  withBall: 0.33,
   /** How often a man on his back gets a foot to a pass before he does. */
   poke: 0.05,
+  /** The same in front of his own goal, where he goes for everything: anywhere will do. */
+  pokeDeep: 0.5,
   /** Tenths of a second it takes an unhurried man to take a touch and look up, at the least. */
   settle: 18,
   /** How much wilder a ball is struck the moment it comes to him than once it is set. */
