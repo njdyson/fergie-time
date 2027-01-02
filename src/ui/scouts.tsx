@@ -8,7 +8,7 @@ import { limitWords } from './brief.tsx';
 import { scoutNo } from '../world/staff.ts';
 import { character } from '../world/manners.ts';
 import { asking } from '../world/market.ts';
-import { endBrief, figures, GOES, marksOf, ourMan, overall, wanted, type Brief, type Find, type Line } from '../world/scouting.ts';
+import { endBrief, figures, GOES, marksOf, ourMan, overall, partsOf, wanted, type Brief, type Find, type Line } from '../world/scouting.ts';
 import { Words } from './words.tsx';
 import { onFind } from '../talk/words.ts';
 import { reportRead } from '../world/news.ts';
@@ -35,18 +35,26 @@ export function Scouts(): JSX.Element {
 const place01 = (z: number): number => Math.max(0.03, Math.min(0.97, 0.5 + z / 5));
 const DOING = (b: Brief, at: { done: number; of: number; drill: boolean } | undefined): string => (at ? at.drill ? 'Testing everyone who fits' : 'Picturing his men in our side' : b.goes >= GOES ? 'He has seen enough, and keeps the list up to date' : b.goes ? 'Will look again after the next round' : 'Going through what he has seen');
 
+const big = (x: string): string => x[0]!.toUpperCase() + x.slice(1);
 function Report({ b }: { b: Brief }): JSX.Element {
-  const w = W(), at = scoutsAt.value[b.id], [open, setOpen] = useState<string | null>(null), ls = limitWords(b.limits), must = ls.filter((x) => x[0] !== 'value'), ours = b.ours.map((id) => marksOf(w, b, id)).filter((x): x is Find => !!x), shown = open ?? b.finds[0]?.player;
+  const w = W(), at = scoutsAt.value[b.id], [open, setOpen] = useState<string | null>(null), ls = limitWords(b.limits), must = ls.filter((x) => x[0] !== 'value'), parts = partsOf(w, b), many = parts.length > 1, shown = open ?? b.finds[0]?.player;
   return (
-    <section class="panel"><header style="align-items:center"><h2>{wanted(b)[0]!.toUpperCase() + wanted(b).slice(1)}</h2><ScoutTag n={b.scout} /></header>
-      <p class="note">{b.text ? `"${b.text}"` : ''}</p>
-      <p class="small mist" style="margin-top:6px">Looking for: {list(b.want.map((k) => LOOKS[k].name.toLowerCase()))}{must.length ? `. Must be: ${list(must.map((x) => x[1]))}` : ''}{b.limits.value ? '. Good value counts in his favour' : ''}.</p>
+    <section class="panel"><header style="align-items:center"><h2>{big(wanted(b))}</h2><ScoutTag n={b.scout} /></header>
+      <p class="small mist">{parts.map((p) => `${many ? `${big(wanted(p))}` : 'Looking for'}: ${list(p.want.map((k) => LOOKS[k].name.toLowerCase()))}`).join('. ')}{must.length ? `. Must be: ${list(must.map((x) => x[1]))}` : ''}{b.limits.value ? '. Good value counts in his favour' : ''}.</p>
       <div class="row wrap between" style="margin-top:8px"><span class="small haze" role="status">{DOING(b, at)}{at ? '' : '.'}</span>{at && <div style="width:120px"><Meter v={at.done / at.of} colour="var(--lamp)" label="Progress" /></div>}<button class="btn quiet small" onClick={() => act((x) => endBrief(x, b.id))}>Call him off</button></div>
       {!b.finds.length ? <p class="empty">{at || b.due ? 'No names yet.' : 'Nobody he has seen fits. He will look again after the next round, or you can call him off and loosen the brief.'}</p>
-        : <div style="margin-top:10px"><table class="graded"><thead><tr><th>Name<Info about="the grades" text={GRADES} /></th><th class="r" data-tip="How well he does everything you asked for. The order of the list also weighs his age, his price if you asked for value, and how sure the scout is.">Overall</th>{b.want.map((k) => <th key={k} class="r hide-s">{LOOKS[k].name}</th>)}<th class="r">Price</th></tr></thead>
-          <tbody>{b.finds.map((f, i) => <Man key={f.player} b={b} f={f} first={i === 0 && !!b.trials[f.player]} ours={ours} open={shown === f.player} flip={() => setOpen(shown === f.player ? '' : f.player)} />)}
-            {ours.map((o) => { const p = w.players[o.player]!; return <tr key={p.id} class="mine"><td><span class="row"><Face p={p} size={40} /><span><b>{p.last}</b> <PosTag pos={p.pos[0]!} /><div class="small mist">Ours, {p.age}</div></span></span></td><td class="r"><Overall f={o} /></td>{o.marks.map((m) => <td key={m.k} class="r hide-s"><Grade m={m} k={m.k} /></td>)}<td class="r haze">-</td></tr>; })}</tbody></table></div>}
+        : parts.map((p) => <Table key={wanted(p)} b={p} name={many ? big(wanted(p)) : 'Name'} top={b.finds[0]?.player} shown={shown} flip={(id) => setOpen(shown === id ? '' : id)} />)}
     </section>
+  );
+}
+
+/** The men he found for one position, and ours. */
+function Table({ b, name, top, shown, flip }: { b: Brief; name: string; top: string | undefined; shown: string | undefined; flip: (id: string) => void }): JSX.Element {
+  const w = W(), ours = b.ours.map((id) => marksOf(w, b, id)).filter((x): x is Find => !!x);
+  return (
+    <div style="margin-top:10px"><table class="graded"><thead><tr><th>{name}<Info about="the grades" text={GRADES} /></th><th class="r" data-tip="How well he does everything you asked for. The order of the list also weighs his age, his price if you asked for value, and how sure the scout is.">Overall</th>{b.want.map((k) => <th key={k} class="r hide-s">{LOOKS[k].name}</th>)}<th class="r">Price</th></tr></thead>
+          <tbody>{!b.finds.length && <tr><td colSpan={b.want.length + 3} class="haze">Nobody yet.</td></tr>}{b.finds.map((f) => <Man key={f.player} b={b} f={f} first={f.player === top && !!b.trials[f.player]} ours={ours} open={shown === f.player} flip={() => flip(f.player)} />)}
+            {ours.map((o) => { const p = w.players[o.player]!; return <tr key={p.id} class="mine"><td><span class="row"><Face p={p} size={40} /><span><b>{p.last}</b> <PosTag pos={p.pos[0]!} /><div class="small mist">Ours, {p.age}</div></span></span></td><td class="r"><Overall f={o} /></td>{o.marks.map((m) => <td key={m.k} class="r hide-s"><Grade m={m} k={m.k} /></td>)}<td class="r haze">-</td></tr>; })}</tbody></table></div>
   );
 }
 

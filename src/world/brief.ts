@@ -18,6 +18,8 @@ export interface Limits { /** oldest and youngest he may be */
   /** better than the man we have */ better?: boolean;
   /** where he plays now */ league?: 'ours' | 'top' | 'lower';
   /** not a limit but a leaning: prefer men who cost less than others as good */ value?: boolean }
+/** One position and what it needs. */
+export interface Job { group: Group; pos: Pos[] | null; want: Trait[] }
 export interface Wish {
   text: string;
   group: Group | null;
@@ -25,6 +27,8 @@ export interface Wish {
   pos: Pos[] | null;
   want: Trait[];
   limits: Limits;
+  /** other positions that would do as well: "a left back or a left winger" */
+  also?: Job[];
 }
 export interface Reading extends Wish {
   /** the manager named no qualities, so these are the scout's own idea of the job */
@@ -105,7 +109,25 @@ const AFTER = '(?: (?:max(?:imum)?|tops|or (?:less|under|below)))?';
 const NUM = '(\\d[\\d,]*(?:\\.\\d+)?)';
 const re = (t: string): RegExp => new RegExp(t);
 
+const flank = (g: Group | null, left: boolean): Pos[] | null => (g === 'FB' ? [left ? 'LB' : 'RB'] : g === 'W' ? (left ? ['LW', 'LM'] : ['RW', 'RM']) : null);
+/** What he is after, by the words the scout knows. "A left back or a winger" is two positions, and so is "a left sided player". */
 export function readBrief(text: string): Reading {
+  const s = plainly(text), one = readOne(text), two = (a: Reading, b: Reading): Reading => {
+    const left = (a.pos ?? b.pos)?.[0]?.[0];
+    if (left) for (const x of [a, b]) x.pos ??= flank(x.group, left === 'L');
+    return { ...a, text: text.trim(), assumed: a.assumed && b.assumed, cannot: a.cannot.filter((x) => b.cannot.includes(x)), lost: a.lost.filter((x) => b.lost.includes(x)), also: [{ group: b.group!, pos: b.pos, want: b.want }] };
+  };
+  if (!one.group) {
+    const side = /\b(left|right)(?: hand)?(?: side)?d? (?:player|man|one)\b|\b(?:player|man|someone|somebody|one)(?: who)?(?: (?:can|could))?(?: plays?)?(?: (?:on|for|down))? (?:the |our )?(left|right)(?: (?:hand )?(?:side|flank))?\b/.exec(s), way = side?.[1] ?? side?.[2];
+    return side ? two(readOne(s.replace(side[0], `${way} back`)), readOne(s.replace(side[0], `${way} winger`))) : one;
+  }
+  const at = PLACES.map(([r]) => r.exec(s)).filter((m) => m !== null).map((m) => ({ from: m.index, to: m.index + m[0].length })).sort((x, y) => x.from - y.from || y.to - x.to);
+  const first = at[0], next = first && at.find((x) => x.from >= first.to && /^,? ?(?:or|\/)(?: (?:maybe|even|possibly|perhaps))?(?: an?)? ?$/.test(s.slice(first.to, x.from).trim().concat(' ')));
+  if (!first || !next) return one;
+  const a = readOne(s.slice(0, first.to) + s.slice(next.to)), b = readOne(s.slice(0, first.from) + s.slice(next.from));
+  return a.group && b.group && a.group !== b.group ? two(a, b) : one;
+}
+function readOne(text: string): Reading {
   const out: Reading = { text: text.trim(), group: null, pos: null, want: [], limits: {}, assumed: false, cannot: [], lost: [] };
   const clauses = plainly(text).split(/(?:[,.;:!?()]+(?=\s)|\bbut\b|\bthough\b|\balthough\b)/), placed = (c: string): boolean => PLACES.some(([p]) => p.test(c));
   // what we have already, or what does not matter, is not what he is asking for
@@ -151,7 +173,7 @@ export function readBrief(text: string): Reading {
   take(/\b(cheap(?:ly|er|est)?|inexpensive|low cost|for peanuts|(?:for )?next to nothing|(?:for )?a small fee|on a (?:tight |small |low |shoestring )?budget|(?:not much|little) money)\b/, () => { if (L.fee === undefined) L.cheap = true; });
   // everyone he looks at can be afforded already
   take(/\b(afford(?:able)?|(?:with)?in (?:our |the |my )?(?:budget|price range|means)|(?:we )?(?:can|could) (?:actually )?afford)\b/, () => {});
-  take(/\b((?:an )?(?:upgrade|improvement)(?: on| for)?|(?:better|stronger) than (?:what|the one|the man|who|our|my|the)(?: (?:we have|we've got))?)\b/, () => { L.better = true; });
+  take(/\b((?:an )?(?:upgrade|improvement)(?: on| for)?|(?:(?:who|that|he|to) )?(?:would |will |can |could )?(?:fits? straight in(?:to (?:the|our) (?:team|side))?(?:,? and|,)? ?)?(?:improves?|walks? into|goes straight into|gets? into) (?:the|our) (?:first )?(?:team|side|eleven|xi)|fits? straight in(?:to (?:the|our) (?:team|side))?|(?:better|stronger) than (?:what|the one|the man|who|our|my|the)(?: (?:we have|we've got))?)\b/, () => { L.better = true; });
   take(/\b((?:in|from) (?:our|this|the same) (?:own )?(?:league|division))\b/, () => { L.league = 'ours'; });
   take(/\b((?:in |from )?(?:the )?(?:lower (?:leagues?|divisions?)|second division|(?:league|division) below|second tier))\b/, () => { L.league = 'lower'; });
   take(/\b((?:in |from )?(?:the )?(?:top (?:flight|division|league|tier)|first division|(?:league|division) above|higher (?:league|division)))\b/, () => { L.league = 'top'; });

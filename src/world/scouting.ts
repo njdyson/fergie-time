@@ -133,10 +133,35 @@ export function onRecord(w: World, p: Player): Array<{ label: string; club: stri
 
 // ── A brief ─────────────────────────────────────────────────────────────────
 
+/** "A left back or a left winger" is two jobs, each with its own needs. Most briefs are one. */
+export const jobsOf = (b: Wish): Wish[] => (b.also?.length ? [b, ...b.also].map((j) => ({ text: b.text, limits: b.limits, group: j.group, pos: j.pos, want: j.want })) : [b]);
+const suits = (b: Wish) => (p: Pos): boolean => (b.pos ? b.pos.includes(p) : groupOf(p) === b.group);
+/** The same brief as one for each position, with only the men for that position in it, because men are compared with others who do the same job. */
+export function partsOf(w: World, b: Brief): Brief[] {
+  const jobs = jobsOf(b);
+  if (jobs.length === 1) return [b];
+  // one of ours may be filling in, so where he plays for us comes before where he belongs
+  const at = (id: string): number => { const own = b.ours.includes(id), spots = [own ? b.spots[id] : w.players[id]?.pos[0], own ? w.players[id]?.pos[0] : b.spots[id]]; for (const s of spots) { const i = s ? jobs.findIndex((j) => suits(j)(s)) : -1; if (i >= 0) return i; } return -1; };
+  const only = <T>(xs: Record<string, T>, i: number): Record<string, T> => Object.fromEntries(Object.entries(xs).filter(([id]) => at(id) === i));
+  return jobs.map((j, i) => ({ ...b, also: undefined, group: j.group, pos: j.pos, want: j.want, ours: b.ours.filter((id) => at(id) === i), finds: b.finds.filter((f) => at(f.player) === i), trials: only(b.trials, i), tests: Object.fromEntries(Object.entries(b.tests).map(([k, t]) => [k, only(t!, i)])) }));
+}
+const partFor = (w: World, b: Brief, id: string): Brief => { const ps = partsOf(w, b), p = w.players[id]; return ps.length === 1 ? b : ps.find((x) => x.ours.includes(id) || x.finds.some((f) => f.player === id) || id in x.trials) ?? ps.find((x) => p && suits(x)(p.pos[0]!)) ?? ps[0]!; };
+
+const copied = (x: Wish): Wish => ({ text: x.text, group: x.group, pos: x.pos, want: [...x.want], limits: { ...x.limits }, ...(x.also?.length ? { also: x.also.map((j) => ({ ...j, want: [...j.want] })) } : {}) });
+/** The manager has thought again. What the scout has seen of anybody still counts. */
+export function changeBrief(w: World, id: number, wish: Wish): Brief | null {
+  const was = w.briefs?.find((b) => b.id === id);
+  if (!was || !wish.group || !wish.want.length) return null;
+  // a new number, so that matches still being played for the old one are not counted here, and nobody meets the same luck twice
+  const b: Brief = { ...copied(wish), id: w.ids++, scout: was.scout, season: w.season, md: w.md, trials: { ...was.trials }, spots: { ...was.spots }, ours: [], tests: structuredClone(was.tests), goes: 0, due: true, finds: [], told: false };
+  w.briefs = w.briefs!.map((x) => (x === was ? b : x));
+  rankFinds(w, b);
+  return b;
+}
 export function giveBrief(w: World, wish: Wish): Brief | null {
   const scout = freeScout(w);
   if (scout < 0 || !wish.group || !wish.want.length) return null;
-  const b: Brief = { text: wish.text, group: wish.group, pos: wish.pos, want: [...wish.want], limits: { ...wish.limits }, id: w.ids++, scout, season: w.season, md: w.md, trials: {}, spots: {}, ours: [], tests: {}, goes: 0, due: true, finds: [], told: false };
+  const b: Brief = { ...copied(wish), id: w.ids++, scout, season: w.season, md: w.md, trials: {}, spots: {}, ours: [], tests: {}, goes: 0, due: true, finds: [], told: false };
   (w.briefs ??= []).push(b);
   rankFinds(w, b);
   return b;
@@ -146,8 +171,9 @@ export function endBrief(w: World, id: number): void { w.briefs = (w.briefs ?? [
 const level = (p: Player): number => opinion(p);
 const mid14 = (xs: number[]): number => { const top = xs.sort((a, b) => b - a).slice(0, 14); return top.reduce((a, b) => a + b, 0) / Math.max(1, top.length); };
 /** Our best man, or men, for the job. */
-export function ourMen(w: World, b: Wish): Player[] {
-  const c = clubOf(w, w.me), fits = (p: Pos): boolean => (b.pos ? b.pos.includes(p) : groupOf(p) === b.group);
+export function ourMen(w: World, b: Wish): Player[] { return [...new Set(jobsOf(b).flatMap((j) => ours1(w, j)))]; }
+function ours1(w: World, b: Wish): Player[] {
+  const c = clubOf(w, w.me), fits = suits(b);
   const men = c.tactic.slots.map((s, i) => (fits(s.pos) ? w.players[c.xi[i]!] : undefined)).filter((p): p is Player => !!p);
   if (men.length) return men;
   return squadOf(w, c).filter((p) => fits(p.pos[0]!)).sort((x, y) => level(y) - level(x)).slice(0, 1);
@@ -190,13 +216,14 @@ export function inLimits(w: World, p: Player, L: Limits, c: Club | null = clubOf
   return true;
 }
 /** Everyone he could be asked to look at: right position, would come, inside the limits and the budget, and not plainly below us. */
-export function field(w: World, b: Wish): Player[] {
+export function field(w: World, b: Wish): Player[] { return [...new Set(jobsOf(b).flatMap((j) => field1(w, j)))]; }
+function field1(w: World, b: Wish): Player[] {
   const me = clubOf(w, w.me), ours = ourMen(w, b), bar = Math.min(mid14(squadOf(w, me).map(level)), ...ours.map(level)) - 0.05;
   const home = new Map<string, Club>(); for (const c of w.clubs) for (const id of c.squad) home.set(id, c);
   const best = b.limits.better ? Math.max(...ours.map(level)) : -1;
   return Object.values(w.players).filter((p) => {
     const c = home.get(p.id) ?? null;
-    return c !== me && (b.pos ? b.pos.includes(p.pos[0]!) : groupOf(p.pos[0]!) === b.group) && p.injury < 8 && level(p) >= bar && level(p) > best && inLimits(w, p, b.limits, c) && !refuses(w, p, me);
+    return c !== me && suits(b)(p.pos[0]!) && p.injury < 8 && level(p) >= bar && level(p) > best && inLimits(w, p, b.limits, c) && !refuses(w, p, me);
   });
 }
 
@@ -220,9 +247,9 @@ export interface Test { k: Trait; id: string; kind: DrillKind; man: Player; time
 /** The drills a brief still needs: every man who could be asked, and ours, so that nobody is passed over untested. */
 export function testsFor(w: World, b: Brief): Test[] {
   const times = attempts(scoutNo(w, b.scout).eye), out: Test[] = [];
-  for (const k of b.want) {
+  for (const part of partsOf(w, b)) for (const k of part.want) {
     const d = LOOKS[k].drill, had = b.tests[k] ?? {};
-    if (d) for (const man of [...ourMen(w, b), ...field(w, b)]) if (had[man.id] === undefined) out.push({ k, id: man.id, kind: d.kind, man, times });
+    if (d) for (const man of [...ourMen(w, part), ...field(w, part)]) if (had[man.id] === undefined) out.push({ k, id: man.id, kind: d.kind, man, times });
   }
   return out;
 }
@@ -244,24 +271,36 @@ function markOf(w: World, b: Brief, u: Usual, shifts: Record<string, Shift>, k: 
 
 /** Work out the list again from everything seen so far. */
 export function rankFinds(w: World, b: Brief, keep = TRIED): void {
+  const ps = partsOf(w, b);
+  b.finds = share(ps.map((p) => ranked(w, p, ps.length > 1)), keep);
+}
+/** The best of everybody, but at least two for each position he was asked about, if there are two. */
+function share(lists: Ranked[][], keep: number): Find[] {
+  const order = (x: Ranked, y: Ranked): number => y.by - x.by || (x.player < y.player ? -1 : 1), sure = lists.length > 1 ? lists.flatMap((l) => l.slice(0, 2)) : [], rest = lists.flat().filter((f) => !sure.includes(f)).sort(order);
+  return [...sure, ...rest].slice(0, Math.max(keep, sure.length)).sort(order).map(({ by: _, ...f }) => f);
+}
+interface Ranked extends Find { by: number }
+/** `mixed`: he is up against men for another position, so what counts is how much better he is than ours. */
+function ranked(w: World, b: Brief, mixed: boolean): Ranked[] {
   const g = b.group!, u = usual(Object.values(w.players), g);
   const shifts = shiftsFor(w, b, u);
   const bar = Math.max(0.01, ...ourMen(w, b).map(level)), bold = scoutNo(w, b.scout).bold, worth = b.limits.value ? worths(w, g) : null;
-  b.finds = field(w, b).filter((p) => matchesIn(p.seen) >= 1 || b.trials[p.id]).map((p): Find & { by: number } => {
+  const beat = mixed ? 0.5 * Math.max(-1, ...ourMen(w, b).map((p) => fitOf(b.want.map((k) => markOf(w, b, u, shifts, k, p))))) : 0;
+  return field(w, b).filter((p) => matchesIn(p.seen) >= 1 || b.trials[p.id]).map((p): Ranked => {
     const ms = b.want.map((k) => ({ k, ...markOf(w, b, u, shifts, k, p) }));
     const fit = fitOf(ms), sure = ms.reduce((a, m) => a + m.sure, 0) / ms.length, gap = Math.min(0.14, Math.max(0, (26 - p.age) * 0.018));
     // some scouts like a gamble on talent, some want to be sure
     const taste = 1.5 * bold * gap - 0.6 * (1 - bold) * (1 - sure);
-    return { player: p.id, fit: Math.round(fit * 100) / 100, marks: ms.map((m) => ({ k: m.k, z: Math.round(m.z * 100) / 100, sure: Math.round(m.sure * 100) / 100 })), by: fit + taste + (worth ? 0.4 * Math.max(-1.5, Math.min(1, worth(p).z)) : 0) + Math.max(-0.5, Math.min(0.5, (level(p) - bar) * 6)) };
-  }).sort((x, y) => y.by - x.by || (x.player < y.player ? -1 : 1)).slice(0, keep).map(({ by: _, ...f }) => f);
+    return { player: p.id, fit: Math.round(fit * 100) / 100, marks: ms.map((m) => ({ k: m.k, z: Math.round(m.z * 100) / 100, sure: Math.round(m.sure * 100) / 100 })), by: fit + taste + (worth ? 0.4 * Math.max(-1.5, Math.min(1, worth(p).z)) : 0) + Math.max(-0.5, Math.min(0.5, (level(p) - bar) * 6)) - beat };
+  }).sort((x, y) => y.by - x.by || (x.player < y.player ? -1 : 1));
 }
 function keepTried(w: World, b: Brief): void {
-  rankFinds(w, b, 999);
-  b.finds = b.finds.filter((f) => b.trials[f.player]).slice(0, TRIED);
+  const ps = partsOf(w, b);
+  b.finds = share(ps.map((p) => ranked(w, p, ps.length > 1).filter((f) => b.trials[f.player])), TRIED);
 }
 /** The same marks for one of ours, to compare with. */
-export function marksOf(w: World, b: Brief, id: string): Find | null {
-  const p = w.players[id], g = b.group!;
+export function marksOf(w: World, whole: Brief, id: string): Find | null {
+  const b = partFor(w, whole, id), p = w.players[id], g = b.group!;
   if (!p) return null;
   const u = usual(Object.values(w.players), g), shifts = shiftsFor(w, b, u);
   const ms = b.want.map((k) => ({ k, ...markOf(w, b, u, shifts, k, p) }));
@@ -281,7 +320,12 @@ const whole = (w: World, c: Club, slots: Slot[]): string[] => (slots === c.tacti
  * and starts fresh, so the difference is the man.
  */
 export function trialsFor(w: World, b: Brief): Trial[] {
-  const me = clubOf(w, w.me), fits = (s: Slot): boolean => (b.pos ? b.pos.includes(s.pos) : groupOf(s.pos) === b.group);
+  const ps = partsOf(w, b), out = ps.map((p) => trials1(w, p));
+  if (ps.length > 1) b.ours = [...new Set(ps.flatMap((p) => p.ours))];
+  return out.flat();
+}
+function trials1(w: World, b: Brief): Trial[] {
+  const me = clubOf(w, w.me), fits = (s: Slot): boolean => suits(b)(s.pos);
   // a shape with no such position tells us nothing, so borrow one that has it
   let tactic = me.tactic;
   if (!tactic.slots.some(fits)) { const f = Object.keys(FORMATIONS).find((k) => FORMATIONS[k]!.some(fits)); if (!f) return []; tactic = { ...makeTactic(f), line: me.tactic.line, press: me.tactic.press, tempo: me.tactic.tempo, direct: me.tactic.direct, mentality: me.tactic.mentality, width: me.tactic.width, compact: me.tactic.compact }; }
@@ -330,15 +374,16 @@ export function landTrials(w: World, id: number, results: Array<{ men: string[];
 }
 
 const JOB: Record<NonNullable<Wish['group']>, string> = { GK: 'keeper', CB: 'centre back', FB: 'full back', DM: 'holding midfielder', CM: 'central midfielder', AM: 'attacking midfielder', W: 'wide player', ST: 'striker' };
-export const wanted = (b: Wish): string => (b.pos?.length ? `${b.pos[0]![0] === 'L' ? 'left' : 'right'} ${b.group === 'FB' ? 'back' : 'winger'}` : JOB[b.group!]);
+export const wanted = (b: Wish): string => jobsOf(b).map((j) => named(j)).join(' or ');
+const named = (b: Wish): string => (b.pos?.length ? `${b.pos[0]![0] === 'L' ? 'left' : 'right'} ${b.group === 'FB' ? 'back' : 'winger'}` : JOB[b.group!]);
 /** Our own man in the same job, for comparison: the one on his flank if we have one. */
-export function ourMan(w: World, b: Brief, p: Player): Player | null {
-  const ours = b.ours.map((id) => w.players[id]).filter((q): q is Player => !!q && q.id !== p.id);
+export function ourMan(w: World, whole: Brief, p: Player): Player | null {
+  const b = partFor(w, whole, p.id), ours = b.ours.map((id) => w.players[id]).filter((q): q is Player => !!q && q.id !== p.id);
   return ours.find((q) => q.pos[0] === p.pos[0]) ?? ours[0] ?? null;
 }
 /** The best and the worst of him against the brief, as a scout would put it. The numbers are kept for `figures`. */
-export function verdict(w: World, b: Brief, f: Find): string {
-  const p = w.players[f.player]!, s = [...f.marks].sort((x, y) => y.z - x.z), best = s[0]!, last = s[s.length - 1]!, him = ourMan(w, b, p);
+export function verdict(w: World, whole: Brief, f: Find): string {
+  const b = partFor(w, whole, f.player), p = w.players[f.player]!, s = [...f.marks].sort((x, y) => y.z - x.z), best = s[0]!, last = s[s.length - 1]!, him = ourMan(w, b, p);
   const his = him && marksOf(w, b, him.id)!.marks.find((m) => m.k === best.k), gap = his ? best.z - his.z : 0;
   const out = [`For ${LOOKS[best.k].noun}, he is ${rank(best.z, best.k)}${his ? (gap > 0.35 ? `, and better than ${him.last}` : gap < -0.35 ? `, but ${him.last} is better` : `, much like ${him.last}`) : ''}.`];
   if (s.length > 1 && last.z < 0.3) out.push(`The doubt is ${LOOKS[last.k].noun}, where he is ${rank(last.z, last.k)}.`);
@@ -351,8 +396,8 @@ export function verdict(w: World, b: Brief, f: Find): string {
 export interface Line { k: Trait; label: string; club: string | null; side: string | null; ours: string | null; usual: string | null }
 export interface Figures { /** from matches: his own, pictured in our side, our man there, and the usual man */ lines: Line[]; /** from drills, everyone alike */ drills: Line[]; attempts: number; /** when he was asked for value */ worth: Worth | null; matches: { club: number; side: number; ours: number } }
 /** Everything the scout wrote down, what was asked for first. */
-export function figures(w: World, b: Brief, id: string): Figures {
-  const p = w.players[id]!, him = ourMan(w, b, p), g = b.group!, usually = usualFigures(Object.values(w.players), g), lines: Line[] = [], drills: Line[] = [];
+export function figures(w: World, whole: Brief, id: string): Figures {
+  const b = partFor(w, whole, id), p = w.players[id]!, him = ourMan(w, b, p), g = b.group!, usually = usualFigures(Object.values(w.players), g), lines: Line[] = [], drills: Line[] = [];
   const side = b.trials[id], ours = him ? b.trials[him.id] : undefined;
   for (const k of [...b.want, ...traitsFor(g).filter((x) => !b.want.includes(x))]) {
     const L = LOOKS[k], t = b.tests[k];
