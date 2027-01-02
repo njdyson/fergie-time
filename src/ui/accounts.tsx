@@ -10,7 +10,7 @@ import { ordinal } from '../world/week.ts';
 import { FULL } from '../world/boardroom.ts';
 import { cupRound, dateOf, early, FINAL, sizeOf, weeksIn } from '../world/season.ts';
 import { staffWages } from '../world/staff.ts';
-import { LEAGUE_NAMES, type Books, type Club, type Fixture, type World } from '../world/types.ts';
+import { leagues, type Books, type Club, type Fixture, type World } from '../world/types.ts';
 
 const n0 = (v: number): string => Math.round(v).toLocaleString('en-GB');
 const signed = (v: number): string => (Math.abs(v) < 0.5 ? '£0' : `${v > 0 ? '+' : ''}${money(v)}`);
@@ -51,7 +51,7 @@ export function Accounts(): JSX.Element {
           <Tile n={money(c.cash)} l="In the bank" />
           <Tile n={money(o.cash)} l="By the summer" tip={`If nobody else comes or goes, we win no more cup ties, and we finish ${o.asked ? `where the board asked, ${ordinal(o.at)}` : `where we are now, ${ordinal(o.at)}`}.`} />
           <Tile n={signed(r)} l="Profit or loss this season" tip="What we should earn over the whole season, less what it costs to run the club. Buying and selling players is left out." />
-          <Tile n={`${Math.round(pence(o.books))}p`} l="Of every £1 goes on wages" tip={`Players and staff, over the whole season. They cost ${money(playerWages(w, c) + staffWages(w))} a week at the moment.${usual ? ` So far the other clubs in the ${LEAGUE_NAMES[c.div]} are spending ${Math.round(usual)}p, before prize money.` : ''}`} />
+          <Tile n={`${Math.round(pence(o.books))}p`} l="Of every £1 goes on wages" tip={`Players and staff, over the whole season. They cost ${money(playerWages(w, c) + staffWages(w))} a week at the moment.${usual ? ` So far the other clubs in the ${leagues(w)[c.div]} are spending ${Math.round(usual)}p, before prize money.` : ''}`} />
         </div>
       </section>
       <div class="cols two">
@@ -73,7 +73,7 @@ function Ledger({ o }: { o: Outlook }): JSX.Element {
   return (
     <section class="panel flush ledger"><header><h2>Profit and loss<Info about="profit and loss" text={`So far | what has come in and gone out since the first match\nFull season | so far, and what should follow if nobody else comes or goes, we win no more cup ties and we finish ${ordinal(o.at)}${c.lastBooks ? '\nLast season | the whole of it' : ''}`} /></h2></header>
       <div class="scroll"><table><thead><tr><th>In</th><th class="r">So far</th><th class="r">Full season</th>{c.lastBooks && <th class="r">Last season</th>}</tr></thead><tbody>
-        {row('League gates', (b) => b.gate)}{row('Television', (b) => b.tv, 'Paid by the week. First division clubs get more, and so do bigger names.')}{row('Sponsors', (b) => b.sponsors, 'Shirts, boards and hospitality. It grows with the name of the club, and that grows with where you finish.')}
+        {row('League gates', (b) => b.gate)}{row('Television', (b) => b.tv, `Paid by the week. ${leagues(W())[0]} clubs get more, and so do bigger names.`)}{row('Sponsors', (b) => b.sponsors, 'Shirts, boards and hospitality. It grows with the name of the club, and that grows with where you finish.')}
         {row('Cup', (b) => b.prize + b.cupGate, 'Prize money, and half the gate from every tie, home or away.')}{row('League prize', (b) => b.league, 'Paid in the summer, by where we finish.')}{sum('Earned', earned)}
       </tbody><thead><tr><th colSpan={all.length + 1}>Out</th></tr></thead><tbody>
         {row('Player wages', (b) => -b.wages)}{row('Staff wages', (b) => -b.staff)}{row('Running the club', (b) => -b.upkeep, 'The ground, the academy, travel, and everybody who is not a player or a coach. A big ground costs far more than a small one, and the First Division asks for more of everything.')}{row('Fees and pay-offs', (b) => b.other, 'What it cost to bring in staff, and to end contracts early.')}{sum('Spent', (b) => -spent(b))}
@@ -116,7 +116,7 @@ function Worth({ squad }: { squad: number }): JSX.Element {
   const going = squadOf(w, c).filter((p) => p.contract <= 1).sort((a, b) => b.value - a.value), top = [...squadOf(w, c)].sort((a, b) => b.value - a.value).slice(0, 3);
   return (
     <section class="panel"><header><h2>What the club has<Info about="what the club has" text="What the players would fetch on an ordinary day, and the money in the bank. The ground is not for sale." /></h2><b class="num">{money(c.cash + squad)}</b></header>
-      <ul class="list"><Line l="In the bank" v={money(c.cash)} /><Line l="The squad" s={`${ordinal(at)} most valuable in the ${LEAGUE_NAMES[c.div]}`} v={money(squad)} /><Line l="Our three dearest players" s={top.map((p) => p.last).join(', ')} v={money(top.reduce((s, p) => s + p.value, 0))} />{going.length > 0 && <Line l="Could leave for nothing this summer" s={`${going.slice(0, 4).map((p) => p.last).join(', ')}${going.length > 4 ? ` and ${going.length - 4} more` : ''}`} v={money(going.reduce((s, p) => s + p.value, 0))} />}</ul>
+      <ul class="list"><Line l="In the bank" v={money(c.cash)} /><Line l="The squad" s={`${ordinal(at)} most valuable in the ${leagues(w)[c.div]}`} v={money(squad)} /><Line l="Our three dearest players" s={top.map((p) => p.last).join(', ')} v={money(top.reduce((s, p) => s + p.value, 0))} />{going.length > 0 && <Line l="Could leave for nothing this summer" s={`${going.slice(0, 4).map((p) => p.last).join(', ')}${going.length > 4 ? ` and ${going.length - 4} more` : ''}`} v={money(going.reduce((s, p) => s + p.value, 0))} />}</ul>
     </section>
   );
 }
@@ -169,7 +169,7 @@ function Stakes(): JSX.Element {
         {still ? <Line l="Winning the next cup tie" s={`${cupRound(still.round)}. Win the cup from here and it is ${money(left)}, plus half of every gate`} v={money(cupPrize(still.round))} /> : <Line l="The cup" s="We are out of it. This is what the run brought in" v={money(cup)} />}
         <Line l="A full house" s="Every seat sold, for one match" v={money(full)} />
         <Line l="Winning five in a row" s="More through the gate at each home match than after five defeats" v={money(takeFrom(c, 0.16 * 1.4 * homeOf(c).fans))} />
-        <Line l={c.div ? 'Going up' : 'Going down'} s={c.div ? `A season in the First Division from television, sponsors and prizes, even finishing ${ordinal(then)}, after the higher running costs` : 'A season in the Second Division from television, sponsors and prizes, even finishing 3rd, after the lower running costs'} v={signed(move)} />
+        <Line l={c.div ? 'Going up' : 'Going down'} s={c.div ? `A season in the ${leagues(w)[0]} from television, sponsors and prizes, even finishing ${ordinal(then)}, after the higher running costs` : `A season in the ${leagues(w)[1]} from television, sponsors and prizes, even finishing 3rd, after the lower running costs`} v={signed(move)} />
       </ul>
     </section>
   );

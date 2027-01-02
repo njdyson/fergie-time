@@ -18,7 +18,7 @@ import { scoutNo, scoutsOf, type Staff } from '../world/staff.ts';
 import { character } from '../world/manners.ts';
 import { onProspect, prospects } from '../world/talent.ts';
 import type { Group } from '../world/style.ts';
-import { LEAGUE_NAMES, type Fixture, type World } from '../world/types.ts';
+import { leagues, type Fixture, type World } from '../world/types.ts';
 import { find, man, obj, scouted, VOICE } from './assistant.ts';
 import type { Desk } from './converse.ts';
 import { lifeOf } from './view.ts';
@@ -152,7 +152,7 @@ function fits(w: World, r: Reading): string {
 /** What he should know before he hears a word, which changes from week to week. */
 export function scoutKnows(w: World, r: Reading | null): string {
   const c = clubOf(w, w.me);
-  return `[We are in the ${LEAGUE_NAMES[c.div]} and have ${pounds(c.cash)} to spend. Cheap for us is up to ${pounds(cheapFor(w))}, and half our players are on ${pounds(modestFor(w))} a week or less. Our players: ${squadOf(w, c).map((p) => `${p.last} ${p.pos.join('/')} ${p.age}`).join(', ')}.${r ? ` Written down at the moment: ${asNoted(r)}` : ''}]`;
+  return `[We are in the ${leagues(w)[c.div]} and have ${pounds(c.cash)} to spend. Cheap for us is up to ${pounds(cheapFor(w))}, and half our players are on ${pounds(modestFor(w))} a week or less. Our players: ${squadOf(w, c).map((p) => `${p.last} ${p.pos.join('/')} ${p.age}`).join(', ')}.${r ? ` Written down at the moment: ${asNoted(r)}` : ''}]`;
 }
 
 /** "a striker", "an attacking midfielder" */

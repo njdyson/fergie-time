@@ -22,4 +22,4 @@ export const BELOW = make('low', LOWER);
 export const ABROAD = Object.fromEntries(Object.entries(LANDS).map(([k, v]) => [k, make(`${k.toLowerCase()}-`, v)])) as Partial<Record<Nation, Elsewhere[]>>;
 const NAMED = new Map([...BELOW, ...Object.values(ABROAD).flat()].map((c) => [c.id, c.name]));
 /** The name of any club a player has been at, ours or not. */
-export const clubName = (w: World, id: string): string => w.clubs.find((c) => c.id === id)?.name ?? NAMED.get(id) ?? 'Another club';
+export const clubName = (w: World, id: string): string => w.clubs.find((c) => c.id === id)?.name ?? w.called?.others[id] ?? NAMED.get(id) ?? 'Another club';

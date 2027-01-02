@@ -24,7 +24,7 @@ import { trainNow } from './growing.ts';
 import { refit } from './plan.ts';
 import { nowKnown, playThere } from './places.ts';
 import { commonLesson, mindOf, takeHome, taughtBy, type Common } from './learning.ts';
-import { CUP_NAME, type Club, type Drill, type Fixture, type World } from './types.ts';
+import { cupName, type Club, type Drill, type Fixture, type World } from './types.ts';
 
 const r3 = (v: number): number => Math.round(v * 1000) / 1000;
 const r2 = (v: number): number => Math.round(v * 100) / 100;
@@ -274,10 +274,10 @@ function cupNext(w: World, played: Fixture[], round: number): void {
   for (const id of through) { const c = clubOf(w, id); c.cash += prize; c.books.prize += prize; }
   if (round === FINAL && through[0]) {
     const c = clubOf(w, through[0]);
-    c.honours.push(`${CUP_NAME} ${2025 + w.season}/${(26 + w.season) % 100}`);
+    c.honours.push(`${cupName(w)} ${2025 + w.season}/${(26 + w.season) % 100}`);
     c.rep = clamp(c.rep + 0.02, 0, 1);
-    if (c.id === w.me) { w.career.honours.push(`${CUP_NAME}, season ${w.season}`); w.board.confidence = clamp(w.board.confidence + 25, 0, 100); weWon(w, CUP_NAME); }
-    news(w, 'cup', `${c.name} win the ${CUP_NAME}`, c.id === w.me ? 'Your name is on the trophy.' : `${c.boss.name} lifts it.`, { club: c.id, desk: c.id === w.me ? 'club' : 'league' });
+    if (c.id === w.me) { w.career.honours.push(`${cupName(w)}, season ${w.season}`); w.board.confidence = clamp(w.board.confidence + 25, 0, 100); weWon(w, cupName(w)); }
+    news(w, 'cup', `${c.name} win the ${cupName(w)}`, c.id === w.me ? 'Your name is on the trophy.' : `${c.boss.name} lifts it.`, { club: c.id, desk: c.id === w.me ? 'club' : 'league' });
   }
 }
 

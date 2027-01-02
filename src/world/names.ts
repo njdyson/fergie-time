@@ -1,9 +1,27 @@
 import { pick, pickWeighted, type Rng } from '../engine/rng.ts';
 
-export type Nation = 'ENG' | 'SCO' | 'IRL' | 'WAL' | 'FRA' | 'ESP' | 'GER' | 'NED' | 'POR' | 'ITA' | 'BRA' | 'ARG' | 'NGA' | 'SEN' | 'GHA' | 'SWE' | 'DEN' | 'JPN' | 'KOR' | 'CRO' | 'USA' | 'MAR';
+/** Where invented players come from. */
+type Home = 'ENG' | 'SCO' | 'IRL' | 'WAL' | 'FRA' | 'ESP' | 'GER' | 'NED' | 'POR' | 'ITA' | 'BRA' | 'ARG' | 'NGA' | 'SEN' | 'GHA' | 'SWE' | 'DEN' | 'JPN' | 'KOR' | 'CRO' | 'USA' | 'MAR';
 
 const w = (s: string): string[] => s.trim().split(/\s+/);
-const NAMES: Record<Nation, { f: string[]; l: string[]; n: string; share: number }> = {
+/**
+ * Countries that nobody is invented from, because we have no names for them. Players in a world made from
+ * a file can be from anywhere (real.ts). Each has one of ours beside it, whose people look most alike.
+ */
+const FURTHER = {
+  NIR: ['Northern Ireland', 'IRL'], BEL: ['Belgium', 'NED'], NOR: ['Norway', 'SWE'], FIN: ['Finland', 'SWE'], ISL: ['Iceland', 'SWE'], EST: ['Estonia', 'SWE'], LVA: ['Latvia', 'SWE'], LTU: ['Lithuania', 'SWE'], LUX: ['Luxembourg', 'GER'],
+  SUI: ['Switzerland', 'GER'], AUT: ['Austria', 'GER'], POL: ['Poland', 'SCO'], CZE: ['Czechia', 'SCO'], SVK: ['Slovakia', 'SCO'], HUN: ['Hungary', 'SCO'], UKR: ['Ukraine', 'SCO'], RUS: ['Russia', 'SCO'], BLR: ['Belarus', 'SCO'], MDA: ['Moldova', 'CRO'], ROU: ['Romania', 'CRO'], BUL: ['Bulgaria', 'CRO'],
+  SRB: ['Serbia', 'CRO'], SVN: ['Slovenia', 'CRO'], BIH: ['Bosnia and Herzegovina', 'CRO'], MNE: ['Montenegro', 'CRO'], MKD: ['North Macedonia', 'CRO'], KOS: ['Kosovo', 'CRO'], ALB: ['Albania', 'CRO'], GRE: ['Greece', 'ITA'], CYP: ['Cyprus', 'ITA'], MLT: ['Malta', 'ITA'], ISR: ['Israel', 'ITA'], TUR: ['Türkiye', 'ITA'], GEO: ['Georgia', 'ITA'], ARM: ['Armenia', 'ITA'],
+  ALG: ['Algeria', 'MAR'], TUN: ['Tunisia', 'MAR'], EGY: ['Egypt', 'MAR'], JOR: ['Jordan', 'MAR'], LBN: ['Lebanon', 'MAR'], IRQ: ['Iraq', 'MAR'], IRN: ['Iran', 'MAR'], KSA: ['Saudi Arabia', 'MAR'], MTN: ['Mauritania', 'SEN'], BAN: ['Bangladesh', 'MAR'],
+  CIV: ['Ivory Coast', 'SEN'], CMR: ['Cameroon', 'SEN'], MLI: ['Mali', 'SEN'], COD: ['DR Congo', 'SEN'], CGO: ['Congo', 'SEN'], BFA: ['Burkina Faso', 'SEN'], GAB: ['Gabon', 'SEN'], KEN: ['Kenya', 'SEN'], ZIM: ['Zimbabwe', 'SEN'], ZAM: ['Zambia', 'SEN'], GAM: ['Gambia', 'SEN'], SLE: ['Sierra Leone', 'SEN'], LBR: ['Liberia', 'SEN'], MOZ: ['Mozambique', 'SEN'], BEN: ['Benin', 'SEN'], NAM: ['Namibia', 'SEN'], COM: ['Comoros', 'SEN'], GUI: ['Guinea', 'SEN'], GNB: ['Guinea-Bissau', 'SEN'], CPV: ['Cape Verde', 'SEN'], TOG: ['Togo', 'SEN'], ANG: ['Angola', 'SEN'], EQG: ['Equatorial Guinea', 'SEN'], UGA: ['Uganda', 'SEN'], BDI: ['Burundi', 'SEN'], TAN: ['Tanzania', 'SEN'], CTA: ['Central African Republic', 'SEN'], MAD: ['Madagascar', 'SEN'],
+  JAM: ['Jamaica', 'GHA'], HAI: ['Haiti', 'GHA'], LCA: ['Saint Lucia', 'GHA'], SUR: ['Suriname', 'GHA'], BRB: ['Barbados', 'GHA'], GLP: ['Guadeloupe', 'GHA'], MTQ: ['Martinique', 'GHA'], SKN: ['Saint Kitts and Nevis', 'GHA'], CUW: ['Curaçao', 'GHA'], TRI: ['Trinidad and Tobago', 'GHA'], GRN: ['Grenada', 'GHA'], ATG: ['Antigua and Barbuda', 'GHA'], MSR: ['Montserrat', 'GHA'],
+  URU: ['Uruguay', 'ARG'], PAR: ['Paraguay', 'ARG'], CHI: ['Chile', 'ARG'], COL: ['Colombia', 'BRA'], ECU: ['Ecuador', 'BRA'], PER: ['Peru', 'BRA'], VEN: ['Venezuela', 'BRA'], BOL: ['Bolivia', 'BRA'], MEX: ['Mexico', 'ARG'], CRC: ['Costa Rica', 'BRA'], PAN: ['Panama', 'BRA'], HON: ['Honduras', 'BRA'],
+  CAN: ['Canada', 'USA'], AUS: ['Australia', 'ENG'], NZL: ['New Zealand', 'ENG'], CHN: ['China', 'KOR'], UZB: ['Uzbekistan', 'KOR'], KAZ: ['Kazakhstan', 'KOR'], IDN: ['Indonesia', 'KOR'], PHI: ['Philippines', 'KOR'],
+} as const satisfies Record<string, readonly [string, Home]>;
+export type Nation = Home | keyof typeof FURTHER;
+/** The country of ours whose people look most like his. */
+export const like = (n: Nation): Home => (n in FURTHER ? FURTHER[n as keyof typeof FURTHER][1] : n as Home);
+const NAMES: Record<Home, { f: string[]; l: string[]; n: string; share: number }> = {
   ENG: { n: 'England', share: 38, f: w('Jack Harry Tom Callum Reece Ollie Luke Danny Kieran Josh Alfie Mason Lewis Nathan Ryan Jordan Marcus Tyler Connor Ben Sam Joe Curtis Dominic Elliot Theo Leon Jamal Ashley Isaac Rico Ellis Morgan Freddie George Archie Toby Zach Jude Micah Kai Levi Corey Bradley Aaron Dean Matty Louie Adam Alex Arlo Billy Blake Brandon Caleb Charlie Cole Declan Dexter Dylan Edward Elijah Ethan Finley Frankie Gabriel Harvey Henry Hugo Jacob Jake Jamie Jayden Joel Joseph Kane Kyle Liam Logan Malachi Max Miles Nate Noah Oscar Owen Reuben Rhys Robbie Rowan Scott Sebastian Stanley Taylor Tristan Will Xavier Zane'), l: w('Hartley Pearson Whitlock Barrow Shaw Colley Denton Marsh Ridley Hobbs Fenwick Thorne Osborne Radcliffe Beckford Garside Holloway Tate Mercer Sugden Ainsworth Croft Lomax Prescott Stubbs Kershaw Dunmore Ogden Bramhall Clegg Hollis Farrow Winstanley Booth Tranter Heywood Pickering Sykes Lockwood Metcalfe Rigby Haslam Birtwell Aldous Atherley Baxendale Blakeway Bracewell Brindle Burrows Cawthorne Chadwick Coulthard Cragg Critchlow Dearden Duckworth Eccles Entwistle Fairbrother Fallows Garrity Gaskell Greenhalgh Hargreave Hebden Hindle Holroyd Ibbotson Jagger Kellett Kirkbride Langley Leadbetter Makin Mawson Nuttall Openshaw Partington Pilling Ramsbottom Redfearn Rushworth Scholfield Seddon Shackleton Standish Swindlehurst Threlfall Unsworth Wadsworth Wardle Whitworth Wolstenholme Yardley Ackroyd Alderson Allerton Appleyard Arkwright Ashworth Backhouse Bagshaw Bairstow Barraclough Bickerstaff Birchall Blenkinsop Boothroyd Braithwaite Brearley Broadbent Butterworth Calvert Catterall Clitheroe Cockcroft Copley Cowgill Crabtree Crossley Culshaw Dewhurst Dinsdale Drinkwater Earnshaw Eastham Ellershaw Fairhurst Farnworth Fawcett Feather Fielding Foulds Gledhill Grimshaw Haigh Halliwell Hampshire Hardcastle Haworth Helliwell Hepworth Heslop Higginbottom Holdsworth Hornby Horsfall Illingworth Jowett Kenyon Kitching Lister Longbottom Lumb Marsden Midgley Mossop Naylor Oldroyd Ormerod Outhwaite Peckham Pendlebury Postlethwaite Priestley Rawcliffe Rawsthorne Ridehalgh Rothwell Satterthwaite Schofield Sharples Shuttleworth Skelton Slater Snape Southworth Stainthorpe Sutcliffe Tattersall Thackray Thistlethwaite Tillotson Tordoff Turnbull Umpleby Varley Waddington Walmsley Warburton Whiteley Widdop Winterbottom Woodhead Wrigley') },
   SCO: { n: 'Scotland', share: 7, f: w('Ewan Fraser Callum Lewis Scott Craig Rory Blair Kyle Grant Struan Angus Murray Alasdair Cameron Duncan Euan Finlay Gregor Hamish Jamie Keir Logan Magnus Ross'), l: w('MacAllan Buchanan Lennox Drummond Kerr McCrae Galbraith Sinclair Baird Niven Rennie Tulloch Geddes Hendry McPhail Auchterlonie Moncrieff Abercrombie Haldane Strachan Forsyth Innes Aitken Ballantyne Cairns Carnegie Dalgleish Farquhar Gillespie Hepburn Kinnaird Laidlaw MacAskill McAllister McGarvie McKechnie Ogilvie Pettigrew Rutherglen Urquhart') },
   IRL: { n: 'Ireland', share: 5, f: w('Cian Conor Darragh Eoin Shane Declan Niall Aidan Oisin Cathal Ronan Killian Brendan Cillian Colm Cormac Donal Fionn Lorcan Padraig Senan Tadhg'), l: w('Brennan Kilbane Doyle Hourihane Tierney Moran Cullen Gallagher Fahey Devaney Lawlor Keogh Rafferty Hanrahan Mulcahy Geraghty Costigan Tuohy Breslin Corrigan Cusack Dempsey Dineen Flanagan Foley Halpin Kinsella Lonergan Mahon McGrath Nolan Quigley Scanlon Sheehy Tyrrell') },
@@ -27,11 +45,12 @@ const NAMES: Record<Nation, { f: string[]; l: string[]; n: string; share: number
   USA: { n: 'United States', share: 1, f: w('Tyler Brandon Chase Gio Weston Caden Aaron Austin Cole Diego Hunter Jalen Landon Mason Trent'), l: w('Halvorsen Reyes Whitaker Alvarez Bowden Keller Santana Ashford Calloway Delgado Ellison Hutchins Lindgren Montoya Prescott Sterling Whitlow') },
   MAR: { n: 'Morocco', share: 2, f: w('Achraf Youssef Hamza Bilal Soufiane Anass Zakaria Ilias Adil Amine Ayoub Ismail Mehdi Nabil Reda Walid'), l: w('Benali Amrani Tahiri Ziani Bouazza Lahlou Cherkaoui Alaoui Bennani Chraibi Fassi Haddad Idrissi Kabbaj Mansouri Naciri Rachidi Skalli') },
 };
-export const NATIONS = Object.keys(NAMES) as Nation[];
-export const nationName = (n: Nation): string => NAMES[n].n;
+const HOMES = Object.keys(NAMES) as Home[];
+export const NATIONS: Nation[] = [...HOMES, ...(Object.keys(FURTHER) as Array<keyof typeof FURTHER>)];
+export const nationName = (n: Nation): string => (n in FURTHER ? FURTHER[n as keyof typeof FURTHER][0] : NAMES[n as Home].n);
 
 export function makeName(r: Rng, homeGrown = 0): { nation: Nation; first: string; last: string } {
-  const nation = pickWeighted(r, NATIONS, (n) => NAMES[n].share * (n === 'ENG' ? 1 + homeGrown * 3 : 1));
+  const nation = pickWeighted(r, HOMES, (n) => NAMES[n].share * (n === 'ENG' ? 1 + homeGrown * 3 : 1));
   return { nation, first: pick(r, NAMES[nation].f), last: pick(r, NAMES[nation].l) };
 }
 
@@ -40,8 +59,8 @@ export const fullName = (p: { first: string; last: string }): string => `${p.fir
 /** Nobody in the game shares a full name, and nobody shares a surname with a team-mate. Adds him to `taken`. */
 export function settleName(r: Rng, p: Named, taken: Set<string>, mates: ReadonlySet<string> = new Set()): void {
   for (let k = 0; k < 60 && (taken.has(fullName(p)) || mates.has(p.last)); k++) {
-    p.first = pick(r, NAMES[p.nation].f);
-    if (k > 7 || mates.has(p.last)) p.last = pick(r, NAMES[p.nation].l);
+    p.first = pick(r, NAMES[like(p.nation)].f);
+    if (k > 7 || mates.has(p.last)) p.last = pick(r, NAMES[like(p.nation)].l);
   }
   p.name = `${p.first[0]}. ${p.last}`; taken.add(fullName(p));
 }

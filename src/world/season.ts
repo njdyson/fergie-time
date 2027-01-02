@@ -1,6 +1,6 @@
 /** Calendar, fixtures, tables and the cup. */
 import { rand, type Rng } from '../engine/rng.ts';
-import { CUP_NAME, type Club, type Comp, type Fixture, type Matchday, type World } from './types.ts';
+import { cupName, type Club, type Comp, type Fixture, type Matchday, type World } from './types.ts';
 
 /** How many clubs there are in the First Division and the Second. Once a career has begun this is never asked: it is however many clubs are in each. */
 export type Size = readonly [first: number, second: number];
@@ -17,7 +17,7 @@ export const cupRound = (round: number): string => CUP_ROUNDS[round] ?? 'Prelimi
 /** Who has to play in the preliminary round, so that thirty-two are left: the smallest clubs, lowest division first. */
 export function early(clubs: Club[]): string[] { const over = Math.max(0, clubs.length - IN_THE_FIRST); return [...clubs].sort((a, b) => b.div - a.div || a.rep - b.rep).slice(0, 2 * over).map((c) => c.id); }
 /** What a match is part of. */
-export const compName = (f: Fixture): string => (f.comp === 'cup' ? `${CUP_NAME}, ${cupRound(f.round).toLowerCase()}` : `League, round ${f.round + 1}`);
+export const compName = (w: World, f: Fixture): string => (f.comp === 'cup' ? `${cupName(w)}, ${cupRound(f.round).toLowerCase()}` : `League, round ${f.round + 1}`);
 
 /** After which weekends the cup is played, which are followed by a two week gap, and where a division with more rounds fits them in midweek. */
 const YEARS: Record<number, { cup: number[]; breaks: number[]; midweek: number[] }> = {

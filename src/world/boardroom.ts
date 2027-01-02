@@ -11,7 +11,7 @@ import { clubOf } from './brains.ts';
 import { homeOf, takeFrom, ticket } from './money.ts';
 import { news } from './news.ts';
 import { table } from './season.ts';
-import { LEAGUE_NAMES, type Club, type SeasonSummary, type World } from './types.ts';
+import { leagues, type Club, type SeasonSummary, type World } from './types.ts';
 import { chairman } from './welcome.ts';
 
 /** How full the ground has to be over a season of league matches before they build, and before they dare to charge more. */
@@ -69,7 +69,7 @@ export function boardroom(w: World, years: Map<string, Year>, s: SeasonSummary):
     const built = `We sold ${Math.round(100 * y.fill)}% of our seats last season, so we have added ${n0(c.seats - seats)} more. ${c.ground} now holds ${n0(c.seats)}. The board are paying for it, so your transfer money is not touched.`;
     const cost = `the average ticket goes from ${pounds(y.ticket)} to ${pounds(ticket(c))}`;
     const away = grew ? '' : ' A few people may stay away, but we should still take more.';
-    const why = up ? `Now that we are in the ${LEAGUE_NAMES[0]}, ${cost}.${away}` : h.price > price ? `After the season you gave us, ${cost}.${away}` : down ? `Now that we are in the ${LEAGUE_NAMES[1]}, ${cost}.` : `There were too many empty seats last season, so ${cost}.`;
+    const why = up ? `Now that we are in the ${leagues(w)[0]}, ${cost}.${away}` : h.price > price ? `After the season you gave us, ${cost}.${away}` : down ? `Now that we are in the ${leagues(w)[1]}, ${cost}.` : `There were too many empty seats last season, so ${cost}.`;
     if (grew) news(w, 'board', 'We are making the ground bigger', `${by} ${built} ${h.price !== price ? `${why} ` : ''}${house}`);
     else if (h.price !== price) news(w, 'board', h.price > price ? 'Ticket prices are going up' : 'Ticket prices are coming down', `${by} ${why} ${house}`);
   }

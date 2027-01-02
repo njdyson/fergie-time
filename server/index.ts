@@ -10,6 +10,7 @@ import { careersRouter } from './routes/careers.js';
 import { filmRouter } from './routes/film.js';
 import { versionRouter } from './routes/version.js';
 import { invitesRouter } from './routes/invites.js';
+import { realRouter } from './routes/real.js';
 import { gate } from './gate.js';
 
 const app = express();
@@ -32,6 +33,7 @@ app.use(authRouter);
 app.use(invitesRouter);
 app.use(careersRouter);
 app.use(filmRouter);
+app.use(realRouter);
 app.use(versionRouter(path.join(distPath, 'version.json')));
 app.use('/api', (_req, res) => { res.status(404).json({ error: 'No such thing' }); });
 

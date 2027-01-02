@@ -5,7 +5,7 @@
 import { firstGoes } from '../world/growing.ts';
 import { firstWord } from '../world/repute.ts';
 import { signal } from '@preact/signals';
-import type { World } from '../world/types.ts';
+import { leagues, type World } from '../world/types.ts';
 import { dealFaces } from '../world/faces.ts';
 import { fillStaff } from '../world/staff.ts';
 import { openBackroom } from '../world/backroom.ts';
@@ -82,7 +82,7 @@ export async function dropSlot(id: string): Promise<void> { await tx('readwrite'
 
 function describe(id: string, w: World): Slot {
   const c = clubOf(w, w.me);
-  return { id, manager: w.manager, club: c.name, short: c.short, colours: c.colours, season: seasonName(w.season), line: `${['First', 'Second'][c.div]} Division, ${place(w, c.id)}${['th', 'st', 'nd', 'rd'][place(w, c.id) % 100 > 10 && place(w, c.id) % 100 < 14 ? 0 : place(w, c.id) % 10] ?? 'th'}`, savedAt: Date.now() };
+  return { id, manager: w.manager, club: c.name, short: c.short, colours: c.colours, season: seasonName(w.season), line: `${leagues(w)[c.div]}, ${place(w, c.id)}${['th', 'st', 'nd', 'rd'][place(w, c.id) % 100 > 10 && place(w, c.id) % 100 < 14 ? 0 : place(w, c.id) % 10] ?? 'th'}`, savedAt: Date.now() };
 }
 
 /** how each career opened since the page loaded stands against the server */

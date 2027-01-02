@@ -25,7 +25,7 @@ import { blankBooks, leaguePrize, noteBalance } from './money.ts';
 import { saysGoodbye, weMoved, weWon } from './minds.ts';
 import { ordinal, seasonTotal } from './week.ts';
 import type { Report } from './report.ts';
-import { CUP_NAME, LEAGUE_NAMES, type Club, type SeasonSummary, type World } from './types.ts';
+import { leagues, type Club, type SeasonSummary, type World } from './types.ts';
 
 export function createWorld(seed: string, manager: string, size: Size = SMALL): World {
   const r = makeRng(seed);
@@ -54,7 +54,8 @@ export function createWorld(seed: string, manager: string, size: Size = SMALL): 
 const among = (clubs: Club[], n: number): number => Math.round((n * clubs.length) / 32);
 const round = (v: number): number => Math.round(v * 100) / 100;
 
-function fixtures(w: World): void {
+/** Everybody's league matches for the season to come. */
+export function fixtures(w: World): void {
   w.fixtures = [];
   for (const div of [0, 1] as const) {
     const fs = makeLeague(w.rng, w.clubs.filter((c) => c.div === div), `l${div}`, w.calendar, w.ids);
@@ -151,7 +152,7 @@ export function nextSeason(w: World): void {
       c.history.push({ season: w.season, div, pos: i + 1, pts: row.pts });
       const prize = leaguePrize(div, i + 1, t.length);
       c.cash += prize; c.books.league += prize;
-      if (i === 0) { c.honours.push(`${LEAGUE_NAMES[div]} ${seasonName(w.season)}`); if (c.id === w.me) { w.career.honours.push(`${LEAGUE_NAMES[div]}, season ${w.season}`); weWon(w, LEAGUE_NAMES[div]); } }
+      if (i === 0) { c.honours.push(`${leagues(w)[div]} ${seasonName(w.season)}`); if (c.id === w.me) { w.career.honours.push(`${leagues(w)[div]}, season ${w.season}`); weWon(w, leagues(w)[div]); } }
       const deserved = div === 0 ? 1 - 0.52 * (i / last) : 0.56 - 0.44 * (i / last);
       c.rep = Math.round(clamp(c.rep + (deserved - c.rep) * 0.16, 0.05, 1) * 1000) / 1000;
     });
@@ -262,5 +263,5 @@ function restock(w: World, c: Club): void {
     }
   }
 }
-export { CUP_NAME, blankTrace };
+export { blankTrace };
 export const ratePlayer = (p: Player): number => rate(p);

@@ -24,7 +24,7 @@ import { compName, place } from '../world/season.ts';
 import { assistantOf, type Manner } from '../world/staff.ts';
 import { character } from '../world/manners.ts';
 import { roleFit } from '../world/style.ts';
-import { LEAGUE_NAMES, type Club, type Fixture, type World } from '../world/types.ts';
+import { leagues, type Club, type Fixture, type World } from '../world/types.ts';
 import { ordinal } from '../world/week.ts';
 import type { Desk } from './converse.ts';
 import { lifeOf } from './view.ts';
@@ -133,7 +133,7 @@ const them = (n: Now): Club | null => (n.f ? clubOf(n.w, n.f.home === n.w.me ? n
 export function whereWeAre(n: Now): string {
   const { f, live: l } = n, o = them(n);
   if (!f || !o) return 'In the office. No match of ours on the next matchday.';
-  const what = `${compName(f)}, ${f.home === n.w.me ? 'at home to' : 'away at'} ${o.name}`;
+  const what = `${compName(n.w, f)}, ${f.home === n.w.me ? 'at home to' : 'away at'} ${o.name}`;
   if (!l) return `Before the match. ${what}.`;
   const us = l.score[l.side], it = l.score[1 - l.side]!;
   return `At the match. ${what}. ${l.label[0]!.toUpperCase()}${l.label.slice(1)}, ${us === it ? `level at ${us}-${it}` : us > it ? `we lead ${us}-${it}` : `we are behind ${us}-${it}`}.`;
@@ -192,7 +192,7 @@ function rivals(n: Now): string {
   const page = pages(w).find(({ s }) => views(s, o.id).length && views(s, c.id).length), d = dangerMan(w, o);
   const figs = page ? TEAM.flatMap((t) => { const a = teamValue(t, views(page.s, c.id)), b = teamValue(t, views(page.s, o.id)); return a === null || b === null ? [] : [`${t.name}: us ${t.show(a)}, them ${t.show(b)}`]; }) : [];
   return [
-    `${o.name}, ${ordinal(place(w, o.id))} in the ${LEAGUE_NAMES[o.div]}. We are ${ordinal(place(w, c.id))} in the ${LEAGUE_NAMES[c.div]}. Their manager is ${o.boss.name}, whose side ${schoolOf(o).say}. Usual shape ${o.tactic.name}.`,
+    `${o.name}, ${ordinal(place(w, o.id))} in the ${leagues(w)[o.div]}. We are ${ordinal(place(w, c.id))} in the ${leagues(w)[c.div]}. Their manager is ${o.boss.name}, whose side ${schoolOf(o).say}. Usual shape ${o.tactic.name}.`,
     word.notes.length ? `What we have heard: ${o.boss.name} ${word.notes.join('; ')}.` : 'We have heard nothing about a special plan for us.',
     `${l ? 'They started with' : 'Their likely team'}:\n${xi.map((id, i) => ({ p: w.players[id], pos: slots[i]!.pos })).filter((x) => x.p).map(({ p, pos }) => `${pos} ${p!.last}, ${p!.age}: ${scores(w, p!.id)}; ${ratings(p!)}`).join('\n')}`,
     scouted(w, f),

@@ -14,7 +14,7 @@ import { clubOf } from '../world/brains.ts';
 import { cell, FAMILY, figBy, FIGS, FOUR_IN_FIVE, placeOf, playedAs, settled, swing, tallyOf, TEAM, teamBy, teamValue, valueOf, views, wobble, type Family, type Fig, type Season, type Tally } from '../world/numbers.ts';
 import type { Group } from '../world/style.ts';
 import type { Player } from '../world/player.ts';
-import { LEAGUE_NAMES, type Club, type World } from '../world/types.ts';
+import { leagues, type Club, type World } from '../world/types.ts';
 
 interface Man { p: Player; c: Club | null; as: Group; t: Tally }
 interface Ask { g: Group | ''; div: '' | '0' | '1' | 'me'; mins: number; age: number; q: string }
@@ -49,7 +49,7 @@ function Filters({ s, more }: { s: Season; more?: JSX.Element }): JSX.Element {
   const rest = (
     <div class="row wrap asks" style="align-items:flex-end;gap:12px">
       {!phone.value && <label class="field" style="flex:0 1 190px"><span>Played as</span>{as}</label>}
-      <label class="field" style="flex:0 1 170px"><span>Where</span><select value={a.div} onChange={(e) => set({ div: e.currentTarget.value as Ask['div'] })}><option value="">Both divisions</option><option value="0">{LEAGUE_NAMES[0]}</option><option value="1">{LEAGUE_NAMES[1]}</option><option value="me">Our own players</option></select></label>
+      <label class="field" style="flex:0 1 170px"><span>Where</span><select value={a.div} onChange={(e) => set({ div: e.currentTarget.value as Ask['div'] })}><option value="">Both divisions</option><option value="0">{leagues(W())[0]}</option><option value="1">{leagues(W())[1]}</option><option value="me">Our own players</option></select></label>
       <label class="field" style="flex:0 1 215px"><span>Minutes played</span><select value={a.mins} onChange={(e) => set({ mins: Number(e.currentTarget.value) })}><option value={0}>A third or more ({least(s, { ...a, mins: 0 })})</option>{[1, 90, 270, 450, 900, 1800].map((x) => <option key={x} value={x}>{x === 1 ? 'Any at all' : `${x} or more`}</option>)}</select></label>
       <label class="field" style="flex:0 1 110px"><span>Age up to</span><select value={a.age} onChange={(e) => set({ age: Number(e.currentTarget.value) })}><option value={0}>Any</option>{[19, 21, 23, 26, 29].map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
       <label class="field" style="flex:1 1 150px"><span>Name or club</span><input type="search" value={a.q} onInput={(e) => set({ q: e.currentTarget.value })} /></label>
@@ -144,7 +144,7 @@ export function Plot({ s }: { s: Season }): JSX.Element {
   return (
     <>
       <section class="panel col" style="gap:14px"><div><Seg label="Who" of={[['men', 'Players'], ['clubs', 'Clubs']]} value={of} onPick={setOf} /></div>
-        {of === 'men' ? <Filters s={s} /> : <div><Seg label="Division" of={[['0', LEAGUE_NAMES[0]], ['1', LEAGUE_NAMES[1]]]} value={div} onPick={setDiv} /></div>}</section>
+        {of === 'men' ? <Filters s={s} /> : <div><Seg label="Division" of={[['0', leagues(w)[0]], ['1', leagues(w)[1]]]} value={div} onPick={setDiv} /></div>}</section>
       <section class="panel"><div class="row wrap" style="margin-bottom:12px;gap:10px 22px"><label class="row small"><span class="mist">Up</span>{of === 'men' ? <Pick value={y} on={setY} keeper={a.g === 'GK'} label="Up the side" /> : team(cy, setCy, 'Up the side')}</label><label class="row small"><span class="mist">Across</span>{of === 'men' ? <Pick value={x} on={setX} keeper={a.g === 'GK'} label="Along the bottom" /> : team(cx, setCx, 'Along the bottom')}</label></div>
         <Scatter dots={dots} x={of === 'men' ? fx : tx} y={of === 'men' ? fy : ty} /></section>
     </>

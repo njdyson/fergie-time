@@ -6,7 +6,7 @@ import { clubOf } from '../world/brains.ts';
 import { clubOfPlayer } from '../world/market.ts';
 import { cupRound, dateOf, early, roundOn, table, winnerOf } from '../world/season.ts';
 import { seasonTotal } from '../world/week.ts';
-import { CUP_NAME, LEAGUE_NAMES, type Fixture } from '../world/types.ts';
+import { cupName, leagues, type Fixture } from '../world/types.ts';
 import type { SeasonLine } from '../world/player.ts';
 import { Archive, WatchIcon } from './film.tsx';
 import { phone } from './screen.ts';
@@ -15,9 +15,9 @@ export function League(): JSX.Element {
   const t = tab.value.league ?? 'table', set = (k: string): void => { tab.value = { ...tab.value, league: k }; }, [div, setDiv] = useState<0 | 1>(me().div);
   return (
     <>
-      <h1>{t === 'cup' ? CUP_NAME : t === 'film' ? 'Goals and chances' : t === 'past' ? 'Roll of honour' : LEAGUE_NAMES[div]}</h1>
-      <Tabs of={phone.value ? [['table', 'Table'], ['games', 'Fixtures'], ['numbers', 'Players'], ['cup', 'Cup'], ['film', 'Goals'], ['past', 'Honours']] : [['table', 'Table'], ['games', 'Fixtures and results'], ['numbers', 'Leading players'], ['cup', CUP_NAME], ['film', 'Goals and chances'], ['past', 'Roll of honour']]} value={t} onPick={set} />
-      {t !== 'cup' && t !== 'film' && t !== 'past' && <Seg label="Division" of={[['0', LEAGUE_NAMES[0]], ['1', LEAGUE_NAMES[1]]]} value={String(div) as '0' | '1'} onPick={(k) => setDiv(Number(k) as 0 | 1)} />}
+      <h1>{t === 'cup' ? cupName(W()) : t === 'film' ? 'Goals and chances' : t === 'past' ? 'Roll of honour' : leagues(W())[div]}</h1>
+      <Tabs of={phone.value ? [['table', 'Table'], ['games', 'Fixtures'], ['numbers', 'Players'], ['cup', 'Cup'], ['film', 'Goals'], ['past', 'Honours']] : [['table', 'Table'], ['games', 'Fixtures and results'], ['numbers', 'Leading players'], ['cup', cupName(W())], ['film', 'Goals and chances'], ['past', 'Roll of honour']]} value={t} onPick={set} />
+      {t !== 'cup' && t !== 'film' && t !== 'past' && <Seg label="Division" of={[['0', leagues(W())[0]], ['1', leagues(W())[1]]]} value={String(div) as '0' | '1'} onPick={(k) => setDiv(Number(k) as 0 | 1)} />}
       {t === 'table' && <Table div={div} />}{t === 'games' && <Games div={div} />}{t === 'numbers' && <Numbers div={div} />}{t === 'cup' && <Cup />}{t === 'film' && <Archive />}{t === 'past' && <Past />}
     </>
   );
@@ -72,7 +72,7 @@ function Numbers({ div }: { div: 0 | 1 }): JSX.Element {
 
 function Cup(): JSX.Element {
   const w = W(), rounds = w.calendar.filter((d) => d.kind === 'cup').map(({ round: r }) => ({ n: cupRound(r), r, fs: w.fixtures.filter((f) => f.comp === 'cup' && f.round === r) })).filter((x) => x.fs.length).reverse();
-  if (!rounds.length) return <section class="panel"><p class="empty">{early(w.clubs).length ? 'All forty-four clubs enter. The Second Division play a preliminary round first, and the First Division join the winners after it.' : 'All thirty-two clubs enter. The first round is drawn after round four of the league.'}</p></section>;
+  if (!rounds.length) return <section class="panel"><p class="empty">{early(w.clubs).length ? `All forty-four clubs enter. The ${leagues(w)[1]} play a preliminary round first, and the ${leagues(w)[0]} join the winners after it.` : 'All thirty-two clubs enter. The first round is drawn after round four of the league.'}</p></section>;
   return <div class="stack">{rounds.map((x) => <section key={x.r} class="panel"><header><h2>{x.n}</h2></header><div class="cols even" style="gap:4px 24px">{x.fs.map((f) => <Result key={f.id} f={f} />)}</div></section>)}</div>;
 }
 
@@ -82,7 +82,7 @@ function Past(): JSX.Element {
   if (!w.past.length) return <section class="panel"><p class="empty">Nothing has been won yet. The first names go up at the end of the season.</p></section>;
   return (
     <section class="panel flush"><div class="scroll"><table>
-      <thead><tr><th>Season</th><th>{LEAGUE_NAMES[0]}</th><th>{LEAGUE_NAMES[1]}</th><th>{CUP_NAME}</th><th>Top scorer</th><th>Best player</th></tr></thead>
+      <thead><tr><th>Season</th><th>{leagues(w)[0]}</th><th>{leagues(w)[1]}</th><th>{cupName(w)}</th><th>Top scorer</th><th>Best player</th></tr></thead>
       <tbody>{[...w.past].reverse().map((s) => <tr key={s.season}><td class="num">{`${2025 + s.season}/${String(26 + s.season).slice(-2)}`}</td><td>{won(s.champion)}</td><td>{won(s.second)}</td><td>{won(s.cup)}</td><td class="nowrap">{s.scorer[0]}, {s.scorer[2]}</td><td class="nowrap">{s.player[0]}</td></tr>)}</tbody>
     </table></div></section>
   );

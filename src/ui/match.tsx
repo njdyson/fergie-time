@@ -69,14 +69,14 @@ export function Match(): JSX.Element {
   const card = (c: Club) => ({ id: c.id, name: c.name, short: c.short, colours: c.colours }), seed = mine.id * 31 + 7;
   const reel = useRef<Omit<Showing, 'first'> | null>(null);
   /** the match just played, ready to be watched back */
-  const film = (): Omit<Showing, 'first'> => (reel.current ??= { title: compName(mine), side, home: card(h), away: card(a), kits, seed, half: sess.current!.half(), passages: passages(played(), 'extended'), whole: wholeMatch(played()), passes: passesOf(sess.current!.tape) });
+  const film = (): Omit<Showing, 'first'> => (reel.current ??= { title: compName(w, mine), side, home: card(h), away: card(a), kits, seed, half: sess.current!.half(), passages: passages(played(), 'extended'), whole: wholeMatch(played()), passes: passesOf(sess.current!.tape) });
   const finish = async (): Promise<void> => {
     const s = sess.current!, r = s.report()!;
     setBusy(true);
     try {
       const rest = await others.current!;
       after.current = r;
-      keepFilm(reelsOf(played(), { match: `${w.season}-${mine.id}`, season: w.season, md: w.md, comp: compName(mine), home: card(h), away: card(a), side, score: r.score, pens: r.pens }, kits, seed));
+      keepFilm(reelsOf(played(), { match: `${w.season}-${mine.id}`, season: w.season, md: w.md, comp: compName(w, mine), home: card(h), away: card(a), side, score: r.score, pens: r.pens }, kits, seed));
       // a man a scout is following may have been playing against us
       const film: Scouted[] = beingWatched(w).flatMap((who) => { const ps = passagesOf(played(), setup.setup, who); return ps.length ? [{ who, reel: { half: s.half(), kits, seed, passages: ps } }] : []; });
       s.close();
@@ -87,7 +87,7 @@ export function Match(): JSX.Element {
   };
   const css = { '--club': me().colours[0], '--home': side === 0 ? 'var(--us)' : 'var(--them)', '--away': side === 0 ? 'var(--them)' : 'var(--us)' };
   if (stage === 'pre') return <div class="shell" style={css}><Preview f={mine} watch={watch} setWatch={setWatch} kick={kick} /></div>;
-  if (stage === 'live') return <div class="match onair" style={css}><Live s={sess.current!} h={h} a={a} side={side} kits={kits} live={live} day={day} finish={finish} busy={busy} of={{ title: compName(mine), side, home: card(h), away: card(a), kits, seed, half: 0 }} f={mine} rewatch={() => roll(film())} /></div>;
+  if (stage === 'live') return <div class="match onair" style={css}><Live s={sess.current!} h={h} a={a} side={side} kits={kits} live={live} day={day} finish={finish} busy={busy} of={{ title: compName(w, mine), side, home: card(h), away: card(a), kits, seed, half: 0 }} f={mine} rewatch={() => roll(film())} /></div>;
   return <div class="shell" style={css}><PostMatch f={mine} side={side} r={after.current!} taught={W().reports.find((x) => x.fixture === mine.id && x.season === w.season)?.taught ?? null} done={afterDay} watch={(t) => roll(film(), t)} film={() => Promise.resolve(film())} /></div>;
 }
 /** Start the film at the beginning, or at something that happened. */
@@ -117,7 +117,7 @@ function Preview({ f, watch, setWatch, kick }: { f: Fixture; watch: Watch; setWa
   const eleven = <ul class="list small">{men.map((p, i) => <li key={p.id} class="row" style="padding:5px 0"><Num p={p} /><PosTag pos={c.tactic.slots[i]!.pos} /><span class="grow"><PlayerLink p={p} /></span>{status(p) && <span class={`tag ${status(p)!.tone}`}>{status(p)!.text}</span>}<span style="width:46px"><Meter v={p.energy} label="Energy" /></span></li>)}</ul>;
   return (
     <main class="page preview" style="max-width:1180px">
-      <div class="row between wrap"><button class="btn quiet back" onClick={() => { mode.value = 'game'; }}>Back to the office</button><span class="mist">{compName(f)}</span></div>
+      <div class="row between wrap"><button class="btn quiet back" onClick={() => { mode.value = 'game'; }}>Back to the office</button><span class="mist">{compName(w, f)}</span></div>
       <div class="meeting"><Head c={clubOf(w, f.home)} /><span class="wide haze" style="font-size:1.6rem">v</span><Head c={clubOf(w, f.away)} /></div>
       <div class="cols two">
         <div class="stack">
