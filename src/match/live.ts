@@ -29,7 +29,7 @@ export type Op =
   | { kind: 'talk'; side: Side; talk: Talk; weight: number }
   | { kind: 'auto'; side: Side; auto: boolean };
 
-export interface Man { id: string; name: string; num: number; pos: Pos; energy: number; conf: number; frus: number; hurt: number; yellow: number; off: boolean; rating: number; since: number; goals: number; assists: number; note: number }
+export interface Man { id: string; name: string; num: number; pos: Pos; /** which place in the tactics is his */ slot: number; energy: number; conf: number; frus: number; hurt: number; yellow: number; off: boolean; rating: number; since: number; goals: number; assists: number; note: number }
 export interface TeamCount { shots: number; on: number; xg: number; passes: number; ok: number; corners: number; fouls: number; tackles: number; poss: number; subs: number; pending: string[] }
 /** How things stand, taken every thirty seconds. */
 export interface Sample { t: number; min: number; score: [number, number]; men: Man[]; teams: [TeamCount, TeamCount]; flow: number }
@@ -120,7 +120,7 @@ export class LiveMatch {
     const men = S.P.map((p): Man => {
       const base = { id: p.id, name: p.name, num: p.num, pos: p.pos, side: p.side, mins: Math.max(1, (S.tick - p.since) / 600), started: p.since === 0, off: false, sub: p.since > 0, energy: p.energy, conf: p.conf, hurt: p.hurt, yellow: p.yellow, red: p.off && p.hurt < 0.4, st: p.st, hab: p.hab, bonds: p.bonds, foes: p.foes } as unknown as Omit<Line, 'rating'>;
       return {
-        id: p.id, name: p.name, num: p.num, pos: p.pos, energy: r2(p.energy), conf: r2(p.conf), frus: r2(p.frus), hurt: r2(p.hurt), yellow: p.yellow, off: p.off,
+        id: p.id, name: p.name, num: p.num, pos: p.pos, slot: p.slot, energy: r2(p.energy), conf: r2(p.conf), frus: r2(p.frus), hurt: r2(p.hurt), yellow: p.yellow, off: p.off,
         rating: rateLine(base, S.score[p.side], S.score[1 - p.side]!), since: p.since, goals: p.st.goals, assists: p.st.assists, note: r2(Math.max(...p.respect)),
       };
     });
