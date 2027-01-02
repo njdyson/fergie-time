@@ -1,6 +1,6 @@
 /**
- * What bodies can and cannot do. Nothing in here is anybody's choice: these are fitted by lab/evolve.ts until matches
- * between players who know what they are doing look like real ones.
+ * What bodies can and cannot do. Nothing in here is anybody's choice. Some are fitted by lab/evolve.ts and some set by
+ * hand (FIXED, in the same file), until matches between players who know what they are doing look like real ones.
  */
 export const BODY = {
   /** How much a man on his toes spoils a pass. */
