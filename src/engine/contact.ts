@@ -492,7 +492,7 @@ function block(S: MatchState, p: MP): void {
   const through = chance(R, 0.22);
   const skew = !through && chance(R, 0.85);
   const na = through ? a + gauss(R) * 0.35 : skew ? a + (rand(R) < 0.5 ? 1 : -1) * (0.7 + 0.5 * rand(R)) : a + Math.PI + gauss(R) * 0.9;
-  const v = hyp(b.vx, b.vy) * (through ? 0.6 : skew ? 0.8 : 0.28);
+  const v = hyp(b.vx, b.vy) * (through ? 0.6 : skew ? 0.95 : 0.28);
   b.vx = Math.cos(na) * v; b.vy = Math.sin(na) * v; b.vz = rand(R) * 4;
   const xg = b.xg, shooterSide = (1 - p.side) as Side;
   b.own = -1; b.last = p.idx; b.lastSide = p.side; b.kicker = -1; b.kind = ''; b.target = -1; b.offs = 0; b.sp = -1; b.xg = 0;
