@@ -20,7 +20,7 @@ import { account, cloudSlots, exportFile, fetchCloud, isKept, loadSlot, overrule
 import { cards, discard, dropFilm, keep, openCupboard, putAll, syncFilm, takeAll } from './cupboard.ts';
 import { listed, openReel, type Card, type Reel } from '../match/film.ts';
 import { kitsFor } from '../match/pitchview.ts';
-import { compName } from '../world/season.ts';
+import { compName, type Size } from '../world/season.ts';
 import type { Club, Fixture } from '../world/types.ts';
 import type { Pos } from '../engine/types.ts';
 
@@ -137,8 +137,8 @@ export const year = signal<Year | null>(null);
 export const taking = signal<{ club: string; deal: Deal; /** what the club was called before you */ was: Rename } | null>(null);
 
 /** Build the world a year early and play that year in the background, while you choose a club and meet its people. */
-export function begin(seed: string, manager: string): void {
-  const w = yearBefore(seed, manager);
+export function begin(seed: string, manager: string, size: Size): void {
+  const w = yearBefore(seed, manager, size);
   world = w; norms = null; scoutsAt.value = {}; coachAt.value = null; groundAt.value = null; training_ = null; trialsAt.value = {};
   slot = `c${Date.now().toString(36)}`; working.value = null; taking.value = null;
   rev.value++;

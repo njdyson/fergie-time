@@ -5,10 +5,10 @@ import { ClubLink, money } from './kit.tsx';
 import { useTip } from './charts.tsx';
 import { Info } from './hint.tsx';
 import { clubOf, squadOf } from '../world/brains.ts';
-import { crowdAt, CUP_PRIZE, earned, homeOf, leaguePrize, outlook, playerWages, pullOf, result, seasonPay, spent, takeFrom, ticket, type Outlook } from '../world/money.ts';
+import { crowdAt, cupLeft, cupPrize, earned, homeOf, leaguePrize, outlook, playerWages, pullOf, result, seasonPay, spent, takeFrom, ticket, type Outlook } from '../world/money.ts';
 import { ordinal } from '../world/week.ts';
 import { FULL } from '../world/boardroom.ts';
-import { CUP_ROUNDS, dateOf } from '../world/season.ts';
+import { cupRound, dateOf, early, FINAL, sizeOf, weeksIn } from '../world/season.ts';
 import { staffWages } from '../world/staff.ts';
 import { LEAGUE_NAMES, type Books, type Club, type Fixture, type World } from '../world/types.ts';
 
@@ -125,7 +125,7 @@ const Line = ({ l, s, v }: { l: ComponentChildren; s?: string | null; v: string 
 // ── Crowds ──────────────────────────────────────────────────────────────────
 
 function Crowds(): JSX.Element {
-  const w = W(), c = me(), { tip, show, hide, box } = useTip(), home = w.fixtures.filter((f) => f.home === c.id && !(f.comp === 'cup' && f.round === 4)).sort((a, b) => a.md - b.md), been = home.filter((f) => f.score), next = home.find((f) => !f.score);
+  const w = W(), c = me(), { tip, show, hide, box } = useTip(), home = w.fixtures.filter((f) => f.home === c.id && !(f.comp === 'cup' && f.round === FINAL)).sort((a, b) => a.md - b.md), been = home.filter((f) => f.score), next = home.find((f) => !f.score);
   const mean = been.reduce((s, f) => s + f.gate, 0) / Math.max(1, been.length);
   return (
     <section class="panel"><header><h2>Crowds<Info about="crowds" text={'Recent results | the last five count, and it is the quickest way to fill the ground\nWhere we are in the table | counts for more as the season goes on\nThe visitors | big clubs bring people in\nThe cup | early rounds draw fewer, late ones more\nTicket prices | when they go up, a few people stay away'} /></h2></header>
@@ -159,17 +159,17 @@ function Ground({ w, c }: { w: World; c: Club }): JSX.Element {
 // ── What results are worth ──────────────────────────────────────────────────
 
 function Stakes(): JSX.Element {
-  const w = W(), c = me(), o = outlook(w), still = w.cupIn.includes(c.id) ? w.calendar.slice(w.md).find((d) => d.kind === 'cup') : undefined, left = still ? CUP_PRIZE.slice(still.round).reduce<number>((a, b) => a + b, 0) : 0, cup = c.books.prize + c.books.cupGate;
+  const w = W(), c = me(), o = outlook(w), still = w.cupIn.includes(c.id) ? w.calendar.slice(w.md).find((d) => d.kind === 'cup' && (d.round >= 0 || early(w.clubs).includes(c.id))) : undefined, left = still ? cupLeft(still.round) : 0, cup = c.books.prize + c.books.cupGate;
   // up, and safe with a place to spare; or down, and straight back among the front runners
-  const other = (1 - c.div) as 0 | 1, then = other ? 3 : 13, move = seasonPay(other, c.rep + (c.div ? 0.04 : -0.04), c.seats, homeOf(c).added) + leaguePrize(other, then) - seasonPay(c.div, c.rep, c.seats, homeOf(c).added) - leaguePrize(c.div, o.at), full = takeFrom(c, c.seats);
+  const other = (1 - c.div) as 0 | 1, size = sizeOf(w.clubs), n = size[c.div], then = other ? 3 : size[0] - 3, weeks = weeksIn(w.calendar), move = seasonPay(other, c.rep + (c.div ? 0.04 : -0.04), c.seats, homeOf(c).added, weeks) + leaguePrize(other, then, size[other]) - seasonPay(c.div, c.rep, c.seats, homeOf(c).added, weeks) - leaguePrize(c.div, o.at, n), full = takeFrom(c, c.seats);
   return (
     <section class="panel"><header><h2>What results are worth</h2></header>
       <ul class="list">
-        <Line l="Each place in the table" s={`${ordinal(o.at)} pays ${money(leaguePrize(c.div, o.at))}, and 1st pays ${money(leaguePrize(c.div, 1))}`} v={money(leaguePrize(c.div, 1) - leaguePrize(c.div, 2))} />
-        {still ? <Line l="Winning the next cup tie" s={`${CUP_ROUNDS[still.round]}. Win the cup from here and it is ${money(left)}, plus half of every gate`} v={money(CUP_PRIZE[still.round]!)} /> : <Line l="The cup" s="We are out of it. This is what the run brought in" v={money(cup)} />}
+        <Line l="Each place in the table" s={`${ordinal(o.at)} pays ${money(leaguePrize(c.div, o.at, n))}, and 1st pays ${money(leaguePrize(c.div, 1, n))}`} v={money(leaguePrize(c.div, 1, n) - leaguePrize(c.div, 2, n))} />
+        {still ? <Line l="Winning the next cup tie" s={`${cupRound(still.round)}. Win the cup from here and it is ${money(left)}, plus half of every gate`} v={money(cupPrize(still.round))} /> : <Line l="The cup" s="We are out of it. This is what the run brought in" v={money(cup)} />}
         <Line l="A full house" s="Every seat sold, for one match" v={money(full)} />
         <Line l="Winning five in a row" s="More through the gate at each home match than after five defeats" v={money(takeFrom(c, 0.16 * 1.4 * homeOf(c).fans))} />
-        <Line l={c.div ? 'Going up' : 'Going down'} s={c.div ? 'A season in the First Division from television, sponsors and prizes, even finishing 13th, after the higher running costs' : 'A season in the Second Division from television, sponsors and prizes, even finishing 3rd, after the lower running costs'} v={signed(move)} />
+        <Line l={c.div ? 'Going up' : 'Going down'} s={c.div ? `A season in the First Division from television, sponsors and prizes, even finishing ${ordinal(then)}, after the higher running costs` : 'A season in the Second Division from television, sponsors and prizes, even finishing 3rd, after the lower running costs'} v={signed(move)} />
       </ul>
     </section>
   );

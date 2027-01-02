@@ -3,7 +3,7 @@ import { clubOf, selectSide, squadOf } from '../brains.ts';
 import { agree, bid, clubOfPlayer, sign, windowOpen } from '../market.ts';
 import { blankTrace, type Player } from '../player.ts';
 import { runMatch } from '../run.ts';
-import { ROUNDS, table } from '../season.ts';
+import { played, table } from '../season.ts';
 import { landGround } from '../growing.ts';
 import type { World } from '../types.ts';
 import { closeMatchday, openMatchday } from '../week.ts';
@@ -63,9 +63,9 @@ describe('a career', () => {
   it('plays a complete, fair season', () => {
     const w = fresh('season');
     while (w.state !== 'seasonEnd') week(w);
-    for (const d of [0, 1] as const) { const t = table(w, d); expect(t).toHaveLength(16); for (const r of t) expect(r.p).toBe(ROUNDS); }
+    for (const d of [0, 1] as const) { const t = table(w, d); expect(t).toHaveLength(16); for (const r of t) expect(r.p).toBe(30); }
     const league = w.fixtures.filter((f) => f.comp !== 'cup');
-    for (const c of w.clubs) { expect(league.filter((f) => f.home === c.id)).toHaveLength(ROUNDS / 2); expect(league.filter((f) => f.away === c.id)).toHaveLength(ROUNDS / 2); }
+    for (const c of w.clubs) { expect(league.filter((f) => f.home === c.id)).toHaveLength(15); expect(league.filter((f) => f.away === c.id)).toHaveLength(15); }
     expect(w.fixtures.filter((f) => f.comp === 'cup')).toHaveLength(31);
     const up = table(w, 1).slice(0, 3).map((r) => r.id), down = table(w, 0).slice(-3).map((r) => r.id);
     nextSeason(w);
@@ -74,6 +74,13 @@ describe('a career', () => {
     for (const id of down) expect(clubOf(w, id).div).toBe(1);
   });
 
+  it('remembers matches in the order they were played, cup ties among them', () => {
+    const w = fresh('order');
+    while (w.md < 7) week(w);
+    expect(w.fixtures.filter((f) => f.comp === 'cup' && f.score).length).toBeGreaterThan(0);
+    // form is written down match by match, so it knows the true order
+    for (const c of w.clubs) expect(played(w, c.id).map((f) => { const d = (f.score![0] - f.score![1]) * (f.home === c.id ? 1 : -1); return d > 0 ? 'W' : d < 0 ? 'L' : 'D'; }).join('')).toBe(c.form);
+  });
   it('means it when it sacks you, even on the last day', () => {
     const w = fresh('sack'); while (w.md < w.calendar.length - 1) { week(w); w.board.confidence = 60; }
     w.board.confidence = -50;

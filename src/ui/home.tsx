@@ -6,7 +6,7 @@ import { ClubLink, Crest, Face, list, Pips, PlayerLink, Rate, StaffFace, status 
 import { dangerMan, oldScores } from '../world/opponents.ts';
 import { assistantOf, coachOf, watcher } from '../world/staff.ts';
 import { clubOf, available, schoolOf, squadOf } from '../world/brains.ts';
-import { compName, place, table } from '../world/season.ts';
+import { compName, FINAL, place, played, table } from '../world/season.ts';
 import { ordinal } from '../world/week.ts';
 import type { Player } from '../world/player.ts';
 import { title } from '../world/style.ts';
@@ -14,7 +14,7 @@ import type { Taught } from '../world/learning.ts';
 import type { Report } from '../world/report.ts';
 import { watchCard } from './film.tsx';
 import { ours } from './cupboard.ts';
-import { CUP_NAME, type Club, type Fixture, type World } from '../world/types.ts';
+import { CUP_NAME, LEAGUE_NAMES, type Club, type Fixture, type World } from '../world/types.ts';
 import { Words } from './words.tsx';
 import { Inbox, Pressing } from './inbox.tsx';
 import { RivalGist } from './rival.tsx';
@@ -59,7 +59,7 @@ function Next({ f }: { f: Fixture }): JSX.Element {
   const team = (x: Club): JSX.Element => <div class="col" style="align-items:center;text-align:center;gap:8px;min-width:0"><Crest club={x} size={72} /><h2 style="font-size:1.35rem">{x.id === w.me ? x.name : <ClubLink c={x} />}</h2><span class="small mist">{x.form ? ordinal(place(w, x.id)) : schoolOf(x).name}{x.div !== c.div ? ` in the ${x.div === 0 ? 'First' : 'Second'}` : ''}</span><Pips form={x.form} /></div>;
   return (
     <section class="panel lit">
-      <header><h3 class="mist">{compName(f)}</h3><span class="small mist">{f.comp === 'cup' && f.round === 4 ? 'National stadium' : clubOf(w, f.home).ground}</span></header>
+      <header><h3 class="mist">{compName(f)}</h3><span class="small mist">{f.comp === 'cup' && f.round === FINAL ? 'National stadium' : clubOf(w, f.home).ground}</span></header>
       <div class="meet" style="display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center">{team(clubOf(w, f.home))}<span class="haze wide">v</span>{team(clubOf(w, f.away))}</div>
       <ul class="list" style="margin-top:14px">
         <li><b>{o.boss.name}</b> <span class="mist">sets up a side that {schoolOf(o).say}. Usually {o.tactic.name}.</span></li>
@@ -72,7 +72,7 @@ function Next({ f }: { f: Fixture }): JSX.Element {
 }
 function NoGame(): JSX.Element {
   const w = W(), d = w.calendar[w.md];
-  return <section class="panel lit"><h2>No match for you this time</h2><p class="note" style="margin-top:8px">{d?.kind === 'cup' ? `It is the ${d.label.toLowerCase()} of the ${CUP_NAME} and you are out of it. Your players get a rest.` : 'The season is over.'}</p></section>;
+  return <section class="panel lit"><h2>No match for you this time</h2><p class="note" style="margin-top:8px">{!d ? 'The season is over.' : d.kind === 'league' ? `Only the ${LEAGUE_NAMES[1 - me().div]} are playing this midweek. Your players get a rest.` : w.cupIn.includes(w.me) ? `It is the ${d.label.toLowerCase()} of the ${CUP_NAME}. You come in at the next one.` : `It is the ${d.label.toLowerCase()} of the ${CUP_NAME} and you are out of it. Your players get a rest.`}</p></section>;
 }
 
 function Around(): JSX.Element {
@@ -86,7 +86,7 @@ function Around(): JSX.Element {
 
 export const mood = (v: number): string => (v > 80 ? 'They would follow you anywhere' : v > 62 ? 'Delighted with you' : v > 45 ? 'Satisfied' : v > 30 ? 'Asking questions' : v > 15 ? 'Losing patience' : 'One more bad result');
 function Board(): JSX.Element {
-  const w = W(), c = me(), last = [...w.fixtures].reverse().find((f) => f.score && (f.home === c.id || f.away === c.id));
+  const w = W(), c = me(), last = played(w, c.id).at(-1);
   return (
     <section class="panel"><header><h2>The board</h2><button class="btn quiet small" onClick={() => go('club')}>Details</button></header>
       <p><b>{w.board.text}</b></p><div class="meter" style="margin:10px 0 6px;height:8px"><i style={{ width: `${w.board.confidence}%`, background: w.board.confidence > 45 ? 'var(--good)' : w.board.confidence > 22 ? 'var(--amber)' : 'var(--bad)' }} /></div><p class="small mist">{mood(w.board.confidence)}.{last ? ` Last time out you ${sayResult(w, last, c)}` : ''}</p>

@@ -8,7 +8,7 @@ import { news } from './news.ts';
 import { opinion, type Player } from './player.ts';
 import { GONE } from './places.ts';
 import type { Report } from './report.ts';
-import { CUP_ROUNDS } from './season.ts';
+import { cupRound } from './season.ts';
 import { assistantOf } from './staff.ts';
 import type { Fixture, World } from './types.ts';
 import { meant } from './voice.ts';
@@ -74,7 +74,7 @@ const trailing = (was: string, yes: string, skip: string): number => { let n = 0
 /** My match is over and its figures are in, but nobody has rested yet. `out` are those who could not have played. */
 export function afterMatch(w: World, f: Fixture, rep: Report, out: ReadonlySet<string>): void {
   const c = clubOf(w, w.me), side = f.home === w.me ? 0 : 1, them = clubOf(w, side ? f.home : f.away).name, squad = squadOf(w, c), fresh: Array<{ p: Player; m: Memory }> = [];
-  const big = f.comp === 'cup' && f.round >= 2, tie = big ? `the ${CUP_ROUNDS[f.round]!.toLowerCase()}` : them;
+  const big = f.comp === 'cup' && f.round >= 2, tie = big ? `the ${cupRound(f.round).toLowerCase()}` : them;
   const note = (p: Player, k: Happening, o: Parameters<typeof remember>[3] = {}): void => { fresh.push({ p, m: remember(w, p, k, o) }); };
   const run = (x: string, n: number): boolean => c.form.slice(-n) === x.repeat(n) && c.form.slice(-n - 1) !== x.repeat(n + 1);
   const leaders = squad.filter((p) => lean(p, 'lead') > 0.5 && p.content > 0.45), lost = run('L', 4), won = run('W', 5);
@@ -102,7 +102,7 @@ export function afterMatch(w: World, f: Fixture, rep: Report, out: ReadonlySet<s
     // a good leader keeps heads up
     if (lost) note(p, 'losing', { n: 4, much: Math.max(0.5, 1 - 0.15 * leaders.filter((q) => q !== p).length) });
     if (won) note(p, 'winning', { n: 5 });
-    if (w.md === 18 && p.contract <= 1 && p.age < 33 && (I.was.match(/[SP]/g)?.length ?? 0) >= 7) note(p, 'waiting');
+    if (w.md === Math.ceil(w.calendar.length / 2) && p.contract <= 1 && p.age < 33 && (I.was.match(/[SP]/g)?.length ?? 0) >= 7) note(p, 'waiting');
     // and some things come out just from being around him
     for (const x of traitsOf(p)) shows(p, x.t, 0.04);
   }

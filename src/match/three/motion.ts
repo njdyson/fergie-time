@@ -476,7 +476,7 @@ export class Motion {
         if (gk) this.stop(r, raw, k, is, true, add);
         else if (live(k - 1)) {
           const side = is < 11 ? 0 : 1, lost = was >= 0 && !kicked && (was < 11 ? 0 : 1) !== side, up = raw(k - 1, 2);
-          add(is, k, lost ? 'lunge' : up > 0.75 && up < 1.7 ? 'chest' : 'trap', { z: lost ? 0 : Math.min(up, 1.25), face: Math.atan2(raw(k - 1, 1) - raw(k, 4 + is * 2), raw(k - 1, 0) - raw(k, 3 + is * 2)) });
+          add(is, k, lost ? 'lunge' : up > 0.95 && up < 1.7 ? 'chest' : 'trap', { z: lost ? 0 : Math.min(up, 1.25), face: Math.atan2(raw(k - 1, 1) - raw(k, 4 + is * 2), raw(k - 1, 0) - raw(k, 3 + is * 2)) });
         }
         continue;
       }
@@ -486,7 +486,7 @@ export class Motion {
           const i = was >= 0 ? near(k, was < 11 ? 1 : 0) : near(k, -1);
           if (i < 0) continue;
           if (i % 11 === 0 && act(k, i) === Act.DIVE) this.stop(r, raw, k, i, true, add);
-          else add(i, k, z > 1.3 ? 'head' : was >= 0 ? 'lunge' : z > 0.7 && out < 0.9 ? 'chest' : 'kick', { face: Math.atan2(oy, ox), power: out * 10 });
+          else add(i, k, z > 1.3 ? 'head' : was >= 0 ? 'lunge' : z > 0.95 && out < 0.9 ? 'chest' : z > 0.7 && out < 0.9 ? 'trap' : 'kick', { face: Math.atan2(oy, ox), power: out * 10 });
         }
       }
     }
@@ -658,7 +658,7 @@ const [ex, ey] = this.spot(m), z = k * N + i, cx = ex - x[z]!, cy = ey - y[z]!;
     if (m.kind === 'dive') { const q = Math.sin(m.tilt) * 1.15 + (m.got ? 0 : 0.3); tx += s * m.side * q; ty -= c * m.side * q; }
     else {
       // a ball up in the air is met at the end of a long leg
-      const on = m.kind === 'kick' ? (m.punt ? 0.2 : 0.5 * ease((m.z - 0.35) / 0.5)) : m.kind === 'trap' ? 0.3 * ease((m.z - 0.35) / 0.5) : 0, f = { kick: 0.34, head: 0.16, trap: 0.42, chest: 0.3, lunge: 0.72, throw: 0.34, gather: 0.42, fall: 0 }[m.kind as Exclude<MoveKind, 'dive'>], a = m.kind === 'kick' || m.kind === 'trap' || m.kind === 'lunge' ? (0.13 + (m.kind === 'kick' ? clamp((m.z - 0.4) * 0.3, 0, 0.16) : 0)) * m.side : 0;
+      const on = m.kind === 'kick' ? (m.punt ? 0.2 : 0.5 * ease((m.z - 0.35) / 0.5)) : m.kind === 'trap' ? 0.3 * ease((m.z - 0.35) / 0.5) : 0, f = { kick: 0.34, head: 0.16, trap: 0.42, chest: 0.14, lunge: 0.72, throw: 0.34, gather: 0.42, fall: 0 }[m.kind as Exclude<MoveKind, 'dive'>], a = m.kind === 'kick' || m.kind === 'trap' || m.kind === 'lunge' ? (0.13 + (m.kind === 'kick' ? clamp((m.z - 0.4) * 0.3, 0, 0.16) : 0)) * m.side : 0;
       tx -= c * (f + on) - s * a; ty -= s * (f + on) + c * a;
     }
     return [tx, ty];
