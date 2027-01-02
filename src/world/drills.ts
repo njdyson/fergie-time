@@ -65,7 +65,8 @@ export function empty(): MatchState {
   return S;
 }
 export const put = (p: MP, x: number, y: number): void => { p.x = p.tx = x; p.y = p.ty = y; p.vx = p.vy = 0; };
-export const give = (S: MatchState, p: MP): void => { const b = S.ball; b.own = b.last = p.idx; b.lastSide = p.side; b.x = p.x; b.y = p.y; p.gotAt = S.tick; };
+/** He has it at his feet, and has had for a couple of seconds: a ball struck the moment it arrives goes anywhere. */
+export const give = (S: MatchState, p: MP): void => { const b = S.ball; b.own = b.last = p.idx; b.lastSide = p.side; b.x = p.x; b.y = p.y; p.gotAt = S.tick - 20; };
 const clamp1 = (x: number): number => Math.max(0, Math.min(1, x));
 
 /** One on one with a keeper, 7 to 17 metres out. */

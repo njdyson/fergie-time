@@ -625,6 +625,7 @@ function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
   if (won) { robbed(S, d, c, takeOn); return true; }
   // gone past him
   d.busy = S.tick + (takeOn ? 9 : 6) + Math.round(4 * (1 - d.sk.agility) + 8 * rush);
+  d.beat = d.busy;
   learnDuel(c, d, true);
   if (takeOn) {
     c.st.takeOnsOk++;
@@ -632,6 +633,7 @@ function challenge(S: MatchState, d: MP, c: MP, takeOn: boolean): boolean {
     lift(c, 0.055); lift(d, -0.05); annoy(d, 0.07);
     c.act = Act.CARRY;
     c.think = S.tick + 7;
+    c.away = S.tick + BODY.burst;
     c.wind = Math.min(1, c.wind + 0.1);
     const before = threat(S, c.side, c.x, c.y);
     c.st.threat += Math.max(0, threat(S, c.side, c.tx, c.ty) - before);

@@ -113,6 +113,9 @@ The same currency runs through everything, so nobody is told what to do.
 - **Out of possession** each man prices the same few jobs by how much they would take off the other side's chance of a goal: go to the ball, get behind the man who has, pick somebody up, or keep his place. He discounts what a team-mate is already doing. A unit appears when they read each other well, and a hole appears when they do not. The unit slides across with the ball, but less and less the nearer it is to its own goal.
 - **The back line** is not drawn by anybody. Each defender has his own idea of how far up to stand, from the orders, the ball, whether the man on it has time to look up, and the pace of whoever might run off him. He also watches the men beside him. Good readers of the game keep it straight, and a man playing everyone onside is one who did not.
 - **One against one** a good defender goes to where his man is heading and is there first; a poor one runs at him. Going in is a bet: he weighs how likely he is to win the ball against what it costs to be beaten, which is less with a team-mate behind him and more in his own box. Once his man is getting past, it is now or never. Aggression and a lost temper make him take worse bets, and a booking makes a sensible man take fewer.
+- **A beaten man is beaten.** For about a second he is on his heels (`beat`, `stranded` in `body.ts`) while the other one runs on to the ball he has knocked past him (`away`, `burst`). Nobody near him counts as pressure until he is back on his feet. Before this he was still at the dribbler's elbow a second later, the dribbler hurried his pass, and beating your man was worth next to nothing.
+- **They know who can hurt them.** Each side sizes up the other's eleven against each other (`sizeUp` in `mind.ts`), and the more a man can do the closer he is watched (`marked` in `ways.ts`). A side that stops doing it is worse off by 0.16 expected goals a match, give or take 0.16. Rushing the men who are poor on the ball was tried the same way and gained nothing, so it is not there.
+- **A team-mate who has the beating of his man** is looked for a little more (`mismatch`). It is small because it was measured: over 84,000 receptions, what followed hardly depended on it except with the marker within three metres.
 - **The size of the pitch** can be changed for small-sided games in training with `onPitch` (`src/engine/pitch.ts`). A new distance that means a share of the pitch should be multiplied by `LX` or `LY`; one that belongs to the ball or a body should not. `xgFrom` was fitted on full-size goals, so do not read much into chances in a small game. See [TRAINING.md](TRAINING.md).
 - **How good a chance is** (`xgFrom` in `src/engine/pitch.ts`) was fitted to what went in over about 8,000 shots played by the engine. It depends on how much of the goal the player can see, how far off he is and how hard he is pressed. Nobody is told what a shot is worth in real football. Before that, players rated chances from beside the goal line far too highly and took about five such shots a match. Now it is about 0.4.
 - **First-time finishes and headers** go through the same choice as any other ball.
@@ -144,9 +147,10 @@ The levers do not add bonuses. Each moves men, changes what they value or how ha
 | Tempo | How long players wait, how firmly they pass | Time to find the better option |
 | Directness | How much forward ground is worth | Possession |
 | Mentality | How many go forward, how much losing it matters | Men behind the ball |
+| Where to attack | Where men stand, and who the man on the ball looks for first (`ordered` in `ways.ts`) | They see it coming: pulled much harder than this, a side creates less |
 | Width, compactness | Distances between players | Cover in one direction or the other |
 
-How closely a player follows orders depends on his discipline.
+How closely a player follows orders depends on his discipline. The assistant running a side keeps to the plan it started with until what he sees says the other flank is the one being won. He used to drop it after 18 minutes.
 
 ## Fergie time
 
@@ -279,21 +283,21 @@ Finishing counts for more than it used to (measured two versions ago): from the 
 
 That is a whole side 40 points apart. In one man, nerve and temper still take hundreds of matches to see.
 
-**Does each setting have a price?** (`npm run lab:audit dials 300`) Expected goals against the middle setting, give or take 0.12:
+**Does each setting have a price?** (`npm run lab:audit dials 200`) Expected goals against the middle setting, give or take 0.16:
 
 | Setting | At 10 | At 30 | At 70 | At 90 |
 |---|---|---|---|---|
-| Mentality | -0.18 | -0.07 | +0.03 | +0.02 |
-| Defensive line | -0.39 | -0.15 | +0.05 | 0.00 |
-| Pressing | +0.02 | +0.02 | -0.05 | -0.13 |
-| Counter-pressing | +0.08 | +0.05 | -0.06 | -0.12 |
-| Width | +0.29 | +0.11 | -0.04 | -0.01 |
-| Tempo | +0.13 | +0.06 | -0.04 | -0.05 |
-| Directness | -0.41 | -0.14 | 0.00 | -0.13 |
-| Compactness | -0.25 | -0.10 | +0.06 | +0.07 |
-| Marking | -0.13 | -0.08 | +0.11 | +0.26 |
+| Mentality | -0.22 | -0.09 | +0.05 | +0.07 |
+| Defensive line | -0.19 | -0.07 | +0.02 | -0.01 |
+| Pressing | +0.21 | +0.08 | -0.02 | +0.03 |
+| Counter-pressing | -0.04 | 0.00 | -0.05 | -0.14 |
+| Width | -0.04 | -0.02 | +0.03 | +0.06 |
+| Tempo | +0.08 | +0.04 | -0.05 | -0.10 |
+| Directness | -0.18 | -0.09 | +0.10 | +0.21 |
+| Compactness | -0.20 | -0.08 | +0.05 | +0.06 |
+| Marking | -0.10 | -0.05 | +0.06 | +0.12 |
 
-Playing very narrow and marking very tight look a little too good here. In another 300 matches, just before the last changes to headers and long shots, they came out at +0.07 and 0.00, so this is not proven. Worth watching.
+Hardly pressing at all and playing very direct look a little too good here. Each is one run of 200 matches, so neither is proven.
 
 **What does hard pressing cost?** Pressing harder gains nothing in one match, and it takes more out of the legs. The same eleven played three matches in ten days against fresh opponents (`lab/tired.ts`, 44 runs each, two versions ago), in expected goals, give or take about 0.3:
 
@@ -330,6 +334,12 @@ Only the last row is clear of luck: a much weaker side should not go for it.
 | Width against men weak in the air | +0.05, give or take 0.47 (nothing) |
 
 Width is plain to see in the figures even where it is not proven in goals: against a narrow side, going from narrow to wide takes crosses from 15 to 21 a match and switches from 23 to 40.
+
+The opponent round measured three of these again, 1,000 matches each: fast forwards against a high line +0.18, give or take 0.25; going long against a high press +0.11, give or take 0.25; width against men weak in the air -0.12, give or take 0.23. The first two point the right way both times and are still not proven alone.
+
+**Does the best plan depend on who you play?** More than it did. In 3,200 league matches with random orders (`lab/rivals.ts`, see [SCOUTS.md](SCOUTS.md)), what an order is worth varies from one opponent to the next by 0.20 to 0.32 expected goals for the line, mentality, pressing and counter-pressing. On the old engine it was 0.06 to 0.15.
+
+**Can one weak man be picked on?** Barely. With a full back 25 points worse at defending than the men beside him, going at him gained +0.07 expected goals over going the other way, give or take 0.09 (`node --import tsx lab/pickon.ts 750`, 1,500 matches). An attack down his side is worth roughly a tenth more, and the order moves only a few attacks a match. Pulled three times as hard, it cost any side that used it 0.1 to 0.3, whoever it played. In the league matches, where full backs differ by less, nothing shows.
 
 **What does a deep block do?** (`lab/block.ts`, 80 matches) It concedes more than an ordinary side, 1.69 expected goals against 1.29, mostly headers and shots from range, and creates less than half as much (0.58 against 1.40). Its reward is against pace, and for much the weaker side.
 

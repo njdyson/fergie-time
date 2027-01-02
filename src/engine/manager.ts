@@ -25,7 +25,7 @@ export function toPlayer(q: Squaddie, idx: number, side: Side, slot: number, pos
     x: 0, y: 0, vx: 0, vy: 0, face: 0, vmax: 8, tx: 0, ty: 0, gx: 0, gy: 0, urg: 0.4,
     energy: q.energy, wind: 1, conf: clamp(q.morale * 0.5, -0.6, 0.6), morale: q.morale, frus: 0, respect: new Array<number>(11).fill(0),
     line: 30, act: Act.SHAPE, who: -1,
-    think: 0, busy: 0, down: 0, runUntil: 0, gotAt: -99, kickAt: -99, kick: null, ax: -1, ay: 0,
+    think: 0, busy: 0, beat: 0, away: 0, down: 0, runUntil: 0, gotAt: -99, kickAt: -99, kick: null, ax: -1, ay: 0,
     yellow: 0, off: false, hurt: 0, since: 0, st: blankStats(),
   };
   takeUp(p, pos);
@@ -127,10 +127,11 @@ export function manage(S: MatchState, side: Side): void {
       const v = -Math.min(...p.respect) - Math.max(...p.respect);
       if (y < 0.3) l += v; else if (y > 0.7) r += v;
     }
-    const f: Focus = l - r > 0.35 ? 'left' : r - l > 0.35 ? 'right' : 'mixed';
+    // he keeps to his plan until what he sees says otherwise
+    const f: Focus = l - r > 0.35 ? 'left' : r - l > 0.35 ? 'right' : T.tactic.focus;
     if (f !== T.tactic.focus) {
       T.tactic.focus = f;
-      if (f !== 'mixed') emit(S, 'tactic', null, null, 0, `targets the ${f}`, -1, -1, side);
+      emit(S, 'tactic', null, null, 0, `targets the ${f}`, -1, -1, side);
     }
   }
 
