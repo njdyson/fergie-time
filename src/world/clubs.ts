@@ -5,6 +5,7 @@ import { clamp } from '../engine/pitch.ts';
 import { makePlayer, type Player } from './player.ts';
 import { makeName } from './names.ts';
 import { blankBooks } from './money.ts';
+import { SMALL, type Size } from './season.ts';
 import type { Boss, Club } from './types.ts';
 
 /** name, short, nickname, ground, primary, secondary. All invented. */
@@ -41,6 +42,19 @@ const CLUBS: Array<[string, string, string, string, string, string]> = [
   ['Hexworth Celtic', 'HEX', 'The Crosses', 'Abbey Field', '#38b000', '#004b23'],
   ['Millgate Steel', 'MIL', 'The Rollers', 'Works Ground', '#6c757d', '#ffd60a'],
   ['Port Carrow', 'POR', 'The Buccaneers', 'Lantern Quay', '#0a9396', '#ee9b00'],
+  // from here on only where the divisions are bigger. Add to the end: who is in a smaller world must not change
+  ['Ambercliffe Town', 'AMB', 'The Jetsmen', 'Cliff Road', '#ff8c42', '#3d2b1f'],
+  ['Brindlewick', 'BRI', 'The Tanners', 'Hide Lane', '#a0522d', '#f5deb3'],
+  ['Crosswater City', 'CRO', 'The Ferrymen', 'Landing Stage', '#1d4e89', '#f7c59f'],
+  ['Dovecastle', 'DOV', 'The Doves', 'Keep Street', '#e5e5e5', '#7d4f9e'],
+  ['Eddlestone Rovers', 'EDD', 'The Anglers', 'Millpond Road', '#118ab2', '#06d6a0'],
+  ['Farrowmere', 'FAR', 'The Ploughmen', 'Long Acre', '#606c38', '#fefae0'],
+  ['Gildersby', 'GIL', 'The Goldsmiths', 'Assay Ground', '#e9b44c', '#1c110a'],
+  ['Hollinbank United', 'HOL', 'The Hollies', 'Spinney Lane', '#0b6e4f', '#ef233c'],
+  ['Kelderwick', 'KEL', 'The Cavers', 'Limestone Park', '#4a5759', '#b0c4b1'],
+  ['Lanternsea', 'LAN', 'The Lamplighters', 'Beacon Road', '#ffd166', '#26547c'],
+  ['Mossbridge Athletic', 'MOS', 'The Peatmen', 'Turf Lane', '#2d6a4f', '#d8f3dc'],
+  ['Stannerby', 'STA', 'The Tinners', 'Stamp Mill', '#9a8c98', '#22223b'],
 ];
 
 /** Ways of thinking about football. Managers belong to one, loosely. */
@@ -114,13 +128,13 @@ export function shirt(r: Rng, pos: Pos, used: Set<number>): number {
   for (;;) { const n = int(r, 12, 45); if (!used.has(n)) { used.add(n); return n; } }
 }
 
-export function makeClubs(r: Rng): { clubs: Club[]; players: Player[] } {
+export function makeClubs(r: Rng, [first, second]: Size = SMALL): { clubs: Club[]; players: Player[] } {
   const players: Player[] = [];
   // shuffle who is big and who is small so no two worlds are alike
-  const order = CLUBS.map((c) => ({ c, k: rand(r) })).sort((a, b) => a.k - b.k).map((x) => x.c);
+  const order = CLUBS.slice(0, first + second).map((c) => ({ c, k: rand(r) })).sort((a, b) => a.k - b.k).map((x) => x.c);
   const clubs = order.map((c, i): Club => {
-    const div: 0 | 1 = i < 16 ? 0 : 1;
-    const rank = (i % 16) / 15;
+    const div: 0 | 1 = i < first ? 0 : 1;
+    const rank = div === 0 ? i / (first - 1) : (i - first) / (second - 1);
     const rep = clamp((div === 0 ? 1 - 0.52 * rank : 0.56 - 0.44 * rank) + gauss(r) * 0.03, 0.05, 1);
     const squad = makeSquad(r, rep);
     players.push(...squad);

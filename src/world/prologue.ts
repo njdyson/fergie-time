@@ -11,14 +11,15 @@ import { addReps } from './ground.ts';
 import { landGround, ordinaryWeek } from './growing.ts';
 import { givePasts } from './past.ts';
 import type { Report } from './report.ts';
+import { perMatchday, type Size } from './season.ts';
 import { hireStaff } from './staff.ts';
 import type { World } from './types.ts';
 import { closeMatchday, openMatchday } from './week.ts';
 import { createWorld, nextSeason } from './world.ts';
 
 /** A world a year early. Careers begin in season 1, so this is season 0. */
-export function yearBefore(seed: string, manager: string): World {
-  const w = createWorld(seed, manager);
+export function yearBefore(seed: string, manager: string, size?: Size): World {
+  const w = createWorld(seed, manager, size);
   w.season = 0;
   for (const c of w.clubs) c.boss.since = -int(w.rng, 0, 5);
   w.began = Object.fromEntries(w.clubs.flatMap((c) => squadOf(w, c).map((p) => [p.id, { club: c.id, joined: p.joined }])));
@@ -32,7 +33,8 @@ export async function playDay(w: World, play: (m: MatchSetup[]) => Promise<Repor
   if (!still()) return false;
   closeMatchday(w, day.setups.map((s, i) => ({ id: s.id, report: reps[i]! })));
   // acting out every squad's training would add half as long again, and nobody was there to see it
-  for (const c of w.clubs) for (const p of squadOf(w, c)) p.did = addReps(p.did ?? {}, ordinaryWeek(p.pos[0]!));
+  const share = 0.45 * perMatchday(w.calendar);
+  for (const c of w.clubs) for (const p of squadOf(w, c)) p.did = addReps(p.did ?? {}, ordinaryWeek(p.pos[0]!, share));
   landGround(w, [], [], 'all');
   return true;
 }
@@ -41,6 +43,8 @@ export async function playDay(w: World, play: (m: MatchSetup[]) => Promise<Repor
 export function endYear(w: World): void {
   const from = Object.fromEntries(w.clubs.map((c) => [c.id, c.rep]));
   nextSeason(w);
+  // what was bought and sold that summer was before your time
+  for (const c of w.clubs) { c.books.bought = 0; c.books.sold = 0; }
   givePasts(w, from);
   delete w.began;
   w.inbox = []; w.summary = null;

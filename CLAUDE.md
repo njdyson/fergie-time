@@ -15,6 +15,7 @@ A browser football management game. Start with [README.md](README.md), then [doc
 - Imports only go one way: `engine` knows nothing of `world`, and `world` nothing of `match`, `talk` or `ui`. The table is in the README.
 - A match must give the same result from the same team sheets and seed. Use the seeded generator in `src/engine/rng.ts`, never `Math.random`, in `engine` and `world`.
 - Saves belong to people with careers under way. Give new fields a default when an old save is opened (`unpack` in `src/ui/saves.ts`).
+- A career has 32 clubs or 44. Count the clubs in a division, never assume 16, and try a screen at both (`README.md`, "How big the leagues are").
 - Film of goals is stored as positions, so the tape layout (`POS` and `META` in `src/match/live.ts`, `Act` in the engine) is a saved format. If it has to change, raise `VERSION` in `src/match/film.ts` and keep reading the old one.
 - Explanations go in a tooltip, not in text on the page: `<Info about text>` beside the heading, or `data-tip` on anything else, never `title` (`src/ui/hint.tsx`). What stays on the page is what is true now, what staff say, what a choice does, warnings, and what to do when a screen is empty.
 - What the staff can say in a talk comes only from what is already on a screen: never a true rating, never the rest of a match that is on tape (`docs/TALK.md`).
@@ -28,6 +29,8 @@ Pushing to `main` deploys to the live site within a couple of minutes (`.github/
 
 Anyone with the game open is told a new version is out, between matches only (`src/ui/version.tsx`). Until they refresh they are still running the old one, which is why a build leaves the previous files in `dist`.
 
+Nobody gets the live game without an account, and accounts need an invite code (README, "Who can play"). The server refuses every built file to strangers, so keep `src/door.tsx`, `src/ui/signin.tsx` and `src/ui/account.ts` free of anything from the game. The repository is public: nothing private belongs in it, whatever the gate does.
+
 ## Player faces
 
-1,803 invented men, enough for about ten seasons of a career. Nobody's face is used twice in one career, and players get a silhouette once the faces run out. The manager's staff have 95 pictures of their own, aged 35 to 70, in `public/staff`. Adding more is described in [tools/faces/README.md](tools/faces/README.md); it costs money on an image account, about half a cent a man, so ask first. Never reorder or remove men: saves remember them by number.
+1,803 invented men, enough for about ten seasons of a career with 32 clubs and six with 44. Nobody's face is used twice in one career, and players get a silhouette once the faces run out. The manager's staff have 95 pictures of their own, aged 35 to 70, in `public/staff`. Adding more is described in [tools/faces/README.md](tools/faces/README.md); it costs money on an image account, about half a cent a man, so ask first. Never reorder or remove men: saves remember them by number.

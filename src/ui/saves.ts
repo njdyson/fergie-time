@@ -14,6 +14,7 @@ import { clubOf } from '../world/brains.ts';
 import { place, seasonName } from '../world/season.ts';
 import type { Tin } from './cupboard.ts';
 import { dateOf } from '../world/season.ts';
+import { account, setAccount } from './account.ts';
 import { furthest, lineOf, mayReplace, type Line } from './copies.ts';
 
 export interface Slot { id: string; manager: string; club: string; colours: [string, string]; short: string; season: string; line: string; savedAt: number }
@@ -23,7 +24,7 @@ type Row = Kept & { data: Uint8Array };
 
 export type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved'; at: number; cloud: boolean } | { kind: 'failed'; why: string };
 export const saveState = signal<SaveState>({ kind: 'idle' });
-export const account = signal<string | null>(localStorage.getItem('ft-account'));
+export { account };
 
 // ── Packing ─────────────────────────────────────────────────────────────────
 
@@ -140,19 +141,6 @@ export async function settle(id: string, savedAt: number): Promise<void> {
 
 // ── The server ──────────────────────────────────────────────────────────────
 
-function setAccount(name: string | null): void { account.value = name; if (name) localStorage.setItem('ft-account', name); else localStorage.removeItem('ft-account'); }
-async function call(path: string, body: unknown): Promise<{ teamName?: string }> {
-  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
-  if (!r) throw new Error('The server did not answer. You can still play on this device.');
-  const j = await r.json().catch(() => ({})) as { error?: string; teamName?: string };
-  if (!r.ok) throw new Error(r.status === 400 ? 'Use a name of up to 50 letters and a password of at least 4.' : r.status === 409 ? 'That name is taken.' : r.status === 401 ? 'That name and password do not match.' : j.error ?? 'The server refused. You can still play on this device.');
-  return j;
-}
-export async function signIn(name: string, password: string, fresh: boolean): Promise<void> {
-  await call(fresh ? '/api/auth/register' : '/api/auth/login', { teamName: name, password });
-  setAccount(name);
-}
-export async function signOut(): Promise<void> { setAccount(null); await fetch('/api/auth/logout', { method: 'POST' }).catch(() => null); }
 /** The careers kept on the server, or null if it cannot be asked. */
 export async function cloudSlots(): Promise<Slot[] | null> {
   if (!account.value) return null;

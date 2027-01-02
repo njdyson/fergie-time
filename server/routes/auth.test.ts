@@ -1,103 +1,67 @@
 import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import request from 'supertest';
+import bcrypt from 'bcryptjs';
 import { app } from '../index.js';
 import { getDb, closeDb } from '../db.js';
-import bcrypt from 'bcryptjs';
+import { makeInvite } from '../invites.js';
+import { TRIES } from './auth.js';
 
-// Clean up test rows before each test to avoid cross-file pollution
-beforeEach(() => {
-  const db = getDb();
-  db.exec("DELETE FROM saves WHERE team_name LIKE 'tauth-%'");
-});
+const wipe = (): void => { getDb().exec("DELETE FROM saves WHERE team_name LIKE 'tauth-%'"); };
+beforeEach(wipe);
+afterAll(() => { wipe(); closeDb(); });
+const register = (teamName: string, password = 'secret123', invite: string | undefined = makeInvite()) => request(app).post('/api/auth/register').send({ teamName, password, invite });
+const login = (teamName: string, password: string) => request(app).post('/api/auth/login').send({ teamName, password });
+/** an account from before there were invite codes */
+const old = (name: string, password: string): void => { getDb().prepare('INSERT INTO saves (team_name, password_hash, game_state) VALUES (?, ?, ?)').run(name, bcrypt.hashSync(password, 4), '{}'); };
 
-afterAll(() => {
-  const db = getDb();
-  db.exec("DELETE FROM saves WHERE team_name LIKE 'tauth-%'");
-  closeDb();
-});
-
-describe('POST /api/auth/register', () => {
-  it('creates a save row with hashed password and sets session', async () => {
-    const res = await request(app)
-      .post('/api/auth/register')
-      .send({ teamName: 'tauth-united', password: 'secret123' });
-
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ success: true, teamName: 'tauth-united' });
-
-    // Verify the row exists in DB with hashed password
-    const db = getDb();
-    const row = db.prepare('SELECT * FROM saves WHERE team_name = ?').get('tauth-united') as any;
-    expect(row).toBeDefined();
-    expect(row.password_hash).not.toBe('secret123');
+describe('making an account', () => {
+  it('takes a code, hashes the password and signs in', async () => {
+    const res = await register('tauth-united');
+    expect(res.status).toBe(200); expect(res.body).toEqual({ success: true, teamName: 'tauth-united' });
+    const row = getDb().prepare('SELECT password_hash FROM saves WHERE team_name = ?').get('tauth-united') as { password_hash: string };
     expect(await bcrypt.compare('secret123', row.password_hash)).toBe(true);
-    expect(row.game_state).toBe('{}');
   });
-
-  it('returns 409 if team name already taken', async () => {
-    await request(app)
-      .post('/api/auth/register')
-      .send({ teamName: 'tauth-dupe', password: 'secret123' });
-
-    const res = await request(app)
-      .post('/api/auth/register')
-      .send({ teamName: 'tauth-dupe', password: 'other456' });
-
-    expect(res.status).toBe(409);
-    expect(res.body.error).toBe('Team name already taken');
+  it('is refused without a code, with a wrong one, and with one already used', async () => {
+    const code = makeInvite();
+    expect((await request(app).post('/api/auth/register').send({ teamName: 'tauth-a', password: 'secret123' })).status).toBe(403);
+    expect((await register('tauth-a', 'secret123', 'AAAAA-AAAAA')).status).toBe(403);
+    expect((await register('tauth-a', 'secret123', ` ${code.toLowerCase().replace('-', ' ')} `)).status).toBe(200);
+    expect((await register('tauth-b', 'secret123', code)).status).toBe(403);
+    expect(getDb().prepare("SELECT count(*) AS n FROM saves WHERE team_name LIKE 'tauth-%'").get()).toEqual({ n: 1 });
   });
-
-  it('returns 400 for empty teamName', async () => {
-    const res = await request(app)
-      .post('/api/auth/register')
-      .send({ teamName: '', password: 'secret123' });
-
-    expect(res.status).toBe(400);
+  it('lets one in when two use the same code at once', async () => {
+    const code = makeInvite(), got = await Promise.all(['tauth-c', 'tauth-d', 'tauth-e'].map((n) => register(n, 'secret123', code)));
+    expect(got.filter((r) => r.status === 200)).toHaveLength(1);
   });
-
-  it('returns 400 for short password', async () => {
-    const res = await request(app)
-      .post('/api/auth/register')
-      .send({ teamName: 'tauth-short', password: 'ab' });
-
-    expect(res.status).toBe(400);
+  it('does not use the code up when the name is taken or the password is too short', async () => {
+    const code = makeInvite(); await register('tauth-dupe');
+    expect((await register('Tauth-Dupe', 'secret123', code)).status).toBe(409);
+    expect((await register('tauth-short', 'seven77', code)).status).toBe(400);
+    expect((await register('', 'secret123', code)).status).toBe(400);
+    expect((await register('tauth-fine', 'secret123', code)).status).toBe(200);
   });
 });
 
-describe('POST /api/auth/login', () => {
-  it('sets session and returns success with correct credentials', async () => {
-    // Register first
-    await request(app)
-      .post('/api/auth/register')
-      .send({ teamName: 'tauth-login', password: 'mypass1234' });
-
-    const res = await request(app)
-      .post('/api/auth/login')
-      .send({ teamName: 'tauth-login', password: 'mypass1234' });
-
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ success: true, teamName: 'tauth-login' });
+describe('signing in', () => {
+  it('works for an account from before invite codes, short password and all', async () => {
+    old('tauth-Old', 'abcd');
+    expect((await login('tauth-Old', 'abcd')).body).toEqual({ success: true, teamName: 'tauth-Old' });
   });
-
-  it('returns 401 for wrong password', async () => {
-    await request(app)
-      .post('/api/auth/register')
-      .send({ teamName: 'tauth-wrongpw', password: 'correct123' });
-
-    const res = await request(app)
-      .post('/api/auth/login')
-      .send({ teamName: 'tauth-wrongpw', password: 'wrongpass' });
-
-    expect(res.status).toBe(401);
-    expect(res.body.error).toBe('Invalid credentials');
+  it('forgives a capital letter, unless that could mean somebody else', async () => {
+    old('tauth-x', 'the first'); expect((await login('Tauth-X', 'the first')).body.teamName).toBe('tauth-x');
+    old('TAUTH-x', 'the other'); expect((await login('Tauth-x', 'the first')).status).toBe(401);
+    expect((await login('TAUTH-x', 'the other')).body.teamName).toBe('TAUTH-x');
   });
-
-  it('returns 401 for unknown team', async () => {
-    const res = await request(app)
-      .post('/api/auth/login')
-      .send({ teamName: 'tauth-nonexistent', password: 'whatever' });
-
-    expect(res.status).toBe(401);
-    expect(res.body.error).toBe('Invalid credentials');
+  it('says the same of a wrong password and an unknown name', async () => {
+    await register('tauth-wrongpw');
+    const a = await login('tauth-wrongpw', 'nope'), b = await login('tauth-nobody', 'nope');
+    expect([a.status, b.status]).toEqual([401, 401]); expect(a.body).toEqual(b.body);
+  });
+  it('stops somebody guessing, without stopping anybody else', async () => {
+    await register('tauth-guess'); await register('tauth-other');
+    for (let i = 0; i < TRIES; i++) expect((await login('tauth-guess', `guess ${i}`)).status).toBe(401);
+    expect((await login('tauth-guess', 'secret123')).status).toBe(429);
+    expect((await request(app).post('/api/auth/login').set('X-Forwarded-For', '203.0.113.9').send({ teamName: 'tauth-guess', password: 'secret123' })).status).toBe(200);
+    expect((await login('tauth-other', 'secret123')).status).toBe(200);
   });
 });

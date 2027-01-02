@@ -2,7 +2,9 @@ import { useMemo, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { accept, begin, hasWorld, mode, W } from './store.ts';
 import { YearBar } from './lobby.tsx';
-import { Crest, money } from './kit.tsx';
+import { Info } from './hint.tsx';
+import { Crest, money, Seg } from './kit.tsx';
+import { FULL, SMALL, type Size } from '../world/season.ts';
 import { target } from '../world/world.ts';
 import { schoolOf, squadOf } from '../world/brains.ts';
 import { title } from '../world/style.ts';
@@ -10,7 +12,10 @@ import { onFresh } from './title.tsx';
 import type { Club } from '../world/types.ts';
 import { LEAGUE_NAMES } from '../world/types.ts';
 
-onFresh(() => begin(`${Date.now().toString(36)}${Math.floor(Math.random() * 1e9).toString(36)}`, 'The Gaffer'));
+const fresh = (size: Size): void => begin(`${Date.now().toString(36)}${Math.floor(Math.random() * 1e9).toString(36)}`, 'The Gaffer', size);
+onFresh(() => fresh(SMALL));
+const SIZES = { small: SMALL, full: FULL };
+const SIZE = 'How many clubs there are in this career. It cannot be changed once you have started.\n32 clubs | sixteen in each division, and 30 league matches a season.\n44 clubs | twenty in the First Division and twenty-four in the Second, as in England. That is 38 league matches or 46, with some in midweek, and a longer cup. The season before you arrive takes about twice as long to finish.';
 
 export function Start(): JSX.Element {
   const w = W();
@@ -26,6 +31,7 @@ export function Start(): JSX.Element {
     <div class="shell"><main class="page" style="max-width:1180px">
       <div class="row between wrap"><h1>Take a job</h1><button class="btn quiet" onClick={() => { mode.value = 'title'; }}>Back</button></div>
       <p class="note">Every world is new: different players, different managers, different stories. Second division clubs are the best place to learn. The money and the expectations are smaller.</p>
+      <div class="row wrap"><span class="mist">League size<Info about="league size" text={SIZE} /></span><Seg label="League size" of={[['small', '32 clubs'], ['full', '44 clubs']]} value={w.clubs.length > 32 ? 'full' : 'small'} onPick={(k) => { if (SIZES[k][0] + SIZES[k][1] !== w.clubs.length) { setPick(''); setEdit(false); fresh(SIZES[k]); } }} /></div>
       <YearBar />
       <div class="cols two">
         <section class="panel flush"><header><h2>{LEAGUE_NAMES[div]}</h2><div class="seg" role="group" aria-label="Division"><button aria-pressed={div === 1} onClick={() => setDiv(1)}>Second</button><button aria-pressed={div === 0} onClick={() => setDiv(0)}>First</button></div></header>
