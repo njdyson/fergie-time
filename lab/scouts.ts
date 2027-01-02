@@ -83,6 +83,7 @@ if (isMainThread) {
     console.log('after picturing them: top 3 ', mean(kept.slice(0, 3)), '| first name', mean(kept.slice(0, 1)));
     console.log('others who could be asked   ', mean(wide.filter((id) => !paper.includes(id))));
     console.log('best rated six of the list  ', mean([...wide].sort((x, y) => rate(w.players[y]!) - rate(w.players[x]!)).slice(0, 6)));
+    console.log('the best three there were   ', mean([...wide].sort((x, y) => (real.get(y)?.v ?? -9) - (real.get(x)?.v ?? -9)).slice(0, 3)), `of ${wide.length}`);
     console.log('our own', b.ours.map((id) => `${nm(id)} ${real.get(id)?.v.toFixed(2)}`).join(', '));
     console.log(`scout against truth, all ${guessed.length}: ${corr(guessed.map((f) => f.fit), guessed.map((f) => real.get(f.player)!.v)).toFixed(2)}`);
     for (const f of guessed) console.log(' ', nm(f.player).padEnd(28), b.trials[f.player] ? 'tried ' : 'seen  ', f.fit.toFixed(2).padStart(6), 'truth', real.get(f.player)!.v.toFixed(2).padStart(6), ' ', f.marks.map((m, i) => `${m.k} ${m.z.toFixed(1)}/${real.get(f.player)!.z[i]!.toFixed(1)}`).join('  '));

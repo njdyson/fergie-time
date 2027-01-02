@@ -4,10 +4,11 @@ import { clubOf, squadOf } from '../brains.ts';
 import { rate } from '../player.ts';
 import type { Report } from '../report.ts';
 import { runMatch } from '../run.ts';
-import { busyScouts, endBrief, field, figures, follow, freeScout, giveBrief, nobodyToSend, inBrief, judged, landTests, landTrials, learned, looks, onRecord, overall, scoutingWeek, SCOUTS, testsFor, trialsFor, TRIED, verdict, worths } from '../scouting.ts';
+import { busyScouts, changeBrief, endBrief, field, figures, follow, freeScout, giveBrief, nobodyToSend, inBrief, judged, landTests, landTrials, learned, looks, onRecord, overall, partsOf, scoutingWeek, SCOUTS, testsFor, trialsFor, TRIED, verdict, worths } from '../scouting.ts';
 import { fade, grade, mark, matchesIn, newJob, noteDown, usual, type Row } from '../seen.ts';
 import { cameOff, runDrill } from '../drills.ts';
 import { scoutNo, scoutsOf } from '../staff.ts';
+import { groupOf } from '../style.ts';
 import type { World } from '../types.ts';
 import { createWorld, friendlies, landFriendlies, takeCharge } from '../world.ts';
 
@@ -124,6 +125,22 @@ describe('scouts', () => {
     expect(b.want).toContain(f.lines[0]!.k); expect(f.lines.every((l) => ![l.club, l.side, l.ours, l.usual].some((v) => v && /NaN|undefined|Infinity/.test(v)))).toBe(true);
     expect(f.lines[0]!.side).not.toBeNull(); expect(f.lines[0]!.ours).not.toBeNull(); expect(f.matches.side).toBeGreaterThan(1);
     expect(landTrials(w, 99999, reps)).toBeNull();
+  }, 60_000);
+
+  it('looks for two positions at once, and keeps what he has seen when the brief changes', () => {
+    const w = fresh(), r = readBrief('a left back or left winger'); expect(r).toMatchObject({ group: 'FB', pos: ['LB'], also: [{ group: 'W', pos: ['LW', 'LM'] }], lost: [] });
+    expect(readBrief('a left sided player who improves the team')).toMatchObject({ group: 'FB', also: [{ group: 'W' }], limits: { better: true }, lost: [] }); expect(readBrief('right back or left back').also).toBeUndefined();
+    const b = giveBrief(w, r)!, side = (id: string): string => (w.players[id]!.pos[0] === 'LB' ? 'FB' : 'W'), count = (xs: string[]): Record<string, number> => ({ FB: xs.filter((x) => side(x) === 'FB').length, W: xs.filter((x) => side(x) === 'W').length });
+    expect(b.finds).toHaveLength(TRIED); const n = count(b.finds.map((f) => f.player)); expect(n.FB).toBeGreaterThanOrEqual(2); expect(n.W).toBeGreaterThanOrEqual(2);
+    const t = trialsFor(w, b), each = looks(scoutNo(w, 0).eye); expect(t).toHaveLength((TRIED + 2) * each);
+    // everybody is tried where he plays
+    for (const f of b.finds) expect(groupOf(b.spots[f.player]!)).toBe(side(f.player));
+    landTrials(w, b.id, t.filter((x) => x.setup.seed.endsWith('-0')).map((x) => ({ men: x.men, report: runMatch(x.setup) })));
+    const ps = partsOf(w, b); expect(ps).toHaveLength(2); expect(ps.flatMap((p) => p.finds)).toHaveLength(b.finds.length);
+    for (const p of ps) for (const f of p.finds) { expect(f.marks.map((m) => m.k)).toEqual(p.want); expect(figures(w, b, f.player).lines.length).toBeGreaterThan(0); expect(verdict(w, b, f)).not.toMatch(/NaN|undefined/); }
+    const c = changeBrief(w, b.id, readBrief('a young left winger'))!; expect(w.briefs).toEqual([c]); expect(c.scout).toBe(b.scout); expect(Object.keys(c.trials)).toEqual(Object.keys(b.trials));
+    for (const f of c.finds) { expect(side(f.player)).toBe('W'); expect(w.players[f.player]!.age).toBeLessThanOrEqual(22); }
+    expect(new Set(trialsFor(w, c).map((x) => x.setup.seed)).has(t[0]!.setup.seed)).toBe(false);
   }, 60_000);
 
   it('looks only on the side he was asked for, and leans towards men who cost less than others as good', () => {
