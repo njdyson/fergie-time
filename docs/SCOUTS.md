@@ -154,4 +154,6 @@ Each in the first column is give or take 0.06, and the last column could be abou
 
 Each is give or take 0.06 (0.08 for points). So what clubs do as a rule is already about right, and the one mistake that shows is sitting back against a weaker side. Hence the only advice he gives. `npm run lab:rivals -- act` does this again.
 
+All of this was measured before the crowding fix of the same day (PR 119), which changes what pressing, compactness and marking are worth, so read the table of orders as a guide only. The advice itself was checked again after it, in a fourth world with 600 fixtures, and holds: for the better side, sitting back cost 0.26 expected goals (give or take 0.08) and 0.23 points a match (give or take 0.10), and playing to suit gained nothing (+0.01). In that world 57 of 64 things the scout would have said held up.
+
 Telling our men about theirs beforehand was tried too, through what the engine already has for it: a man is wary of one who has beaten him before (`foes`, `respect`). On the engine of 1 January, 400 matches were each played with nothing said, with the scout's view of each man, with the opposite of it, wary of everybody and afraid of nobody. None moved the balance of expected goals by more than luck (give or take 0.06), not even the opposite of the truth. So film of the next opponent would be for show, and was not built.
