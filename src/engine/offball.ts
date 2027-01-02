@@ -3,7 +3,7 @@ import { ways } from './ways.ts';
 import { KEEP_AT, drill, type Offer } from './drill.ts';
 import { BRINGS } from './worth.data.ts';
 import { chance, gauss, rand } from './rng.ts';
-import { Act, HABIT_INDEX, type MatchState, type MP, type Side, type Slot } from './types.ts';
+import { Act, HABIT_INDEX, type MatchState, type MP, type Side, type Slot, type Tactic } from './types.ts';
 import { CY, FULL_H, FULL_W, H, LX, LY, W, c01, clamp, from, fx, fy, hyp, offsideLine, reachTime, sig, threatF } from './pitch.ts';
 import { ROLES, USUAL_SPOT } from './roles.ts';
 import { learn } from './mind.ts';
@@ -12,6 +12,9 @@ import { learn } from './mind.ts';
 export const BACK = 0.12;
 
 const MID = FULL_H / 2;
+
+/** How far up the pitch, in metres from his own goal, a side starts to take an interest in the ball. */
+export const engage = (t: Tactic): number => 51 + 62 * t.press;
 
 export interface Pt { x: number; y: number }
 const out: Pt = { x: 0, y: 0 };
@@ -65,22 +68,24 @@ function shapeSpot(S: MatchState, p: MP, inPoss: boolean): Pt {
     return out;
   }
   // out of possession
+  // a side that is not hunting drops off and waits: it takes its bearings from where it means to start, not from a centre half on the edge of his own box
+  const up = Math.min(bx, engage(t));
   const depth = lean.depth - 8 * (t.compact - 0.5) + 26 * (t.press - 0.5);
   const s = slot.oy - 0.5;
-  const wid = lean.width - 26 * (t.compact - 0.5) + (bx > 60 ? 6 : 0);
+  const wid = lean.width - 16 * (t.compact - 0.5) + (up > 60 ? 6 : 0);
   // a defender stands on his own line, everyone else takes his bearings from the lot of them
-  out.x = (slot.ox < BACK ? p.line : T.lineX) + slot.ox * depth * clamp(0.4 + bx / 84, 0.48, 1.12);
-  if (slot.ox > 0.8) out.x = Math.max(out.x, Math.min(bx - 4 + 16 * (t.press - 0.5), T.lineX + depth + 16 * (ment - 0.3)));
+  out.x = (slot.ox < BACK ? p.line : T.lineX) + slot.ox * depth * clamp(0.4 + up / 84, 0.48, 1.12);
+  if (slot.ox > 0.8) out.x = Math.max(out.x, Math.min(up - 4 + 16 * (t.press - 0.5), T.lineX + depth + 16 * (ment - 0.3)));
   // a side that is not hunting leaves its forwards up the pitch: a man less to defend with, and somewhere to hit when they win it
-  if (slot.ox > 0.8) out.x = Math.max(out.x, Math.min(48, bx + 9 + 40 * (0.55 - t.press)));
+  if (slot.ox > 0.8) out.x = Math.max(out.x, Math.min(48, up + 9 + 40 * (0.55 - t.press)));
   // near their own goal the midfield gets goal-side of the ball
-  if (slot.ox > 0.15 && slot.ox < 0.8 && bx < 55) {
-    const back = bx - lean.behind + 9 * slot.ox + 34 * (ment - 0.5);
+  if (slot.ox > 0.15 && slot.ox < 0.8 && up < 55) {
+    const back = up - lean.behind + 9 * slot.ox + 34 * (ment - 0.5);
     out.x = Math.min(out.x, Math.max(T.lineX + 3.5, back));
   }
-  if (slot.ox > 0.8) out.x = Math.min(out.x, Math.max(T.lineX + 12, bx - 2 + 30 * (t.press - 0.5) + (1 - lean.front) * 30));
+  if (slot.ox > 0.8) out.x = Math.min(out.x, Math.max(T.lineX + 12, up - 2 + 30 * (t.press - 0.5) + (1 - lean.front) * 30));
   // the unit slides with the ball, but near its own goal the goal is the thing to stand in front of
-  out.y = MID + s * wid + (by - MID) * (0.6 - 0.14 * slot.ox) * (0.55 + 0.45 * c01((bx - 6) / 26));
+  out.y = MID + s * wid + (by - MID) * (0.6 - 0.14 * slot.ox) * (0.55 + 0.45 * c01((up - 6) / 26));
   out.x = clamp(out.x, 2, 88);
   out.y = clamp(out.y, 2, FULL_H - 2);
   return out;

@@ -449,6 +449,26 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
       add('carry', 'carry', o.i, tx, ty, false, ok, v, keen(v) * fCarry * (lost ? awkward(lost, Math.sin(a)) : 1), lossAt(S, side, tx, ty), dwell);
     }
     keepBest(c0);
+    // grass in front of him: he does not see one more stride, he sees himself through on goal
+    if (ax > 42 * LX) {
+      const c1 = n, flat = p.vmax * withBall(p, 1), at = Math.atan2(CY - p.y, gx - p.x), far = hyp(gx - p.x, CY - p.y) - 11 * LX;
+      for (let k = 0; k < 6 && far > 7; k++) {
+        const a = at + DRIVE_ANGLES[k % 3]!, L = Math.min(far, k < 3 ? 12 : 22), cx = Math.cos(a), cy = Math.sin(a);
+        const tx = clamp(p.x + cx * L, 1, W - 1), ty = clamp(p.y + cy * L, 1, H - 1), set = Math.max(0, flat - (p.vx * cx + p.vy * cy)) / 9;
+        let ok = 0.97;
+        for (let i = s1; i < s1 + 11; i++) {
+          const q = S.P[i]!;
+          if (q.off || q.pos === 'GK' || q.down > S.tick) continue;
+          let e = -9;
+          for (const f of LEADS) e = Math.max(e, (L * f) / flat + set - reachTime(q, p.x + cx * L * f, p.y + cy * L * f));
+          ok *= 1 - 0.8 * sig(e / 0.2);
+        }
+        if (ok < 0.12) continue;
+        const v = spotValue(S, side, tx, ty);
+        add('drive', 'carry', o.i, tx, ty, false, ok, v, keen(v) * fCarry * (lost ? awkward(lost, Math.sin(a)) : 1), lossAt(S, side, p.x + cx * L * 0.5, p.y + cy * L * 0.5), dwell);
+      }
+      keepBest(c1);
+    }
     if (opp && o.d < 6 && o.d > 0.8 && opp.busy <= S.tick) {
       const ox = fx(S, side, opp.x) - ax;
       if (ox > -0.6) {
@@ -545,6 +565,7 @@ function choose(S: MatchState, p: MP, press: number): Choice {
 const LEADS = [0.35, 0.65, 1];
 /** How hard a ball should still be rolling when it gets in front of him: the faster he is going the firmer. */
 export const onTo = (q: MP): number => 3.4 + 0.5 * hyp(q.vx, q.vy);
+const DRIVE_ANGLES = [0, 0.3, -0.3];
 const CARRY_ANGLES = [0, 0.5, -0.5, 1.05, -1.05, 1.75, -1.75, Math.PI];
 
 /** His own estimate, coloured by how the duel has gone so far today. */

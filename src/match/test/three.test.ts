@@ -25,8 +25,8 @@ describe('the match in 3D', () => {
   };
   beforeAll(() => {
     p = play('f1');
-    // one match has only a handful of saves in it
-    three = [p, play('f2'), play('f3')];
+    // one match has only two or three saves in it, and in about one dive in twenty the glove is not where the ball is
+    three = [p, ...['f2', 'f3', 'f4', 'f5', 'f6'].map(play)];
     // off the shelf, where there is nothing to go on but positions
     film = openReel(packReel({ half: p.half, kits: [{ body: '#f00', trim: '#fff', ink: '#fff' }, { body: '#00f', trim: '#fff', ink: '#fff' }], seed: 1, passages: passages(p, 'extended') })).passages;
   }, 60_000);

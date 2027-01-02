@@ -4,7 +4,7 @@ import { chance, gauss, rand } from './rng.ts';
 import { Act, type MatchState, type MP, type Side } from './types.ts';
 import { CY, DT, H, LX, LY, W, c01, clamp, dist, from, fx, fy, hyp, pressureOn, reachTime, sig, threat, xgFrom, GOAL_HALF } from './pitch.ts';
 import { ROLES } from './roles.ts';
-import { BACK, LEGS, homeSpot, put } from './offball.ts';
+import { BACK, LEGS, homeSpot, put, engage } from './offball.ts';
 import { KEEP_AT, drill, type Offer } from './drill.ts';
 import { SAVES } from './worth.data.ts';
 
@@ -14,7 +14,7 @@ import { SAVES } from './worth.data.ts';
  * each other, and a man playing everyone onside appears when one of them does not.
  */
 export function holdBack(S: MatchState, side: Side): void {
-  const T = S.teams[side], t = T.tactic, b = S.ball, bx = fx(S, side, b.x) / LX, att = (1 - side) as Side;
+  const T = S.teams[side], t = T.tactic, b = S.ball, bx = Math.min(fx(S, side, b.x) / LX, engage(t)), att = (1 - side) as Side;
   const lever = 0.75 * (t.line - 0.5) + 0.25 * (clamp(t.mentality + T.push, 0, 1) - 0.5);
   // a man on the ball with his head up can put it behind you; one with somebody on his toes cannot
   const c = b.own >= 0 && S.P[b.own]!.side === att ? S.P[b.own]! : null;
@@ -62,6 +62,7 @@ export function holdBack(S: MatchState, side: Side): void {
 const danger = new Float64Array(22);
 /** With somebody on the ball, how near to it, in metres, a man holding his place will stand. */
 const ROOM = 9;
+const TRAP = 3;
 
 /** What each opponent could do to us from where he is heading, if the ball found him. */
 function readDanger(S: MatchState, att: Side, carrier: MP | null): void {
@@ -111,7 +112,7 @@ export function thinkDefend(S: MatchState, p: MP): void {
   // (a place is only worth keeping if somebody is about to use it)
   let use = 0;
   for (let i = from(att), e = i + 11; i < e; i++) { const q = S.P[i]!; if (!q.off && q.pos !== 'GK' && q !== carrier) use += Math.exp(-hyp(q.x - hx, q.y - hy) / 12); }
-  const hole = (0.25 + 0.95 * c01(use)) * (threat(S, att, hx, hy) * 0.3 + 0.0011) * (0.45 + 1.1 * m.discipline) * (1.6 - 1.2 * t.marking);
+  const hole = (0.25 + 0.95 * c01(use)) * (threat(S, att, hx, hy) * 0.3 + 0.0011) * (0.45 + 1.1 * m.discipline) * (1.3 - 0.6 * t.marking);
   const effort = LEGS * (1.7 - 1.4 * m.workRate) * (1.7 - p.energy) * (1.5 - 0.5 * p.wind);
   const gap = (x: number, y: number): number => hole * Math.pow(hyp(x - hx, y - hy) / 13, 1.4), legs = (x: number, y: number): number => effort * hyp(x - p.x, y - p.y);
   const trying = drill.rate > 0 && !drill.ball && carrier !== null && b.hands === 0 && chance(R, drill.rate), on: Offer[] = [];
@@ -145,13 +146,19 @@ export function thinkDefend(S: MatchState, p: MP): void {
     const sx = cx + ((goal - cx) / d) * 5, sy = cy + ((CY - cy) / d) * 5;
     if (p.act !== Act.PRESS || trying) weigh(Act.COVER, carrier.idx, [danger[carrier.idx]! * near * mine(S, p, carrier, Act.COVER, sx, sy)], Math.sqrt(told) * see, sx, sy);
   }
+  // A hunt is no good if the man on the ball can simply give it to somebody else. While one of us is at him, whoever is near
+  // enough to help him out is worth shutting off: it is how the ball is won, and a ball won there is worth having.
+  let hunt = 0;
+  if (carrier && b.hands === 0) for (let i = from(side), e = i + 11; i < e; i++) { const m = S.P[i]!; if (m !== p && !m.off && m.act === Act.PRESS && m.who === carrier.idx) hunt = Math.max(hunt, Math.exp(-Math.max(0, dist(m, carrier) - 2) / 5)); }
+  hunt *= TRAP * t.press * t.press * obey;
   for (let i = from(att), e = i + 11; i < e; i++) {
     const q = S.P[i]!;
-    if (danger[i]! < 0.0015 || q === carrier) continue;
+    const shut = hunt > 0.01 && q !== carrier && !q.off && q.pos !== 'GK' ? hunt * threat(S, side, q.x, q.y) * Math.exp(-hyp(q.x - b.x, q.y - b.y) / 14) : 0;
+    if (danger[i]! + shut < 0.0015 || q === carrier) continue;
     if (hyp(q.x - p.x, q.y - p.y) > 26) continue;
     const near = Math.exp(-Math.max(0, reachTime(p, q.x, q.y) - 0.6) / 1.6);
-    const told = Math.exp(2.8 * (t.marking - 0.5) * obey);
-    weigh(Act.MARK, i, [danger[i]! * near * mine(S, p, q, Act.MARK, q.x, q.y)], told * Math.exp(1.2 * (1.1 - sk.marking) * gauss(R)), q.x, q.y);
+    const told = Math.exp(1.3 * (t.marking - 0.5) * obey);
+    weigh(Act.MARK, i, [(danger[i]! + shut) * near * mine(S, p, q, Act.MARK, q.x, q.y)], told * Math.exp(1.2 * (1.1 - sk.marking) * gauss(R)), q.x, q.y);
   }
   if (trying && on.length) {
     // of the men he might pick up, the one who most needs it

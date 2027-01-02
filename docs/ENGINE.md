@@ -114,6 +114,8 @@ The same currency runs through everything, so nobody is told what to do.
 - **The back line** is not drawn by anybody. Each defender has his own idea of how far up to stand, from the orders, the ball, whether the man on it has time to look up, and the pace of whoever might run off him. He also watches the men beside him. Good readers of the game keep it straight, and a man playing everyone onside is one who did not.
 - **One against one** a good defender goes to where his man is heading and is there first; a poor one runs at him. Going in is a bet: he weighs how likely he is to win the ball against what it costs to be beaten, which is less with a team-mate behind him and more in his own box. Once his man is getting past, it is now or never. Aggression and a lost temper make him take worse bets, and a booking makes a sensible man take fewer.
 - **A beaten man is beaten.** For about a second he is on his heels (`beat`, `stranded` in `body.ts`) while the other one runs on to the ball he has knocked past him (`away`, `burst`). Nobody near him counts as pressure until he is back on his feet. Before this he was still at the dribbler's elbow a second later, the dribbler hurried his pass, and beating your man was worth next to nothing.
+- **A man through on goal runs at it.** The man on the ball used to think six metres ahead, one short carry at a time, and had learned that short carries hardly pay. So a forward with nobody between him and the keeper slowed from 7 to 2 metres a second, waited for the defence and passed it back. Now he also sees the whole run (`drive` in `onball.ts`): could he get to a shooting position before any of them gets to him, and what is it worth there? With open grass in front of him he keeps most of his pace (`openField` in `body.ts`), and a man chasing at his shoulder slows him less than one in front.
+- **Not pressing means waiting.** The pressing setting decides how high up the pitch a side takes an interest in the ball (`engage` in `offball.ts`): from about 60 metres from its own goal when told to sit off, to everywhere when told to press. Before this, a side told not to press still had 8 or 9 men in the other half while the opponents' centre backs had the ball; now it has about 4. When one man goes to the ball, the others near it shut off whoever he could give it to (`hunt` in `defend.ts`), the more so the harder they press.
 - **They know who can hurt them.** Each side sizes up the other's eleven against each other (`sizeUp` in `mind.ts`), and the more a man can do the closer he is watched (`marked` in `ways.ts`). A side that stops doing it is worse off by 0.16 expected goals a match, give or take 0.16. Rushing the men who are poor on the ball was tried the same way and gained nothing, so it is not there.
 - **A team-mate who has the beating of his man** is looked for a little more (`mismatch`). It is small because it was measured: over 84,000 receptions, what followed hardly depended on it except with the marker within three metres.
 - **One man goes to the ball.** A second who cannot be there sooner sees nothing in it for him (`mine` in `defend.ts`), and sticking with a job counts for nothing once it is somebody else's. The man backing him up stands five to eight metres behind, and the rest hold their places up to `ROOM` (9 m) from the ball, minding the men round it. All of this fades in front of their own goal (`clear`), where it takes more than one man to shut out a shot: without that a season had 3.14 goals a game. In the version of 2 January (PR 108, and 110 after it) the learned urge to press was multiplied onto what was left of a job already taken, so two or more went 56% of the time and three of them stood round the ball for a second about 90 times a match. `npm run lab:odd` and `gather.test.ts` watch for it.
@@ -148,7 +150,7 @@ The levers do not add bonuses. Each moves men, changes what they value or how ha
 | Lever | Changes | Costs |
 |---|---|---|
 | Defensive line | Where the back line stands | Space behind it |
-| Pressing, counter-press | How many go to the ball, how far and how hard they run | Legs, in this match and the next, and gaps where they left |
+| Pressing, counter-press | How high up a side starts to hunt, how many go to the ball, how far and how hard they run | Legs, in this match and the next, and gaps where they left |
 | Marking | How tight, and how hard a man runs to stay with his | Legs, and the place he left |
 | Tempo | How long players wait, how firmly they pass | Time to find the better option |
 | Directness | How much forward ground is worth | Possession |
@@ -191,6 +193,7 @@ Later engine rounds build on the new one, so undo those first, newest first. Eac
 | ENGINE, CROWDING, 2 January 2027 | One man goes to the ball, kick-offs in formation (PR 119) | the merge's first parent |
 | ENGINE, STUCK BALL, 2 January 2027 | A shot that runs out of pace is anybody's ball, and the referee steps in if the ball ever stays put (PR 123) | the merge's first parent |
 | ENGINE, CROSSES, 2 January 2027 | Crosses with an arc, and nobody clears it where he cannot see (PR 126) | the merge's first parent |
+| ENGINE, STYLES, 2 January 2027 | A man through on goal runs at it, a side that is not pressing drops off and waits | the merge's first parent |
 
 **Keep the stuck ball fix whatever else is undone.** The old engine had the fault too: in about one match in 75 a weak shot rolled to a stop short of the line, still counted as a shot in flight that nobody may touch, and both sides stood over it until the whistle. `npm run lab:stuck` looks for it: none in 1,500 matches now.
 
@@ -209,6 +212,7 @@ npm run lab:audit dials 600  # how much of each setting is too much?
 npm run lab:audit plans 600  # does a plan pay more against the side it is meant for, and who should use the bold one?
 node --import tsx lab/figures.ts      # after a season's worth of matches, how well does each figure find the men with the skill?
 node --import tsx lab/who.ts # who is doing what without the ball, and how fast
+npm run lab:clash -- 1500 /tmp/clash.json   # which settings pay more against which kind of side? eight minutes
 npm run lab:odd -- 24        # how often do players share a spot, walk in circles or turn their backs on the play?
 node --import tsx lab/range.ts 300     # how often do shots go in, by distance?
 npm run lab:sense            # does each skill, trait and lever make a difference?
@@ -224,20 +228,21 @@ node --import tsx lab/tale.ts <seed>   # read one match as commentary
 
 ## What the lab says today
 
-Measured on this version unless it says otherwise; the chance of a goal (`xgFrom`) was moved by 4% after the last run. The skill effects, matches needed to tell men apart, crowding, best plan, right plan against the right opponent, deep block, identical teenagers, styles and chasing a game are all from older versions and have not been repeated.
+Measured on this version unless it says otherwise; The skill effects, goals by distance, the price of each setting, matches needed to tell men apart, crowding, right plan against the right opponent, deep block, identical teenagers, styles and chasing a game are all from older versions and have not been repeated.
 
-**Is it football?** 35 to 38 of 42 measures land in range, run to run, over 220 matches between random sides and styles. A full season played with the real engine, 511 matches, gave 2.70 goals a game (the English top flight had 2.93 in 2024/25), 47% home wins and 23% draws. Seasons on near-identical engines differ by up to 0.5 goals, so one says little on its own.
+**Is it football?** 35 to 38 of 42 measures land in range, run to run, over 220 matches between random sides and styles. A full season played with the real engine, 511 matches, gave 2.77 goals a game (the English top flight had 2.93 in 2024/25), 49% home wins and 22% draws. Seasons on near-identical engines differ by up to 0.5 goals, so one says little on its own.
 
 Out of range, in the last lab run:
 
 | Measure | Here | Aim |
 |---|---|---|
-| Corners | 6.9 | 8 to 12 |
-| Offsides | 1.5 | 2.5 to 5.5 |
-| Take-ons | 24.9 | 25 to 45 |
-| Headed shots | 23.0% | 11 to 20% |
-| Draws (23% in the season) | 29.3% | 20 to 29% |
-| Goals after 75 minutes | 18.6% | 20 to 31% |
+| Crosses | 19.3 | 22 to 42 |
+| Corners | 5.9 | 8 to 12 |
+| Offsides | 1.7 | 2.5 to 5.5 |
+| Goals after 75 minutes | 19.7% | 20 to 31% |
+| Tackles won | 34.2 | 18 to 34 |
+| Passes cut out | 95.2 | 30 to 95 |
+| Spells of 8 s on the ball | 15.5 | 0 to 15 |
 
 **Averages can hide a great deal.** Every total above looked right while, about 77 times a match, somebody ran up and down the touchline with the ball for eight seconds or more. It was only seen by drawing a few passages. Two rows now watch for it: spells of eight seconds on the ball (about 14 a match, anywhere on the pitch) and the share of time on the ball within four metres of a touchline (15%; it was 24% in the version before this one). The ranges for both are guesses, not data.
 
@@ -258,7 +263,7 @@ Out of range, in the last lab run:
 
 Four things in the engine decide this. A keeper's dive only goes so far, and time beyond that used to be worth nothing to him; now he moves his feet first. From very close he has no time to spread himself. Free kicks are struck up and over the wall. And a man who shoots with his back to goal shoots wilder and softer.
 
-**Does one star score everything?** Not any more. In the version before this one the best finisher in the world, with a very big ego, had 52 goals in 31 matches. The top scorers now have 22 (19.8 expected) and 21 (12.5). The likely reason is that players have now learned what keeping the ball in front of goal is worth; that was not tested on its own.
+**Does one star score everything?** Not any more. In the version before this one the best finisher in the world, with a very big ego, had 52 goals in 31 matches. In the last full season the top scorers had 36 (27.9 expected) and 24 (18.7). The 36 is high, but one man in real life has done it. The likely reason is that players have now learned what keeping the ball in front of goal is worth; that was not tested on its own.
 
 **Do they move like people?** (`npm run lab:odd -- 24`) Each match, on average:
 
@@ -333,7 +338,7 @@ The legs are certain. That the hard pressers do worse by the third match is like
 
 **Does a crowd bother a poor touch more?** Yes. With opponents right on top of the man in his own half, a side poor on the ball loses it within a few seconds 22 to 25% of the time and a good one 11 to 13%. But pressing a poor side was not worth more than pressing a good one. They give it away to a side that sits off as well.
 
-**Is there one best plan?** No. The plan the audit recommends (attack, high line, press, mark tight) came out between -0.46 and +0.02 expected goals against the seven preset styles, give or take about 0.3 (previous version). Whether to go for it depends on who you have (`npm run lab:audit plans 300 hands`), in expected goals against playing it straight:
+**Is there one best plan?** Hardly. Attack, high line, hard press and tight marking together came out +0.11 expected goals a match against the seven preset styles, give or take 0.05 (392 matches): from +0.36 against keep-ball to -0.15 against wide play, give or take 0.15 each. The styles themselves come out between -0.24 (keep-ball) and +0.20 (wide) against each other, give or take 0.09. Whether to go for it depends on who you have (`npm run lab:audit plans 300 hands`), in expected goals against playing it straight:
 
 | Your side | Going for it | Sitting in and countering | Give or take |
 |---|---|---|---|
@@ -358,6 +363,22 @@ Only the last row is clear of luck: a much weaker side should not go for it.
 Width is plain to see in the figures even where it is not proven in goals: against a narrow side, going from narrow to wide takes crosses from 15 to 21 a match and switches from 23 to 40.
 
 The opponent round measured three of these again, 1,000 matches each: fast forwards against a high line +0.18, give or take 0.25; going long against a high press +0.11, give or take 0.25; width against men weak in the air -0.12, give or take 0.23. The first two point the right way both times and are still not proven alone.
+
+**Which settings pay against whom?** (`lab/clash.ts`) Both sides get random settings and random strengths, so one batch of matches answers every pairing. In expected goals a match, high against low:
+
+| | Before (4,000 matches, give or take 0.05) | Now (1,500 matches, give or take 0.08) |
+|---|---|---|
+| High line, whoever you play | +0.26 | +0.06 |
+| Attacking, whoever you play | +0.21 | -0.03 |
+| Direct, whoever you play | +0.25 | +0.11 |
+| Tight marking, whoever you play | +0.33 | +0.25 |
+| Pressing, whoever you play | 0.00 | +0.27 |
+| High line: extra against quick forwards | -0.08 | -0.25 |
+| High line: extra against a direct side | -0.15 | -0.14 |
+| Attacking: extra against quick forwards | -0.12 | -0.19 |
+| Pressing: extra against defenders good on the ball | under 0.05 | -0.11 |
+
+The marking and pressing settings were made a little gentler after that run. Head to head, 160 matches each, tight against loose marking is now worth +0.09 (give or take 0.07) and hard against light pressing +0.24 (give or take 0.06). Pressing is still the setting with the clearest right answer inside one match; what it costs in the legs comes later. With about 130 pairings measured at once, a few of the small ones will be luck.
 
 **Does the best plan depend on who you play?** More than it did. In 3,200 league matches with random orders (`lab/rivals.ts`, see [SCOUTS.md](SCOUTS.md)), what an order is worth varies from one opponent to the next by 0.20 to 0.32 expected goals for the line, mentality, pressing and counter-pressing. On the old engine it was 0.06 to 0.15. Two more worlds with the version that was kept (3,400 matches, before the crowding fix) agree on mentality (0.40) but not on pressing and counter-pressing (0.00), and say it is mostly how good the opponent is that counts, not how he plays.
 
