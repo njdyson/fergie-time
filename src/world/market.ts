@@ -10,6 +10,7 @@ import { levelFor, shirt } from './clubs.ts';
 import { groupOf, type Group } from './style.ts';
 import { signedOn } from './aides.ts';
 import { news } from './news.ts';
+import { roundOn } from './season.ts';
 import { staffWages } from './staff.ts';
 import { blankBooks, settle } from './money.ts';
 import type { Club, Offer, World } from './types.ts';
@@ -24,8 +25,10 @@ export function windowOpen(w: World): boolean {
 export function windowNote(w: World): string {
   const d = w.calendar[Math.min(w.md, w.calendar.length - 1)]!;
   const round = d.kind === 'league' ? d.round : w.calendar[w.md - 1]?.round ?? 0;
-  if (windowOpen(w)) return round < 6 ? `Window open until round 6` : `Window open until round 19`;
-  return round < 15 ? 'Window reopens at round 16' : 'Window closed until the summer';
+  // by the rounds of our own division, which may have played some in midweek
+  const at = (weekend: number): number => roundOn(w.calendar.find((x) => x.kind === 'league' && x.round === weekend)!, clubOf(w, w.me).div)! + 1;
+  if (windowOpen(w)) return `Window open until round ${at(round < 6 ? 5 : 18)}`;
+  return round < 15 ? `Window reopens at round ${at(15)}` : 'Window closed until the summer';
 }
 
 /** The scale of prices in force. Raise it when `price` changes, and say in `oldPrices` what becomes of careers under way. */
@@ -80,7 +83,7 @@ export function refuses(w: World, p: Player, to: Club): string | null {
   const drop = from.rep - to.rep;
   if (drop > 0.22 + 0.25 * (0.5 - p.mind.ego) + (p.unhappy ? 0.2 : 0) + (p.age > 30 ? 0.15 : 0)) return 'does not want to drop down to your level';
   if (to.rep - from.rep < 0.15 && opinion(p) - levelFor(to.rep) > 0.14 + 0.1 * (0.5 - p.mind.ego) && p.age < 32) return 'is waiting for a bigger club than yours';
-  if (p.joined === w.season && w.md < 20 && from.id !== w.me) return `has only just joined ${from.name}`;
+  if (p.joined === w.season && w.md < (4 * w.calendar.length) / 7 && from.id !== w.me) return `has only just joined ${from.name}`;
   return null;
 }
 

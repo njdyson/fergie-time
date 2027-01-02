@@ -4,7 +4,7 @@ import { me, tab, W } from './store.ts';
 import { ClubLink, Crest, DAY, Face, Pips, PlayerLink, Seg, Tabs } from './kit.tsx';
 import { clubOf } from '../world/brains.ts';
 import { clubOfPlayer } from '../world/market.ts';
-import { CUP_ROUNDS, dateOf, table, winnerOf } from '../world/season.ts';
+import { cupRound, dateOf, early, roundOn, table, winnerOf } from '../world/season.ts';
 import { seasonTotal } from '../world/week.ts';
 import { CUP_NAME, LEAGUE_NAMES, type Fixture } from '../world/types.ts';
 import type { SeasonLine } from '../world/player.ts';
@@ -28,7 +28,7 @@ function Table({ div }: { div: 0 | 1 }): JSX.Element {
   return (
     <section class="panel flush"><div class="scroll"><table>
       <thead><tr><th class="r">#</th><th>Club</th><th class="r">P</th><th class="r hide-xs">W</th><th class="r hide-xs">D</th><th class="r hide-xs">L</th><th class="r hide-s">For</th><th class="r hide-s">Agst</th><th class="r">GD</th><th class="r">Pts</th><th class="hide-s">Form</th></tr></thead>
-      <tbody>{t.map((r, i) => { const c = clubOf(w, r.id); return <tr key={r.id} class={`${r.id === w.me ? 'mine' : ''} ${div === 1 && i === 2 ? 'line' : ''} ${div === 0 && i === 12 ? 'dangerline' : ''}`}><td class="r">{i + 1}</td><td><span class="row"><Crest club={c} size={24} /><ClubLink c={c} /></span></td><td class="r">{r.p}</td><td class="r hide-xs">{r.w}</td><td class="r hide-xs">{r.d}</td><td class="r hide-xs">{r.l}</td><td class="r hide-s">{r.f}</td><td class="r hide-s">{r.a}</td><td class="r">{r.gd > 0 ? `+${r.gd}` : r.gd}</td><td class="r"><b>{r.pts}</b></td><td class="hide-s"><Pips form={c.form} /></td></tr>; })}</tbody>
+      <tbody>{t.map((r, i) => { const c = clubOf(w, r.id); return <tr key={r.id} class={`${r.id === w.me ? 'mine' : ''} ${div === 1 && i === 2 ? 'line' : ''} ${div === 0 && i === t.length - 4 ? 'dangerline' : ''}`}><td class="r">{i + 1}</td><td><span class="row"><Crest club={c} size={24} /><ClubLink c={c} /></span></td><td class="r">{r.p}</td><td class="r hide-xs">{r.w}</td><td class="r hide-xs">{r.d}</td><td class="r hide-xs">{r.l}</td><td class="r hide-s">{r.f}</td><td class="r hide-s">{r.a}</td><td class="r">{r.gd > 0 ? `+${r.gd}` : r.gd}</td><td class="r"><b>{r.pts}</b></td><td class="hide-s"><Pips form={c.form} /></td></tr>; })}</tbody>
     </table></div><p class="tiny haze" style="padding:10px 20px 14px">{div === 0 ? 'The bottom three go down.' : 'The top three go up.'}</p></section>
   );
 }
@@ -48,15 +48,15 @@ export function Result({ f, all }: { f: Fixture; all?: boolean }): JSX.Element {
 function who(f: Fixture, s: 0 | 1): string { const w = W(); return f.goals.filter((g) => g[0] === s).map((g) => `${w.players[g[2]]?.last ?? 'Unknown'} ${g[1]}${g[3] ? ' (og)' : ''}`).join(', '); }
 
 function Games({ div }: { div: 0 | 1 }): JSX.Element {
-  const w = W(), days = w.calendar.filter((d) => d.kind === 'league'), now = Math.max(0, days.findIndex((d) => d.md >= w.md)), [i, set] = useState(Math.max(0, now < 0 ? days.length - 1 : now)), [mine, setMine] = useState(false);
+  const w = W(), days = w.calendar.filter((d) => roundOn(d, div) !== null), now = Math.max(0, days.findIndex((d) => d.md >= w.md)), [i, set] = useState(Math.max(0, now < 0 ? days.length - 1 : now)), [mine, setMine] = useState(false);
   const d = days[Math.min(i, days.length - 1)]!, fs = w.fixtures.filter((f) => f.md === d.md && f.comp === `l${div}`);
   const my = w.fixtures.filter((f) => f.home === w.me || f.away === w.me).sort((a, b) => a.md - b.md);
   return (
     <section class="panel">
       <header><Seg label="Which matches" of={[['all', 'Round by round'], ['mine', 'Mine']]} value={mine ? 'mine' : 'all'} onPick={(k) => setMine(k === 'mine')} />
         {!mine && <div class="row"><button class="btn small" disabled={i === 0} onClick={() => set(i - 1)}>Earlier</button><button class="btn small" disabled={i >= days.length - 1} onClick={() => set(i + 1)}>Later</button></div>}</header>
-      {mine ? <div class="col" style="gap:2px">{my.map((f) => <div key={f.id} class="row dated"><span class="tiny haze">{f.comp === 'cup' ? CUP_ROUNDS[f.round] : DAY.format(dateOf(w.season, w.calendar[f.md]!.day))}</span><div class="grow"><Result f={f} /></div></div>)}</div>
-        : <><h3 style="margin-bottom:10px">Round {d.round + 1} <span class="mist small" style="font-weight:500">{DAY.format(dateOf(w.season, d.day))}</span></h3><div class="cols even" style="gap:4px 24px">{fs.map((f) => <Result key={f.id} f={f} all />)}</div></>}
+      {mine ? <div class="col" style="gap:2px">{my.map((f) => <div key={f.id} class="row dated"><span class="tiny haze">{f.comp === 'cup' ? cupRound(f.round) : DAY.format(dateOf(w.season, w.calendar[f.md]!.day))}</span><div class="grow"><Result f={f} /></div></div>)}</div>
+        : <><h3 style="margin-bottom:10px">Round {roundOn(d, div)! + 1} <span class="mist small" style="font-weight:500">{DAY.format(dateOf(w.season, d.day))}</span></h3><div class="cols even" style="gap:4px 24px">{fs.map((f) => <Result key={f.id} f={f} all />)}</div></>}
     </section>
   );
 }
@@ -71,8 +71,8 @@ function Numbers({ div }: { div: 0 | 1 }): JSX.Element {
 }
 
 function Cup(): JSX.Element {
-  const w = W(), rounds = CUP_ROUNDS.map((n, r) => ({ n, r, fs: w.fixtures.filter((f) => f.comp === 'cup' && f.round === r) })).filter((x) => x.fs.length).reverse();
-  if (!rounds.length) return <section class="panel"><p class="empty">All thirty-two clubs enter. The first round is drawn after round four of the league.</p></section>;
+  const w = W(), rounds = w.calendar.filter((d) => d.kind === 'cup').map(({ round: r }) => ({ n: cupRound(r), r, fs: w.fixtures.filter((f) => f.comp === 'cup' && f.round === r) })).filter((x) => x.fs.length).reverse();
+  if (!rounds.length) return <section class="panel"><p class="empty">{early(w.clubs).length ? 'All forty-four clubs enter. The Second Division play a preliminary round first, and the First Division join the winners after it.' : 'All thirty-two clubs enter. The first round is drawn after round four of the league.'}</p></section>;
   return <div class="stack">{rounds.map((x) => <section key={x.r} class="panel"><header><h2>{x.n}</h2></header><div class="cols even" style="gap:4px 24px">{x.fs.map((f) => <Result key={f.id} f={f} />)}</div></section>)}</div>;
 }
 

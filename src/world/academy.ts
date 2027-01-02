@@ -24,6 +24,7 @@ import { story } from './market.ts';
 import { fullName, settleName } from './names.ts';
 import { lot, makePlayer, price, rate, resetSerial, serialNow, wageFor, type Player } from './player.ts';
 import { asJudged } from './repute.ts';
+import { perMatchday } from './season.ts';
 import { youthCoachOf } from './staff.ts';
 import { groupOf, nature } from './style.ts';
 import type { Club, World } from './types.ts';
@@ -83,8 +84,8 @@ export const potAt = (w: World, pos: Pos): Pot | null => { const p = w.academy?.
 
 /** Time passes for them too, though nobody is watching. */
 function bringOn(w: World, c: Club, l: Lad, season: number, from: number, to: number): void {
-  const p = l.p, week = ordinaryWeek(p.pos[0]!, YOUTH_WEEK);
-  for (let md = from; md < to; md++) grow(makeRng(`${w.seed}|lad|${p.id}|${season}|${md}`), w, c, p, 7, week);
+  const p = l.p, part = perMatchday(w.calendar), week = ordinaryWeek(p.pos[0]!, YOUTH_WEEK * part);
+  for (let md = from; md < to; md++) grow(makeRng(`${w.seed}|lad|${p.id}|${season}|${md}`), w, c, p, 7 * part, week);
 }
 /** Ask the youth coach who there is. Each time after another match he has a fresh look at them. False if he has nothing to add. */
 export function askAcademy(w: World, pos: Pos): boolean {

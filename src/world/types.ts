@@ -29,7 +29,11 @@ export interface Fixture {
   gate: number;
 }
 
-export interface Matchday { md: number; kind: 'league' | 'cup'; round: number; day: number; label: string }
+export interface Matchday {
+  md: number; kind: 'league' | 'cup'; round: number; day: number; label: string;
+  /** which round it is in each division, where one plays more of them than the other. Nothing for a division with the week off: see `roundOn` */
+  rounds?: [number | null, number | null];
+}
 
 /** How an AI manager sees the game. He learns, slowly, and some learn slower than others. */
 export interface Boss {
