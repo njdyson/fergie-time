@@ -17,6 +17,7 @@ import { Tape } from './tape.ts';
 import type { Kit } from './pitchview.ts';
 import type { Words } from './words.ts';
 import { passesOf, type Pass } from './hisday.ts';
+import { marksOf, type Mark } from './marks.ts';
 
 export interface FilmGoal { t: number; side: Side; id: string; name: string; own: boolean }
 /** everything about a passage except the pictures; times are ticks on its own tape */
@@ -29,6 +30,8 @@ export interface Scene {
   /** the score as it starts */
   from: [number, number];
   goals: FilmGoal[];
+  /** goals, cards and the rest, for the timeline. Missing from film made before they were kept */
+  marks?: Mark[];
   /** shirt number, name and id of all twenty-two, again each time somebody comes on */
   men: Array<{ t: number; who: Array<[number, string, string]> }>;
   /** the man it is about, by id, when it is about one man */
@@ -79,7 +82,7 @@ export function cut(p: Played, c: Pick<Clip, 'a' | 'b' | 'kind' | 'side' | 'weig
   }
   const said = p.words.filter((x) => x.t >= c.a && x.t <= c.b), when = key?.t ?? c.a;
   const best = said.find((x) => x.kind === 'goal') ?? said.filter((x) => x.kind === 'chance' || x.kind === 'card' || x.kind === 'big').sort((x, y) => Math.abs(x.t - when) - Math.abs(y.t - when))[0];
-  return { tape: p.tape, a: c.a, b: c.b, at: 0, kind: c.kind, side: c.side, weight: c.weight, label: minuteLabel(Math.max(1, when), p.half).label, text: best?.text ?? '', from, goals, men, ...(c.focus ? { focus: c.focus } : {}), ...(c.caption ? { caption: c.caption } : {}), ...(c.good === undefined ? {} : { good: c.good }) };
+  return { tape: p.tape, a: c.a, b: c.b, at: 0, kind: c.kind, side: c.side, weight: c.weight, label: minuteLabel(Math.max(1, when), p.half).label, text: best?.text ?? '', from, goals, marks: marksOf(p.tape.events, name, c.a, c.b), men, ...(c.focus ? { focus: c.focus } : {}), ...(c.caption ? { caption: c.caption } : {}), ...(c.good === undefined ? {} : { good: c.good }) };
 }
 
 /** The parts worth another look. */
@@ -87,13 +90,15 @@ export const passages = (p: Played, watch: Exclude<Watch, 'full'>): Passage[] =>
 /** One shot, however hopeless, or anything else that happened: the passage it belongs to, or the few seconds around it. */
 export function around(whole: Passage, all: Passage[], t: number, side: Side, half: number, kind: Clip['kind'] = 'chance'): Passage {
   const a = Math.max(1, t - 70), b = Math.min(whole.b, t + 32);
-  return all.find((x) => x.a <= t && x.b >= t) ?? { ...whole, a, b, kind, side, label: clockAt(whole, t, half), from: scoreAt(whole, a - 1), goals: whole.goals.filter((g) => g.t >= a && g.t <= b) };
+  return all.find((x) => x.a <= t && x.b >= t) ?? { ...whole, a, b, kind, side, label: clockAt(whole, t, half), from: scoreAt(whole, a - 1), goals: whole.goals.filter((g) => g.t >= a && g.t <= b), ...(whole.marks ? { marks: whole.marks.filter((m) => m.t >= a && m.t <= b) } : {}) };
 }
 /** From the first whistle to the last. */
 export const wholeMatch = (p: Played): Passage => ({ ...cut(p, { a: 1, b: p.ticks, kind: 'flow', side: 0, weight: 0 }), label: '', text: '' });
 
 export const manAt = (s: Scene, t: number, i: number): [number, string, string] => { let k = 0; while (k + 1 < s.men.length && s.men[k + 1]!.t <= t) k++; return s.men[k]?.who[i] ?? [0, '', '']; };
 export function scoreAt(s: Scene, t: number): [number, number] { const x: [number, number] = [...s.from]; for (const g of s.goals) if (g.t <= t) x[g.side]++; return x; }
+/** What to show along the bar. Older film only knows its goals. */
+export const marksIn = (s: Scene): Mark[] => s.marks ?? s.goals.map((g) => ({ t: g.t, kind: g.own ? 'own' : 'goal', side: g.side, id: g.id, name: g.name }));
 export const clockAt = (s: Scene, t: number, half: number): string => minuteLabel(Math.max(1, Math.floor(t) + s.at), half).label;
 
 // ── The tin ─────────────────────────────────────────────────────────────────
@@ -113,7 +118,7 @@ export function packReel(r: Reel): Uint8Array<ArrayBuffer> {
     const off = p.a - 1, { tape, of: _, ...s } = p;
     return {
       ...s, a: 1, b: p.b - off, at: p.at + off,
-      goals: s.goals.map((g) => ({ ...g, t: g.t - off })), men: s.men.map((m) => ({ ...m, t: m.t - off })),
+      goals: s.goals.map((g) => ({ ...g, t: g.t - off })), ...(s.marks ? { marks: s.marks.map((m) => ({ ...m, t: m.t - off })) } : {}), men: s.men.map((m) => ({ ...m, t: m.t - off })),
       thoughts: tape.thoughts.filter((x) => x.t >= p.a && x.t <= p.b).map((x) => ({ ...x, t: x.t - off })),
     };
   });

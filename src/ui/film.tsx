@@ -8,8 +8,10 @@ import { Crest, plural, Seg, Tabs } from './kit.tsx';
 import { Info } from './hint.tsx';
 import { Cross, ICON } from './menu.tsx';
 import { sideways, small, upright } from './screen.ts';
-import { clockAt, manAt, scoreAt, type Card, type Occasion, type Passage, type Reel } from '../match/film.ts';
+import { clockAt, manAt, marksIn, scoreAt, type Card, type Occasion, type Passage, type Reel } from '../match/film.ts';
 import type { Side } from '../engine/types.ts';
+import { RUN_UP, type Mark } from '../match/marks.ts';
+import { CardFlash, Reds, Timeline } from './marks.tsx';
 import { trackOf, type Pass } from '../match/hisday.ts';
 import { choicesOf } from '../match/choices.ts';
 import { PitchView, type Heat } from '../match/pitchview.ts';
@@ -33,7 +35,11 @@ type Pick = 'goals' | 'best' | 'all';
 type Whose = 'both' | 'us' | 'them';
 const isBest = (p: Passage): boolean => p.goals.length > 0 || p.weight >= 0.14;
 const WHAT: Record<Passage['kind'], string> = { goal: 'Goal', chance: 'Chance', card: 'Red card', penalty: 'Penalty', flow: 'Passage of play' };
-const headline = (p: Passage): string => (p.goals.length ? p.goals.map((g) => `${last(g.name)}${g.own ? ' (og)' : ''}`).join(', ') : WHAT[p.kind]);
+const headline = (p: Passage): string => {
+  if (p.goals.length) return p.goals.map((g) => `${last(g.name)}${g.own ? ' (og)' : ''}`).join(', ');
+  const has = (k: Mark['kind']): boolean => !!p.marks?.some((m) => m.kind === k);
+  return p.kind === 'card' && p.marks && !has('red') ? 'Injury' : p.kind === 'penalty' && has('penMiss') ? 'Penalty missed' : WHAT[p.kind];
+};
 
 const CAMERAS: Array<[Camera, string]> = [['auto', 'Highlights'], ['tv', 'TV'], ['goal', 'Behind the goal'], ['close', 'Close up'], ['eyes', 'Player\'s eyes']];
 export const SPEEDO = 'fergie-3d-speed';
@@ -142,6 +148,7 @@ export function Film({ s }: { s: Showing }): JSX.Element {
   }, [wanted, match]);
 
   const now = t.current, sc = scoreAt(cur, again.current ? cur.b : now), g = cur.goals.find((x) => now >= x.t && now - x.t < 40), over = !playing && now >= cur.b, len = Math.max(1, cur.b - cur.a);
+  const marks = marksIn(cur), lit = again.current || g ? undefined : marks.find((m) => (m.kind === 'yellow' || m.kind === 'red') && now >= m.t && now - m.t < (m.kind === 'red' ? 45 : 30)), past = marksIn(s.whole && !cur.of ? s.whole : cur).filter((m) => m.t <= now), clock = (x: number): string => clockAt(cur, x, of.half);
   const settings = (
     <>
       <button class="btn small quiet" aria-pressed={on} data-tip="Go straight on to the next one" onClick={() => { setOn(!on); if (!on && over) { const n = step(1); if (n) start(n); } }}>Play on</button>
@@ -156,9 +163,9 @@ export function Film({ s }: { s: Showing }): JSX.Element {
   return (
     <div class={`film match onair ${cinema ? 'cinema' : ''} ${hush ? 'hush' : ''}`} role="dialog" aria-modal="true" aria-label={s.title} tabIndex={-1} ref={box} onKeyDownCapture={stir}>
       <header class="score">
-        <div class="side"><Crest club={of.home} size={40} /><div class="clip">{of.home.name}</div></div>
+        <div class="side"><Crest club={of.home} size={40} /><div class="clip">{of.home.name}</div><Reds marks={past} side={0} clock={clock} /></div>
         <div class="now"><b>{sc[0]} - {sc[1]}</b><span>{clockAt(cur, now, of.half)}'</span></div>
-        <div class="side r"><div class="clip">{of.away.name}</div><Crest club={of.away} size={40} /></div>
+        <div class="side r"><Reds marks={past} side={1} clock={clock} /><div class="clip">{of.away.name}</div><Crest club={of.away} size={40} /></div>
       </header>
       <div class={`arena live ${narrow && pane ? 'opened' : ''} ${solid3 ? 'in3d' : ''}`}>
         <div class="main">
@@ -170,11 +177,13 @@ export function Film({ s }: { s: Showing }): JSX.Element {
             {wanted && !ready && <div class="shoutout"><span class="dots">Opening the stadium</span></div>}
             {again.current && <><div key={again.current.n} class="sweep" aria-hidden="true" style={{ background: of.kits[cur.goals[cur.goals.length - 1]!.side].body }} /><div class="again">Replay</div></>}
             {g && !again.current && <div key={g.t} class={`goalflash ${wanted ? 'low' : ''}`} style={{ '--glow': of.kits[g.side].body }}><b>{g.own ? 'Own goal' : 'Goal'}</b><span>{g.name}, {g.side === 0 ? of.home.name : of.away.name}</span></div>}
+            {lit && <div class="cardflashes"><CardFlash key={lit.t + lit.id} m={lit} club={lit.side === 0 ? of.home.name : of.away.name} mine={lit.side === side} low={wanted} /></div>}
             {!g && (cur.caption || (cur.text && now > cur.b - 40)) && <div class="shoutout"><span class="min">{cur.label}'</span>{cur.caption ?? cur.text}</div>}
           </div>
           <div class="scrub" onPointerDown={stir} onPointerUp={stir}>
+            {marks.length > 0 && <Timeline marks={marks} a={cur.a} b={cur.b} now={now} clock={clock} colours={[of.kits[0].body, of.kits[1].body]} go={(m) => { again.current = null; t.current = Math.max(cur.a, m.t - RUN_UP); setPlaying(true); beat((n) => n + 1); }} />}
             <input ref={bar} type="range" min={cur.a} max={cur.b} step={0.1} aria-label="Where you are" aria-valuetext={`Minute ${clockAt(cur, now, of.half)}`} onInput={(e) => { again.current = null; t.current = Number(e.currentTarget.value); beat((n) => n + 1); }} />
-            {cur === s.whole && <div class="marks" aria-hidden="true">{cur.goals.map((x) => <i key={x.t} style={{ left: `${(100 * (x.t - cur.a)) / len}%`, background: of.kits[x.side].body }} />)}</div>}
+            <div class="marks" aria-hidden="true">{marks.map((x) => <i key={x.t} style={{ left: `${(100 * (x.t - cur.a)) / len}%`, background: of.kits[x.side].body }} />)}</div>
           </div>
           {narrow ? <nav class="matchbar" aria-label="Film" onClick={stir}>
             <button class="go" onClick={toggle}>{playing ? ICON.pause : over ? ICON.again : ICON.play}<span>{playing ? 'Pause' : over ? 'Again' : 'Play'}</span></button>

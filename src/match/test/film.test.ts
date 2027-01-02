@@ -4,7 +4,7 @@ import { labMatch, labTeam } from '../../../lab/setup.ts';
 import { LiveMatch, META, POS, type Outcome } from '../live.ts';
 import { Tape } from '../tape.ts';
 import { commentate } from '../words.ts';
-import { around, clockAt, manAt, openReel, packReel, passages, reelsOf, scoreAt, wholeMatch, type Card, type Played } from '../film.ts';
+import { around, clockAt, manAt, marksIn, openReel, packReel, passages, reelsOf, scoreAt, wholeMatch, type Card, type Played } from '../film.ts';
 import type { Kit } from '../pitchview.ts';
 
 const kit: Kit = { body: '#e23b4a', trim: '#ffffff', ink: '#ffffff' }, kits: [Kit, Kit] = [kit, kit];
@@ -64,6 +64,19 @@ describe('film', () => {
     for (const s of out.report.shots) { const x = around(back.whole!, back.passages, s.t, s.side, back.half); expect(x.a).toBeLessThan(s.t); expect(x.b).toBeGreaterThan(s.t); expect(scoreAt(x, x.a - 1)).toEqual(scoreAt(back.whole!, x.a - 1)); }
     expect(new Set(back.passages.map((x) => x.side)).size).toBe(2);
     expect(gzipSync(raw).length).toBeLessThan(3 * 1024 * 1024);
+  });
+
+  it('keeps what goes on the timeline, in the right place', () => {
+    for (const { p, out } of games) {
+      const count = (k: string): number => p.tape.events.filter((e) => e.kind === k).length, back = reelsOf(p, about, kits, 7).map((x) => openReel(packReel(x.reel))), all = marksIn(back[back.length - 1]!.whole!);
+      expect(all).toEqual(marksIn(wholeMatch(p)));
+      expect(all.filter((m) => m.kind === 'goal' || m.kind === 'own').map((m) => m.t)).toEqual(out.report.goals.map((g) => g.t));
+      expect(all.filter((m) => m.kind === 'yellow')).toHaveLength(count('yellow')); expect(all.filter((m) => m.kind === 'red')).toHaveLength(count('red'));
+      for (const m of all) expect(m.name).not.toBe('');
+      for (const r of back) for (const x of r.passages) for (const g of x.goals) expect(marksIn(x).some((m) => m.t === g.t && m.id === g.id)).toBe(true);
+      // film from before they were kept still has its goals
+      const { marks: _, ...old } = wholeMatch(p); expect(marksIn(old)).toHaveLength(out.report.goals.length);
+    }
   });
 
   it('refuses film it cannot read', () => {
