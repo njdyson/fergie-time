@@ -19,6 +19,7 @@ import { setRestart } from '../engine/rules.ts';
 import { gauss, makeRng, rand, type Rng } from '../engine/rng.ts';
 import { HABITS, type MatchEvent, type MatchState, type MP, type Pos, type SkillKey, type Side, type Slot, type Squaddie } from '../engine/types.ts';
 import { empty, give, plain, put } from './drills.ts';
+import { clock } from './marks.ts';
 import { makeReport, type Line } from './report.ts';
 
 export const WORKS = ['duel', 'finish', 'pass', 'cross', 'race', 'game', 'range', 'small', 'setPiece', 'pen', 'run', 'gym', 'jump', 'throw'] as const;
@@ -193,47 +194,54 @@ function race(men: Pal[], times: number, seed: string, film: Film): void {
 }
 const hundredth = (v: number): number => Math.round(100 * v) / 100;
 
-/** The share of his top speed each man sets off at: a shade under what he could keep up for ever if his legs stayed fresh (`move` in move.ts). */
-const SETS_OFF = 0.765;
-/**
- * Laps of the pitch. Everyone picks his own pace and holds it until he is out of
- * breath. Legs slow as they tire, so the same pace gets harder and harder, and how
- * long he lasts is down to his stamina and hardly at all to how fast he is.
- */
+/** Metres in the timed run. */
+export const FAR = 5000;
+/** How fast a man can go for that long, in metres a second. The engine only knows how tired a pace makes him, so this goes by his stamina: about 17 minutes for the fittest and 20 for the least fit. */
+const cruise = (q: Squaddie): number => 3.75 + 1.25 * q.skills.stamina;
+/** Only every so many ticks are filmed, or nobody would sit through it. */
+const SKIP = 5;
+/** Five kilometres against the watch, in laps of the pitch. */
 function longRun(men: Pal[], times: number, seed: string, film: Film): void {
-  const S = empty(), ps = men.map((a, i) => stand(S, a, i)), best = men.map(() => [0, 0]);
+  const S = empty(), ps = men.map((a, i) => stand(S, a, i)), best = men.map(() => 9999);
   S.ball.x = 45; S.ball.y = -25;
   for (let n = 0; n < times; n++) {
     ps.forEach((p, i) => { put(p, 97 - 1.5 * (i % 2), 34 + 0.9 * (i >> 1)); p.wind = 1; refreshLegs(p); });
-    const pace = ps.map((p, i) => p.vmax * SETS_OFF * (1 + 0.0015 * gauss(makeRng(`${seed}|${n}|${men[i]!.q.id}`)))), from = ps.map((p) => p.st.dist), over = new Set<number>();
-    for (let t = 1; t < 9000 && over.size < ps.length; t++) {
+    const pace = men.map((a) => cruise(a.q) * onTheDay(a, `${seed}|${n}`, 0.012)), from = ps.map((p) => p.st.dist), ran = ps.map(() => 0), home = new Set<number>();
+    let km = 1;
+    for (let t = 1; t < 20000 && home.size < ps.length; t++) {
       S.tick++;
+      let first = -1;
       ps.forEach((p, i) => {
         const a = Math.atan2((p.y - 34) / 27, (p.x - 52.5) / 44) + 0.3;
-        p.tx = 52.5 + 44 * Math.cos(a); p.ty = 34 + 27 * Math.sin(a); p.urg = over.has(i) ? 0.2 : Math.min(1, pace[i]! / p.vmax); move(p, false); refreshLegs(p);
-        if (over.has(i) || p.wind > 0.5) return;
-        over.add(i); men[i]!.spent = 1 - p.energy;
-        if (t / 10 > best[i]![0]!) best[i] = [Math.round(t / 10), Math.round(p.st.dist - from[i]!)];
-        if (over.size === ps.length) film(S, `${men[i]!.q.name} is the last one running`);
+        p.tx = 52.5 + 44 * Math.cos(a); p.ty = 34 + 27 * Math.sin(a); p.urg = home.has(i) ? 0.2 : Math.min(1, pace[i]! / p.vmax); move(p, false); refreshLegs(p);
+        if (home.has(i)) return;
+        const was = ran[i]!; ran[i] = p.st.dist - from[i]!;
+        if (ran[i]! >= 1000 * km && (first < 0 || ran[i]! > ran[first]!)) first = i;
+        if (ran[i]! < FAR) return;
+        home.add(i); men[i]!.spent += 1 - p.energy;
+        const secs = Math.round((t - 1 + (FAR - was) / (ran[i]! - was)) / 10); best[i] = Math.min(best[i]!, secs);
+        film(S, `${men[i]!.q.name} is home in ${clock(secs)}`);
       });
-      film(S);
+      if (first >= 0 && km < FAR / 1000) film(S, `${men[first]!.q.name} leads after ${km++} km`);
+      if (t % SKIP === 0) film(S);
     }
+    film(S); film(S);
   }
   // one run like this does as much for the lungs as a session of sprints
-  men.forEach((a, i) => { a.n += times; a.ok += times; addReps(a.reps, { stamina: [10 * times, 5 * times] }); if (best[i]![0]) a.marks = best[i]!; });
+  men.forEach((a, i) => { a.n += times; a.ok += times; addReps(a.reps, { stamina: [10 * times, 5 * times] }); if (best[i]! < 9999) a.marks = [best[i]!]; });
 }
 
 /**
  * In the gym: up a step at a time until he cannot. The engine has no weights in it,
- * so these are the drills it does not play out. A squat goes by his strength. A box
- * jump is how far off the ground he gets to a ball in the air in a match (`top` in
- * contact.ts). A long throw is as far as the engine lets him throw one in
+ * so these are the drills it does not play out. A squat goes by his strength. The
+ * box he can jump onto is how far off the ground he gets to a ball in the air in a
+ * match (`top` in contact.ts), and as high again as he can pull his feet up. A long throw is as far as the engine lets him throw one in
  * (`maxAir` in onball.ts). All of them vary with how he feels that day.
  */
 interface Bar { skill: SkillKey; can: (q: Squaddie) => number; step: number; swing: number; costs: number }
 const BARS: Record<'gym' | 'jump' | 'throw', Bar> = {
-  gym: { skill: 'strength', can: (q) => 50 + 110 * q.skills.strength, step: 5, swing: 0.05, costs: 0.004 },
-  jump: { skill: 'jumping', can: (q) => 18 + 50 * q.skills.jumping, step: 2, swing: 0.04, costs: 0.002 },
+  gym: { skill: 'strength', can: (q) => 80 + 130 * q.skills.strength, step: 5, swing: 0.05, costs: 0.004 },
+  jump: { skill: 'jumping', can: (q) => 65 + 50 * q.skills.jumping, step: 5, swing: 0.04, costs: 0.002 },
   throw: { skill: 'strength', can: (q) => 14 + 16 * q.skills.strength, step: 1, swing: 0.04, costs: 0.002 },
 };
 function onTheBar(k: 'gym' | 'jump' | 'throw', men: Pal[], sets: number, seed: string): void {

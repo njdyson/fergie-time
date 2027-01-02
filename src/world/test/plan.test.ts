@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { clubOf, squadOf } from '../brains.ts';
 import { hold } from '../ground.ts';
 import { allTurns, landGround, trainNow, turnsFor } from '../growing.ts';
-import { coachThinks, handBack, keepRecipe, keepWeek, lacks, LONGEST, minutes, myWeek, recipeIn, refit, SESSION, setDay, STEER, tidy, toll, walk, type Day } from '../plan.ts';
+import { addSession, coachThinks, dropSession, handBack, keepRecipe, keepWeek, lacks, LONGEST, minutes, myWeek, recipeIn, refit, SESSION, setDay, STEER, tidy, toll, walk, type Day } from '../plan.ts';
 import type { Player } from '../player.ts';
 import { coachOf } from '../staff.ts';
 import type { World } from '../types.ts';
@@ -52,7 +52,7 @@ describe('the week between matches', () => {
     keepRecipe(w, 'finishing', null); handBack(w); setDay(w, 1, { drill: 'finishing', load: 'normal' }); expect(recipeIn(myWeek(w)!.week[1]!)).toEqual(SESSION.finishing);
   });
   it('has only so much time in a session, and more work costs more energy', () => {
-    for (const r of Object.values(SESSION)) expect(minutes(r)).toBeLessThanOrEqual(LONGEST);
+    for (const r of Object.values(SESSION)) expect(minutes(r)).toBeLessThanOrEqual(LONGEST), expect(tidy(r)).toEqual(r);
     expect(minutes(tidy({ race: 50, game: 50, pass: 50 }))).toBeLessThanOrEqual(LONGEST); expect(tidy({ finish: 3, pass: 0 })).toEqual({ finish: 3 });
     const p = mine(base).find((x) => x.pos[0] === 'CM')!, cost = (n: number): number => toll(p, { drill: 'fitness', load: 'normal', drills: { race: n } }); expect(cost(6)).toBeGreaterThan(1.8 * cost(3));
   });
@@ -63,7 +63,7 @@ describe('the week between matches', () => {
     expect(load('hard')).toBeGreaterThan(load('easy'));
     w.steer = { ...STEER, sit: 0.8 }; const t = myWeek(w)!; for (const p of mine(w)) { const x = walk(p, t.week, t.sit); x.in.forEach((on, i) => { if (on) expect(x.morning[i]).toBeGreaterThanOrEqual(0.8); }); }
   });
-  it('sends a squad that is short of stamina on long runs, and a weak one to the gym, at any club', () => {
+  it('sends a squad that is short of stamina on 5 km runs, and a weak one to the gym, at any club', () => {
     for (const [skill, drill] of [['stamina', 'running'], ['strength', 'gym']] as const) {
       const w = copy(), c = w.clubs.find((x) => x.id !== w.me)!; c.coaching = 0.95; for (const p of squadOf(w, c)) { p.skills[skill] = Math.max(0.05, p.skills[skill] - 0.25); p.energy = 1; }
       expect(coachThinks(w, c, { season: w.season, md: w.md, days: 7 }).first).toBe(drill);
@@ -80,5 +80,15 @@ describe('the week between matches', () => {
     const theirs = allTurns(w, 'them'); expect(theirs.some((t) => t.club === w.me)).toBe(false);
     landGround(w, [], [], 'them'); expect(w.ground!.others).toBeTruthy(); expect(allTurns(w).every((t) => t.club === w.me)).toBe(true);
     trainNow(w); expect(w.ground).toBeNull(); expect(w.session!.week).toHaveLength(6);
+  }, 30_000);
+  it('keeps sessions of my own, and days follow them until I change the day', () => {
+    const w = copy(); openMatchday(w); closeMatchday(w, []);
+    const id = addSession(w, 'Sharp', 'finishing', { finish: 6, pass: 3 })!, again = addSession(w, 'Sharp', 'finishing', { finish: 2 })!; expect(w.sessions!.map((s) => s.name)).toEqual(['Sharp', 'Sharp 2']); expect(again).not.toBe(id);
+    setDay(w, 2, { drill: 'finishing', load: 'normal', as: { all: id }, split: { def: 'finishing' } }); w.ground!.mine![2]!.as!.def = again;
+    const day = () => myWeek(w)!.week[2]!; expect(recipeIn(day())).toEqual({ finish: 6, pass: 3 }); expect(recipeIn(day(), 'def')).toEqual({ finish: 2 });
+    setDay(w, 2, { ...day(), load: 'hard' }); w.sessions![0]!.drills = { finish: 4 }; expect(day().load).toBe('hard'); expect(recipeIn(day())).toEqual({ finish: 4 });
+    setDay(w, 2, { ...day(), drills: { finish: 9 } }); w.sessions![0]!.drills = { finish: 1 }; expect(recipeIn(day())).toEqual({ finish: 9 });
+    setDay(w, 3, { drill: 'finishing', load: 'normal', as: { all: id } }); dropSession(w, id); expect(recipeIn(myWeek(w)!.week[3]!)).toEqual({ finish: 1 }); expect(w.sessions).toHaveLength(1);
+    for (let n = 0; n < 40; n++) addSession(w, 'More', 'gym', { gym: 1 }); expect(addSession(w, 'More', 'gym', { gym: 1 })).toBeNull();
   }, 30_000);
 });

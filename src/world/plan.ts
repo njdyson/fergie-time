@@ -30,7 +30,11 @@ export interface Day {
   drills?: Recipe;
   /** a part of the squad doing something else, and the drills in that */
   split?: Partial<Record<Unit, Drill>>; parts?: Partial<Record<Unit, Recipe>>;
+  /** which of my own sessions that is, for everyone or for a part of the squad */
+  as?: Partial<Record<Unit | 'all', string>>;
 }
+/** A session of my own, and the coach's one it started from. */
+export interface Mine { id: string; name: string; from: Drill; drills: Recipe }
 /** What I have asked the coach for. He keeps to it until I say otherwise. */
 export interface Steer { aim: Drill | null; push: 'easy' | 'normal' | 'hard'; /** who misses a session: his choice, nobody, or anyone below this */ sit: number | null }
 export const STEER: Steer = { aim: null, push: 'normal', sit: null };
@@ -52,11 +56,11 @@ export const SESSION: Record<Drill, Recipe> = {
   finishing: { finish: 5, range: 3, pass: 2, cross: 3 },
   defending: { duel: 6, pass: 2, cross: 1, race: 1 },
   crossing: { finish: 1, pass: 2, cross: 8 },
-  setPieces: { pass: 2, setPiece: 12, pen: 2 },
+  setPieces: { pass: 2, setPiece: 11, throw: 3, pen: 2 },
   penalties: { pass: 2, pen: 20 },
   fitness: { duel: 1, pass: 2, race: 6 },
-  running: { run: 1 },
-  gym: { gym: 4, throw: 2, jump: 4, pass: 3, duel: 1, finish: 1, range: 1, cross: 1 },
+  running: { run: 1, pass: 4 },
+  gym: { gym: 5, jump: 4, pass: 2, small: 3 },
   matchPrep: { pass: 2, game: 8 },
   rest: {},
 };
@@ -67,33 +71,32 @@ export const goesIn = (r: Recipe, load: Load, k: Work): number => (r[k] ? Math.m
  * hard fits more into the same time. The coach's own sessions nearly fill it, so that
  * changing one is a choice and not just a matter of adding more.
  */
-export const MINS: Record<Work, number> = { duel: 10, finish: 8, range: 6, pen: 3, pass: 4, cross: 8, race: 9, run: 60, gym: 6, jump: 3, throw: 3, small: 13, game: 10, setPiece: 6 };
+export const MINS: Record<Work, number> = { duel: 10, finish: 8, range: 6, pen: 3, pass: 4, cross: 8, race: 9, run: 50, gym: 6, jump: 3, throw: 3, small: 13, game: 10, setPiece: 6 };
 export const LONGEST = 90;
-/** What each drill is called, what a go at it is, and who it is for. In the order they are done: legs first, a match last. */
-export const DRILL: Record<Work, { name: string; of: [one: string, many: string]; what: string }> = {
-  race: { name: 'Sprints', of: ['sprint each', 'sprints each'], what: 'Pace and acceleration. Timed.' },
-  run: { name: 'Long run', of: ['run', 'runs'], what: 'Stamina. Timed.' },
-  gym: { name: 'Squats', of: ['set each', 'sets each'], what: 'Strength. Measured.' },
-  jump: { name: 'Box jumps', of: ['jump each', 'jumps each'], what: 'Jumping. Measured.' },
-  throw: { name: 'Long throws', of: ['throw each', 'throws each'], what: 'Strength. Measured.' },
-  pass: { name: 'Passing in pairs', of: ['pass a pair', 'passes a pair'], what: 'Passing and technique' },
-  duel: { name: 'One on one', of: ['go each', 'goes each'], what: 'Dribbling for some, tackling and marking for others' },
-  cross: { name: 'Crossing and heading', of: ['cross each', 'crosses each'], what: 'Crossing for wide players, heading for strikers and centre backs' },
-  finish: { name: 'Finishing', of: ['shot each', 'shots each'], what: 'Finishing, and work for the keepers' },
-  range: { name: 'Long shots', of: ['shot each', 'shots each'], what: 'Long shots, and work for the keepers. The hardest is measured.' },
-  pen: { name: 'Penalties', of: ['kick each', 'kicks each'], what: 'Shows who can take one. Teaches very little.' },
-  setPiece: { name: 'Corners and free kicks', of: ['in all', 'in all'], what: 'Crossing, heading and marking in a crowd' },
-  small: { name: 'Small-sided game', of: ['minute', 'minutes'], what: 'Short passing and reading the game, with little time on the ball' },
-  game: { name: 'Practice match', of: ['minute', 'minutes'], what: 'A little of everything, in their own positions' },
+/** What each drill is called and who it is for. In the order they are done: legs first, a match last. Where the goes are the real thing, `of` is what they are called. */
+export const DRILL: Record<Work, { name: string; what: string; of?: [one: string, many: string] }> = {
+  race: { name: 'Sprints', what: 'Pace and acceleration. Timed over 10 and 30 metres.' },
+  run: { name: '5 km run', what: 'Stamina. Timed.' },
+  gym: { name: 'Squats', what: 'Strength. Measured.', of: ['set each', 'sets each'] },
+  jump: { name: 'Box jumps', what: 'Jumping. Measured.', of: ['jump each', 'jumps each'] },
+  throw: { name: 'Long throws', what: 'Strength. Measured.', of: ['throw each', 'throws each'] },
+  pass: { name: 'Passing in pairs', what: 'Passing and technique' },
+  duel: { name: 'One on one', what: 'Dribbling for some, tackling and marking for others' },
+  cross: { name: 'Crossing and heading', what: 'Crossing for wide players, heading for strikers and centre backs' },
+  finish: { name: 'Finishing', what: 'Finishing, and work for the keepers' },
+  range: { name: 'Long shots', what: 'Long shots, and work for the keepers. The hardest is measured.' },
+  pen: { name: 'Penalties', what: 'Shows who can take one. Teaches very little.', of: ['kick each', 'kicks each'] },
+  setPiece: { name: 'Corners and free kicks', what: 'Crossing, heading and marking in a crowd', of: ['in all', 'in all'] },
+  small: { name: 'Small-sided game', what: 'Short passing and reading the game, with little time on the ball' },
+  game: { name: 'Practice match', what: 'A little of everything, in their own positions' },
 };
 export const ORDER = Object.keys(DRILL) as Work[];
+/** Minutes set aside for one drill. */
+export const timeFor = (r: Recipe, k: Work): number => (r[k] ?? 0) * MINS[k];
+/** How many goes that is, for the drills where anybody would count them. */
+export function counted(r: Recipe, load: Load, k: Work): string { const of = DRILL[k].of, n = goesIn(r, load, k); return of ? `${n} ${of[n === 1 ? 0 : 1]}` : ''; }
 /** The drills in a session, in order, in words. */
-/** How much of a drill there is. Games go by the time set aside, because the coach keeps stopping them. */
-export function amount(r: Recipe, load: Load, k: Work): [n: number, of: string] {
-  const n = k === 'small' || k === 'game' ? (r[k] ?? 0) * MINS[k] : goesIn(r, load, k);
-  return [n, DRILL[k].of[n === 1 ? 0 : 1]];
-}
-export const inWords = (r: Recipe, load: Load = 'normal'): string => ORDER.filter((k) => r[k]).map((k) => `${DRILL[k].name.toLowerCase()} ${amount(r, load, k).join(' ')}`).join(', ');
+export const inWords = (r: Recipe, load: Load = 'normal'): string => ORDER.filter((k) => r[k]).map((k) => [DRILL[k].name.toLowerCase(), timeFor(r, k), 'minutes', counted(r, load, k) && `(${counted(r, load, k)})`].filter(Boolean).join(' ')).join(', ');
 export const minutes = (r: Recipe): number => (Object.keys(r) as Work[]).reduce((s, k) => s + MINS[k] * (r[k] ?? 0), 0);
 /** Only whole goes at drills there are, and no more than there is time for. */
 export function tidy(r: Recipe): Recipe {
@@ -103,10 +106,10 @@ export function tidy(r: Recipe): Recipe {
 }
 /** One go in a drill stands for a few on the real training ground. */
 export const HEAVY = 1.5;
-/** The long run and the gym are the real thing already. */
+/** The run and the gym are the real thing already. */
 export const weighs = (k: Work): number => (k === 'run' || GYM.includes(k) ? 1 : HEAVY);
 /** Energy one go takes from the first man in it and the second, before his stamina is counted. */
-const TIRES: Record<Work, [number, number]> = { duel: [0.00044, 0.0006], finish: [0.00011, 0.00006], range: [0.00024, 0.0001], pen: [0.00008, 0.00005], cross: [0.0026, 0.0013], pass: [0.0004, 0.0003], race: [0.007, 0.007], run: [0.145, 0.145], gym: [0.004, 0.004], jump: [0.002, 0.002], throw: [0.002, 0.002], small: [0.0085, 0.0085], game: [0.0068, 0.0068], setPiece: [0.0008, 0.0008] };
+const TIRES: Record<Work, [number, number]> = { duel: [0.00044, 0.0006], finish: [0.00011, 0.00006], range: [0.00024, 0.0001], pen: [0.00008, 0.00005], cross: [0.0026, 0.0013], pass: [0.0004, 0.0003], race: [0.007, 0.007], run: [0.142, 0.142], gym: [0.004, 0.004], jump: [0.002, 0.002], throw: [0.002, 0.002], small: [0.0085, 0.0085], game: [0.0068, 0.0068], setPiece: [0.0008, 0.0008] };
 const thirst = (p: Player): number => 1.4 - 0.72 * p.skills.stamina;
 /** Extra goes for a man with something of his own to work on, once a week. */
 export const EXTRA = 12;
@@ -169,7 +172,7 @@ export function coachThinks(w: World, c: Club, g: Pending): Thinking {
   const theme = (): Drill => { const k = n++; if (steer.aim) return k % 3 === 2 ? needs.find((x) => x !== steer.aim)! : steer.aim; return needs[k % needs.length]!; };
   const week = Array.from({ length: free }, (_, i): Day => fixed[i] ? structuredClone(fixed[i]!) : free > 7 && (i % 7 === 0 || i % 7 >= 5) && i < free - 1 ? off() : i === 0 && free > 1 ? off() : i === free - 1 ? { drill: free > 1 ? 'matchPrep' : 'rest', load: 'light' } : { drill: theme(), load: 'normal' });
   // sessions I have changed for good are run my way
-  if (own && w.recipes) for (const d of week) mineToo(d, w.recipes);
+  if (own) for (const d of week) mineToo(d, w);
   const eleven = c.xi.map((id) => w.players[id]).filter((p): p is Player => !!p && p.injury <= 0);
   const legs = (): number => clamp(eleven.reduce((a, p) => a + walk(p, week, sit).end, 0) / Math.max(1, eleven.length) + miss * 0.5, 0, 1);
   const cost = (d: Day): number => eleven.reduce((a, p) => a + toll(p, d), 0), his = week.map((_, i) => i).filter((i) => !fixed[i]);
@@ -187,14 +190,26 @@ export function coachThinks(w: World, c: Club, g: Pending): Thinking {
   return { week, sit, legs: legs(), first: his.map((i) => week[i]!.drill).find((d) => d !== 'rest' && d !== 'matchPrep') ?? null, needs };
 }
 
-function mineToo(d: Day, mine: Partial<Record<Drill, Recipe>>): void {
-  if (!d.drills && mine[d.drill]) d.drills = { ...mine[d.drill] };
-  for (const u of UNITS) { const k = d.split?.[u]; if (k && !d.parts?.[u] && mine[k]) (d.parts ??= {})[u] = { ...mine[k] }; }
+const MAX_MINE = 24;
+/** What a session holds when I have not changed it on the day: one of my own, the coach's the way I like it, or the coach's. */
+export const usualFor = (w: World, k: Drill, id?: string): Recipe => w.sessions?.find((s) => s.id === id)?.drills ?? w.recipes?.[k] ?? SESSION[k];
+const sameAs = (a: Recipe, b: Recipe): boolean => ORDER.every((k) => (a[k] ?? 0) === (b[k] ?? 0));
+function mineToo(d: Day, w: World): void {
+  if (!d.drills && (d.as?.all || w.recipes?.[d.drill])) d.drills = { ...usualFor(w, d.drill, d.as?.all) };
+  for (const u of UNITS) { const k = d.split?.[u]; if (k && !d.parts?.[u] && (d.as?.[u] || w.recipes?.[k])) (d.parts ??= {})[u] = { ...usualFor(w, k, d.as?.[u]) }; }
+}
+/** A day without the drills that are only what the session holds anyway, so that changing the session later changes the day. */
+function lean(w: World, day: Day): Day {
+  const d = structuredClone(day);
+  if (d.drills && sameAs(d.drills, usualFor(w, d.drill, d.as?.all))) delete d.drills;
+  for (const u of UNITS) { const k = d.split?.[u], r = d.parts?.[u]; if (r && (!k || sameAs(r, usualFor(w, k, d.as?.[u])))) delete d.parts![u]; }
+  if (d.parts && !Object.keys(d.parts).length) delete d.parts;
+  return d;
 }
 
 const list = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 /** What he calls them. */
-export const SAID: Record<Drill, string> = { balanced: 'a bit of everything', possession: 'passing', finishing: 'finishing', defending: 'one against one', fitness: 'sprints', running: 'a long run', gym: 'gym work', smallSided: 'small-sided games', crossing: 'crosses and headers', setPieces: 'set pieces', penalties: 'penalties', matchPrep: 'a practice match', rest: 'rest' };
+export const SAID: Record<Drill, string> = { balanced: 'a bit of everything', possession: 'passing', finishing: 'finishing', defending: 'one against one', fitness: 'sprints', running: 'the 5 km run', gym: 'gym work', smallSided: 'small-sided games', crossing: 'crosses and headers', setPieces: 'set pieces', penalties: 'penalties', matchPrep: 'a practice match', rest: 'rest' };
 /** What the coach has to say about his plan. */
 export function coachSays(w: World, t: Thinking): string[] {
   const g = w.ground!, sq = squadOf(w, clubOf(w, w.me)).filter((p) => p.injury <= 0), eleven = clubOf(w, w.me).xi.map((id) => w.players[id]!).filter((p) => p && p.injury <= 0), weary = eleven.filter((p) => (p.now ?? p.energy) < 0.55), free = g.days - 1, own = (g.mine ?? w.standing?.[free] ?? []).filter(Boolean).length, out: string[] = [];
@@ -218,7 +233,7 @@ export function setDay(w: World, i: number, d: Day | null): void {
   const g = w.ground;
   if (!g) return;
   const was = g.mine ?? w.standing?.[g.days - 1] ?? [];
-  g.mine = Array.from({ length: g.days - 1 }, (_, k) => (k === i ? d : was[k] ?? null));
+  g.mine = Array.from({ length: g.days - 1 }, (_, k) => (k === i ? d && lean(w, d) : was[k] ?? null));
 }
 /** Run a session my way from now on, or the coach's way again with null. */
 export function keepRecipe(w: World, k: Drill, r: Recipe | null): void {
@@ -226,10 +241,34 @@ export function keepRecipe(w: World, k: Drill, r: Recipe | null): void {
   if (r) all[k] = tidy(r); else delete all[k];
   w.recipes = all;
 }
+/** Save a session of my own, based on one of the coach's. Gives back its id, or null when there are too many. */
+export function addSession(w: World, name: string, from: Drill, r: Recipe): string | null {
+  const all = (w.sessions ??= []);
+  if (all.length >= MAX_MINE) return null;
+  const id = `s${1 + Math.max(0, ...all.map((s) => Number(s.id.slice(1))))}`;
+  all.push({ id, name: nameIt(w, name), from, drills: tidy(r) });
+  return id;
+}
+/** The name, or the name with a number after it if there is one like it already. */
+function nameIt(w: World, name: string): string {
+  const has = new Set((w.sessions ?? []).map((s) => s.name)), base = name.trim().slice(0, 40) || 'My session';
+  for (let n = 1; ; n++) { const x = n < 2 ? base : `${base} ${n}`; if (!has.has(x)) return x; }
+}
+/** Drop one of mine. Days it was planned for keep its drills. */
+export function dropSession(w: World, id: string): void {
+  const s = w.sessions?.find((x) => x.id === id);
+  if (!s) return;
+  for (const d of [...(w.ground?.mine ?? []), ...Object.values(w.standing ?? {}).flat()]) {
+    if (!d?.as) continue;
+    if (d.as.all === id) { d.drills ??= { ...s.drills }; delete d.as.all; }
+    for (const u of UNITS) if (d.as[u] === id) { (d.parts ??= {})[u] ??= { ...s.drills }; delete d.as[u]; }
+  }
+  w.sessions = w.sessions!.filter((x) => x.id !== id);
+}
 /** Hand the week back to the coach, this one and any I had kept for weeks this long. */
 export function handBack(w: World): void { const g = w.ground; if (!g) return; delete g.mine; if (w.standing) delete w.standing[g.days - 1]; }
 /** Do the same in every week with this many days. */
-export function keepWeek(w: World): void { const g = w.ground, t = myWeek(w); if (g && t) { (w.standing ??= {})[g.days - 1] = structuredClone(t.week); g.mine = structuredClone(t.week); } }
+export function keepWeek(w: World): void { const g = w.ground, t = myWeek(w); if (g && t) { (w.standing ??= {})[g.days - 1] = t.week.map((d) => lean(w, d)); g.mine = t.week.map((d) => lean(w, d)); } }
 
 /**
  * Until my squad has trained, a player's energy is what he should have on the day

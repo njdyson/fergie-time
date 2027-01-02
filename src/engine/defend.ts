@@ -60,6 +60,8 @@ export function holdBack(S: MatchState, side: Side): void {
 // appears when they do not.
 
 const danger = new Float64Array(22);
+/** With somebody on the ball, how near to it, in metres, a man holding his place will stand. */
+const ROOM = 9;
 
 /** What each opponent could do to us from where he is heading, if the ball found him. */
 function readDanger(S: MatchState, att: Side, carrier: MP | null): void {
@@ -74,15 +76,19 @@ function readDanger(S: MatchState, att: Side, carrier: MP | null): void {
   }
 }
 
+/** How far the ball is from being in front of their own goal, 0 to 1. There they crowd round it, and rightly: it takes more than one man to shut out a shot. */
+const clear = (S: MatchState, side: Side): number => c01((fx(S, side, S.ball.x) / LX - 22) / 14);
+
 /** The part of a job nobody else has taken, and how clearly it is his to take. */
 function mine(S: MatchState, p: MP, q: MP, act: Act, x: number, y: number): number {
-  const me = reachTime(p, x, y);
+  const me = reachTime(p, x, y), full = act === Act.PRESS ? 0.88 + 0.12 * clear(S, p.side) : 0.88;
   let k = 1;
   for (let i = from(p.side), e = i + 11; i < e; i++) {
     const m = S.P[i]!;
     if (m === p || m.off || m.pos === 'GK' || m.down > S.tick) continue;
     const t = reachTime(m, x, y);
-    if (m.who === q.idx && m.act === act) k *= 1 - 0.88 * sig((me - t + 0.7) / 0.3);
+    // one man goes to the ball: a second who cannot be there sooner adds nothing, unless it is in front of their own goal
+    if (m.who === q.idx && m.act === act) k *= 1 - full * sig((me - t + 0.7) / 0.3);
     // a free man who is closer will surely go
     else if (m.act === Act.SHAPE && t < me) k *= 1 - 0.6 * sig((me - t - 0.4) / 0.2);
   }
@@ -111,13 +117,13 @@ export function thinkDefend(S: MatchState, p: MP): void {
   const trying = drill.rate > 0 && !drill.ball && carrier !== null && b.hands === 0 && chance(R, drill.rate), on: Offer[] = [];
   let act: Act = Act.SHAPE, who = -1, best = 0;
   const lean = ways[side];
-  const weigh = (a: Act, q: number, parts: number[], urge: number, x: number, y: number): void => {
+  const weigh = (a: Act, q: number, parts: number[], urge: number, x: number, y: number, his = 1): void => {
     const k = SAVES[a === Act.PRESS ? 'press' : a === Act.COVER ? 'cover' : 'mark'], h = gap(x, y);
     if (trying) on.push([a, q, parts, h]);
     let u = 0; for (let i = 0; i < parts.length; i++) u += k[i + 1]! * parts[i]!;
     u = u * urge * Math.exp(a === Act.PRESS ? lean.press : a === Act.COVER ? lean.cover : lean.mark) - k[0]! * h * Math.exp(lean.hole) - legs(x, y);
-    // seeing a job through beats changing your mind
-    if (p.act === a && p.who === q) u += 0.2 * Math.abs(u) + 0.0006;
+    // seeing a job through beats changing your mind, so long as it is still his
+    if (p.act === a && p.who === q) u += (0.2 * Math.abs(u) + 0.0006) * his;
     if (u > best) { best = u; act = a; who = q; }
   };
   if (carrier && b.hands === 0) {
@@ -134,8 +140,8 @@ export function thinkDefend(S: MatchState, p: MP): void {
     // stop them there, and have it ourselves this close to their goal
     // and if nobody else is there to meet him, he will not stop where he is
     const see = Math.exp(blur * gauss(R));
-    const me = near * mine(S, p, carrier, Act.PRESS, mx, my);
-    weigh(Act.PRESS, carrier.idx, [danger[carrier.idx]! * me, threat(S, side, cx, cy) * me, loose(S, p, carrier) * me], told * keen * see, cx, cy);
+    const his = mine(S, p, carrier, Act.PRESS, mx, my), me = near * his;
+    weigh(Act.PRESS, carrier.idx, [danger[carrier.idx]! * me, threat(S, side, cx, cy) * me, loose(S, p, carrier) * me], told * keen * see, cx, cy, his);
     const sx = cx + ((goal - cx) / d) * 5, sy = cy + ((CY - cy) / d) * 5;
     if (p.act !== Act.PRESS || trying) weigh(Act.COVER, carrier.idx, [danger[carrier.idx]! * near * mine(S, p, carrier, Act.COVER, sx, sy)], Math.sqrt(told) * see, sx, sy);
   }
@@ -214,7 +220,7 @@ export function steer(S: MatchState, p: MP): void {
       // beaten, he turns and runs to get goal side again
       if (!inFront) p.urg = Math.max(p.urg, (0.8 + 0.2 * p.md.workRate) * (0.75 + 0.25 * deepness(S, p)));
     } else {
-      const back = 6.2 - 2.4 * Math.max(t.press, deepness(S, p));
+      const room = clear(S, side), back = (8 - 2.4 * Math.max(t.press, deepness(S, p))) * room + 3.8 * (1 - room);
       p.tx = cx + ux * back + (p.x - cx) * 0.12; p.ty = cy + uy * back + (p.y - cy) * 0.12;
       p.gx = q.vx; p.gy = q.vy;
       p.urg = clamp(0.5 + 0.5 * t.press + 0.15 * deepness(S, p), 0, 1);
@@ -241,7 +247,14 @@ export function steer(S: MatchState, p: MP): void {
   }
   // the undisciplined wander; the naive stand in the wrong place; tired minds do both
   const drift = (1 - p.md.discipline) * 3 + (1 - p.sk.positioning) * 9 + (1 - p.sk.concentration) * 3 * (1.6 - p.energy);
-  const x = hx + Math.sin(S.tick * 0.011 + p.idx * 2.1) * drift * 0.5, y = hy + Math.cos(S.tick * 0.013 + p.idx * 1.7) * drift * 0.5;
+  let x = hx + Math.sin(S.tick * 0.011 + p.idx * 2.1) * drift * 0.5, y = hy + Math.cos(S.tick * 0.013 + p.idx * 1.7) * drift * 0.5;
+  // Somebody has gone to the ball: there is nothing for him to do on top of the pair of them, and plenty to mind a few yards off.
+  const fbx = fx(S, side, b.x), fby = fy(S, side, b.y), off = hyp(x - fbx, y - fby);
+  if (off < ROOM) {
+    let on = 0; for (let i = from(side), e = i + 11; i < e; i++) { const m = S.P[i]!; if (m !== p && !m.off && (m.act === Act.PRESS || m.act === Act.CHASE)) on = Math.max(on, Math.exp(-Math.max(0, hyp(m.x - b.x, m.y - b.y) - 3) / 4)); }
+    const k = on * (0.4 + 0.6 * p.sk.positioning) * (ROOM - off) * clear(S, side), wx = off > 0.5 ? (x - fbx) / off : -1, wy = off > 0.5 ? (y - fby) / off : 0;
+    x += wx * k; y += wy * k;
+  }
   put(S, p, x, y, chaseUrg(S, p, x, y, 0.42), Act.SHAPE);
   p.who = -1;
 }

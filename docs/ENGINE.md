@@ -116,6 +116,7 @@ The same currency runs through everything, so nobody is told what to do.
 - **A beaten man is beaten.** For about a second he is on his heels (`beat`, `stranded` in `body.ts`) while the other one runs on to the ball he has knocked past him (`away`, `burst`). Nobody near him counts as pressure until he is back on his feet. Before this he was still at the dribbler's elbow a second later, the dribbler hurried his pass, and beating your man was worth next to nothing.
 - **They know who can hurt them.** Each side sizes up the other's eleven against each other (`sizeUp` in `mind.ts`), and the more a man can do the closer he is watched (`marked` in `ways.ts`). A side that stops doing it is worse off by 0.16 expected goals a match, give or take 0.16. Rushing the men who are poor on the ball was tried the same way and gained nothing, so it is not there.
 - **A team-mate who has the beating of his man** is looked for a little more (`mismatch`). It is small because it was measured: over 84,000 receptions, what followed hardly depended on it except with the marker within three metres.
+- **One man goes to the ball.** A second who cannot be there sooner sees nothing in it for him (`mine` in `defend.ts`), and sticking with a job counts for nothing once it is somebody else's. The man backing him up stands five to eight metres behind, and the rest hold their places up to `ROOM` (9 m) from the ball, minding the men round it. All of this fades in front of their own goal (`clear`), where it takes more than one man to shut out a shot: without that a season had 3.14 goals a game. In the version of 2 January (PR 108, and 110 after it) the learned urge to press was multiplied onto what was left of a job already taken, so two or more went 56% of the time and three of them stood round the ball for a second about 90 times a match. `npm run lab:odd` and `gather.test.ts` watch for it.
 - **The size of the pitch** can be changed for small-sided games in training with `onPitch` (`src/engine/pitch.ts`). A new distance that means a share of the pitch should be multiplied by `LX` or `LY`; one that belongs to the ball or a body should not. `xgFrom` was fitted on full-size goals, so do not read much into chances in a small game. See [TRAINING.md](TRAINING.md).
 - **How good a chance is** (`xgFrom` in `src/engine/pitch.ts`) was fitted to what went in over about 8,000 shots played by the engine. It depends on how much of the goal the player can see, how far off he is and how hard he is pressed. Nobody is told what a shot is worth in real football. Before that, players rated chances from beside the goal line far too highly and took about five such shots a match. Now it is about 0.4.
 - **First-time finishes and headers** go through the same choice as any other ball.
@@ -134,6 +135,8 @@ The same currency runs through everything, so nobody is told what to do.
 `src/engine/rules.ts`
 
 The taker decides roughly where the ball is going, stands behind it on that line, and runs in over the last second. He makes the real choice as he strikes it, from what he sees then. Throw-ins are taken from just outside the line.
+
+For a kick-off each side stands in the formation its manager drew, folded into its own half. It used to send every man to his place in open play and stop him at the halfway line, which left nine of them on one straight line.
 
 ## Tactics
 
@@ -182,6 +185,7 @@ Later engine rounds build on the new one, so undo those first, newest first. Eac
 |---|---|---|
 | NEW ENGINE, 2 January 2027 | Players judge by what matches taught them (PR 108) | `796a34c` |
 | ENGINE, OPPONENT ROUND, 2 January 2027 | Who you play matters, a beaten man is beaten (PR 110) | the merge's first parent |
+| ENGINE, CROWDING, 2 January 2027 | One man goes to the ball, kick-offs in formation (PR 119) | the merge's first parent |
 
 Undoing the opponent round alone also brings back a fault in training, where the ball was struck the instant it arrived: keep `give` in `src/world/drills.ts` as it is now.
 
@@ -215,17 +219,18 @@ node --import tsx lab/tale.ts <seed>   # read one match as commentary
 
 Measured on this version unless it says otherwise; the chance of a goal (`xgFrom`) was moved by 4% after the last run. The skill effects, matches needed to tell men apart, crowding, best plan, right plan against the right opponent, deep block, identical teenagers, styles and chasing a game are all from older versions and have not been repeated.
 
-**Is it football?** 35 to 38 of 42 measures land in range, run to run, over 220 matches between random sides and styles. A full season played with the real engine, 511 matches, gave 2.67 goals a game (the English top flight had 2.93 in 2024/25), 43% home wins and 25% draws. Seasons on near-identical engines differ by up to 0.5 goals, so one says little on its own.
+**Is it football?** 35 to 38 of 42 measures land in range, run to run, over 220 matches between random sides and styles. A full season played with the real engine, 511 matches, gave 2.59 goals a game (the English top flight had 2.93 in 2024/25), 45% home wins and 24% draws. Seasons on near-identical engines differ by up to 0.5 goals, so one says little on its own.
 
 Out of range, in the last lab run:
 
 | Measure | Here | Aim |
 |---|---|---|
-| Home wins (in range in two other runs, and 43% in the season) | 51.8% | 39 to 48% |
-| Crosses | 19.4 | 22 to 42 |
-| Tackles won | 36.4 | 18 to 34 |
-| Corners | 6.0 | 8 to 12 |
-| Offsides | 2.2 | 2.5 to 5.5 |
+| Crosses | 20.8 | 22 to 42 |
+| Take-ons | 24.7 | 25 to 45 |
+| Penalties | 0.15 | 0.15 to 0.4 |
+| Corners | 5.6 | 8 to 12 |
+| Offsides | 1.7 | 2.5 to 5.5 |
+| Ball in play, minutes | 61.7 | 51 to 61 |
 
 **Averages can hide a great deal.** Every total above looked right while, about 77 times a match, somebody ran up and down the touchline with the ball for eight seconds or more. It was only seen by drawing a few passages. Two rows now watch for it: spells of eight seconds on the ball (about 14 a match, anywhere on the pitch) and the share of time on the ball within four metres of a touchline (15%; it was 24% in the version before this one). The ranges for both are guesses, not data.
 
@@ -246,7 +251,7 @@ Out of range, in the last lab run:
 
 Four things in the engine decide this. A keeper's dive only goes so far, and time beyond that used to be worth nothing to him; now he moves his feet first. From very close he has no time to spread himself. Free kicks are struck up and over the wall. And a man who shoots with his back to goal shoots wilder and softer.
 
-**Does one star score everything?** Not any more. In the version before this one the best finisher in the world, with a very big ego, had 52 goals in 31 matches. The top scorers now have 30 (22.7 expected) and 29 (17.8). The likely reason is that players have now learned what keeping the ball in front of goal is worth; that was not tested on its own.
+**Does one star score everything?** Not any more. In the version before this one the best finisher in the world, with a very big ego, had 52 goals in 31 matches. The top scorers now have 26 (24.0 expected) and 23 (19.4). The likely reason is that players have now learned what keeping the ball in front of goal is worth; that was not tested on its own.
 
 **Do they move like people?** (`npm run lab:odd -- 24`) Each match, on average:
 
@@ -254,10 +259,11 @@ Four things in the engine decide this. A keeper's dive only goes so far, and tim
 |---|---|
 | Opponents in the same spot, in play | 11 s |
 | Team-mates in the same spot, in play | 7 s |
-| Men walking in a circle | 28 |
-| Two opponents circling each other | 18 |
+| Men walking in a circle | 32 |
+| Two opponents circling each other | 22 |
 | Corner takers with their back to the play | 1 in 75 |
-| The same at free kicks | 2.8 |
+| The same at free kicks | 2.2 |
+| Three defenders round the ball for a second, away from their own goal | 43 |
 | Facing the crowd with the ball near a line | 49 s |
 
 Opponents who circle each other are mostly a marker and a runner jostling. Most of the men facing the crowd are running with the ball.
@@ -292,21 +298,21 @@ Finishing counts for more than it used to (measured two versions ago): from the 
 
 That is a whole side 40 points apart. In one man, nerve and temper still take hundreds of matches to see.
 
-**Does each setting have a price?** (`npm run lab:audit dials 200`) Expected goals against the middle setting, give or take 0.16:
+**Does each setting have a price?** (`npm run lab:audit dials 200`) Expected goals against the middle setting, give or take 0.14:
 
 | Setting | At 10 | At 30 | At 70 | At 90 |
 |---|---|---|---|---|
-| Mentality | -0.22 | -0.09 | +0.05 | +0.07 |
-| Defensive line | -0.19 | -0.07 | +0.02 | -0.01 |
-| Pressing | +0.21 | +0.08 | -0.02 | +0.03 |
-| Counter-pressing | -0.04 | 0.00 | -0.05 | -0.14 |
-| Width | -0.04 | -0.02 | +0.03 | +0.06 |
-| Tempo | +0.08 | +0.04 | -0.05 | -0.10 |
-| Directness | -0.18 | -0.09 | +0.10 | +0.21 |
-| Compactness | -0.20 | -0.08 | +0.05 | +0.06 |
-| Marking | -0.10 | -0.05 | +0.06 | +0.12 |
+| Mentality | -0.37 | -0.13 | +0.03 | -0.05 |
+| Defensive line | -0.29 | -0.09 | -0.02 | -0.14 |
+| Pressing | +0.05 | +0.03 | -0.03 | -0.07 |
+| Counter-pressing | +0.05 | +0.01 | +0.02 | +0.07 |
+| Width | +0.07 | +0.04 | -0.03 | -0.07 |
+| Tempo | +0.14 | +0.03 | +0.04 | +0.16 |
+| Directness | -0.12 | -0.03 | -0.02 | -0.10 |
+| Compactness | -0.26 | -0.08 | -0.01 | -0.11 |
+| Marking | -0.22 | -0.10 | +0.09 | +0.16 |
 
-Hardly pressing at all and playing very direct look a little too good here. Each is one run of 200 matches, so neither is proven.
+Nothing at either end is clearly better than the middle. Each is one run of 200 matches, so small differences mean little.
 
 **What does hard pressing cost?** Pressing harder gains nothing in one match, and it takes more out of the legs. The same eleven played three matches in ten days against fresh opponents (`lab/tired.ts`, 44 runs each, two versions ago), in expected goals, give or take about 0.3:
 

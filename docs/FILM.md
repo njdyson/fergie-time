@@ -25,6 +25,7 @@ Film sits beside the career, not inside it (`src/ui/cupboard.ts`). The career is
 ## The pieces
 
 - `src/match/film.ts` cuts passages out of a tape, packs them and opens them again. It needs no screen, so it works in a worker.
+- `src/match/marks.ts` picks out what goes on the timeline: goals, own goals, missed penalties, cards, shots off the woodwork and the worse injuries. They are kept with each passage, because the tape in a reel has no events. Film made before this was kept shows only its goals. `src/ui/marks.tsx` draws them, and the card held up when somebody is booked or sent off.
 - `src/match/hisday.ts` reads one man's match off the film: where he was, how he ran and what he passed. Every pass is kept beside the positions of the latest match, because the film alone does not say who meant what. The team maps after a match (`src/ui/matchteam.tsx`) add those readings together for a side.
 - `src/ui/film.tsx` is the viewer. It plays any list of passages, from one match or several. `WatchIcon` goes beside my results wherever they are listed (`Result` in `src/ui/league.tsx`), when something was kept.
 - `src/match/choices.ts` lists what one man weighed up each time he had the ball, for when you press him in the viewer. The odds he gives each option are drawn on the pitch, by Nick's choice: they are an exception to the rule in `docs/ANALYSIS.md` about what is never shown.
