@@ -10,7 +10,7 @@ export const BODY = {
   /** And a shot, for every metre past 20. */
   farShot: 0.06424,
   /** How much a man on his toes spoils a shot. */
-  pressShot: 1.107,
+  pressShot: 2,
   /** How much harder a cross is to place than a pass as long. */
   cross: 1.257,
   /** How much a man on his toes spoils a first touch. */
@@ -24,7 +24,7 @@ export const BODY = {
   /** And for every metre a second it is moving. */
   readPace: 0.03883,
   /** How often a man in the way of a shot stops it. */
-  block: 0.2594,
+  block: 0.27,
   /** How often he can, stood right on top of the shooter. */
   blockNear: 0.3749,
   /** How readily a man goes in for the ball. */

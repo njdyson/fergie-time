@@ -97,7 +97,7 @@ if (isMainThread && process.argv[1]?.endsWith('evolve.ts')) {
       for (let i = 0; i < n; i++) { const d = H[i]![i]!; for (let j = 0; j < n; j++) if (j !== i) { const f = H[j]![i]! / d; for (let k = 0; k < n; k++) H[j]![k]! -= f * H[i]![k]!; G[j]! -= f * G[i]!; } }
       return G.map((g, i) => g / H[i]![i]!);
     };
-    if (S.round > 1 && !still) towards(S.past, bk.map((k) => S.z[k]!), 6).forEach((g, i) => { const k = bk[i]!; if (FIXED.has(k)) return; const [sd, lo, hi, lg] = FLESH[k]; S.z[k] = Math.min((lg ? Math.log(hi) : hi) / sd, Math.max((lg ? Math.log(lo) : lo) / sd, S.z[k]! + Math.max(-0.35, Math.min(0.35, 0.5 * g)))); });
+    if (S.round > 1 && !still) towards(S.past, bk.map((k) => S.z[k]!), 3).forEach((g, i) => { const k = bk[i]!; if (FIXED.has(k)) return; const [sd, lo, hi, lg] = FLESH[k]; S.z[k] = Math.min((lg ? Math.log(hi) : hi) / sd, Math.max((lg ? Math.log(lo) : lo) / sd, S.z[k]! + Math.max(-0.5, Math.min(0.5, 0.8 * g)))); });
     // plenty of ways of playing do equally well. Among those, lean towards the ones football has settled on: it never outweighs winning, only breaks ties
     if (S.round > 1) towards(S.pastW, was, 12).forEach((g, i) => { const k = wk[i]!, [sd, lo, hi] = WAY[k]!, d = Math.max(-0.3, Math.min(0.3, 0.5 * g)); S.ways[k] = Math.min(hi, Math.max(lo, S.ways[k]! + d * sd)); moved[i]![1] += d; });
     S.round++; save();

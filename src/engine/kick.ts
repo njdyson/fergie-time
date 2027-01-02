@@ -187,9 +187,9 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
 /** The keeper reads the flight and we work out whether a hand can get there. */
 /** What most men make of a chance like this, if nobody gets in the way: fitted to 12,000 shots by league sides. */
 function par(how: 'head' | 'close' | 'range', mode: '' | 'free' | 'pen', xg: number): number {
-  if (mode) return mode === 'pen' ? 0.8 : 0.125;
+  if (mode) return mode === 'pen' ? 0.8 : 0.16;
   const l = Math.log(xg / (1 - xg));
-  return sig(how === 'head' ? -0.18 + 0.76 * l : how === 'close' ? 0.19 + 0.87 * l : 0.49 + 1.04 * l);
+  return sig(how === 'head' ? -0.46 + 0.74 * l : how === 'close' ? 0.21 + 0.94 * l : -0.09 + 0.8 * l);
 }
 
 export function armKeeper(S: MatchState, mode: '' | 'free' | 'pen' = ''): void {
