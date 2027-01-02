@@ -196,7 +196,11 @@ export function step(S: MatchState): void {
     if (mine && !p.kick && !b.hands && !phaseDead && b.toucher === i && b.knock >= 0.5 && t < b.touchAt + b.touchFor) { const l = Math.max(2, hyp(tx - p.x, ty - p.y)); p.tx = p.x + Math.cos(b.touchDir) * l; p.ty = p.y + Math.sin(b.touchDir) * l; }
     ahead = 99;
     if (mine && !p.kick && !b.hands && !phaseDead) p.urg *= 1 - BODY.inTheWay * inTheWay(S, p);
-    if (!phaseDead && p.who >= 0 && (p.act === Act.PRESS || p.act === Act.COVER || p.act === Act.MARK)) move(p, mine, p.gx, p.gy); else move(p, mine, 0, 0, mine ? roomAt(ahead) : 0);
+    if (!phaseDead && p.act === Act.CHASE && b.own < 0 && hyp(b.vx, b.vy) > 1 && (b.vx * (p.tx - p.x) + b.vy * (p.ty - p.y)) > 0) {
+      // the ball is going his way: he runs on to it, he does not stop and wait for it
+      const k = Math.min(1, (p.vmax * 0.85) / hyp(b.vx, b.vy));
+      move(p, false, b.vx * k, b.vy * k);
+    } else if (!phaseDead && p.who >= 0 && (p.act === Act.PRESS || p.act === Act.COVER || p.act === Act.MARK)) move(p, mine, p.gx, p.gy); else move(p, mine, 0, 0, mine ? roomAt(ahead) : 0);
     p.tx = tx; p.ty = ty;
     p.urg = u;
     const v = hyp(p.vx, p.vy);
@@ -252,7 +256,7 @@ function inTheWay(S: MatchState, c: MP): number {
     if (d < 0.01) continue;
     const square = (rx * dx + ry * dy) / (l * d);
     // a man at his shoulder hurries him as well
-    if (square > 0.3 || d < 2.5) ahead = Math.min(ahead, d);
+    if (square > 0.3 || (d < 2.5 && square > -0.3)) ahead = Math.min(ahead, d);
     if (d > 2.6) continue;
     if (square > 0.3) most = Math.max(most, c01((2.6 - d) / 1.6) * c01((square - 0.3) / 0.5));
   }
