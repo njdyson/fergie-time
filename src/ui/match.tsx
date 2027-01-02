@@ -32,6 +32,7 @@ import { heart } from '../match/heart.ts';
 import { standing } from '../match/standing.ts';
 import { SPENT, TIRED } from '../world/fresh.ts';
 import { opening, showing, wholeOf, type Showing } from './film.tsx';
+import { Cards, MarkIcon, Reds, Timeline } from './marks.tsx';
 import { Goals3D, keepGoals, wantsGoals } from './goal3d.tsx';
 import { around, passages, reelsOf, wholeMatch, type Occasion, type Played } from '../match/film.ts';
 import { assistantOf, watcher } from '../world/staff.ts';
@@ -184,14 +185,14 @@ function Live({ s, h, a, side, kits, live, day, finish, busy, of, f, rewatch }: 
   // the match does not wait while he is being asked
   const talking = pane === 'help' && !!key.value;
   useEffect(() => { s.talk(talking); return () => s.talk(false); }, [s, talking]);
-  const sc = s.score(), sm = s.sample(), said = s.words.filter((x) => x.t <= s.t), top = [...said].reverse().find((x) => s.t - x.t < (s.cur ? 60 : 900)), fl = s.flash.value;
+  const sc = s.score(), sm = s.sample(), said = s.words.filter((x) => x.t <= s.t), top = [...said].reverse().find((x) => s.t - x.t < (s.cur ? 60 : 900)), fl = s.flash.value, marks = s.marks(), clock = (t: number): string => s.clock(t);
   const by = (k: Side): JSX.Element[] => s.tape.events.filter((e) => e.t <= s.t && (e.kind === 'goal' || e.kind === 'ownGoal') && e.side === k).map((e) => <span key={e.t}>{nameOf(s, e.id)} {s.clock(e.t)}{e.kind === 'ownGoal' ? ' (og)' : ''}</span>);
   return (
     <>
       <header class="score">
-        <div class="side"><Crest club={h} size={40} /><div style="min-width:0"><div class="clip">{h.name}</div><div class="tiny mist row wrap hide-s" style="gap:2px 9px;font-weight:500;font-stretch:100%">{by(0)}</div></div></div>
+        <div class="side"><Crest club={h} size={40} /><div style="min-width:0"><div class="clip">{h.name}</div><div class="tiny mist row wrap hide-s" style="gap:2px 9px;font-weight:500;font-stretch:100%">{by(0)}</div></div><Reds marks={marks} side={0} clock={clock} /></div>
         <div class="now"><b aria-live="polite">{sc[0]} - {sc[1]}</b><span>{s.stage === 'waiting' ? 'Kick-off' : s.stage === 'half' ? 'Half-time' : s.stage === 'full' ? 'Full-time' : `${s.clock()}'`}</span></div>
-        <div class="side r"><div style="min-width:0"><div class="clip">{a.name}</div><div class="tiny mist row wrap end hide-s" style="gap:2px 9px;font-weight:500;font-stretch:100%">{by(1)}</div></div><Crest club={a} size={40} /></div>
+        <div class="side r"><Reds marks={marks} side={1} clock={clock} /><div style="min-width:0"><div class="clip">{a.name}</div><div class="tiny mist row wrap end hide-s" style="gap:2px 9px;font-weight:500;font-stretch:100%">{by(1)}</div></div><Crest club={a} size={40} /></div>
       </header>
       <div class={`arena live ${narrow && pane ? 'opened' : ''} ${pane === 'help' ? 'chatting' : ''}`}>
         <div class="main">
@@ -200,6 +201,7 @@ function Live({ s, h, a, side, kits, live, day, finish, busy, of, f, rewatch }: 
             {s.error && <div class="busy" style="position:absolute"><h2>The match has stopped</h2><p class="note">{s.error}</p><button class="btn main" onClick={() => { mode.value = 'game'; }}>Back to the office</button></div>}
             {fl && s.t - fl.n < 40 && s.t >= fl.n && <div key={fl.n} class="goalflash" style={{ '--glow': kits[fl.side].body }}><b>{fl.own ? 'Own goal' : 'Goal'}</b><span>{nameOf(s, fl.name)}, {fl.side === 0 ? h.name : a.name}</span></div>}
             {s.stage === 'half' ? <HalfTime s={s} side={side} open={setPane} /> : s.stage === 'full' ? <FullTime s={s} h={h} a={a} finish={finish} busy={busy} rewatch={rewatch} /> : top && !(fl && s.t - fl.n < 34 && s.t >= fl.n) ? <div class="shoutout"><span class="min">{top.label}'</span>{top.text}</div> : null}
+            <Cards of={s.cards.value} side={side} clubs={[h.name, a.name]} />
             {goals && !s.error && (s.stage !== 'full' || held.current || (fl !== null && s.t - fl.n < 34)) && <Goals3D s={s} of={of} held={held} off={() => setGoals(false)} />}
           </div>
           <Momentum s={s} side={side} />
@@ -224,7 +226,7 @@ function Live({ s, h, a, side, kits, live, day, finish, busy, of, f, rewatch }: 
           {narrow ? <div class="panehead"><h2>{pane === 'more' ? 'More' : PANES.find(([k]) => k === pane)![1]}</h2><button class="shut" aria-label="Back to the match" onClick={() => setPane(null)}><Cross /></button></div>
             : <div style="padding:4px 18px 0"><Tabs of={PANES} value={pane} onPick={(k) => setPane(k as Pane)} /></div>}
           <div class={pane === 'help' ? 'body chat' : 'body'}>
-            {pane === 'feed' && <ul class="feed">{[...said].reverse().slice(0, 60).map((x, i) => <li key={`${x.t}${i}`} class={x.kind}><span class="m">{x.label}'</span><span>{x.text}</span></li>)}</ul>}
+            {pane === 'feed' && <ul class="feed">{[...said].reverse().slice(0, 60).map((x, i) => { const m = marks.find((k) => k.t === x.t && k.id === x.id); return <li key={`${x.t}${i}`} class={`${x.kind} ${m?.kind === 'red' ? 'sentoff' : ''}`}><span class="m">{x.label}'</span><span>{m && <MarkIcon m={m} size={18} />}{x.text}</span></li>; })}</ul>}
             {pane === 'stats' && sm && <><Numbers s={s} h={h} a={a} /><h3 style="margin:20px 0 4px">Elsewhere</h3><Elsewhere s={s} live={live} day={day} /></>}
             {pane === 'team' && sm && <Men s={s} side={side} />}
             {pane === 'plan' && sm && <Planner s={s} side={side} />}
@@ -251,22 +253,22 @@ function More({ s, open, over, setOver, goals, show, shut }: { s: Session; open:
     </div>
   );
 }
-const nameOf = (s: Session, id: string): string => { for (const t of [s.setup.home, s.setup.away]) for (const q of [...t.xi, ...t.bench]) if (q.id === id) return q.name; return ''; };
+const nameOf = (s: Session, id: string): string => s.nameOf(id);
 const min = (s: Session): number => { const h = s.half(); return s.t > h ? 45 + Math.min(45, (s.t - h) / 600) : Math.min(45, s.t / 600); };
 
 function Momentum({ s, side }: { s: Session; side: Side }): JSX.Element {
   void s.beat.value;
-  const pts = s.tape.samples.filter((x) => x.t <= s.seen && x.t % 600 === 0), sgn = side === 0 ? 1 : -1, n = 96;
-  const goals = s.tape.events.filter((e) => e.t <= s.seen && (e.kind === 'goal' || e.kind === 'ownGoal'));
+  const pts = s.tape.samples.filter((x) => x.t <= s.seen && x.t % 600 === 0), sgn = side === 0 ? 1 : -1, n = Math.max(96, Math.ceil(s.seen / 600)), marks = s.marks(s.seen);
   return (
     <div class="momentum">
+      <Timeline marks={marks} a={0} b={n * 600} now={-999} clock={(t) => s.clock(t)} colours={side === 0 ? ['var(--us)', 'var(--them)'] : ['var(--them)', 'var(--us)']} />
       <svg viewBox={`0 0 ${n} 16`} preserveAspectRatio="none" width="100%" height="34" role="img" aria-label="Who has been on top, minute by minute">
         <path d={`M0 8H${n}`} stroke="var(--seat-2)" stroke-width="1" vector-effect="non-scaling-stroke" />
         {pts.map((x) => { const v = Math.max(-1, Math.min(1, x.flow * sgn * 1.6)), hh = Math.abs(v) * 7.4; return <rect key={x.t} x={x.t / 600 - 0.88} width="0.76" y={v > 0 ? 8 - hh : 8} height={Math.max(0.1, hh)} fill={v > 0 ? 'var(--us)' : 'var(--them)'} data-tip={`${s.clock(x.t)}'`} />; })}
-        {goals.map((g) => <path key={g.t} d={`M${g.t / 600} ${g.side === side ? 0 : 16}V8`} stroke="#fff" stroke-width="2.5" vector-effect="non-scaling-stroke" />)}
+        {marks.filter((g) => g.kind === 'goal' || g.kind === 'own').map((g) => <path key={g.t} d={`M${g.t / 600} ${g.side === side ? 0 : 16}V8`} stroke="#fff" stroke-width="2.5" vector-effect="non-scaling-stroke" />)}
         <path d={`M${s.t / 600} 0V16`} stroke="var(--amber)" stroke-width="1.5" vector-effect="non-scaling-stroke" />
       </svg>
-      <div class="row between tiny haze hide-s"><span>Above the line: you on top. White marks: goals.</span></div>
+      <div class="row between tiny haze hide-s"><span>Above the line: you on top.</span></div>
     </div>
   );
 }
@@ -283,11 +285,12 @@ function Men({ s, side }: { s: Session; side: Side }): JSX.Element {
   const w = W(), sm = s.sample()!, off = side * 11, men = sm.men.slice(off, off + 11), sheet = side === 0 ? s.setup.home : s.setup.away, [out, setOut] = useState<string | null>(null);
   const on = new Set(sm.men.map((m) => m.id)), came = new Set(s.tape.events.filter((e) => e.kind === 'sub' && e.t <= s.t).flatMap((e) => [e.id, e.qid])), asked = s.asked.filter((x) => !came.has(x.on)), left = CHANGES - s.tape.events.filter((e) => e.kind === 'sub' && e.t <= s.t && e.side === side).length - asked.length;
   const bench = sheet.bench.filter((q) => !on.has(q.id) && !came.has(q.id) && !asked.some((x) => x.on === q.id)), o = men.find((m) => m.id === out);
+  const reds = new Set(s.tape.events.filter((e) => e.kind === 'red' && e.t <= s.t).map((e) => e.id));
   const suits = (id: string, slot: number): number => { const p = w.players[id]; return p ? useIn(asJudged(w, p), s.plan.slots[slot]!.pos) : 0; };
   return (
     <div style="padding-top:8px">
       <p class="small mist">{left > 0 ? `${plural(left, 'change')} left. Press a name for his profile.` : 'You have made all your changes.'}</p>
-      <ul class="list">{men.map((m) => { const st = heart(m), i = m.slot, p = asked.find((x) => x.out === m.id); return <li key={m.id} style="padding:5px 0"><div class="row"><button class="row grow" style="min-width:0" onClick={() => openPlayer(m.id)}><Num p={m} /><PosTag pos={s.plan.slots[i]!.pos} /><span class="grow" style="min-width:0"><b class="row" style="font-weight:620;gap:0"><span class="clip">{m.name}</span>{m.yellow ? <span data-tip="Booked" style="display:inline-block;flex:none;width:8px;height:11px;background:var(--amber);border-radius:1px;margin-left:6px" /> : null}{m.goals ? <span class="tiny good" style="flex:none;margin-left:6px">{plural(m.goals, 'goal')}</span> : null}</b>{p ? <span class="tiny amber">Coming off for {nameOf(s, p.on)}</span> : st ? <span class={`tiny ${st.c}`}>{st.t}</span> : null}</span><span style="width:44px"><Meter v={m.energy} label="Energy" /></span><Rate v={m.rating} /></button><button class="btn small" aria-label={`Take ${m.name} off`} disabled={m.off || left <= 0 || !!p || s.stage === 'full'} aria-expanded={out === m.id} onClick={() => setOut(out === m.id ? null : m.id)}>{out === m.id ? 'Cancel' : 'Sub'}</button></div>
+      <ul class="list">{men.map((m) => { const st = heart(m), i = m.slot, p = asked.find((x) => x.out === m.id); return <li key={m.id} style="padding:5px 0"><div class="row"><button class="row grow" style="min-width:0" onClick={() => openPlayer(m.id)}><Num p={m} /><PosTag pos={s.plan.slots[i]!.pos} /><span class="grow" style="min-width:0"><b class="row" style="font-weight:620;gap:0"><span class="clip">{m.name}</span>{m.yellow ? <span data-tip="Booked" class="minicard" /> : null}{reds.has(m.id) ? <span data-tip="Sent off" class="minicard red" /> : null}{m.goals ? <span class="tiny good" style="flex:none;margin-left:6px">{plural(m.goals, 'goal')}</span> : null}</b>{p ? <span class="tiny amber">Coming off for {nameOf(s, p.on)}</span> : st ? <span class={`tiny ${st.c}`}>{st.t}</span> : null}</span><span style="width:44px"><Meter v={m.energy} label="Energy" /></span><Rate v={m.rating} /></button><button class="btn small" aria-label={`Take ${m.name} off`} disabled={m.off || left <= 0 || !!p || s.stage === 'full'} aria-expanded={out === m.id} onClick={() => setOut(out === m.id ? null : m.id)}>{out === m.id ? 'Cancel' : 'Sub'}</button></div>
         {o && out === m.id && <div class="col" style="gap:4px;padding:6px 0 4px 40px"><span class="small mist">Who comes on?</span>{[...bench].sort((x, y) => suits(y.id, i) - suits(x.id, i)).map((q) => { const pl = w.players[q.id], odd = atHome(q, s.plan.slots[i]!.pos) < 0.5; return <div key={q.id} class="row"><button class="row grow small" style="min-width:0;min-height:32px" onClick={() => openPlayer(q.id)}><Num p={q} /><PosTag pos={q.pos[0]!} /><span class="grow" style="min-width:0"><span class="clip" style="display:block">{q.name}</span>{odd && <span class="tiny amber">Out of position</span>}</span>{pl && <span class="tiny mist">{Math.round(pl.energy * 100)}%</span>}</button><button class="btn small" aria-label={`Bring ${q.name} on for ${m.name}`} onClick={() => { s.sub(m.id, q.id); setOut(null); }}>Bring on</button></div>; })}{!bench.length && <span class="small haze">Nobody left on the bench.</span>}</div>}</li>; })}</ul>
       {asked.length > 0 && <p class="small amber">Changes are made when the ball next goes dead.</p>}
     </div>

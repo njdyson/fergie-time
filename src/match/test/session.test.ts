@@ -54,3 +54,10 @@ it('can show the last goal again when watching every minute', () => {
   const s = open('full'); s.t = s.seen = 12000; s.replay();
   expect(s.t).toBeLessThan(9000); expect(s.t).toBeGreaterThan(8800);
 });
+it('holds up a card however fast the clock is running, and only once', () => {
+  const s = open('key'); Object.assign(s.setup, { home: { xi: [{ id: 'a', name: 'A. Man' }], bench: [] }, away: { xi: [], bench: [] } });
+  s.tape.events.push(ev(3000, 'yellow'), ev(5000, 'red', 1)); s.tape.events.sort((x, y) => x.t - y.t); s.t = s.seen = 2400;
+  for (let i = 0; i < 2000 && s.t < 8000; i++) s.advance(1 / 60);
+  expect(s.cards.value.map((x) => [x.m.t, x.m.kind, x.m.name, x.m.second])).toEqual([[3000, 'yellow', 'A. Man', undefined], [5000, 'red', 'A. Man', true]]);
+  expect(s.marks(4000).map((m) => m.kind)).toEqual(['yellow']);
+});
