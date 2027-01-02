@@ -60,7 +60,7 @@ export const BODY = {
   /** The same in front of his own goal, where he goes for everything: anywhere will do. */
   pokeDeep: 0.5,
   /** Tenths of a second it takes an unhurried man to take a touch and look up, at the least. */
-  settle: 18,
+  settle: 12,
   /** How much wilder a ball is struck the moment it comes to him than once it is set. */
   unset: 0.6,
   /** How much more of it he keeps with nobody near. */
