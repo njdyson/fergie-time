@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { account, cloudSlots, dropCloud, dropSlot, howFar, listSlots, saveState, signIn, signOut, type Kept, type Slot } from './saves.ts';
+import { account, cloudSlots, dropCloud, dropSlot, howFar, listSlots, saveState, type Kept, type Slot } from './saves.ts';
+import { becomeOwner, leave, owner, whoAmI } from './account.ts';
+import { SignIn } from './signin.tsx';
+import { Invites } from './invites.tsx';
 import { furthest, lineOf } from './copies.ts';
 import { bring, importCareer, mode, resume, say } from './store.ts';
 import { dropFilm } from './cupboard.ts';
@@ -12,10 +15,17 @@ const ago = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
 const when = (t: number): string => { const m = (t - Date.now()) / 60000; return Math.abs(m) < 60 ? ago.format(Math.round(m), 'minute') : Math.abs(m) < 1440 ? ago.format(Math.round(m / 60), 'hour') : ago.format(Math.round(m / 1440), 'day'); };
 
 export function Title(): JSX.Element {
-  const [slots, set] = useState<Kept[] | null>(null), [cloud, setCloud] = useState<Slot[]>([]), [ask, setAsk] = useState<'sign' | null>(null), [kill, setKill] = useState<{ s: Slot; here: boolean; there: boolean } | null>(null), [pick, setPick] = useState<{ s: Slot; other: Slot; side: 'here' | 'there' } | null>(null), [busy, setBusy] = useState(false), turn = useRef(0);
+  const [slots, set] = useState<Kept[] | null>(null), [cloud, setCloud] = useState<Slot[]>([]), [ask, setAsk] = useState<'sign' | 'invites' | null>(null), [kill, setKill] = useState<{ s: Slot; here: boolean; there: boolean } | null>(null), [pick, setPick] = useState<{ s: Slot; other: Slot; side: 'here' | 'there' } | null>(null), [busy, setBusy] = useState(false), turn = useRef(0);
   const look = (): void => { const n = ++turn.current; listSlots().then((xs) => { if (n === turn.current) set(xs); }).catch((e: Error) => { set([]); say(`${e.message} Your career will not be kept on this device.`, true); }); void cloudSlots().then((xs) => { if (n === turn.current) setCloud(xs ?? []); }); };
   useEffect(look, [account.value, saveState.value]);
   useEffect(() => { const f = (): void => { if (document.visibilityState === 'visible') look(); }; document.addEventListener('visibilitychange', f); window.addEventListener('focus', f); return () => { document.removeEventListener('visibilitychange', f); window.removeEventListener('focus', f); }; }, []);
+  useEffect(() => { void (async () => {
+    await whoAmI();
+    const code = /^#owner=(.+)$/.exec(location.hash)?.[1];
+    if (!code || !account.value) return;
+    history.replaceState(null, '', location.pathname);
+    try { await becomeOwner(code); say('You can now invite people.'); setAsk('invites'); } catch (e) { say((e as Error).message, true); }
+  })(); }, [account.value]);
   const open = async (f: () => Promise<void>): Promise<void> => { setBusy(true); try { await f(); } catch (e) { say((e as Error).message, true); look(); } setBusy(false); };
   const readFile = async (e: Event): Promise<void> => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) await open(async () => importCareer(new Uint8Array(await f.arrayBuffer()))); };
   // a career is listed once, as it stands wherever it has got furthest, unless it went on separately in two places
@@ -40,12 +50,14 @@ export function Title(): JSX.Element {
         <div class="row wrap">
           <button class={`btn big ${slots?.length ? '' : 'main'}`} onClick={() => { mode.value = 'start'; startFresh(); }}>New career</button>
           <label class="btn quiet" tabIndex={0}>Open a save file<input type="file" accept=".fergie" style="display:none" onChange={readFile} /></label>
-          {account.value ? <button class="btn quiet" onClick={() => { void signOut(); }}>Sign out {account.value}</button> : <button class="btn quiet" onClick={() => setAsk('sign')}>Sign in</button>}
+          {account.value ? <button class="btn quiet" onClick={() => { leave().catch((e: Error) => say(e.message, true)); }}>Sign out {account.value}</button> : <button class="btn quiet" onClick={() => setAsk('sign')}>Sign in</button>}
+          {owner.value && <button class="btn quiet" onClick={() => setAsk('invites')}>Invite people</button>}
           <Install away={!!account.value} />
         </div>
         <Running />
       </div>
-      {ask === 'sign' && <SignIn close={() => setAsk(null)} />}
+      {ask === 'sign' && <Dialog title="Sign in" onClose={() => setAsk(null)}><SignIn done={(name) => { say(`Signed in as ${name}`); setAsk(null); }} /></Dialog>}
+      {ask === 'invites' && <Invites close={() => setAsk(null)} />}
       {kill && <Dialog title={`Delete ${kill.s.club}?`} onClose={() => setKill(null)}><p class="note">{kill.s.manager}'s career will be removed from {kill.here && kill.there ? 'this device and the server' : kill.there ? 'the server' : 'this device'}. This cannot be undone.</p><div class="row end"><button class="btn quiet" onClick={() => setKill(null)}>Keep it</button><button class="btn warn" onClick={() => { const k = kill; setKill(null); void open(async () => { if (k.there) await dropCloud(k.s.id); if (k.here) { await dropSlot(k.s.id); await dropFilm(k.s.id).catch(() => undefined); } look(); }); }}>Delete career</button></div></Dialog>}
       {pick && <Dialog title="Keep this one?" onClose={() => setPick(null)}><p class="note">You carry on from the copy {pick.side === 'here' ? 'on this device' : 'on the server'}, saved {when(pick.s.savedAt)}. The one {pick.side === 'here' ? 'on the server' : 'on this device'}, saved {when(pick.other.savedAt)}, is replaced. This cannot be undone.</p><div class="row end"><button class="btn quiet" onClick={() => setPick(null)}>Go back</button><button class="btn main" onClick={() => { const p = pick; setPick(null); void open(() => resume(p.s.id, p.side)); }}>Keep this one</button></div></Dialog>}
     </main>
@@ -65,21 +77,5 @@ function Career({ s, note, go, busy, kill, side }: { s: Slot; note: string; go: 
       {kill && <button class="btn quiet small" onClick={kill} aria-label={`Delete ${s.club} career`}>Delete</button>}
       <button class="btn main" disabled={busy} onClick={go}>{side ? 'Keep' : 'Continue'}</button>
     </div>
-  );
-}
-
-function SignIn({ close }: { close: () => void }): JSX.Element {
-  const [name, setName] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  const go = async (fresh: boolean): Promise<void> => { setBusy(true); setErr(''); try { await signIn(name.trim(), pw, fresh); say(`Signed in as ${name.trim()}`); close(); } catch (e) { setErr((e as Error).message); } setBusy(false); };
-  return (
-    <Dialog title="Sign in" onClose={close}>
-      <p class="note small">Careers are always kept on this device. Signing in also keeps a copy on the server, so you can carry on somewhere else.</p>
-      <form class="col" onSubmit={(e) => { e.preventDefault(); void go(false); }}>
-        <label class="field"><span>Name</span><input type="text" autocomplete="username" value={name} onInput={(e) => setName(e.currentTarget.value)} maxLength={50} /></label>
-        <label class="field"><span>Password</span><input type="password" autocomplete="current-password" value={pw} onInput={(e) => setPw(e.currentTarget.value)} /></label>
-        {err && <p class="bad small" role="alert">{err}</p>}
-        <div class="row end wrap"><button type="button" class="btn quiet" onClick={close}>Cancel</button><button type="button" class="btn" disabled={busy || !name || !pw} onClick={() => void go(true)}>Create account</button><button class="btn main" disabled={busy || !name || !pw}>Sign in</button></div>
-      </form>
-    </Dialog>
   );
 }

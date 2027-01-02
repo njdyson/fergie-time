@@ -5,13 +5,14 @@ import { app } from '../index.js';
 import { closeDb, getDb } from '../db.js';
 import { MAX_CAREERS } from './careers.js';
 import { MAX_FILM } from './film.js';
+import { makeInvite } from '../invites.js';
 
 const wipe = (): void => { getDb().exec("DELETE FROM saves WHERE team_name LIKE 'tcar-%'"); };
 beforeEach(wipe);
 afterAll(() => { wipe(); closeDb(); });
 
 const slot = (id: string, savedAt = 5): string => encodeURIComponent(JSON.stringify({ id, manager: 'Zoë', club: 'Foxhollow', short: 'FOX', colours: ['#e8704a', '#ffffff'], season: '2026/27', line: 'Second Division, 4th', savedAt }));
-const signed = async (name: string) => { const a = request.agent(app); await a.post('/api/auth/register').send({ teamName: name, password: 'pass1234' }); return a; };
+const signed = async (name: string) => { const a = request.agent(app); await a.post('/api/auth/register').send({ teamName: name, password: 'pass1234', invite: makeInvite() }); return a; };
 const put = (a: Awaited<ReturnType<typeof signed>>, id: string, body: Buffer) => a.put(`/api/careers/${id}`).set('Content-Type', 'application/octet-stream').set('X-Career', slot(id)).send(body);
 
 describe('careers on the server', () => {

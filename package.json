@@ -8,6 +8,7 @@
     "dev:client": "vite",
     "dev:server": "tsx watch server/index.ts",
     "build": "tsc && vite build",
+    "invite": "node --import tsx server/invite.ts",
     "start": "node --import tsx server/index.ts",
     "preview": "vite preview",
     "test": "vitest run",

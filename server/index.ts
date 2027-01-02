@@ -9,8 +9,12 @@ import { authRouter } from './routes/auth.js';
 import { careersRouter } from './routes/careers.js';
 import { filmRouter } from './routes/film.js';
 import { versionRouter } from './routes/version.js';
+import { invitesRouter } from './routes/invites.js';
+import { gate } from './gate.js';
 
 const app = express();
+// nginx is on this machine, and says who is really asking
+app.set('trust proxy', 'loopback');
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distPath = path.join(__dirname, '..', 'dist');
 
@@ -25,18 +29,14 @@ app.use(cookieSession({
 
 app.use(healthRouter);
 app.use(authRouter);
+app.use(invitesRouter);
 app.use(careersRouter);
 app.use(filmRouter);
 app.use(versionRouter(path.join(distPath, 'version.json')));
 app.use('/api', (_req, res) => { res.status(404).json({ error: 'No such thing' }); });
 
-// Serve static frontend in production
-// a portrait never changes once it is in the library
-app.use('/faces', express.static(path.join(distPath, 'faces'), { maxAge: '60d', immutable: true, fallthrough: false }));
-app.use(express.static(distPath));
-app.get('/{*splat}', (_req, res) => {
-  res.sendFile(path.join(distPath, 'index.html'));
-});
+// Everything else is the game itself, and nobody gets any of it without signing in
+app.use(gate(distPath));
 
 // anything that went wrong, said plainly
 app.use((err: Error & { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

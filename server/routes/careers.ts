@@ -2,6 +2,7 @@ import express, { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { getDb } from '../db.js';
+import { account } from '../who.js';
 
 /** A career is a gzip file the game made. The server keeps it and hands it back; it never looks inside. */
 const Slot = z.object({
@@ -14,12 +15,6 @@ export const MAX_SIZE = 12 * 1024 * 1024;
 export const MAX_CAREERS = 8;
 
 export const careersRouter = Router();
-
-export function account(req: Request, res: Response): number | null {
-  const id = req.session?.saveId;
-  if (!id || !getDb().prepare('SELECT 1 FROM saves WHERE id = ?').get(id)) { res.status(401).json({ error: 'Sign in first' }); return null; }
-  return id;
-}
 
 careersRouter.get('/api/careers', (req, res) => {
   const who = account(req, res); if (who === null) return;
