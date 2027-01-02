@@ -88,7 +88,7 @@ describe('the training ground', () => {
   it('practises passing, long shots, penalties and set pieces as they are', () => {
     const w = copy(), rate = (ts: Turn[]): number => { let n = 0, ok = 0; for (const t of ts) for (const l of hold(t).lessons) if (l.at === 0) { n += l.n; ok += l.ok; } return ok / n; };
     const sp = setTraining(w, 'setPieces'), of = (k: string): Turn[] => sp.filter((t) => t.work === k).slice(0, 40);
-    expect(rate(of('pass'))).toBeGreaterThan(0.45); // nobody is offside in a passing drill
+    expect(rate(of('pass'))).toBeGreaterThan(0.6); // nobody is offside in a passing drill
     const pens = rate(of('pen')); expect(pens).toBeGreaterThan(0.4); expect(pens).toBeLessThan(0.95);
     const s = of('setPiece')[0]!, r = reelOf(s), corners = hold(s);
     expect(r.said).toHaveLength(s.times); expect(corners.lessons.some((l) => (l.reps.crossing?.[0] ?? 0) > 0)).toBe(true); expect(corners.lessons.some((l) => (l.reps.heading?.[0] ?? 0) > 0)).toBe(true);

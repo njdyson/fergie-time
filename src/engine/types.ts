@@ -260,6 +260,10 @@ export interface MP {
   who: number;
   think: number;
   busy: number;
+  /** until when he is on his heels, with the other man gone past him */
+  beat: number;
+  /** until when he is bursting away from a man he has just beaten */
+  away: number;
   down: number;
   runUntil: number;
   /** tick the ball came under control */
@@ -354,6 +358,8 @@ export interface TeamState {
   lineX: number;
   nextManage: number;
   poss: number;
+  /** what they make of each man on the other side: how much he can hurt them, against the men beside him */
+  sharp: number[];
   /** current push from the auto manager or bench, added to mentality */
   push: number;
   used: string[];

@@ -9,7 +9,7 @@ import { BODY } from './body.ts';
 import { type Ways, ways } from './ways.ts';
 import { chance, gauss, rand } from './rng.ts';
 import {
-  Act, HABIT_INDEX, type Habit, type KickKind, type MatchState, type MP, type Side, type Thought,
+  Act, type Focus, HABIT_INDEX, type Habit, type KickKind, type MatchState, type MP, type Side, type Thought,
 } from './types.ts';
 import {
   CY, H, LX, TPS, W, c01, clamp, from, fx, fy, hyp, lossAt, nearestOpp, offsideLine, pressureOn, reachTime,
@@ -309,6 +309,8 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     // he judges it by eye, and a yard is easy to miss
     if (!noOffside && qx > W / 2 && qx + gauss(R) * 0.7 * (1.35 - sk.anticipation) > offX + 0.1) continue;
 
+    // who has he got against him, and would he beat him?
+    const edge0 = favours(S, p, q) * (restart === 'corner' ? 1 : asked(p, tac.focus, fy(S, side, q.y)));
     const n0 = n;
     if (seen && !(restart === 'throw' && d > maxAir) && d < 44) {
       // to feet, or just ahead of him
@@ -325,7 +327,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
       const lateral = Math.abs(ly - by) > 30;
       const kind: KickKind = lateral ? 'switch' : d > 27 ? 'long' : 'short';
       const f = kind === 'switch' ? fSwitch : kind === 'long' ? fLong : fShort;
-      const v = spotValue(S, side, lx, ly, -1, tf) * look;
+      const v = spotValue(S, side, lx, ly, -1, tf) * look * edge0;
       const L = lossAt(S, side, bx + (lx - bx) * 0.65, by + (ly - by) * 0.65);
       add(restart === 'throw' ? 'throw' : kind, restart === 'throw' ? 'throw' : kind, i, lx, ly, false, ok, v, keen(v) * f, L);
     }
@@ -353,7 +355,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
           const up = over > lane + 0.06;
           const aim = 1 / (1 + Math.pow((dd * sgm * foot * (up ? 1.5 : 1)) / 2.4, 2));
           const k = Math.max(lane, over) * aim * 0.95;
-          const w = spotValue(S, side, ex, ey, -1, up ? T : Math.max(rt, dd / (v0 * 0.75))) * look;
+          const w = spotValue(S, side, ex, ey, -1, up ? T : Math.max(rt, dd / (v0 * 0.75))) * look * edge0;
           if (k * w > most) { most = k * w; tx = ex; ty = ey; air = up; ok = k; v = w; }
         }
         add('through', 'through', i, tx, ty, air, ok, v, keen(v) * fThru, lossAt(S, side, tx, ty));
@@ -543,6 +545,24 @@ export const onTo = (q: MP): number => 3.4 + 0.5 * hyp(q.vx, q.vy);
 const CARRY_ANGLES = [0, 0.5, -0.5, 1.05, -1.05, 1.75, -1.75, Math.PI];
 
 /** His own estimate, coloured by how the duel has gone so far today. */
+/** The manager has said where to attack: he looks that way first, as far as he does what he is told. */
+function asked(p: MP, focus: Focus, y: number): number {
+  if (focus === 'mixed') return 1;
+  const off = (y - CY) / CY, there = focus === 'centre' ? 0.5 - Math.abs(off) : focus === 'left' ? -off : off;
+  return Math.exp(ways[p.side].ordered * (0.35 + 0.65 * p.md.discipline) * there);
+}
+
+/**
+ * How much more the ball is worth with a team-mate who has the beating of the man against him, or less with one who has
+ * not. Everybody on the pitch can see who is having a hard afternoon, some sooner than others.
+ */
+function favours(S: MatchState, p: MP, q: MP): number {
+  if (q.pos === 'GK' || fx(S, q.side, q.x) < W * 0.4) return 1;
+  const o = nearestOpp(S, q);
+  if (o.i < 0 || o.d > 12) return 1;
+  return Math.exp(ways[p.side].mismatch * (0.4 + 0.6 * p.sk.anticipation) * (takeOnOdds(q, S.P[o.i]!) - 0.42));
+}
+
 export function takeOnOdds(p: MP, d: MP): number {
   const att = 0.5 * ef(p, 'dribbling') + 0.2 * ef(p, 'technique') + 0.15 * ef(p, 'agility') + 0.15 * ef(p, 'accel');
   const def = 0.5 * ef(d, 'tackling') + 0.2 * ef(d, 'positioning') + 0.15 * ef(d, 'agility') + 0.15 * ef(d, 'strength');
