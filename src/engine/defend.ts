@@ -250,7 +250,7 @@ function chaseUrg(S: MatchState, p: MP, x: number, y: number, floor: number): nu
   const recover = fx(S, p.side, p.x) > x + 6 ? 0.1 : 0;
   // the wrong side of the ball, he runs
   const out = c01((fx(S, p.side, p.x) - fx(S, p.side, S.ball.x) + 4) / 6) * c01((70 - fx(S, p.side, S.ball.x) / LX) / 20) * c01(gap / 6);
-  return Math.max(ways[p.side].hurry * out * (0.7 + 0.3 * p.md.workRate) * (0.7 + 0.3 * p.wind), clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.5 + gap * (0.03 + 0.03 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy) * (0.87 + 0.26 * S.teams[p.side].tactic.press), 0.16, 0.68 + 0.2 * deepness(S, p) * c01((gap - 4) / 12)));
+  return Math.max(ways[p.side].hurry * out * (0.7 + 0.3 * p.md.workRate) * (0.7 + 0.3 * p.wind), clamp((Math.min(0.64 + 0.2 * deepness(S, p), floor * 0.4 + gap * (0.022 + 0.034 * deepness(S, p))) + recover * (0.6 + deepness(S, p))) * (0.72 + 0.56 * p.md.workRate) * (0.8 + 0.2 * p.energy) * (0.87 + 0.26 * S.teams[p.side].tactic.press), 0.16, 0.68 + 0.2 * deepness(S, p) * c01((gap - 4) / 12)));
 }
 
 /** When the ball is loose, the men who can get there first go. */

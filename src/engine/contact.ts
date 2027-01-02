@@ -248,7 +248,7 @@ function meet(S: MatchState, p: MP, d: number, z: number): boolean {
         p.busy = S.tick + 4;
         if (chance(R, 0.35 + 0.25 * q.sk.technique)) { gain(S, q, 'control'); return true; }
         const under = fx(S, q.side, q.x) < 24;
-        if (under && chance(R, 0.3)) { deflectWide(S, q); return true; }
+        if (under && chance(R, 0.5)) { deflectWide(S, q); return true; }
         if (under && chance(R, 0.75)) { noteCutOut(S, q); clearIt(S, q); return true; }
         noteCutOut(S, q);
         spill(S, q, 0.3, 1.2, 1);
@@ -300,7 +300,7 @@ function meet(S: MatchState, p: MP, d: number, z: number): boolean {
 function clearIt(S: MatchState, p: MP): void {
   const side = p.side, cx = clamp(fx(S, side, p.x) + 42, 0, W - 8);
   if (S.poss !== side) { S.poss = side; S.turnover = S.tick; S.passChain = 0; }
-  strikeClear(S, p, S.dir[side] > 0 ? cx : W - cx, clamp(p.y + (p.y < CY ? -12 : 12), 7, H - 7), false);
+  strikeClear(S, p, S.dir[side] > 0 ? cx : W - cx, clamp(p.y + (p.y < CY ? -20 : 20), 2, H - 2), false);
 }
 
 /** A pass that is struck first time never gets controlled, but it still found him. */
@@ -597,7 +597,7 @@ function robbed(S: MatchState, d: MP, c: MP, takeOn: boolean): void {
   c.kick = null;
   if (chance(R, 0.5 + 0.25 * d.sk.technique)) { gain(S, d, 'tackle'); return; }
   const edge = c.y < 9 || c.y > H - 9;
-  const a = edge && chance(R, 0.15) ? (c.y < CY ? -1 : 1) * (0.9 + rand(R) * 1.3) : rand(R) * Math.PI * 2, v = 2.5 + rand(R) * (edge ? 7 : 5);
+  const a = edge && chance(R, 0.5) ? (c.y < CY ? -1 : 1) * (0.9 + rand(R) * 1.3) : rand(R) * Math.PI * 2, v = 2.5 + rand(R) * (edge ? 7 : 5);
   b.own = -1; b.last = d.idx; b.lastSide = d.side; b.kicker = -1; b.kind = ''; b.offs = 0; b.target = -1;
   b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; b.vz = 0; b.z = 0;
   d.busy = S.tick + 2;
