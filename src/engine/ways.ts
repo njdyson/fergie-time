@@ -6,77 +6,77 @@
  */
 export const WAYS = {
   /** Leaning towards short, as a log: what the odds alone do not tell him. */
-  like_short: 0.4313,
+  like_short: 0.75,
   /** Leaning towards long, as a log: what the odds alone do not tell him. */
-  like_long: -0.21,
+  like_long: -0.3837,
   /** Leaning towards switch, as a log: what the odds alone do not tell him. */
-  like_switch: -0.2278,
+  like_switch: -0.3143,
   /** Leaning towards through, as a log: what the odds alone do not tell him. */
-  like_through: -0.0548,
+  like_through: 0.2348,
   /** Leaning towards cross, as a log: what the odds alone do not tell him. */
-  like_cross: 0.8997,
+  like_cross: 0.757,
   /** Leaning towards throw, as a log: what the odds alone do not tell him. */
-  like_throw: -0.2798,
+  like_throw: -0.4251,
   /** Leaning towards carry, as a log: what the odds alone do not tell him. */
-  like_carry: 1.454,
+  like_carry: 1.229,
   /** Leaning towards takeOn, as a log: what the odds alone do not tell him. */
-  like_takeOn: -0.2327,
+  like_takeOn: -0.1721,
   /** Leaning towards hold, as a log: what the odds alone do not tell him. */
-  like_hold: -0.1255,
+  like_hold: -0.07601,
   /** Leaning towards trap, as a log: what the odds alone do not tell him. */
-  like_trap: 0.3956,
+  like_trap: 0.3528,
   /** Leaning towards shot, as a log: what the odds alone do not tell him. */
-  like_shot: -0.002308,
+  like_shot: 0.02665,
   /** Leaning towards far, as a log: what the odds alone do not tell him. */
-  like_far: 0.3692,
+  like_far: 0.3854,
   /** Leaning towards header, as a log: what the odds alone do not tell him. */
-  like_header: -0.08496,
+  like_header: -0.0006271,
   /** Leaning towards headerPass, as a log: what the odds alone do not tell him. */
-  like_headerPass: 0.1091,
+  like_headerPass: 0.04939,
   /** Leaning towards clear, as a log: what the odds alone do not tell him. */
-  like_clear: -0.01858,
+  like_clear: 0.006392,
   /** How much more a big promise tempts him than it has proved to mean. */
-  bold: 0.06361,
+  bold: 0.1357,
   /** How much more he makes of a promise where the ball is already worth a lot. */
-  settle: 0.03474,
+  settle: 0.03068,
   /** How much more he makes of getting further up the pitch than it is worth. */
-  forward: 0.2927,
+  forward: 0.3017,
   /** How much he minds losing it, as a log. */
-  wary: 0.2157,
+  wary: 0.3381,
   /** Going to the man on the ball, as a log. */
-  press: 0.659,
+  press: 1.128,
   /** Backing up the man who goes. */
-  cover: -0.494,
+  cover: -0.6569,
   /** Picking a man up. */
-  mark: -0.2579,
+  mark: -0.277,
   /** Minding the place he would leave. */
-  hole: -0.8126,
+  hole: -1.019,
   /** How far off its own goal the back line stands, in metres. */
-  lineBase: 4.949,
+  lineBase: 4.958,
   /** And how much further for each metre the ball is away. */
-  lineRise: 0.4468,
+  lineRise: 0.483,
   /** How far goal side of the ball the midfield gets. */
-  behind: 12.85,
+  behind: 12.22,
   /** How much of the way back the forwards come. */
-  front: 1,
+  front: 0.9697,
   /** Metres from the back line to the front one. */
-  depth: 30.13,
+  depth: 32.02,
   /** Metres across the lot of them. */
-  width: 36.69,
+  width: 37.38,
   /** How hard a man runs who is the wrong side of the ball. */
-  hurry: 0.854,
+  hurry: 0.8459,
   /** What it is worth to be there for a pass, wherever it is. */
-  pocket: 0.01061,
+  pocket: 0.0101,
   /** Getting into the box, as a log. */
-  box: 0.5668,
+  box: 1.003,
   /** Running in behind, as a log. */
-  run: -0.2214,
+  run: -0.03515,
   /** Minding his place when his side has it, as a log. */
-  leave: 0.1182,
+  leave: 0.2117,
   /** How many metres further up everyone goes with the ball. */
-  up: 3.058,
+  up: 3.481,
   /** How much wider they stand with it. */
-  spread: 0.004122,
+  spread: -0.006932,
 };
 export type Ways = typeof WAYS;
 /** What each side plays by. The same for both, except in the lab. */
