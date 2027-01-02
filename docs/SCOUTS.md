@@ -15,7 +15,7 @@ Trials never touch the career's own dice. Work still to do is saved with the car
 
 ## What a scout may judge
 
-`npm run lab:scouts` compares odd and even matches. The `settles` figures in `src/world/seen.ts` are matches needed before half of what a scout sees is the man; they come from two worlds of 14 matchdays on the engine as of PR 110, and were changed only where both worlds agreed that they should. There are too few attacking midfielders in a world to measure them on their own, so they use the general figure. A quality is offered only for positions where the two agree. Finishing, shot stopping and crossing accuracy do not settle within a season, so matches cannot judge them. Nor do the chances a holding midfielder makes (odd and even matches did not agree at all in either world), so he is no longer judged on them.
+`npm run lab:scouts` compares odd and even matches. The `settles` figures in `src/world/seen.ts` are matches needed before half of what a scout sees is the man; they come from two worlds of 14 matchdays on the engines as of PR 110 and PR 126, and were changed only where both worlds agreed that they should. Each run is noisy, so the second time a number went half way to what was measured. There are too few attacking midfielders in a world to measure them on their own, so they use the general figure. A quality is offered only for positions where the two agree. Finishing, shot stopping and crossing accuracy do not settle within a season, so matches cannot judge them. Nor do the chances a holding midfielder makes (on PR 110's engine odd and even matches did not agree at all in either world), so he is no longer judged on them.
 
 They are tested instead (`src/world/drills.ts`, which coaching and training share). Everyone who could be asked gets the same attempts from the same spots, struck and saved by the real engine against an ordinary opponent. A scout with a better `eye` watches more of them, from about 100 to 320. `npm run lab:drills` compares that with 1,500 other attempts. Over 60 men per drill:
 
@@ -23,7 +23,7 @@ They are tested instead (`src/world/drills.ts`, which coaching and training shar
 |---|---|---|---|
 | Shots scored | 17%, 32%, 41% | 0.98 | 0.99 |
 | Shots on target saved | 56%, 71%, 81% | 0.95 | 0.97 |
-| Crosses a team-mate could reach | 46%, 68%, 98% | 0.98 | 0.99 |
+| Crosses a team-mate could reach | 43%, 64%, 96% | 0.99 | 1.00 |
 | Passes on target | 44%, 67%, 83% | 0.94 | 0.99 |
 | Got past his man | 18%, 37%, 48% | 0.86 | 0.92 |
 | Stopped his man | 58%, 76%, 90% | 0.86 | 0.93 |
@@ -44,16 +44,16 @@ A scout talks in words only: `verdict` never quotes a number. Everything he meas
 
 `npm run lab:scouts -- "a brief"` plays each man in our side for about 13 more matches he has not seen. Measured in one world after 8 matchdays, one go of trials. Figures are spreads above a usual man in the position.
 
-| Brief | His top three | Others he could have named | Six best rated | Agreement |
-|---|---|---|---|---|
-| Full back: up and down, quick, does not tire | 0.40 | 0.00 | 0.21 | 0.81 |
-| Right winger: beats his man, makes chances | 0.33 | -0.33 | -0.07 | 0.78 |
-| Tall centre half, good in the air | 1.21 | -0.05 | 0.35 | 0.80 |
-| Holding midfielder: wins it, keeps it | 0.00 | -0.17 | -0.07 | 0.48 |
+| Brief | His top three | Best three there were | Others he could have named | Six best rated | Agreement |
+|---|---|---|---|---|---|
+| Full back: up and down, quick, does not tire | 0.53 | 0.62 | -0.19 | 0.27 | 0.88 |
+| Right winger: beats his man, makes chances | 0.22 | 0.36 | -0.34 | -0.02 | 0.81 |
+| Tall centre half, good in the air | 0.83 | 0.95 | 0.04 | 0.32 | 0.75 |
+| Holding midfielder: wins it, keeps it | 0.47 | 0.49 | -0.58 | 0.24 | 0.72 |
 
-The holding midfielder brief is the weak one. Only 13 men could be asked, and in a second world, with six, his top three did no better than the best rated (-0.05 against -0.01). The older `settles` gave the same result, so the numbers are not the cause.
+Holding midfielders are scarce: about 67 in a world, against 97 to 135 in the other outfield positions, and often only 5 to 15 would come and can be afforded. On PR 110's engine his top three were no better than the best rated (0.00 against -0.07, and -0.05 against -0.01 with six men to choose from). On PR 126's they were (0.47 against 0.24, and 0.46 against 0.04 in a second world, again with six). About as many central midfielders can also play there, and he does not look at them.
 
-"Others" are a sample of the men who could be asked. Agreement is the correlation between his marks and what happened, over 13 to 20 men. It flatters him slightly, because the same real matches are used to line up the two flanks. It moves by 0.2 or more from one world or engine to the next, so do not read much into one figure. Hardest to judge are how well full backs and midfielders read the game, full backs and central midfielders in the air, which full backs make chances or win their tackles, and which central midfielders stay out of trouble: these take about 10 matches or more.
+"Others" are a sample of the men who could be asked. Agreement is the correlation between his marks and what happened, over 10 to 19 men. It flatters him slightly, because the same real matches are used to line up the two flanks. It moves by 0.2 or more from one world or engine to the next, so do not read much into one figure. Hardest to judge are how well full backs and midfielders read the game, full backs and central midfielders in the air, which full backs make chances or win their tackles, and which central midfielders stay out of trouble: these take about 10 matches or more.
 
 He says whether a man does what was asked. He does not say how many points the man is worth: that is far too small to see in a few matches.
 
