@@ -19,7 +19,7 @@ A browser football management game. Start with [README.md](README.md), then [doc
 - Explanations go in a tooltip, not in text on the page: `<Info about text>` beside the heading, or `data-tip` on anything else, never `title` (`src/ui/hint.tsx`). What stays on the page is what is true now, what staff say, what a choice does, warnings, and what to do when a screen is empty.
 - What the staff can say in a talk comes only from what is already on a screen: never a true rating, never the rest of a match that is on tape (`docs/TALK.md`).
 - Words on screen belong to football. Nothing about seasons being replayed, matches being simulated, or the engine: this is meant to be a football world, not a program.
-- A phone held upright gets less on a page, not the same page squeezed: one thing to do first, the rest behind a button, and what needs width (`phone` in `src/ui/screen.ts`) left to a bigger screen. Every page is behind the menu button, and a match never scrolls.
+- A phone held upright gets less on a page, not the same page squeezed: one thing to do first, the rest behind a button, and what needs width (`phone` in `src/ui/screen.ts`) left to a bigger screen. Every page is behind the menu button, and a match never scrolls. Check a match both ways up: on its side a phone has width but hardly any height (`sideways`).
 - Look at screens in a real browser, at desktop and phone size, before calling them finished.
 
 ## Going live

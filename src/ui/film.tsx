@@ -7,7 +7,7 @@ import { cards, fetchReel, ours } from './cupboard.ts';
 import { Crest, plural, Seg, Tabs } from './kit.tsx';
 import { Info } from './hint.tsx';
 import { Cross, ICON } from './menu.tsx';
-import { small, upright } from './screen.ts';
+import { sideways, small, upright } from './screen.ts';
 import { clockAt, manAt, scoreAt, type Card, type Occasion, type Passage, type Reel } from '../match/film.ts';
 import type { Side } from '../engine/types.ts';
 import { trackOf, type Pass } from '../match/hisday.ts';
@@ -67,6 +67,10 @@ export function Film({ s }: { s: Showing }): JSX.Element {
   }, [warm, s, him, man < 0]);
   // a small screen gives the picture the room, and brings up the clips or the settings when asked
   const narrow = small.value, tall = narrow && upright.value, solid3 = tall && cam !== '', [picked, setPane] = useState<'clips' | 'more' | null>(null), pane = picked ?? (solid3 ? 'clips' : null);
+  // on its side in 3D the picture is the whole screen, and the buttons go away while it runs. A tap brings them back
+  const cinema = sideways.value && cam !== '' && !pane, [awake, wake] = useState(1), hush = cinema && playing && !awake;
+  useEffect(() => { if (!cinema || !playing || !awake) return undefined; const id = setTimeout(() => wake(0), 3000); return () => clearTimeout(id); }, [cinema, playing, awake]);
+  const stir = (): void => wake((n) => n + 1);
   const live = useRef({ cur, playing, pace, minds, man, of, cam, shape, heat, tall });
   live.current = { cur, playing, pace, minds, man, of, cam, shape, heat, tall };
   const film = (to: Camera | ''): void => { again.current = null; setCam(to); localStorage.setItem(LIKED, to); };
@@ -144,7 +148,7 @@ export function Film({ s }: { s: Showing }): JSX.Element {
     </>
   );
   return (
-    <div class="film match onair" role="dialog" aria-modal="true" aria-label={s.title} tabIndex={-1} ref={box}>
+    <div class={`film match onair ${cinema ? 'cinema' : ''} ${hush ? 'hush' : ''}`} role="dialog" aria-modal="true" aria-label={s.title} tabIndex={-1} ref={box} onKeyDownCapture={stir}>
       <header class="score">
         <div class="side"><Crest club={of.home} size={40} /><div class="clip">{of.home.name}</div></div>
         <div class="now"><b>{sc[0]} - {sc[1]}</b><span>{clockAt(cur, now, of.half)}'</span></div>
@@ -154,7 +158,7 @@ export function Film({ s }: { s: Showing }): JSX.Element {
         <div class="main">
           <div class="pitchbox">
             <canvas ref={cv} aria-label="The match from above" onClick={(e) => follow(view.current!.manAt(e.clientX, e.clientY))} style={{ cursor: 'pointer', visibility: wanted && ready ? 'hidden' : 'visible' }} />
-            {wanted && <canvas key={match} ref={solid} class="solid" aria-label="The match in 3D" style={{ visibility: ready ? 'visible' : 'hidden' }} />}
+            {wanted && <canvas key={match} ref={solid} class="solid" aria-label="The match in 3D" onClick={() => (cinema && playing && awake ? wake(0) : stir())} style={{ visibility: ready ? 'visible' : 'hidden' }} />}
             {narrow && <button class="shut offpitch" aria-label="Close the film" onClick={() => { showing.value = null; }}><Cross /></button>}
             {speedo && wanted && ready && stage.current && <div class="speedo num">{pictures(stage.current.state)}</div>}
             {wanted && !ready && <div class="shoutout"><span class="dots">Opening the stadium</span></div>}
@@ -162,11 +166,11 @@ export function Film({ s }: { s: Showing }): JSX.Element {
             {g && !again.current && <div key={g.t} class={`goalflash ${wanted ? 'low' : ''}`} style={{ '--glow': of.kits[g.side].body }}><b>{g.own ? 'Own goal' : 'Goal'}</b><span>{g.name}, {g.side === 0 ? of.home.name : of.away.name}</span></div>}
             {!g && (cur.caption || (cur.text && now > cur.b - 40)) && <div class="shoutout"><span class="min">{cur.label}'</span>{cur.caption ?? cur.text}</div>}
           </div>
-          <div class="scrub">
+          <div class="scrub" onPointerDown={stir} onPointerUp={stir}>
             <input ref={bar} type="range" min={cur.a} max={cur.b} step={0.1} aria-label="Where you are" aria-valuetext={`Minute ${clockAt(cur, now, of.half)}`} onInput={(e) => { again.current = null; t.current = Number(e.currentTarget.value); beat((n) => n + 1); }} />
             {cur === s.whole && <div class="marks" aria-hidden="true">{cur.goals.map((x) => <i key={x.t} style={{ left: `${(100 * (x.t - cur.a)) / len}%`, background: of.kits[x.side].body }} />)}</div>}
           </div>
-          {narrow ? <nav class="matchbar" aria-label="Film">
+          {narrow ? <nav class="matchbar" aria-label="Film" onClick={stir}>
             <button class="go" onClick={toggle}>{playing ? ICON.pause : over ? ICON.again : ICON.play}<span>{playing ? 'Pause' : over ? 'Again' : 'Play'}</span></button>
             <button disabled={!step(-1)} onClick={() => start(step(-1)!)}>{ICON.back}<span>Previous</span></button>
             <button disabled={!step(1)} onClick={() => start(step(1)!)}>{ICON.next}<span>Next</span></button>

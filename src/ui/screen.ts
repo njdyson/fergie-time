@@ -10,5 +10,7 @@ function fits(q: string): ReadonlySignal<boolean> {
 export const phone = fits('(max-width: 600px)');
 /** a phone either way up, or a small tablet: one column, and the menu behind a button */
 export const small = fits('(max-width: 960px)');
+/** a phone on its side: as wide as a small tablet, but very little height */
+export const sideways = fits('(max-width: 960px) and (orientation: landscape) and (max-height: 520px)');
 /** taller than it is wide */
 export const upright = fits('(orientation: portrait)');
