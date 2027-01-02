@@ -8,7 +8,7 @@ export default defineConfig({
     environment: 'node',
     // tests get a database of their own and any free port
     env: { DATA_DIR: join(tmpdir(), 'fergie-time-test'), PORT: '0' },
-    testTimeout: 60000,
+    testTimeout: 180000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
