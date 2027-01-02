@@ -272,7 +272,8 @@ function meet(S: MatchState, p: MP, d: number, z: number): boolean {
   // cutting out their pass
   const read = clamp(BODY.read + 0.75 * (0.55 * ef(p, 'anticipation') + 0.45 * ef(p, 'positioning') - 0.5) - BODY.readPace * Math.max(0, vr - 6) - BODY.readReach * d, 0.06, 0.95);
   if (chance(R, read)) {
-    if (chance(R, clamp(1.02 - 0.024 * Math.max(0, vr - 7) * (1.3 - p.sk.technique), 0.3, 0.98))) {
+    // what he reaches at full stretch he can only knock away
+    if (chance(R, clamp(1.02 - 0.024 * Math.max(0, vr - 7) * (1.3 - p.sk.technique) - BODY.stretch * d, 0.1, 0.98))) {
       gain(S, p, 'control');
       // under the cosh he may just lash it
       if (fx(S, p.side, p.x) < 20 && press > 0.45 && chance(R, 0.5 * (1.3 - p.md.composure))) {
@@ -280,7 +281,7 @@ function meet(S: MatchState, p: MP, d: number, z: number): boolean {
       }
     } else {
       p.st.interceptions++;
-      spill(S, p, 0.35, 0.9, 1);
+      spill(S, p, 0.35 + 0.5 * d, 0.9, 1);
     }
     return true;
   }
@@ -481,9 +482,9 @@ function block(S: MatchState, p: MP): void {
   }
   const a = Math.atan2(b.vy, b.vx);
   const through = chance(R, 0.22);
-  const skew = !through && chance(R, 0.72);
+  const skew = !through && chance(R, 0.85);
   const na = through ? a + gauss(R) * 0.35 : skew ? a + (rand(R) < 0.5 ? 1 : -1) * (0.7 + 0.5 * rand(R)) : a + Math.PI + gauss(R) * 0.9;
-  const v = hyp(b.vx, b.vy) * (through ? 0.6 : skew ? 0.66 : 0.28);
+  const v = hyp(b.vx, b.vy) * (through ? 0.6 : skew ? 0.8 : 0.28);
   b.vx = Math.cos(na) * v; b.vy = Math.sin(na) * v; b.vz = rand(R) * 4;
   const xg = b.xg, shooterSide = (1 - p.side) as Side;
   b.own = -1; b.last = p.idx; b.lastSide = p.side; b.kicker = -1; b.kind = ''; b.target = -1; b.offs = 0; b.sp = -1; b.xg = 0;
