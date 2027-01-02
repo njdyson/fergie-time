@@ -1,4 +1,5 @@
 import type { MatchState, MP, Side } from './types.ts';
+import { BARE, FEEL, SPOT, XS, YS } from './worth.data.ts';
 
 /** A full-size pitch. Everything the players know about shape was measured on one. */
 export const FULL_W = 105;
@@ -44,19 +45,27 @@ function goalAngle(d: number, lateral: number): number {
   return Math.atan2(2 * GOAL_HALF * d, d * d + lateral * lateral - GOAL_HALF * GOAL_HALF);
 }
 
-let GRID = new Float64Array(0);
+/** What the ball has turned out to be worth, spot by spot: see worth.data.ts. ROOM is the same with the company taken out. */
+let GRID = new Float64Array(0), ROOM = new Float64Array(0);
 function survey(): void {
-  GRID = new Float64Array((W + 1) * (H + 1));
+  GRID = new Float64Array((W + 1) * (H + 1)); ROOM = new Float64Array((W + 1) * (H + 1));
   for (let x = 0; x <= W; x++) for (let y = 0; y <= H; y++) {
-    const dx = W - x;
-    const dy = Math.abs(y - CY);
-    const d = Math.sqrt(dx * dx + dy * dy);
-    const ang = goalAngle(Math.max(dx, 0.4), dy);
-    const angle = c01((ang < 0 ? ang + Math.PI : ang) / 0.5);
-    GRID[x * (H + 1) + y] =
-      0.0035 + 0.0105 * (x / W) + 0.013 / (1 + Math.exp((78 * LX - x) / (6 * LX))) * (0.75 + 0.25 * angle) + 0.05 * Math.exp(-Math.max(0, d - 7) / 12.5) * (0.55 + 0.45 * angle) +
-      0.19 * Math.exp(-(d * d) / 150) * angle;
+    const k = x * (H + 1) + y, h = hats(x / LX, Math.abs(y - CY) / LY);
+    let a = 0, b = 0;
+    for (const [i, w] of h) { a += w * SPOT[i]!; b += w * BARE[i]!; }
+    GRID[k] = Math.exp(a); ROOM[k] = Math.exp(b);
   }
+}
+/** Which of the surveyed spots are nearest, and how near: [index, share]. */
+export function hats(x: number, off: number): Array<[number, number]> {
+  const at = (ks: readonly number[], v: number): [number, number] => { let i = 0; while (i < ks.length - 2 && v > ks[i + 1]!) i++; return [i, c01((v - ks[i]!) / (ks[i + 1]! - ks[i]!))]; };
+  const [i, u] = at(XS, x), [j, v] = at(YS, off), n = YS.length;
+  return [[i * n + j, (1 - u) * (1 - v)], [(i + 1) * n + j, u * (1 - v)], [i * n + j + 1, (1 - u) * v], [(i + 1) * n + j + 1, u * v]];
+}
+/** What having the ball here is worth in goals, with this much room and this clear a way through. */
+export function worthOf(ax: number, ay: number, open: number, clear: number): number {
+  const x = ax <= 0 ? 0 : ax >= W ? W : (ax + 0.5) | 0, y = ay <= 0 ? 0 : ay >= H ? H : (ay + 0.5) | 0;
+  return Math.min(0.6, ROOM[x * (H + 1) + y]! * Math.exp(FEEL[0]! * open + FEEL[1]! * open * c01((ax / LX - 70) / 25) + FEEL[2]! * clear + FEEL[3]! * clear * c01((ax / LX - 48) / 32)));
 }
 survey();
 
@@ -83,7 +92,7 @@ export function threat(S: MatchState, side: Side, x: number, y: number): number 
 /** What it costs to give the ball away here. */
 export function lossAt(S: MatchState, side: Side, x: number, y: number): number {
   const o = (1 - side) as Side;
-  return threat(S, o, x, y) * 1.6 + 0.0075;
+  return threat(S, o, x, y);
 }
 
 /**
@@ -97,7 +106,7 @@ export function xgFrom(ax: number, ay: number, blockers: number, pressure: numbe
   let ang = goalAngle(dx, dy);
   if (ang < 0) ang += Math.PI;
   // fitted to what went in over 12,000 shots in the engine itself (see docs/ENGINE.md): with no goal to aim at there is no chance
-  const z = -0.18 + 2.37 * Math.log(clamp(ang, 0.01, 0.9)) + 0.032 * d - 0.028 * Math.max(0, d - 20) - 0.4 * blockers - 0.62 * pressure + (header ? -0.82 - 0.15 * (d - 8.3) : 0) + 1.5 * keeperOff;
+  const z = 0.39 + 0.825 * Math.log(clamp(ang, 0.01, 0.9)) - 0.108 * d + 0.053 * Math.max(0, d - 20) - 0.087 * blockers - 0.978 * pressure + (header ? -0.38 - 0.043 * (d - 8.3) : 0) + 0.779 * keeperOff;
   return sig(z);
 }
 
@@ -123,10 +132,15 @@ export function airTime(d: number, v0: number): number {
 // ── Players and space ───────────────────────────────────────────────────────
 
 /** Seconds for a player to get to a point, given how he is already moving. */
+/** Seconds it costs a man to turn right round and go. */
+const TURNING = 0.25;
 export function reachTime(p: MP, x: number, y: number): number {
   const dx = x - (p.x + p.vx * 0.3);
   const dy = y - (p.y + p.vy * 0.3);
-  return 0.22 + Math.sqrt(dx * dx + dy * dy) / (p.vmax * 0.8);
+  const d = Math.sqrt(dx * dx + dy * dy);
+  // a man facing the other way has to turn first, unless he is on the move already
+  const back = d < 1 ? 0 : Math.max(0, 0.3 - (dx * Math.cos(p.face) + dy * Math.sin(p.face)) / d) / 1.3;
+  return 0.22 + d / (p.vmax * 0.8) + TURNING * back;
 }
 
 export function dist(a: { x: number; y: number }, b: { x: number; y: number }): number {

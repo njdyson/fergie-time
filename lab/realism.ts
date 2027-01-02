@@ -71,6 +71,8 @@ row('km per outfielder', outf.reduce((a, p) => a + p.st.dist, 0) / outf.length /
 row('sprint metres (>25 km/h)', outf.reduce((a, p) => a + p.st.sprint, 0) / outf.length, 150, 450);
 row('final energy', outf.reduce((a, p) => a + p.energy, 0) / outf.length, 0.5, 0.72);
 row('possession length, s', R.flatMap((s) => s.chains).reduce((a, b) => a + b, 0) / R.reduce((a, s) => a + s.chains.length, 0), 12, 24);
+row('spells of 8 s on the ball', per((s) => s.spells), 0, 15);
+row('on the ball by a touchline %', per((s) => s.edge), 8, 22);
 const late = R.flatMap((s) => s.goalMins);
 row('goals after 75 min %', 100 * late.filter((m) => m > 75).length / late.length, 20, 31);
 row('subs', per((s) => s.events.sub ?? 0), 5, 10);

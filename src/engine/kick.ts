@@ -1,12 +1,13 @@
 /** Striking the ball. Intention goes in, reality comes out. */
+import { BODY } from './body.ts';
 import { chance, gauss, rand } from './rng.ts';
 import { Act, type Habit, type KickKind, type MatchState, type MP, type Side } from './types.ts';
 import {
-  CY, DT, GOAL_HALF, W, c01, clamp, from, fx, fy, hyp, offsideLine, pressureOn, rollLaunch, sig, threat, xgFrom,
+  CY, DT, GOAL_HALF, W, c01, clamp, from, fx, fy, hyp, offsideLine, pressureOn, reachTime, rollLaunch, sig, threat, xgFrom,
 } from './pitch.ts';
-import { ef, steadiness } from './mind.ts';
+import { ef, steadiness, behindHim, unset } from './mind.ts';
 import { loft, predict } from './ball.ts';
-import { keeperOf, keeperOut, shotBlockers } from './onball.ts';
+import { keeperOf, keeperOut, onTo, shotBlockers } from './onball.ts';
 import { emit } from './log.ts';
 
 export const HABIT_OF: Partial<Record<KickKind, Habit>> = {
@@ -52,10 +53,14 @@ export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty:
     : p.pos === 'GK' && d > 25 ? ef(p, 'kicking')
       : kind === 'throw' ? 0.75
         : air ? 0.55 * ef(p, 'passing') + 0.45 * ef(p, 'technique') : ef(p, 'passing');
-  let s = (air ? 0.017 + 0.1 * Math.pow(1 - skill, 1.4) : 0.02 + 0.098 * Math.pow(1 - skill, 1.4)) * steadiness(S, p, press);
-  if (kind === 'cross') s *= 1.35;
-  if (first) s *= 1.45 - 0.35 * ef(p, 'technique');
-  if (!deadBall) s *= footCost(p, ang) * (1.12 - 0.12 * Math.cos(ang - p.face));
+  let s = (air ? 0.017 + 0.1 * Math.pow(1 - skill, 1.4) : 0.02 + 0.098 * Math.pow(1 - skill, 1.4)) * steadiness(S, p, press * BODY.pressPass);
+  if (kind === 'cross') s *= BODY.cross;
+  // played in front of a running man it has to be weighted as well as aimed
+  else if (kind === 'through') s *= BODY.thread;
+  // the further it has to go, the more of himself he has to put into it
+  if (kind !== 'cross' && !deadBall) s *= 1 + BODY.farPass * Math.max(0, d - 18);
+  if (first) s *= 1.45 - 0.35 * ef(p, 'technique'); else if (!deadBall && !S.ball.hands) s *= unset(S, p);
+  if (!deadBall) s *= footCost(p, ang) * behindHim(p, ang);
   if (deadBall) s *= 0.8;
   const mate = who >= 0 ? S.P[who]! : null;
   if (mate) s *= 1.06 - 0.16 * (p.bonds[mate.id] ?? 0.2);
@@ -67,16 +72,18 @@ export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty:
   const fromThreat = threat(S, p.side, b.x, b.y);
   if (air) {
     const cross = kind === 'cross';
-    const T = kind === 'throw' ? 0.35 + 0.045 * d : cross ? 0.62 + 0.026 * d : kind === 'through' ? 0.85 + 0.034 * d : 0.8 + 0.035 * d;
+    const T = kind === 'throw' ? 0.35 + 0.045 * d : cross ? 0.62 + 0.026 * d : kind === 'through' ? Math.max(0.85 + 0.034 * d, mate ? Math.min(2.8, reachTime(mate, tx, ty) - 0.3) : 0) : 0.8 + 0.035 * d;
     const z1 = cross ? 1.75 : kind === 'throw' ? 0.6 : 0.25;
     const z0 = kind === 'throw' ? 1.9 : b.z;
-    const l = loft(dx, dy, T, z0, z1);
+    // over the top it has to come down short of him and run on
+    const short = kind === 'through' ? BODY.dropShort / Math.max(d, 12) : 0;
+    const l = loft(dx * (1 - short), dy * (1 - short), kind === 'through' ? Math.max(0.9, T - 0.06 * BODY.dropShort) : T, z0, z1);
     b.z = Math.max(b.z, z0 * 0.99);
     b.vx = Math.cos(ang) * l.vh * pace; b.vy = Math.sin(ang) * l.vh * pace;
     b.vz = l.vz * (1 + gauss(R) * s * 1.2);
     b.curl = cross ? (rand(R) - 0.5) * 0.06 : 0;
   } else {
-    const va = kind === 'through' ? 3.6 : 8 + 0.11 * d + 2.6 * (S.teams[p.side].tactic.tempo - 0.5);
+    const va = kind === 'through' ? (mate ? onTo(mate) : 3.6) : 8 + 0.11 * d + 2.6 * (S.teams[p.side].tactic.tempo - 0.5);
     const v = Math.min(29, rollLaunch(d, va)) * pace;
     b.vx = Math.cos(ang) * v; b.vy = Math.sin(ang) * v; b.vz = 0; b.z = 0; b.curl = 0;
   }
@@ -124,13 +131,13 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
   const skill = header ? 0.65 * ef(p, 'heading') + 0.35 * ef(p, 'finishing')
     : mode === 'free' ? 0.5 * ef(p, 'longShots') + 0.5 * ef(p, 'technique')
       : boxy ? ef(p, 'finishing') : 0.75 * ef(p, 'longShots') + 0.25 * ef(p, 'technique');
-  const st = steadiness(S, p, press * 0.62, Math.min(0.9, 1.3 * xg));
+  const st = steadiness(S, p, press * BODY.pressShot, Math.min(0.9, 1.3 * xg));
   let s = (0.02 + 0.132 * Math.pow(1 - skill, 1.35)) * st;
-  if (header) s *= 4.5;
+  if (header) s *= 2.6;
   else if (first && b.z > 0.35) s *= 1.45 - 0.3 * ef(p, 'technique');
   else if (first) s *= 1.2 - 0.15 * ef(p, 'technique');
   if (mode === 'pen') s *= 0.62;
-  if (mode === 'free') s *= 0.85;
+  if (mode === 'free') s *= 1.1;
 
   // Where he aims: away from the keeper if he has the head for it.
   const k = keeperOf(S, (1 - side) as Side);
@@ -148,7 +155,7 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
   const away = mode || header ? 0 : 0.5 - 0.5 * Math.cos(ang - p.face);
   s *= 1 + TURNED * away;
   // from a long way out he has to go through it with everything
-  if (!mode) s *= 1 + 0.025 * Math.max(0, d - 20);
+  if (!mode) s *= 1 + BODY.farShot * Math.max(0, d - 20);
   ang += gauss(R) * s;
   // a man who does not catch it clean loses pace as well as direction
   const clean = 1 - Math.min(0.5, Math.abs(gauss(R)) * s * (header ? 0.4 : 1.6));
@@ -184,9 +191,9 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
 /** The keeper reads the flight and we work out whether a hand can get there. */
 /** What most men make of a chance like this, if nobody gets in the way: fitted to 12,000 shots by league sides. */
 function par(how: 'head' | 'close' | 'range', mode: '' | 'free' | 'pen', xg: number): number {
-  if (mode) return mode === 'pen' ? 0.8 : 0.125;
+  if (mode) return mode === 'pen' ? 0.82 : 0.11;
   const l = Math.log(xg / (1 - xg));
-  return sig(how === 'head' ? -0.1 + 0.83 * l : how === 'close' ? -0.1 + 0.88 * l : 0.38 + 1.1 * l);
+  return sig(how === 'head' ? 0.425 + 1.173 * l : how === 'close' ? 0.17 + 1.044 * l : 1.69 + 1.478 * l);
 }
 
 export function armKeeper(S: MatchState, mode: '' | 'free' | 'pen' = ''): void {
@@ -233,7 +240,9 @@ export function armKeeper(S: MatchState, mode: '' | 'free' | 'pen' = ''): void {
     reach = Math.min(reach, 2.62 + 0.8 * g.jumping + Math.max(0, avail - 0.5) * 2.5 * (0.5 + g.agility));
     reach += 0.85 * (0.5 * g.reflexes + 0.3 * g.agility + 0.2 * g.anticipation - 0.87) - (pen ? 0.12 : 0);
     const need = (bd + high) * (close ? 1.12 - 0.34 * g.oneOnOne : 1) + guess;
-    return sig((reach - need) / 0.24) * (0.9 + 0.1 * g.handling) * (1 - 0.1 * g.frus) * clamp(1.12 - speed * 0.0055, 0.85, 1);
+    // getting there is not holding it, but the longer he has watched it the surer his hands
+    const spill = 1 - (0.9 + 0.1 * g.handling) * (1 - 0.1 * g.frus) * clamp(1.12 - speed * 0.0055, 0.85, 1);
+    return sig((reach - need) / 0.24) * (1 - spill * Math.exp(-0.8 * Math.max(0, avail - 0.5)));
   };
   const him: Hands = { reflexes: ef(k, 'reflexes'), agility: ef(k, 'agility'), jumping: ef(k, 'jumping'), anticipation: ef(k, 'anticipation'), reads: k.sk.anticipation, oneOnOne: ef(k, 'oneOnOne'), handling: ef(k, 'handling'), height: k.height, frus: k.frus };
   b.sp = stops(him, pen ? (rand(S.rng) < 0.52 ? WRONG : RIGHT) : 0);

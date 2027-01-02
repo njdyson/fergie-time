@@ -115,7 +115,7 @@ describe('the match in 3D', () => {
       mo.man(i, t, w); const b = mo.ball(t); if (w.v > 5.5 && b[2] < 0.05) all.push(Math.hypot(b[0] - w.x, b[1] - w.y));
     }
     all.sort((x, y) => x - y); const at = (k: number): number => all[Math.floor(all.length * k)]!;
-    expect(all.length).toBeGreaterThan(60); expect(at(0.9) - at(0.1)).toBeGreaterThan(0.15); expect(at(0.02)).toBeGreaterThan(0.35); expect(at(0.98)).toBeLessThan(1.3);
+    expect(all.length).toBeGreaterThan(60); expect(at(0.9) - at(0.1)).toBeGreaterThan(0.15); expect(at(0.02)).toBeGreaterThan(0.35); expect(at(0.98)).toBeLessThan(2.1); // further ahead of him the faster he is going
   });
 
   it('slides into a tackle only at a run, and only if he has time to get up', () => {
@@ -342,7 +342,7 @@ describe('the match in 3D', () => {
     const mo = new Motion(wholeMatch(p)), b = makeBody(), o = { k: 0, x: 0, y: 0 }, to: number[] = [], back: number[] = [], seen = new Set<string>();
     // how far his neck is from over his hips, that way
     const over = (x: number, y: number): number => ((b.at[3]! - b.at[0]!) * x + (b.at[5]! - b.at[2]!) * y) / (Math.hypot(x, y) || 1);
-    for (let t = 2; t < 18000; t += 3) for (let i = 0; i < 22; i++) {
+    for (let t = 2; t < p.ticks - 20; t += 3) for (let i = 0; i < 22; i++) {
       const j = mo.jolt(i, t); mo.rub(i, t, o);
       if (j && j.hard === 1 && !mo.move(i, j.t + 2) && !seen.has(`${i}:${j.t}`)) { seen.add(`${i}:${j.t}`); pose(mo, i, j.t + 2, TALL, i, b); back.push(over(j.x, j.y)); }
       else if (!j && o.k > 0.6 && !mo.move(i, t)) { pose(mo, i, t, TALL, i, b); to.push(over(o.x, o.y)); }

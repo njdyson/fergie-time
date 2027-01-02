@@ -1,8 +1,9 @@
 /** Kick-off to full time, one tenth of a second at a time. */
+import { BODY } from './body.ts';
 import { chance, gauss, makeRng, rand } from './rng.ts';
 import { Act, type MatchSetup, type MatchState, type MP, type Side, type Tactic, type TeamSheet, type TeamState } from './types.ts';
 import { CY, DT, H, W, active, c01, clamp, from, fx, hyp, nearestOpp, pressureOn, threat, upfield } from './pitch.ts';
-import { digging, learn, settle, takeUp } from './mind.ts';
+import { digging, ef, learn, settle, takeUp } from './mind.ts';
 import { integrate, newBall, predict } from './ball.ts';
 import { decide, type Option } from './onball.ts';
 import { strikeClear, strikePass, strikeShot } from './kick.ts';
@@ -11,7 +12,7 @@ import { homeSpot, thinkAttack } from './offball.ts';
 import { assignChase, holdBack, steer, thinkDefend } from './defend.ts';
 import { checkOut, dangerous, runRestart, setRestart } from './rules.ts';
 import { applySubs, manage, meetFor, remember, toPlayer } from './manager.ts';
-import { bodies, move, refreshLegs, turn } from './move.ts';
+import { bodies, move, refreshLegs, roomAt, turn } from './move.ts';
 import { emit } from './log.ts';
 
 const HALF = 45 * 60;
@@ -190,7 +191,17 @@ export function step(S: MatchState): void {
     else if (p.busy > t && i !== b.own && !phaseDead) p.urg *= 0.45;
     const mine = i === b.own;
     if (mine && p.kick) p.urg *= 0.6;
-    move(p, mine);
+    // the ball is out in front of him: he has to go and get it before he can take it anywhere else
+    const tx = p.tx, ty = p.ty;
+    if (mine && !p.kick && !b.hands && !phaseDead && b.toucher === i && b.knock >= 0.5 && t < b.touchAt + b.touchFor) { const l = Math.max(2, hyp(tx - p.x, ty - p.y)); p.tx = p.x + Math.cos(b.touchDir) * l; p.ty = p.y + Math.sin(b.touchDir) * l; }
+    ahead = 99;
+    if (mine && !p.kick && !b.hands && !phaseDead) p.urg *= 1 - BODY.inTheWay * inTheWay(S, p);
+    if (!phaseDead && p.act === Act.CHASE && b.own < 0 && hyp(b.vx, b.vy) > 1 && (b.vx * (p.tx - p.x) + b.vy * (p.ty - p.y)) > 0) {
+      // the ball is going his way: he runs on to it, he does not stop and wait for it
+      const k = Math.min(1, (p.vmax * 0.85) / hyp(b.vx, b.vy));
+      move(p, false, b.vx * k, b.vy * k);
+    } else if (!phaseDead && p.who >= 0 && (p.act === Act.PRESS || p.act === Act.COVER || p.act === Act.MARK)) move(p, mine, p.gx, p.gy); else move(p, mine, 0, 0, mine ? roomAt(ahead) : 0);
+    p.tx = tx; p.ty = ty;
     p.urg = u;
     const v = hyp(p.vx, p.vy);
     if (mine) {
@@ -204,8 +215,9 @@ export function step(S: MatchState): void {
   bodies(S);
   if (b.own >= 0 && !phaseDead) {
     const c = P[b.own]!;
-    const g = b.hands ? 0.3 : 0.5 + 0.035 * hyp(c.vx, c.vy);
-    b.x = clamp(c.x + Math.cos(c.face) * g, 0.05, W - 0.05); b.y = clamp(c.y + Math.sin(c.face) * g, 0.05, H - 0.05); b.z = b.hands ? 1 : 0;
+    const g = b.hands ? 0.3 : stride(S, c);
+    const way = b.hands || b.knock < 0.5 ? c.face : b.touchDir;
+    b.x = clamp(c.x + Math.cos(way) * g, 0.05, W - 0.05); b.y = clamp(c.y + Math.sin(way) * g, 0.05, H - 0.05); b.z = b.hands ? 1 : 0;
     c.st.carryDist += hyp(c.vx, c.vy) * DT;
     if (c.x < 0 || c.x > W || c.y < -0.1 || c.y > H + 0.1) { c.x = clamp(c.x, 0.1, W - 0.1); c.y = clamp(c.y, 0.1, H - 0.1); }
   }
@@ -228,6 +240,41 @@ export function step(S: MatchState): void {
   }
 
   whistle(S);
+}
+
+/** How far off the nearest of them is who could stop the man on the ball getting on. */
+let ahead = 99;
+/** Nobody runs the ball through a man. How much of his way is barred by somebody on his feet and ready for him? */
+function inTheWay(S: MatchState, c: MP): number {
+  const dx = c.tx - c.x, dy = c.ty - c.y, l = hyp(dx, dy);
+  if (l < 0.3) { ahead = 0; return 0; }
+  let most = 0;
+  for (let i = from((1 - c.side) as Side), e = i + 11; i < e; i++) {
+    const q = S.P[i]!;
+    if (q.off || q.down > S.tick || q.busy > S.tick) continue;
+    const rx = q.x - c.x, ry = q.y - c.y, d = hyp(rx, ry);
+    if (d < 0.01) continue;
+    const square = (rx * dx + ry * dy) / (l * d);
+    // a man at his shoulder hurries him as well
+    if (square > 0.3 || (d < 2.5 && square > -0.3)) ahead = Math.min(ahead, d);
+    if (d > 2.6) continue;
+    if (square > 0.3) most = Math.max(most, c01((2.6 - d) / 1.6) * c01((square - 0.3) / 0.5));
+  }
+  return most;
+}
+
+/**
+ * Running with it means knocking it on and catching it up. How far ahead of him is it now? The faster he goes the
+ * further it runs, and a poor dribbler's touch runs further still: that is when somebody else can get a foot in.
+ */
+function stride(S: MatchState, c: MP): number {
+  const b = S.ball, v = hyp(c.vx, c.vy), near = 0.5 + 0.035 * v;
+  if (S.tick >= b.touchAt + b.touchFor || b.toucher !== c.idx) {
+    b.toucher = c.idx; b.touchAt = S.tick; b.touchDir = c.face;
+    b.touchFor = Math.round(3 + 0.6 * v);
+    b.knock = BODY.heavy * Math.pow(v / 7, 1.5) * (1.45 - 0.55 * ef(c, 'dribbling') - 0.35 * ef(c, 'technique')) * Math.exp(0.35 * gauss(S.rng));
+  }
+  return near + b.knock * Math.sin((Math.PI * (S.tick - b.touchAt)) / b.touchFor);
 }
 
 function knock(S: MatchState, p: MP): void {
