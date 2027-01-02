@@ -3,7 +3,7 @@ import { clubOf, selectSide, squadOf } from '../brains.ts';
 import { agree, bid, clubOfPlayer, sign, windowOpen } from '../market.ts';
 import { blankTrace, type Player } from '../player.ts';
 import { runMatch } from '../run.ts';
-import { ROUNDS, table } from '../season.ts';
+import { played, ROUNDS, table } from '../season.ts';
 import { landGround } from '../growing.ts';
 import type { World } from '../types.ts';
 import { closeMatchday, openMatchday } from '../week.ts';
@@ -74,6 +74,13 @@ describe('a career', () => {
     for (const id of down) expect(clubOf(w, id).div).toBe(1);
   });
 
+  it('remembers matches in the order they were played, cup ties among them', () => {
+    const w = fresh('order');
+    while (w.md < 7) week(w);
+    expect(w.fixtures.filter((f) => f.comp === 'cup' && f.score).length).toBeGreaterThan(0);
+    // form is written down match by match, so it knows the true order
+    for (const c of w.clubs) expect(played(w, c.id).map((f) => { const d = (f.score![0] - f.score![1]) * (f.home === c.id ? 1 : -1); return d > 0 ? 'W' : d < 0 ? 'L' : 'D'; }).join('')).toBe(c.form);
+  });
   it('means it when it sacks you, even on the last day', () => {
     const w = fresh('sack'); while (w.md < w.calendar.length - 1) { week(w); w.board.confidence = 60; }
     w.board.confidence = -50;
