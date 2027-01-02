@@ -31,7 +31,7 @@ export function createMatch(m: MatchSetup): MatchState {
   }
   const S: MatchState = {
     v: 1, tick: 0, clock: 0, half: 1, phase: 'play', resumeAt: 0, rng: makeRng(m.seed), dir: [1, -1], score: [0, 0],
-    P, ball: newBall(), teams: [team(m.home, 0), team(m.away, 1)], poss: 0, turnover: 0, restart: null,
+    P, ball: newBall(), teams: [team(m.home, 0), team(m.away, 1)], poss: 0, turnover: 0, still: { x: 0, y: 0, t: 0 }, restart: null,
     ref: m.referee, crowd: m.crowd, stoppage: 0, added: -1, path: { from: 0, n: 0, x: [], y: [], z: [] },
     events: [], thoughts: [], danger: [0, 0], passChain: 0, benched: [], shotFrom: null,
   };
@@ -139,9 +139,32 @@ function onBall(S: MatchState, p: MP): void {
   }
 }
 
+/** Slower than this, in metres a second, and a shot is just a ball running loose. */
+const SPENT = 4;
+/** A shot belongs to the keeper and the men in its way only while it is flying. Once it has run out of pace anybody can have it. */
+function spent(S: MatchState): void {
+  const b = S.ball;
+  if ((b.kind !== 'shot' && b.kind !== 'header') || b.z > 0.5 || hyp(b.vx, b.vy) > SPENT) return;
+  b.kind = ''; b.sp = -1; b.target = -1; b.offs = 0;
+  S.path.n = 0;
+}
+
+/** How long the ball may stay within a metre, in seconds, before the referee has had enough. Nothing in the game should ever take this long. */
+const STUCK = 30;
+function unstick(S: MatchState): void {
+  const b = S.ball, was = S.still;
+  if (S.phase !== 'play' || !(hyp(b.x - was.x, b.y - was.y) <= 1)) { was.x = b.x; was.y = b.y; was.t = S.tick; return; }
+  if (S.tick - was.t < STUCK * 10) return;
+  // whoever is defending that end gets it, and everybody starts again
+  const side: Side = (S.dir[0] > 0) === (b.x < W / 2) ? 0 : 1, deep = fx(S, side, b.x) < 17;
+  if (deep) setRestart(S, 'goalKick', side, S.dir[side] > 0 ? 5.5 : W - 5.5, CY + (b.y < CY ? -5 : 5), 10);
+  else setRestart(S, 'freeKick', side, b.x, b.y, 10);
+}
+
 export function step(S: MatchState): void {
   if (S.phase === 'end') return;
   S.tick++;
+  unstick(S);
   S.clock += DT;
   const b = S.ball, P = S.P, t = S.tick;
 
@@ -159,6 +182,7 @@ export function step(S: MatchState): void {
       const x0 = b.x, y0 = b.y, z0 = b.z;
       if (S.path.n === 0 || t - S.path.from >= S.path.n - 2) predict(S);
       integrate(b);
+      spent(S);
       if (!keeperMoment(S) && !checkOut(S, x0, y0, z0)) freeTouches(S, x0, y0, z0);
     }
     if (S.phase === 'play') {

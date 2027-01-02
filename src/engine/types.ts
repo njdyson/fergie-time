@@ -415,6 +415,8 @@ export interface MatchState {
   poss: Side;
   /** tick possession last changed side */
   turnover: number;
+  /** Where the ball was when it last went anywhere, and when. */
+  still: { x: number; y: number; t: number };
   restart: RestartState | null;
   ref: RefereeProfile;
   crowd: number;
