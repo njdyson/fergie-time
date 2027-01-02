@@ -55,8 +55,10 @@ export function strikePass(S: MatchState, p: MP, kind: KickKind, tx: number, ty:
         : air ? 0.55 * ef(p, 'passing') + 0.45 * ef(p, 'technique') : ef(p, 'passing');
   let s = (air ? 0.017 + 0.1 * Math.pow(1 - skill, 1.4) : 0.02 + 0.098 * Math.pow(1 - skill, 1.4)) * steadiness(S, p, press * BODY.pressPass);
   if (kind === 'cross') s *= BODY.cross;
+  // played in front of a running man it has to be weighted as well as aimed
+  else if (kind === 'through') s *= BODY.thread;
   // the further it has to go, the more of himself he has to put into it
-  else if (!deadBall) s *= 1 + BODY.farPass * Math.max(0, d - 18);
+  if (kind !== 'cross' && !deadBall) s *= 1 + BODY.farPass * Math.max(0, d - 18);
   if (first) s *= 1.45 - 0.35 * ef(p, 'technique'); else if (!deadBall && !S.ball.hands) s *= unset(S, p);
   if (!deadBall) s *= footCost(p, ang) * behindHim(p, ang);
   if (deadBall) s *= 0.8;
