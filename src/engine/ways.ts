@@ -54,9 +54,9 @@ export const WAYS = {
   /** Minding the place he would leave. */
   hole: 0.565,
   /** How far off its own goal the back line stands, in metres. */
-  lineBase: 8.443,
+  lineBase: 4.5,
   /** And how much further for each metre the ball is away. */
-  lineRise: 0.681,
+  lineRise: 0.58,
   /** How far goal side of the ball the midfield gets. */
   behind: 12.24,
   /** How much of the way back the forwards come. */
