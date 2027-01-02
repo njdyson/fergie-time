@@ -27,7 +27,7 @@ export function Trend({ m, g, show }: { m: Measure; g: Gauge; show: (v: number) 
 }
 
 export function HisMarks({ p }: { p: Player }): JSX.Element {
-  const w = W(), sq = squadOf(w, me()), timed = TIMED.map((t) => ({ ...t, m: measure(p, t.g) })), has = timed.filter((t) => t.m), none = ([['race', 'timed in the sprints'], ['run', 'on a long run'], ['gym', 'in the gym']] as const).filter(([k]) => !p.marks?.[k]?.length).map((x) => x[1]);
+  const w = W(), sq = squadOf(w, me()), timed = TIMED.map((t) => ({ ...t, m: measure(p, t.g) })), has = timed.filter((t) => t.m), none = ([['race', 'timed in the sprints'], ['five', 'timed over 5 km'], ['gym', 'in the gym']] as const).filter(([k]) => !p.marks?.[k]?.length).map((x) => x[1]);
   const jobs = JOBS.flatMap(([k, name, about]) => { const f = formAt(p, k); return f ? [{ k, name, about, f }] : []; }), best = (s: number): string => (s === w.season ? 'Season\'s best' : `Best of ${seasonName(s)}`);
   const played = gamesOf(p, w.season);
   const rated = (q: Player, k: Job): number | null => { const f = formAt(q, k); return f && f.season === w.season && f.n >= FAIR_SEASON ? f.ok / f.n : null; };
