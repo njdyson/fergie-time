@@ -113,11 +113,13 @@ The same currency runs through everything, so nobody is told what to do.
 - **The back line** is not drawn by anybody. Each defender has his own idea of how far up to stand, from the orders, the ball, whether the man on it has time to look up, and the pace of whoever might run off him. He also watches the men beside him. Good readers of the game keep it straight, and a man playing everyone onside is one who did not.
 - **One against one** a good defender goes to where his man is heading and is there first; a poor one runs at him. Going in is a bet: he weighs how likely he is to win the ball against what it costs to be beaten, which is less with a team-mate behind him and more in his own box. Once his man is getting past, it is now or never. Aggression and a lost temper make him take worse bets, and a booking makes a sensible man take fewer.
 - **The size of the pitch** can be changed for small-sided games in training with `onPitch` (`src/engine/pitch.ts`). A new distance that means a share of the pitch should be multiplied by `LX` or `LY`; one that belongs to the ball or a body should not. `xgFrom` was fitted on full-size goals, so do not read much into chances in a small game. See [TRAINING.md](TRAINING.md).
-- **How good a chance is** (`xgFrom` in `src/engine/pitch.ts`) was fitted to what went in over about 12,000 shots played by the engine. It depends mostly on how much of the goal the player can see. Nobody is told what a shot is worth in real football. Before that, players rated chances from beside the goal line far too highly and took about five such shots a match. Now it is about 0.4.
+- **How good a chance is** (`xgFrom` in `src/engine/pitch.ts`) was fitted to what went in over about 8,000 shots played by the engine. It depends on how much of the goal the player can see, how far off he is and how hard he is pressed. Nobody is told what a shot is worth in real football. Before that, players rated chances from beside the goal line far too highly and took about five such shots a match. Now it is about 0.4.
 - **First-time finishes and headers** go through the same choice as any other ball.
 - **Runners try to stay onside** as well as they can judge the line, and go flat out only once the ball is on its way.
 - **Nobody runs through a man.** One stood in the way slows the man on the ball, who has to pass, go round or take him on. Standing over it he can shield it from one opponent but not from two, and strength decides how well.
 - **Turning round costs time.** A defender facing the ball has to get his hips round before he can chase a ball over his head. That, and through balls which a runner can meet without breaking stride, are what a high line risks.
+- **Running back or boxed in by the line, he gets closed down.** A defender usually stands off for fear of being beaten. A man heading for his own goal cannot beat anybody, so that is when he gets tight.
+- **Hanging on has a price** (`linger` in `ways.ts`). One more moment on the ball always looks harmless, so for each second after the first few, with somebody near, he fancies it less. Without it centre backs ran up and down the touchline for ten seconds at a time, and every average still looked like football. With nobody to pass to it does not count.
 - **A man clear of the defence does not stop to look up.** With nobody near and most of the other side behind the ball he takes his time.
 - **A man sees a run through.** Turning back costs him something, and the run he is already making counts for a little more than a new idea. Without that he changed his mind every second and walked in circles.
 - **A marker stays on the goal side** of his man, close enough to matter and never in the same spot.
@@ -166,7 +168,7 @@ All randomness comes from one small generator stored inside the match state, and
 The first version had 735 passing tests and 90% of its league matches finished 0-0. The tests checked parts, and nothing checked that the whole looked like football. So there is a lab:
 
 ```bash
-npm run lab -- 160           # forty measurements against real football
+npm run lab -- 160           # forty-two measurements against real football
 npm run lab:audit effects 600 # what is each skill, trait and setting worth, does it show, and does one plan beat them all?
 npm run lab:audit dials 600  # how much of each setting is too much?
 npm run lab:audit plans 600  # does a plan pay more against the side it is meant for, and who should use the bold one?

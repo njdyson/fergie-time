@@ -133,11 +133,11 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
       : boxy ? ef(p, 'finishing') : 0.75 * ef(p, 'longShots') + 0.25 * ef(p, 'technique');
   const st = steadiness(S, p, press * BODY.pressShot, Math.min(0.9, 1.3 * xg));
   let s = (0.02 + 0.132 * Math.pow(1 - skill, 1.35)) * st;
-  if (header) s *= 4.5;
+  if (header) s *= 2.6;
   else if (first && b.z > 0.35) s *= 1.45 - 0.3 * ef(p, 'technique');
   else if (first) s *= 1.2 - 0.15 * ef(p, 'technique');
   if (mode === 'pen') s *= 0.62;
-  if (mode === 'free') s *= 0.85;
+  if (mode === 'free') s *= 1.1;
 
   // Where he aims: away from the keeper if he has the head for it.
   const k = keeperOf(S, (1 - side) as Side);
@@ -191,9 +191,9 @@ export function strikeShot(S: MatchState, p: MP, header: boolean, first: boolean
 /** The keeper reads the flight and we work out whether a hand can get there. */
 /** What most men make of a chance like this, if nobody gets in the way: fitted to 12,000 shots by league sides. */
 function par(how: 'head' | 'close' | 'range', mode: '' | 'free' | 'pen', xg: number): number {
-  if (mode) return mode === 'pen' ? 0.8 : 0.16;
+  if (mode) return mode === 'pen' ? 0.82 : 0.11;
   const l = Math.log(xg / (1 - xg));
-  return sig(how === 'head' ? -0.31 + 0.866 * l : how === 'close' ? 0.1 + 1.026 * l : 0.73 + 1.304 * l);
+  return sig(how === 'head' ? 0.425 + 1.173 * l : how === 'close' ? 0.17 + 1.044 * l : 1.69 + 1.478 * l);
 }
 
 export function armKeeper(S: MatchState, mode: '' | 'free' | 'pen' = ''): void {

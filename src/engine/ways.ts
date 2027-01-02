@@ -28,9 +28,9 @@ export const WAYS = {
   /** Leaning towards shot, as a log: what the odds alone do not tell him. */
   like_shot: 0.1554,
   /** Leaning towards far, as a log: what the odds alone do not tell him. */
-  like_far: 0.1377,
+  like_far: 0.4077,
   /** Leaning towards header, as a log: what the odds alone do not tell him. */
-  like_header: 0.4182,
+  like_header: 0.1182,
   /** Leaning towards headerPass, as a log: what the odds alone do not tell him. */
   like_headerPass: -0.8144,
   /** Leaning towards clear, as a log: what the odds alone do not tell him. */
