@@ -6,7 +6,7 @@ import { ClubLink, Crest, Face, list, Pips, PlayerLink, Rate, StaffFace, status 
 import { dangerMan, oldScores } from '../world/opponents.ts';
 import { assistantOf, coachOf, watcher } from '../world/staff.ts';
 import { clubOf, available, schoolOf, squadOf } from '../world/brains.ts';
-import { compName, place, table } from '../world/season.ts';
+import { compName, place, played, table } from '../world/season.ts';
 import { ordinal } from '../world/week.ts';
 import type { Player } from '../world/player.ts';
 import { title } from '../world/style.ts';
@@ -86,7 +86,7 @@ function Around(): JSX.Element {
 
 export const mood = (v: number): string => (v > 80 ? 'They would follow you anywhere' : v > 62 ? 'Delighted with you' : v > 45 ? 'Satisfied' : v > 30 ? 'Asking questions' : v > 15 ? 'Losing patience' : 'One more bad result');
 function Board(): JSX.Element {
-  const w = W(), c = me(), last = [...w.fixtures].reverse().find((f) => f.score && (f.home === c.id || f.away === c.id));
+  const w = W(), c = me(), last = played(w, c.id).at(-1);
   return (
     <section class="panel"><header><h2>The board</h2><button class="btn quiet small" onClick={() => go('club')}>Details</button></header>
       <p><b>{w.board.text}</b></p><div class="meter" style="margin:10px 0 6px;height:8px"><i style={{ width: `${w.board.confidence}%`, background: w.board.confidence > 45 ? 'var(--good)' : w.board.confidence > 22 ? 'var(--amber)' : 'var(--bad)' }} /></div><p class="small mist">{mood(w.board.confidence)}.{last ? ` Last time out you ${sayResult(w, last, c)}` : ''}</p>
