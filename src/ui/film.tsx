@@ -36,14 +36,21 @@ const WHAT: Record<Passage['kind'], string> = { goal: 'Goal', chance: 'Chance', 
 const headline = (p: Passage): string => (p.goals.length ? p.goals.map((g) => `${last(g.name)}${g.own ? ' (og)' : ''}`).join(', ') : WHAT[p.kind]);
 
 const CAMERAS: Array<[Camera, string]> = [['auto', 'Highlights'], ['tv', 'TV'], ['goal', 'Behind the goal'], ['close', 'Close up'], ['eyes', 'Player\'s eyes']];
-const SPEEDO = 'fergie-3d-speed', LIKED = 'fergie-3d', liked = (): Camera | '' => { const v = localStorage.getItem(LIKED); return CAMERAS.find(([k]) => k === v)?.[0] ?? ''; };
+export const SPEEDO = 'fergie-3d-speed';
+const LIKED = 'fergie-3d', liked = (): Camera | '' => { const v = localStorage.getItem(LIKED); return CAMERAS.find(([k]) => k === v)?.[0] ?? ''; };
 /** What we know of a man's looks. Somebody long retired gets an ordinary build and a plain face. */
 function likeness(id: string, num: number, name: string): Likeness {
   const p = W().players[id];
   return { id, num, name, face: p ? portrait(p) : null, tall: p?.height ?? 1.81, foot: p?.foot ?? 1 };
 }
 
-const pictures = (s: Stage['state']): string => `${s.resting ? 'Still' : s.ms ? `${Math.round(1000 / s.ms)} a second` : 'Timing'}${s.chip ? ` (${s.chip.toFixed(1)} ms each)` : ''}, ${s.sharp > 0.98 ? 'full' : `${Math.round(s.sharp * 100)}%`} sharpness, ${s.frills ? 'everything on' : s.fine ? 'grass blades and blur off' : 'grass blades, blur and strands of hair off'}`;
+/** Build the ground and the players for a match. */
+export async function openStage(cv: HTMLCanvasElement, of: Occasion): Promise<Stage> {
+  const [m] = await Promise.all([import('../match/three/stage.ts'), document.fonts.load('800 20px "Archivo Variable"')]);
+  return m.Stage.open(cv, { kits: of.kits, home: { ...of.home, seats: W().clubs.find((c) => c.id === of.home.id)?.seats }, away: of.away, seed: of.seed, who: likeness });
+}
+
+export const pictures = (s: Stage['state']): string => `${s.resting ? 'Still' : s.ms ? `${Math.round(1000 / s.ms)} a second` : 'Timing'}${s.chip ? ` (${s.chip.toFixed(1)} ms each)` : ''}, ${s.sharp > 0.98 ? 'full' : `${Math.round(s.sharp * 100)}%`} sharpness, ${s.frills ? 'everything on' : s.fine ? 'grass blades and blur off' : 'grass blades, blur and strands of hair off'}`;
 
 export function Film({ s }: { s: Showing }): JSX.Element {
   const [cur, setCur] = useState<Passage>(s.first), [playing, setPlaying] = useState(true), [pace, setPace] = useState(1), [minds, setMinds] = useState(false), [on, setOn] = useState(false), [whose, setWhose] = useState<Whose>('both'), [man, setMan] = useState(-1), of: Occasion = cur.of ?? s, side = s.side, noted = s.passages.some((p) => p.good !== undefined), [, beat] = useState(0);
@@ -125,8 +132,7 @@ export function Film({ s }: { s: Showing }): JSX.Element {
   useEffect(() => {
     if (!wanted) return undefined;
     let on = true, made: Stage | null = null;
-    Promise.all([import('../match/three/stage.ts'), document.fonts.load('800 20px "Archivo Variable"')]).then(async ([m]) => {
-      const st = await m.Stage.open(solid.current!, { kits: of.kits, home: { ...of.home, seats: W().clubs.find((c) => c.id === of.home.id)?.seats }, away: of.away, seed: of.seed, who: likeness });
+    openStage(solid.current!, of).then((st) => {
       if (!on) { st.close(); return; }
       made = st;
       solid.current!.addEventListener('webglcontextlost', () => { if (on) flat.current(); });

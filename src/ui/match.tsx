@@ -31,7 +31,8 @@ import { Session } from '../match/session.ts';
 import { heart } from '../match/heart.ts';
 import { SPENT, TIRED } from '../world/fresh.ts';
 import { opening, showing, wholeOf, type Showing } from './film.tsx';
-import { around, passages, reelsOf, wholeMatch, type Played } from '../match/film.ts';
+import { Goals3D, keepGoals, wantsGoals } from './goal3d.tsx';
+import { around, passages, reelsOf, wholeMatch, type Occasion, type Played } from '../match/film.ts';
 import { assistantOf, watcher } from '../world/staff.ts';
 import { kitsFor, PitchView, type Kit } from '../match/pitchview.ts';
 import type { Watch } from '../match/highlights.ts';
@@ -84,7 +85,7 @@ export function Match(): JSX.Element {
   };
   const css = { '--club': me().colours[0], '--home': side === 0 ? 'var(--us)' : 'var(--them)', '--away': side === 0 ? 'var(--them)' : 'var(--us)' };
   if (stage === 'pre') return <div class="shell" style={css}><Preview f={mine} watch={watch} setWatch={setWatch} kick={kick} /></div>;
-  if (stage === 'live') return <div class="match onair" style={css}><Live s={sess.current!} h={h} a={a} side={side} kits={kits} live={live} day={day} finish={finish} busy={busy} f={mine} rewatch={() => roll(film())} /></div>;
+  if (stage === 'live') return <div class="match onair" style={css}><Live s={sess.current!} h={h} a={a} side={side} kits={kits} live={live} day={day} finish={finish} busy={busy} of={{ title: compName(mine), side, home: card(h), away: card(a), kits, seed, half: 0 }} f={mine} rewatch={() => roll(film())} /></div>;
   return <div class="shell" style={css}><PostMatch f={mine} side={side} r={after.current!} taught={W().reports.find((x) => x.fixture === mine.id && x.season === w.season)?.taught ?? null} done={afterDay} watch={(t) => roll(film(), t)} film={() => Promise.resolve(film())} /></div>;
 }
 /** Start the film at the beginning, or at something that happened. */
@@ -156,8 +157,10 @@ const Head = ({ c }: { c: Club }): JSX.Element => <div class="col" style="align-
 
 type Pane = 'feed' | 'stats' | 'team' | 'plan' | 'help' | 'more';
 const PANES: Array<[Pane, string]> = [['feed', 'Commentary'], ['team', 'Players'], ['plan', 'Tactics'], ['help', 'Assistant'], ['stats', 'Scores']];
-function Live({ s, h, a, side, kits, live, day, finish, busy, f, rewatch }: { s: Session; h: Club; a: Club; side: Side; kits: [Kit, Kit]; live: Map<number, Report>; day: Today; finish: () => void; busy: boolean; f: Fixture; rewatch: () => void }): JSX.Element {
+function Live({ s, h, a, side, kits, live, day, finish, busy, of, f, rewatch }: { s: Session; h: Club; a: Club; side: Side; kits: [Kit, Kit]; live: Map<number, Report>; day: Today; finish: () => void; busy: boolean; of: Occasion; f: Fixture; rewatch: () => void }): JSX.Element {
   void s.beat.value;
+  // the match waits while a goal is being shown again
+  const held = useRef(false), [goals, setGoals] = useState(wantsGoals), show = (on: boolean): void => { setGoals(on); keepGoals(on); };
   const cv = useRef<HTMLCanvasElement>(null), narrow = small.value, tall = narrow && upright.value, [picked, setPane] = useState<Pane | null>(null), pane = narrow ? picked : !picked || picked === 'more' ? 'feed' : picked, [over, setOver] = useState<'minds' | 'legs' | null>('minds'), look = useRef({ over, tall });
   look.current = { over, tall };
   useEffect(() => {
@@ -166,9 +169,9 @@ function Live({ s, h, a, side, kits, live, day, finish, busy, f, rewatch }: { s:
     const loop = (now: number): void => {
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
       // the match waits while you read about somebody
-      if (!sheets.value.length) s.advance(dt);
+      if (!sheets.value.length && !held.current) s.advance(dt);
       const sm = s.sample(), man = (i: number): Man | undefined => sm?.men[i];
-      v.draw(s.tape, s.t, dt, { kits, names: (i) => { const m = man(i); return { num: m?.num ?? 0, name: m?.name ?? '' }; }, upright: look.current.tall, minds: look.current.over === 'minds', legs: look.current.over === 'legs' ? (i) => man(i)?.energy ?? 1 : null, watch: s.cur || s.stage !== 'play' ? 1 : 0, focus: -1 });
+      if (!held.current) v.draw(s.tape, s.t, dt, { kits, names: (i) => { const m = man(i); return { num: m?.num ?? 0, name: m?.name ?? '' }; }, upright: look.current.tall, minds: look.current.over === 'minds', legs: look.current.over === 'legs' ? (i) => man(i)?.energy ?? 1 : null, watch: s.cur || s.stage !== 'play' ? 1 : 0, focus: -1 });
       id = requestAnimationFrame(loop);
     };
     id = requestAnimationFrame(loop);
@@ -196,6 +199,7 @@ function Live({ s, h, a, side, kits, live, day, finish, busy, f, rewatch }: { s:
             {s.error && <div class="busy" style="position:absolute"><h2>The match has stopped</h2><p class="note">{s.error}</p><button class="btn main" onClick={() => { mode.value = 'game'; }}>Back to the office</button></div>}
             {fl && s.t - fl.n < 40 && s.t >= fl.n && <div key={fl.n} class="goalflash" style={{ '--glow': kits[fl.side].body }}><b>{fl.own ? 'Own goal' : 'Goal'}</b><span>{nameOf(s, fl.name)}, {fl.side === 0 ? h.name : a.name}</span></div>}
             {s.stage === 'half' ? <HalfTime s={s} side={side} open={setPane} /> : s.stage === 'full' ? <FullTime s={s} h={h} a={a} finish={finish} busy={busy} rewatch={rewatch} /> : top && !(fl && s.t - fl.n < 34 && s.t >= fl.n) ? <div class="shoutout"><span class="min">{top.label}'</span>{top.text}</div> : null}
+            {goals && !s.error && (s.stage !== 'full' || held.current || (fl !== null && s.t - fl.n < 34)) && <Goals3D s={s} of={of} held={held} off={() => setGoals(false)} />}
           </div>
           <Momentum s={s} side={side} />
           {narrow ? <nav class="matchbar" aria-label="Match">
@@ -212,6 +216,7 @@ function Live({ s, h, a, side, kits, live, day, finish, busy, f, rewatch }: { s:
               <select class="slim" style="width:auto" aria-label="Speed" value={s.pace} onChange={(e) => { s.pace = Number(e.currentTarget.value); s.beat.value++; }}>{PACE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
               <button class="btn small quiet" aria-pressed={over === 'minds'} data-tip="Show what the player on the ball is weighing up" onClick={() => setOver(over === 'minds' ? null : 'minds')}>Minds</button>
               <button class="btn small quiet" aria-pressed={over === 'legs'} data-tip="Show how much each player has left" onClick={() => setOver(over === 'legs' ? null : 'legs')}>Legs</button>
+              <button class="btn small quiet" aria-pressed={goals} data-tip="Show every goal again in 3D. The match waits for you" onClick={() => show(!goals)}>3D goals</button>
             </div>}
         </div>
         {pane && <aside>
@@ -223,7 +228,7 @@ function Live({ s, h, a, side, kits, live, day, finish, busy, f, rewatch }: { s:
             {pane === 'team' && sm && <Men s={s} side={side} />}
             {pane === 'plan' && sm && <Planner s={s} side={side} />}
             {pane === 'help' && <AskHim />}
-            {pane === 'more' && <More s={s} open={setPane} over={over} setOver={setOver} shut={() => setPane(null)} />}
+            {pane === 'more' && <More s={s} open={setPane} over={over} setOver={setOver} goals={goals} show={show} shut={() => setPane(null)} />}
           </div>
         </aside>}
       </div>
@@ -231,7 +236,7 @@ function Live({ s, h, a, side, kits, live, day, finish, busy, f, rewatch }: { s:
   );
 }
 /** What a small screen has no room to keep on show during a match. */
-function More({ s, open, over, setOver, shut }: { s: Session; open: (p: Pane) => void; over: 'minds' | 'legs' | null; setOver: (o: 'minds' | 'legs' | null) => void; shut: () => void }): JSX.Element {
+function More({ s, open, over, setOver, goals, show, shut }: { s: Session; open: (p: Pane) => void; over: 'minds' | 'legs' | null; setOver: (o: 'minds' | 'legs' | null) => void; goals: boolean; show: (on: boolean) => void; shut: () => void }): JSX.Element {
   void s.beat.value;
   const done = s.stage !== 'play', then = (f: () => void) => (): void => { f(); shut(); };
   return (
@@ -241,6 +246,7 @@ function More({ s, open, over, setOver, shut }: { s: Session; open: (p: Pane) =>
       <div class="field"><span>Watch</span><Seg label="How much to watch" of={WATCH} value={s.watch} onPick={(k) => { s.setWatch(k); localStorage.setItem('fergie-watch', k); }} /></div>
       <div class="field"><span>Speed</span><Seg label="Speed" of={PACE.map(([v, , l]) => [String(v), l])} value={String(s.pace)} onPick={(k) => { s.pace = Number(k); s.beat.value++; }} /></div>
       <div class="field"><span>Show on the pitch<Info about="what is shown on the pitch" text={'Minds | what the player on the ball is weighing up\nLegs | how much each player has left'} /></span><Seg label="Show on the pitch" of={[['minds', 'Minds'], ['legs', 'Legs'], ['', 'Neither']]} value={over ?? ''} onPick={(k) => setOver(k || null)} /></div>
+      <div class="field"><span>Goals again in 3D<Info about="goals in 3D" text="Every goal is shown again in 3D. The match waits for you." /></span><Seg label="Goals again in 3D" of={[['on', 'On'], ['', 'Off']]} value={goals ? 'on' : ''} onPick={(k) => show(k === 'on')} /></div>
     </div>
   );
 }
