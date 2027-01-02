@@ -34,7 +34,7 @@ const ORDERS = new Set(['lineBase', 'lineRise', 'up', 'depth', 'width', 'wary', 
 /** What changes how men play, and not just how it comes out, is set by hand: steered on what a nudge does today, it runs off the wrong way once they have got used to it. */
 const FIXED = new Set<string>(['goIn', 'standing', 'nearer', 'shield', 'hips', 'dropShort', 'thread', 'overTop', 'nick', 'heavy', 'withBall', 'openField', 'inTheWay', 'poke', 'pokeDeep', 'settle', 'unset']);
 /** What real matches look like, and how much each counts. Checked figures and loose guides alike are in lab/realism.ts. */
-const REAL: [name: string, lo: number, hi: number, weight: number, of: (t: Nums, e: Nums, s: ReturnType<typeof playOut>) => number][] = [
+export const REAL: [name: string, lo: number, hi: number, weight: number, of: (t: Nums, e: Nums, s: ReturnType<typeof playOut>) => number][] = [
   ['goals', 2.4, 3.1, 4, (t, e, s) => s.score[0] + s.score[1]], ['shots', 22, 29, 3, (t) => t.shots!], ['onTarget', 7.5, 10.5, 1, (t) => t.onTarget!], ['blocked', 5, 9, 1.5, (t) => t.blocks!], ['xg', 2.4, 3.1, 2, (t) => t.xg!],
   ['passes', 780, 1050, 2.5, (t) => t.passes!], ['completion', 77, 86, 2, (t) => (100 * t.passesOk!) / t.passes!], ['long', 8, 17, 2, (t) => (100 * (t.longBalls! + t.switches!)) / t.passes!], ['through', 6, 30, 1, (t) => t.through!], ['crosses', 22, 42, 2, (t) => t.crosses!],
   ['takeOns', 25, 45, 2, (t) => t.takeOns!], ['takeOnPct', 40, 58, 1, (t) => (100 * t.takeOnsOk!) / Math.max(1, t.takeOns!)], ['tackles', 18, 34, 2, (t) => t.tacklesOk!], ['cutOut', 30, 95, 1.5, (t) => t.interceptions!], ['aerials', 20, 45, 1, (t) => t.aerials! / 2], ['fouls', 18, 26, 1, (t) => t.fouls!],

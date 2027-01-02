@@ -47,6 +47,7 @@ After a change to what bodies can do: refit `xgFrom` (and `par` in `kick.ts`), r
 ```bash
 node --import tsx lab/learn.ts 160 0.7                 # relearn what spots and ideas are worth
 node --import tsx lab/evolve.ts 10 240 <state file>    # let leanings be settled by results
+node --import tsx lab/tryout.ts 60 base goIn=.02       # what matches look like with another number in either file
 node --import tsx lab/against.ts 90 '{"lineBase":5}'   # one leaning against the ordinary side; B='{"shield":0}' changes the bodies
 node --import tsx lab/pays.ts cross 50                 # what an idea brings when it is tried on purpose
 ```
@@ -189,53 +190,54 @@ node --import tsx lab/tale.ts <seed>   # read one match as commentary
 
 ## What the lab says today
 
-Measured on the engine as committed.
+Measured on this version unless it says otherwise; the chance of a goal (`xgFrom`) was moved by 4% after the last run. The skill effects, matches needed to tell men apart, crowding, best plan, right plan against the right opponent, deep block, identical teenagers, styles and chasing a game are all from older versions and have not been repeated.
 
-**Is it football?** 34 or 35 of 40 measures land in range, run to run, over 220 matches between random sides and styles. A full season played with the real engine, 511 matches, gave 2.53 goals a game (the English top flight had 2.93 in 2024/25), 47% home wins and 22% draws. Six seasons on recent versions ran from 2.53 to 2.87, so one season says little on its own.
+**Is it football?** 35 to 38 of 42 measures land in range, run to run, over 220 matches between random sides and styles. A full season played with the real engine, 511 matches, gave 2.67 goals a game (the English top flight had 2.93 in 2024/25), 43% home wins and 25% draws. Seasons on near-identical engines differ by up to 0.5 goals, so one says little on its own.
 
 Out of range, in the last lab run:
 
 | Measure | Here | Aim |
 |---|---|---|
-| Headed shots | 20.2% | 11 to 20% |
-| Take-ons that come off | 58.3% | 40 to 58% |
-| Tackles won | 34.2 | 18 to 34 |
-| Aerial duels | 49 | 20 to 45 |
-| Corners | 6.7 | 8 to 12 |
-| Goals after 75 minutes | 18% | 20 to 31% |
+| Home wins (in range in two other runs, and 43% in the season) | 51.8% | 39 to 48% |
+| Crosses | 19.4 | 22 to 42 |
+| Tackles won | 36.4 | 18 to 34 |
+| Corners | 6.0 | 8 to 12 |
+| Offsides | 2.2 | 2.5 to 5.5 |
 
-**Do shots go in as often as they should, from everywhere?** (`node --import tsx lab/range.ts 200`, just before a last small change to accuracy) In the Premier League [14.7% of shots inside the box went in and 4.2% from outside](https://theanalyst.com/articles/premier-league-2024-25-shot-data) in 2024/25, and [6.6% of direct free kicks and 75.6% of penalties](https://blogarchive.statsbomb.com/articles/soccer/premier-league-shot-benchmarks/) over an earlier five seasons.
+**Averages can hide a great deal.** Every total above looked right while, about 77 times a match, somebody ran up and down the touchline with the ball for eight seconds or more. It was only seen by drawing a few passages. Two rows now watch for it: spells of eight seconds on the ball (about 14 a match, anywhere on the pitch) and the share of time on the ball within four metres of a touchline (15%; it was 24% in the version before this one). The ranges for both are guesses, not data.
 
-| Shot with the foot from | Went in before | Now |
-|---|---|---|
-| 0 to 6 m | 21% | 27% |
-| 6 to 11 m | 14% | 15% |
-| 11 to 16 m | 9% | 11% |
-| 16 to 20 m | 11% | 7% |
-| 20 to 25 m | 7% | 5% |
-| 25 to 30 m | 6% | 3% |
-| Further | 7% | 3% |
-| Header | 9% | 11% |
-| Free kick at goal | 3% | 8% |
-| Penalty | 81% | 78% |
+**Do shots go in as often as they should, from everywhere?** (`node --import tsx lab/range.ts 190`, about 5,000 shots) In the Premier League [14.7% of shots inside the box went in and 4.2% from outside](https://theanalyst.com/articles/premier-league-2024-25-shot-data) in 2024/25, and [6.6% of direct free kicks and 75.6% of penalties](https://blogarchive.statsbomb.com/articles/soccer/premier-league-shot-benchmarks/) over an earlier five seasons. Shots from 11 to 25 metres now go in a little less often than they should.
 
-Four things in the engine did this. A keeper's dive only goes so far, and time beyond that used to be worth nothing to him; now he moves his feet first. From very close he has no time to spread himself. Free kicks are struck up and over the wall. And a man who shoots with his back to goal shoots wilder and softer.
+| Shot with the foot from | Went in |
+|---|---|
+| 0 to 6 m | 21% |
+| 6 to 11 m | 15% |
+| 11 to 16 m | 7% |
+| 16 to 20 m | 3% |
+| 20 to 25 m | 2% |
+| 25 to 30 m | 3% |
+| Further | 1% |
+| Header | 7% |
+| Free kick at goal | 7% |
+| Penalty | 87% (37 taken) |
 
-@@STAR@@
+Four things in the engine decide this. A keeper's dive only goes so far, and time beyond that used to be worth nothing to him; now he moves his feet first. From very close he has no time to spread himself. Free kicks are struck up and over the wall. And a man who shoots with his back to goal shoots wilder and softer.
+
+**Does one star score everything?** Not any more. In the version before this one the best finisher in the world, with a very big ego, had 52 goals in 31 matches. The top scorers now have 30 (22.7 expected) and 29 (17.8). The likely reason is that players have now learned what keeping the ball in front of goal is worth; that was not tested on its own.
 
 **Do they move like people?** (`npm run lab:odd -- 24`) Each match, on average:
 
-| | Before | Now |
-|---|---|---|
-| Opponents in the same spot, in play | 427 s | 11 s |
-| Team-mates in the same spot, in play | 145 s | 5 s |
-| Men walking in a circle | 153 | 59 |
-| Corner takers with their back to the play | nearly every one | 1 in 40 |
-| The same at free kicks | 13.8 | 2.9 |
-| Facing the crowd with the ball near a line | 102 s | 73 s |
-| Two opponents circling each other | 5 | 20 |
+| | |
+|---|---|
+| Opponents in the same spot, in play | 11 s |
+| Team-mates in the same spot, in play | 7 s |
+| Men walking in a circle | 28 |
+| Two opponents circling each other | 18 |
+| Corner takers with their back to the play | 1 in 75 |
+| The same at free kicks | 2.8 |
+| Facing the crowd with the ball near a line | 49 s |
 
-The last row got worse: men who used to pass through each other now have to go round. Those looked at closely were a marker and a runner jostling. Most of the men still facing the crowd are running with the ball.
+Opponents who circle each other are mostly a marker and a runner jostling. Most of the men facing the crowd are running with the ball.
 
 The aims for goals, passes, ball in play, yellow cards, distance and sprinting were checked against published figures. **The rest are general knowledge of the game and have not been checked against data.** Treat them as a loose guide.
 
@@ -247,16 +249,17 @@ The aims for goals, passes, ball in play, yellow cards, distance and sprinting w
 
 | Quality | Best figure | Next best |
 |---|---|---|
-| Finishing (85 men with 20 or more shots in the box) | Goals added in the box, 0.57 | Goals, 0.44 |
-| Shot stopping (32 keepers) | Goals kept out, 0.71 | Share of shots on target saved, 0.42 |
-| Heading at goal (42 men) | Goals added by heading, 0.47 | not compared |
-| Long shots (76 men) | Goals added from range, 0.47 | not compared |
+| Finishing (112 men with 20 or more shots in the box) | Goals added in the box, 0.53 | Goals, 0.46 |
+| The same, strikers only (34) | Goals added in the box, 0.73 | On target, 0.68 |
+| Shot stopping (32 keepers) | Goals kept out, 0.75 | Share of shots on target saved, 0.50 |
+| Heading at goal (34 men) | Goals added by heading, 0.38 | not compared |
+| Long shots (80 men) | Goals added from range, 0.47 | not compared |
 
-Finishing counts for more than it used to (measured on the previous version): from the same places in the box, the best quarter of finishers' shots are worth 2.2 times the worst quarter's, up from 1.7. A shot that is not caught clean loses pace as well as direction, and a good finisher more often sees which side the keeper has left. Nerve and temper are still hard to see in anybody.
+Finishing counts for more than it used to (measured two versions ago): from the same places in the box, the best quarter of finishers' shots are worth 2.2 times the worst quarter's, up from 1.7. A shot that is not caught clean loses pace as well as direction, and a good finisher more often sees which side the keeper has left. Nerve and temper are still hard to see in anybody.
 
-**Does a one-on-one defender stand out?** (`node --import tsx lab/drills.ts none beat tackle`) The worst, middling and best of 60 defenders stop the same dribbler 31%, 51% and 73% of the time. After 100 tries the order agrees with their real quality at 0.87. Tackling decides it most, then pace. In the seventh round pace had crept up on it, because a beaten man rarely tried a tackle. Now the last man does, and one with a team-mate behind him leaves it. Over a season of matches the share of tackles won agrees with tackling at 0.69 for centre backs, 0.84 for full backs and 0.78 in midfield; that was much the same before.
+**Does a one-on-one defender stand out?** (`node --import tsx lab/drills.ts none beat tackle`) The worst, middling and best of 60 defenders stop the same dribbler 68%, 81% and 93% of the time. After 100 tries the order agrees with their real quality at 0.81. Tackling decides it most, then pace. The worst, middling and best of 60 wide men get past the same defender 16%, 28% and 41% of the time, and dribbling decides that (0.90). Over a season of matches the share of tackles won agreed with tackling at 0.69 for centre backs, 0.84 for full backs and 0.78 in midfield on the version before this one; it has not been measured again.
 
-**Do vision, nerve and temper show?** Two equal sides, one with 80 and the other with 40, over 200 matches on the previous version (not measured again since):
+**Do vision, nerve and temper show?** Two equal sides, one with 80 and the other with 40, over 200 matches on an older version (not measured again since):
 
 | | Goals | Expected goals | What else |
 |---|---|---|---|
@@ -270,17 +273,19 @@ That is a whole side 40 points apart. In one man, nerve and temper still take hu
 
 | Setting | At 10 | At 30 | At 70 | At 90 |
 |---|---|---|---|---|
-| Mentality | -0.50 | -0.18 | +0.04 | -0.05 |
-| Defensive line | -0.23 | -0.07 | -0.02 | -0.13 |
-| Pressing | -0.34 | -0.13 | +0.06 | +0.04 |
-| Counter-pressing | -0.20 | -0.06 | -0.03 | -0.16 |
-| Marking | -0.13 | -0.04 | +0.01 | -0.02 |
-| Compactness | -0.14 | -0.03 | -0.04 | -0.15 |
-| Directness | -0.18 | -0.03 | -0.07 | -0.25 |
+| Mentality | -0.18 | -0.07 | +0.03 | +0.02 |
+| Defensive line | -0.39 | -0.15 | +0.05 | 0.00 |
+| Pressing | +0.02 | +0.02 | -0.05 | -0.13 |
+| Counter-pressing | +0.08 | +0.05 | -0.06 | -0.12 |
+| Width | +0.29 | +0.11 | -0.04 | -0.01 |
+| Tempo | +0.13 | +0.06 | -0.04 | -0.05 |
+| Directness | -0.41 | -0.14 | 0.00 | -0.13 |
+| Compactness | -0.25 | -0.10 | +0.06 | +0.07 |
+| Marking | -0.13 | -0.08 | +0.11 | +0.26 |
 
-Tempo and width are close to flat, and so are marking and pressing above the middle. Sitting back costs more than going forward gains.
+Playing very narrow and marking very tight look a little too good here. In another 300 matches, just before the last changes to headers and long shots, they came out at +0.07 and 0.00, so this is not proven. Worth watching.
 
-**What does hard pressing cost?** Hardly pressing is worse than the middle setting. Pressing harder than that gains nothing in one match, and it takes more out of the legs. The same eleven played three matches in ten days against fresh opponents (`lab/tired.ts`, 44 runs each, on the version before this one), in expected goals, give or take about 0.3:
+**What does hard pressing cost?** Pressing harder gains nothing in one match, and it takes more out of the legs. The same eleven played three matches in ten days against fresh opponents (`lab/tired.ts`, 44 runs each, two versions ago), in expected goals, give or take about 0.3:
 
 | Pressing | First match | Second | Third | Legs at the start of the third |
 |---|---|---|---|---|
