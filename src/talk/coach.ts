@@ -74,7 +74,7 @@ export const COACH_TOOLS: Tool[] = [
 const DATE = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 /** The date of a day in the week after a matchday, counted from 0. */
 const dayName = (w: World, season: number, md: number, i: number): string => { const from = w.calendar[md]?.day; return from === undefined ? `Day ${i + 1}` : DATE.format(dateOf(season, from + 1 + i)); };
-const session = (d: Day): string => `${DRILL_NAMES[d.drill][0]}${d.drill === 'rest' ? '' : `, ${d.load} (${inWords(recipeIn(d), d.load)})`}${d.split ? `. Instead, ${(Object.entries(d.split) as Array<[Unit, Drill]>).map(([u, k]) => `${{ gk: 'keepers', def: 'defenders', mid: 'midfielders', att: 'attackers' }[u]}: ${DRILL_NAMES[k][0]}${k === 'rest' ? '' : ` (${inWords(recipeIn(d, u), d.load)})`}`).join('; ')}` : ''}`;
+const session = (w: World, d: Day): string => `${w.sessions?.find((s) => s.id === d.as?.all)?.name ?? DRILL_NAMES[d.drill][0]}${d.drill === 'rest' ? '' : `, ${d.load} (${inWords(recipeIn(d), d.load)})`}${d.split ? `. Instead, ${(Object.entries(d.split) as Array<[Unit, Drill]>).map(([u, k]) => `${{ gk: 'keepers', def: 'defenders', mid: 'midfielders', att: 'attackers' }[u]}: ${DRILL_NAMES[k][0]}${k === 'rest' ? '' : ` (${inWords(recipeIn(d, u), d.load)})`}`).join('; ')}` : ''}`;
 const hurt = (p: Player): string => (p.injury > 0 ? `injured for ${Math.ceil(p.injury)} more weeks` : '');
 const extra = (p: Player): string => (p.focus === 'rest' ? 'told to rest, not training' : p.focus ? `extra work on ${SKILL_NAME[p.focus].toLowerCase()}` : '');
 
@@ -88,8 +88,8 @@ function week(w: World): string {
   const t = myWeek(w), g = w.ground, s = w.session, sq = squadOf(w, clubOf(w, w.me)), c = clubOf(w, w.me), steer = w.steer ?? STEER, own = g?.mine ?? w.standing?.[(g?.days ?? 0) - 1] ?? [];
   const legs = (p: Player): string => { const x = t && walk(p, t.week, t.sit); return x ? `energy ${pc(p.now ?? p.energy)} now, ${pc(x.end)} by the match${x.in.every((v) => !v) && !hurt(p) && t.week.some((d) => d.drill !== 'rest') ? ', too tired to train or told to rest' : ''}` : `energy ${pc(p.energy)}`; };
   return [
-    t && g ? `Planned for this week:\n${t.week.map((d, i) => `Day ${i + 1}, ${dayName(w, g.season, g.md, i)}: ${session(d)}${own[i] ? ', chosen by the manager' : ''}`).join('\n') || 'No days to train.'}\n\nWhat you have told the manager about it: ${coachSays(w, t).join(' ')}`
-      : s?.week ? `Done this week:\n${s.week.map((d, i) => `${dayName(w, s.season, s.md, i)}: ${session(d)}`).join('\n')}\nNothing more can be changed until after the next match.` : 'There has been no training yet. It starts after the first match.',
+    t && g ? `Planned for this week:\n${t.week.map((d, i) => `Day ${i + 1}, ${dayName(w, g.season, g.md, i)}: ${session(w, d)}${own[i] ? ', chosen by the manager' : ''}`).join('\n') || 'No days to train.'}\n\nWhat you have told the manager about it: ${coachSays(w, t).join(' ')}`
+      : s?.week ? `Done this week:\n${s.week.map((d, i) => `${dayName(w, s.season, s.md, i)}: ${session(w, d)}`).join('\n')}\nNothing more can be changed until after the next match.` : 'There has been no training yet. It starts after the first match.',
     `What the manager wants every week: ${steer.aim ? `most work on ${SAID[steer.aim]}` : 'whatever you think we need'}; how hard: ${PUSH[steer.push]}.`,
     `The squad:\n${sq.map((p) => `${p.last}, ${p.pos.join('/')}, ${p.age}${c.xi.includes(p.id) ? ', in the side' : ''}: ${[legs(p), hurt(p), extra(p), p.learning ? `learning to play as ${aJob(p.learning)}` : ''].filter(Boolean).join('; ')}`).join('\n')}`,
   ].join('\n\n');
@@ -107,7 +107,7 @@ function squadWeek(w: World): string {
   const timed = TIMED.flatMap(({ name, g, show }) => { const did = sq.flatMap((p) => { const m = measure(p, g); return m && m.when === when ? [{ p, v: m.last }] : []; }).sort((a, b) => (g.up ? b.v - a.v : a.v - b.v)); return did.length ? [`${name}. Best: ${did.slice(0, 4).map((x) => `${x.p.last} ${show(x.v)}`).join(', ')}.`] : []; });
   const copied = s.copied.filter((x) => w.players[x.id] && w.players[x.from]).slice(0, 6).map((x) => `${w.players[x.id]!.last} picked something up from ${w.players[x.from]!.last}`);
   return [
-    s.week ? `They did: ${s.week.map((d, i) => `${dayName(w, s.season, s.md, i)} ${session(d)}`).join('; ')}.` : '', drills.length ? `In the drills, counting only men with ${FAIR_WEEK} goes or more:\n${drills.join('\n')}` : 'Nobody had enough goes at any drill to compare them.',
+    s.week ? `They did: ${s.week.map((d, i) => `${dayName(w, s.season, s.md, i)} ${session(w, d)}`).join('; ')}.` : '', drills.length ? `In the drills, counting only men with ${FAIR_WEEK} goes or more:\n${drills.join('\n')}` : 'Nobody had enough goes at any drill to compare them.',
     timed.length ? `Times and weights:\n${timed.join('\n')}` : '', copied.length ? `${copied.join('. ')}.` : '',
   ].filter(Boolean).join('\n\n');
 }

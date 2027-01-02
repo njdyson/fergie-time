@@ -15,8 +15,8 @@ The code is in `src/world/ground.ts` (the drills) and `src/world/growing.ts` (wh
 | Passing | In pairs, 12 to 30 metres |
 | Crossing | From wide, for a team-mate to meet |
 | Sprints | Thirty metres, in fours, timed at ten and thirty |
-| Long run | Laps of the pitch, each man at his own pace, until he is out of breath |
-| Squats, box jumps, long throws | Going up a step at a time until he cannot: five kilos, two centimetres, a metre |
+| 5 km run | Five kilometres against the watch, in laps of the pitch |
+| Squats, box jumps, long throws | Going up a step at a time until he cannot: five kilos, five centimetres, a metre |
 | Small-sided | Seven a side with keepers on 55 by 36 metres, goals five metres wide |
 | Corners and free kicks | Eleven against eleven, the sides taking turns to attack |
 | Practice match | Eleven against eleven on a full pitch |
@@ -25,7 +25,9 @@ The code is in `src/world/ground.ts` (the drills) and `src/world/growing.ts` (wh
 
 `SESSION` in `src/world/plan.ts` holds the coach's own drills for each session (a `Recipe`: goes at each). I can change them on the Training page for one day, for one part of the squad (`drills` and `parts` on a `Day`), or for good (`recipes` on the world, which the coach then uses whenever he picks that session). `recipeIn` says what a day really holds. Groups with the same drills train together, whatever their session is called.
 
-`MINS` says how long one go takes and `LONGEST` that there are 90 minutes. The coach's own sessions nearly fill it, apart from the long run, sprints and penalties. That matters: when his left a third of the time free, filling it with cheap drills gave a young squad 25 to 30% more growth for no more energy. Now, over eight weeks of training alone:
+The Sessions tab changes the coach's sessions for good, and keeps sessions of my own (`sessions` on the world, and `as` on a day that uses one). A day only holds drills of its own where I changed them on the day, so it follows its session when that changes (`lean`). The coach never picks one of mine himself.
+
+The page shows minutes, because one go in a drill stands for a few on a real training ground. `MINS` says how long one go takes and `LONGEST` that there are 90 minutes. The coach's own sessions nearly fill it, apart from the 5 km run, sprints and penalties. That matters: when his left a third of the time free, filling it with cheap drills gave a young squad 25 to 30% more growth for no more energy. Now, over eight weeks of training alone:
 
 | Every session | Growth, under 26 | Energy on match day |
 |---|---|---|
@@ -38,23 +40,23 @@ So changing the drills is about what they learn, not how much.
 
 ### Measuring speed, endurance and strength
 
-Sprints, the long run and the gym each leave a figure for every man (`src/world/marks.ts`), and the Results tab on the Training page shows his last twelve and averages the last six. A whole season of them is kept, so the Training tab on a player's own page can give his season's best beside his last effort. That page also shows how his goes in each drill came off, week by week (`goes` on the player, put down by `keepGoes`). Top sprint speed there is the last twenty of the thirty metres. How well those averages agree with the real thing inside one squad, over five squads (`node --import tsx lab/marks.ts`):
+Sprints, the 5 km run and the gym each leave a figure for every man (`src/world/marks.ts`), and the Results tab on the Training page shows his last twelve and averages the last six. A whole season of them is kept, so the Training tab on a player's own page can give his season's best beside his last effort. That page also shows how his goes in each drill came off, week by week (`goes` on the player, put down by `keepGoes`). Top sprint speed there is the last twenty of the thirty metres. How well those averages agree with the real thing inside one squad, over five squads (`node --import tsx lab/marks.ts`):
 
 | Figure | Slowest or least, middle, most | What it finds | After 1, 3 and 6 sessions |
 |---|---|---|---|
 | Ten metres | 2.07, 1.92, 1.81 seconds | Acceleration | 0.90, 0.90, 0.90 (pace 0.77) |
 | Thirty metres | 4.86, 4.45, 4.22 seconds | Pace | 0.96, 0.97, 0.97 |
-| Kept going | 3:18, 4:14, 5:18 | Stamina | 0.80, 0.92, 0.95 |
-| Squat | 51, 102, 140 kilos | Strength | 0.96, 0.99, 0.99 |
-| Box jump | 31, 44, 58 centimetres | Jumping | 0.96, 0.99, 0.99 |
+| 5 km | 17:15, 18:48, 20:36 | Stamina | 0.98, 0.99, 1.00 |
+| Squat | 78, 141, 182 kilos | Strength | 0.95, 0.98, 0.99 |
+| Box jump | 75, 88, 102 centimetres | Jumping | 0.83, 0.93, 0.97 |
 | Long throw | 14, 20, 25 metres | Strength | 0.91, 0.97, 0.98 |
 | Hardest shot | 90, 101, 112 km/h | Long shots | 0.56, 0.64, 0.71 (strength 0.52) |
 
-The sprints and the long run are the engine's own legs, lungs and tiredness (`move` in `move.ts`). A time over a fixed distance was tried first and dropped: it agreed with pace at 0.97 and with stamina at only 0.33. The hardest shot is the speed of the ball in the long shots drill. The gym is the one place the engine does not play out, because there is nothing to lift in it: what a man can squat is worked out from his strength and how he feels that day. His box jump is how high the engine lets him get in the air, and his long throw how far it lets him throw the ball in (`BARS` in `ground.ts`). A shuttle run with turns was tried as a test of agility and left out: it agreed with acceleration at 0.93 and with agility at 0.35, so it said nothing that ten metres does not.
+The sprints are the engine's own legs (`move` in `move.ts`). In the 5 km run the engine moves the men and tires them, but how fast a man can go for that long is worked out from his stamina (`cruise` in `ground.ts`), because the engine only knows pace as a share of his top speed, and a time run that way showed who was quick and not who was fit. The hardest shot is the speed of the ball in the long shots drill. The gym is the one place the engine does not play out, because there is nothing to lift in it: what a man can squat is worked out from his strength and how he feels that day. The box he can jump onto is how high the engine lets him get in the air and 47 centimetres for pulling his feet up, and his long throw how far it lets him throw the ball in (`BARS` in `ground.ts`). A shuttle run with turns was tried as a test of agility and left out: it agreed with acceleration at 0.93 and with agility at 0.35, so it said nothing that ten metres does not.
 
 Practice matches and small-sided games are kept too (`games` on the player, `PLAYED` in `marks.ts`): minutes, goals, shots, passes, tackles and men beaten.
 
-Six sessions of each, for men under 24, out of 100: sprints put 0.4 on pace and 0.3 on acceleration, long runs 0.6 on stamina, and the gym 0.6 on strength. A long run takes about 14% of a man's energy, more than any other session. Every club's coach plans long runs when the squad is short of stamina, and the gym when it is short of strength. Each comes to about 6% of days.
+Six sessions of each, for men under 24, out of 100: sprints put 0.4 on pace and 0.3 on acceleration, 5 km runs 0.6 on stamina, and the gym 0.6 on strength. A 5 km run takes about 12% of a man's energy, more than any other session. Every club's coach plans 5 km runs when the squad is short of stamina, and the gym when it is short of strength. Each comes to about 6% of days.
 
 ### Finding a penalty taker
 
@@ -105,7 +107,7 @@ Older players still pass on character to young ones they are close to (`rubOff` 
 
 `trainThere` in `src/world/places.ts`. "Trains as", on the Players tab of the Training page, asks one of my men to train for another position. The player page only shows how settled he is. He then does the drills as if he played there (a striker learning centre back defends in the one on ones) and gets the nearest place in practice matches, which line up 4-4-2, so a winger learns from wide midfield.
 
-A minute of a practice match counts as a minute of a real one, and a day of other drills as five. Sprints, long runs, the gym and penalties count for nothing, and no week is worth more than 40 minutes. On my coach's own plans that came to about a third of a match each matchday (`npm run lab:learning -- 30`). For a man of 27 playing every match:
+A minute of a practice match counts as a minute of a real one, and a day of other drills as five. Sprints, 5 km runs, the gym and penalties count for nothing, and no week is worth more than 40 minutes. On my coach's own plans that came to about a third of a match each matchday (`npm run lab:learning -- 30`). For a man of 27 playing every match:
 
 | Move | Second position, playing there | playing and training there | Main position, playing there | playing and training there |
 |---|---|---|---|---|
@@ -170,6 +172,8 @@ Long runs and the gym then joined what every coach can choose, which left fewer 
 For men under 25, stamina went from +0.68 to +0.80, strength from +0.79 to +0.81 and pace from +0.74 to +0.69. Nothing else moved by more than 0.05. The likely eleven still had 88% of their energy on the day of the match.
 
 When box jumps and long throws joined the gym and sessions were fitted to 90 minutes, jumping was made to come a little less readily (`USUAL`). Ten matchdays before and after agreed to within 0.01 at every age, and to within 0.03 for every skill.
+
+When the long run became a timed 5 km, the gym session became squats, box jumps and small-sided games, with no single goes at six other drills, and long throws moved to set pieces. Ten matchdays gave the same growth to within 0.02 at every age. Long shots came on slightly less (+0.30 against +0.36) and vision slightly more (+0.68 against +0.59).
 
 With small-sided games, long shots and set pieces added, and the passing drill put right (every receiver past halfway had been given offside), ten matchdays gave the same growth to within 0.03 at every age.
 

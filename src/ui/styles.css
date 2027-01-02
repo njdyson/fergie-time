@@ -305,7 +305,7 @@ aside .subnav { gap: 15px; font-size: 0.93rem; }
 .days > li { display: grid; } .day { width: 100%; min-height: 104px; display: grid; align-content: start; gap: 3px; text-align: left; padding: 10px 12px; border-radius: var(--r); background: var(--steel); border: 1px solid var(--seat); } .day b { line-height: 1.2; }
 button.day:hover { border-color: var(--seat-2); } .day[aria-expanded="true"] { border-color: var(--lamp); } .day[data-off] { background: transparent; } .day[data-off] b { color: var(--mist); font-weight: 600; } .day.match { border-color: var(--club, var(--lamp)); background: color-mix(in oklab, var(--club, var(--lamp)) 16%, var(--steel)); }
 .day[aria-pressed="true"] { border-color: var(--lamp); } .days.slim .day { min-height: 0; }
-.edit h3.big { font-size: 1.25rem; } .drills { list-style: none; margin: 0; padding: 0; } .drills > li { display: grid; grid-template-columns: minmax(0, 1fr) 210px 56px auto; gap: 4px 16px; align-items: center; padding: 9px 0; border-top: 1px solid var(--seat); } .drills > li:last-child { border-bottom: 1px solid var(--seat); }
+.edit h3.big { font-size: 1.25rem; } .drills { list-style: none; margin: 0; padding: 0; } .drills > li { display: grid; grid-template-columns: minmax(0, 1fr) 190px 84px auto; gap: 4px 16px; align-items: center; padding: 9px 0; border-top: 1px solid var(--seat); } .drills > li:last-child { border-bottom: 1px solid var(--seat); }
 .step { display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px; gap: 8px; align-items: center; text-align: center; } .step .btn { padding-left: 0; padding-right: 0; justify-content: center; } .cost { text-align: right; } .full { flex: 0 1 380px; display: grid; gap: 5px; }
 .watching { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 300px); gap: 20px; align-items: start; } .pitchbox.drill { height: min(56vh, 520px); flex: none; } .standings { display: grid; gap: 14px; max-height: min(66vh, 610px); overflow-y: auto; } .standings ul { list-style: none; margin: 4px 0 0; padding: 0; } .standings li { padding: 4px 0; border-top: 1px solid var(--seat); }
 @media (max-width: 960px) { .watching { grid-template-columns: minmax(0, 1fr); } .pitchbox.drill { height: auto; aspect-ratio: 1.25; } .standings { max-height: none; } }
@@ -409,3 +409,6 @@ button.day:hover { border-color: var(--seat-2); } .day[aria-expanded="true"] { b
   /* his job is in the list under the pitch */
   .man .rl { display: none; }
 }
+
+.cols.sessions { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 16px; align-items: start; } .picks.one { grid-template-columns: minmax(0, 1fr); margin-top: 6px; } .picks.one .btn { white-space: normal; text-align: left; justify-content: start; }
+@media (max-width: 960px) { .cols.sessions { grid-template-columns: minmax(0, 1fr); } }

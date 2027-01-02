@@ -10,15 +10,21 @@ import { squadOf } from '../world/brains.ts';
 import { turnAgain, type Copied, type Session } from '../world/growing.ts';
 import { GYM, SMALL, STAND_IN, type Work } from '../world/ground.ts';
 import { clock, JOBS, PLAYED } from '../world/marks.ts';
-import { DRILL, ORDER } from '../world/plan.ts';
+import { DRILL, ORDER, recipeIn, type Day, type Recipe, type Unit } from '../world/plan.ts';
 import type { Player } from '../world/player.ts';
 import { dateOf } from '../world/season.ts';
 import { DRILL_NAMES } from '../world/week.ts';
+import type { World } from '../world/types.ts';
 import { pool } from '../match/pool.ts';
 import { PitchView, type Kit } from '../match/pitchview.ts';
 import { Tape } from '../match/tape.ts';
 import { META, POS } from '../match/live.ts';
 import { NONSTOP, type Reel } from '../match/reel.ts';
+
+/** What a day's session is called: mine has a name of its own. */
+export function callIt(w: World, d: Day, u?: Unit): string { const id = d.as?.[u ?? 'all'], k = u ? d.split?.[u] ?? d.drill : d.drill; return w.sessions?.find((s) => s.id === id)?.name ?? DRILL_NAMES[k][0]; }
+/** The drills in it, by name. */
+export const inside = (r: Recipe): string => ORDER.filter((k) => r[k]).map((k, i) => (i ? DRILL[k].name.toLowerCase() : DRILL[k].name)).join(', ');
 
 const COPIED: Partial<Record<Work, [string, string?]>> = { duel: ['going past people', 'defending one on one'], finish: ['finishing', 'stopping shots'], pass: ['passing'], cross: ['crossing', 'meeting crosses'], range: ['shooting from distance', 'stopping long shots'], pen: ['penalties', 'saving penalties'] };
 const at = (c: Copied): string => COPIED[c.work]?.[c.other ? 1 : 0] ?? COPIED[c.work]?.[0] ?? DRILL[c.work].name.toLowerCase();
@@ -38,7 +44,7 @@ function what(s: Session, i: number): { title: string; how: string } {
     case 'pass': return { title: `${a} and ${b}`, how: [x?.n && `${a} ${x.ok} of ${x.n}`, y?.n && `${b} ${y.ok} of ${y.n}`].filter(Boolean).join(', ') };
     case 'cross': return { title: `${a} to ${b}`, how: x ? `On the spot ${x.ok} of ${x.n}` : '' };
     case 'race': return { title: t.men.map((id) => nameOf(s, id)).join(', '), how: tally.map((r) => `${s.men[r.id]!.name} ${r.marks ? `${r.marks[1]!.toFixed(2)} s` : `won ${r.ok}`}`).join(', ') };
-    case 'run': return { title: `Laps of the pitch, ${tally.length} together`, how: `Kept going longest: ${byMark(s, i).slice(0, 3).map((q) => `${s.men[q.id]!.name} ${clock(q.marks![0]!)}`).join(', ')}` };
+    case 'run': return { title: `Laps of the pitch, ${tally.length} together`, how: `Quickest: ${byMark(s, i).reverse().slice(0, 3).map((q) => `${s.men[q.id]!.name} ${clock(q.marks![0]!)}`).join(', ')}` };
     case 'gym': case 'jump': case 'throw': return { title: tally.length > 1 ? `${DRILL[t.work].name}, ${tally.length} together` : DRILL[t.work].name, how: byMark(s, i).slice(0, 3).map((q) => `${s.men[q.id]!.name} ${q.marks![0]} ${MARK[t.work]}`).join(', ') };
     case 'game': return { title: 'Shirts against bibs', how: plural(t.times, 'minute') };
     case 'small': return { title: `Seven a side, with ${real(t.men).slice(-2).map((id) => nameOf(s, id)).join(' and ')}`, how: plural(t.times, 'minute') };
@@ -52,21 +58,21 @@ function Row({ s, i, watch }: { s: Session; i: number; watch: (i: number) => voi
 }
 
 /** The whole squad's week: choose a day, then a drill, and watch everyone do it. */
-export function Ground({ first }: { first?: number }): JSX.Element {
-  const w = W(), s = w.session, busy = groundAt.value, [day, setDay] = useState(first ?? -1), [work, setWork] = useState<Work | null>(null), [part, setPart] = useState(0);
-  const from = s ? w.calendar[s.md]?.day : undefined, days = s ? [...new Set(s.turns.map((t) => t.day ?? 0))].sort((a, b) => a - b) : [], on = days.includes(day) ? day : days[0];
-  const did = s ? ORDER.filter((k) => s.turns.some((t) => (t.day ?? 0) === on && t.work === k)) : [], now = work && did.includes(work) ? work : did[0], all = s ? s.turns.map((_, i) => i).filter((i) => (s.turns[i]!.day ?? 0) === on && s.turns[i]!.work === now) : [];
+export function Ground({ title }: { title: string }): JSX.Element {
+  const w = W(), s = w.session, busy = groundAt.value, [day, setDay] = useState(-1), [work, setWork] = useState<Work | null>(null), [part, setPart] = useState(0);
+  const from = s ? w.calendar[s.md]?.day : undefined, days = s ? [...new Set(s.turns.map((t) => t.day ?? 0))].sort((a, b) => a - b) : [], on = days.includes(day) ? day : undefined;
+  const did = s && on !== undefined ? ORDER.filter((k) => s.turns.some((t) => (t.day ?? 0) === on && t.work === k)) : [], now = work && did.includes(work) ? work : did[0], all = s ? s.turns.map((_, i) => i).filter((i) => (s.turns[i]!.day ?? 0) === on && s.turns[i]!.work === now) : [];
   const games = !!now && NONSTOP.includes(now) && all.length > 1, is = games ? [all[part] ?? all[0]!] : all, next = now ? did[did.indexOf(now) + 1] : undefined;
   const copied = (s?.copied ?? []).filter((c) => w.players[c.id] && w.players[c.from]), pick = (k: Work): void => { setWork(k); setPart(0); };
-  if (busy || !s || !now) return <section class="panel"><header><div><h2>On the training ground</h2><p class="small mist">{busy ? <span class="dots">They are training now</span> : 'Nothing to watch yet. Training starts after the first match.'}</p></div></header></section>;
+  if (busy || !s || !days.length) return <section class="panel"><header><div><h2>{title}</h2><p class="small mist">{busy ? <span class="dots">They are training now</span> : 'They have not trained.'}</p></div></header></section>;
   return (
     <>
-      <section class="panel"><header><h2>On the training ground<Info about="the training ground" text="What they did between the last two matches. Players learn from what they do here, and from each other." /></h2></header>
+      <section class="panel"><header><h2>{title}<Info about="the training ground" text="Choose a day to watch its drills. Players learn from what they do here, and from each other." /></h2></header>
         <div class="col" style="gap:14px">
-          <ol class="days slim">{days.map((d) => { const x = s.week?.[d]; return <li key={d}><button class="day" aria-pressed={d === on} onClick={() => { setDay(d); setWork(null); setPart(0); }}>{from !== undefined && <span class="small mist">{DAY.format(dateOf(s.season, from + 1 + d))}</span>}<b>{x ? DRILL_NAMES[x.drill][0] : 'Training'}</b></button></li>; })}</ol>
-          <div class="scroll"><Seg label="Drill" of={did.map((k): [Work, string] => [k, DRILL[k].name])} value={now} onPick={pick} /></div>
-          {games && <Seg label="Which one" of={all.map((_, i): [string, string] => [String(i), `${now === 'run' ? 'Group' : 'Game'} ${i + 1}`])} value={String(all[part] === undefined ? 0 : part)} onPick={(k) => setPart(Number(k))} />}
-          <Viewer key={`${s.season}.${s.md}.${is.join()}`} s={s} is={is} more={next && <button class="btn" onClick={() => pick(next)}>Next: {DRILL[next].name.toLowerCase()}</button>} />
+          <ol class="days slim">{(s.week ?? days.map(() => null)).map((x, d) => { const can = days.includes(d), when = from !== undefined && <span class="small mist">{DAY.format(dateOf(s.season, from + 1 + d))}</span>, name = <b>{x ? callIt(w, x) : 'Training'}</b>; return <li key={d}>{can ? <button class="day" aria-pressed={d === on} onClick={() => { setDay(d === on ? -1 : d); setWork(null); setPart(0); }}>{when}{name}{x && <span class="small mist hide-s">{inside(recipeIn(x))}</span>}<span class="small" style="color:var(--lamp)">{d === on ? 'Watching' : 'Watch'}</span></button> : <div class="day" data-off="">{when}{name}</div>}</li>; })}</ol>
+          {now && <div class="scroll"><Seg label="Drill" of={did.map((k): [Work, string] => [k, DRILL[k].name])} value={now} onPick={pick} /></div>}
+          {games && <div class="scroll"><Seg label="Which one" of={all.map((_, i): [string, string] => [String(i), `${now === 'run' ? 'Group' : 'Game'} ${i + 1}`])} value={String(all[part] === undefined ? 0 : part)} onPick={(k) => setPart(Number(k))} /></div>}
+          {now && <Viewer key={`${s.season}.${s.md}.${is.join()}`} s={s} is={is} more={next && <button class="btn" onClick={() => pick(next)}>Next: {DRILL[next].name.toLowerCase()}</button>} />}
         </div>
       </section>
       {copied.length > 0 && <section class="panel"><header><h2>Picked up from a team-mate<Info about="learning from a team-mate" text="A player who knows a better team-mate well learns from watching him do the same drill." /></h2></header><ul class="list" style="--pad:5px">{copied.slice(0, 8).map((c) => <li key={`${c.id}${at(c)}`} class="small"><PlayerLink p={w.players[c.id]!} /> learned from <PlayerLink p={w.players[c.from]!} /> at {at(c)}</li>)}</ul></section>}
@@ -102,7 +108,9 @@ export function Learns({ p }: { p: Player }): JSX.Element {
 }
 
 /** How much closer to stand than for a match. */
-const CLOSE: Partial<Record<Work, number>> = { duel: 1.7, finish: 1.7, pass: 1.6, cross: 1.5, race: 1.15, run: 1.15, range: 1.5, pen: 1.9, small: 1.45, setPiece: 1.35 };
+const CLOSE: Partial<Record<Work, number>> = { duel: 1.7, finish: 1.7, pass: 1.6, cross: 1.5, race: 1.15, range: 1.5, pen: 1.9, small: 1.45, setPiece: 1.35 };
+/** Far enough back to see every lap. */
+const WHOLE = (wide: number): { near: number; at: [number, number] } => ({ near: wide < 700 ? 0.57 : 0.77, at: [52.5, 34] });
 const SHIRTS: [Kit, Kit] = [{ body: '#f4f7ff', trim: '#0b1026', ink: '#0b1026' }, { body: '#ff9f1c', trim: '#0b1026', ink: '#0b1026' }];
 
 interface Stand { title: string; rows: Array<{ id: string; n: number; ok: number }> }
@@ -126,11 +134,11 @@ function Final({ s, is }: { s: Session; is: number[] }): JSX.Element | null {
     const of = (x: (typeof rows)[number], k: (typeof PLAYED)[number]): number => x.play![PLAYED.indexOf(k)]!, did = rows.filter((x) => x.play).sort((a, b) => of(b, 'goals') - of(a, 'goals') || of(b, 'passesOk') - of(a, 'passesOk'));
     return did.length ? <table class="figs"><thead><tr><th>Player</th><th class="r">Goals</th><th class="r">Shots</th><th class="r">Passes found</th><th class="r">Tackles won</th></tr></thead><tbody>{did.map((x) => <tr key={x.id}><td><Who s={s} id={x.id} /></td><td class="r num">{of(x, 'goals')}</td><td class="r num">{of(x, 'shots')}</td><td class="r num nowrap">{of(x, 'passesOk')} of {of(x, 'passes')}</td><td class="r num">{of(x, 'tackles')}</td></tr>)}</tbody></table> : null;
   }
-  const best = new Map<string, number[]>(), up = work !== 'race';
-  for (const x of rows) if (x.marks) { const was = best.get(x.id), v = (m: number[]): number => (up ? m[0]! : -m[1]!); if (!was || v(x.marks) > v(was)) best.set(x.id, x.marks); }
+  const by = work === 'race' ? 1 : 0, best = new Map<string, number[]>(), up = work !== 'race' && work !== 'run';
+  for (const x of rows) if (x.marks) { const was = best.get(x.id), v = (m: number[]): number => (up ? m[0]! : -m[by]!); if (!was || v(x.marks) > v(was)) best.set(x.id, x.marks); }
   if (!best.size) return null;
-  const cols: Array<[string, (m: number[]) => string]> = work === 'race' ? [['10 m', (m) => `${m[0]!.toFixed(2)} s`], ['30 m', (m) => `${m[1]!.toFixed(2)} s`]] : work === 'run' ? [['Kept going', (m) => clock(m[0]!)], ['Distance', (m) => `${m[1]} m`]] : work === 'range' ? [['Hardest shot', (m) => `${m[0]} km/h`]] : [[{ gym: 'Squat', jump: 'Box jump', throw: 'Long throw' }[work as 'gym'] ?? 'Best', (m) => `${m[0]} ${MARK[work] ?? ''}`]];
-  return <table class="figs"><thead><tr><th>Player</th>{cols.map(([l]) => <th key={l} class="r">{l}</th>)}</tr></thead><tbody>{[...best].sort(([, a], [, b]) => (up ? b[0]! - a[0]! : a[1]! - b[1]!)).map(([id, m]) => <tr key={id}><td><Who s={s} id={id} /></td>{cols.map(([l, f]) => <td key={l} class="r num nowrap">{f(m)}</td>)}</tr>)}</tbody></table>;
+  const cols: Array<[string, (m: number[]) => string]> = work === 'race' ? [['10 m', (m) => `${m[0]!.toFixed(2)} s`], ['30 m', (m) => `${m[1]!.toFixed(2)} s`]] : work === 'run' ? [['5 km', (m) => clock(m[0]!)]] : work === 'range' ? [['Hardest shot', (m) => `${m[0]} km/h`]] : [[{ gym: 'Squat', jump: 'Box jump', throw: 'Long throw' }[work as 'gym'] ?? 'Best', (m) => `${m[0]} ${MARK[work] ?? ''}`]];
+  return <table class="figs"><thead><tr><th>Player</th>{cols.map(([l]) => <th key={l} class="r">{l}</th>)}</tr></thead><tbody>{[...best].sort(([, a], [, b]) => (up ? b[0]! - a[0]! : a[by]! - b[by]!)).map(([id, m]) => <tr key={id}><td><Who s={s} id={id} /></td>{cols.map(([l, f]) => <td key={l} class="r num nowrap">{f(m)}</td>)}</tr>)}</tbody></table>;
 }
 
 /** A drill on the pitch with everyone who did it, and how they are all getting on beside it. */
@@ -153,8 +161,8 @@ function Viewer({ s, is, more }: { s: Session; is: number[]; /** where to go nex
       const k = Math.floor(st.current.t);
       for (let j = legs.length - 1; j >= 0; j--) if (legs[j]!.from <= k || !j) { leg = legs[j]!; break; }
       let mx = 0, my = 0, n = 0;
-      if (work === 'race' || work === 'run') for (const d of leg.who.keys()) if (tape.meta[k * META + d] !== 255 && (work === 'run' || d < 4)) { mx += tape.pos[k * POS + 3 + d * 2]! / 100; my += tape.pos[k * POS + 4 + d * 2]! / 100; n++; }
-      v.draw(tape, st.current.t, dt, { kits: SHIRTS, names: who, minds: false, legs: null, watch: 1, focus: -1, busy: work === 'small' || work === 'setPiece' || work === 'run', ...(work === 'small' ? { small: SMALL } : {}), ...(CLOSE[work] ? { near: CLOSE[work]! } : {}), ...(n ? { at: [mx / n, my / n] as [number, number] } : {}) });
+      if (work === 'race') for (const d of leg.who.keys()) if (tape.meta[k * META + d] !== 255 && d < 4) { mx += tape.pos[k * POS + 3 + d * 2]! / 100; my += tape.pos[k * POS + 4 + d * 2]! / 100; n++; }
+      v.draw(tape, st.current.t, dt, { kits: SHIRTS, names: who, minds: false, legs: null, watch: 1, focus: -1, busy: work === 'small' || work === 'setPiece' || work === 'run', ...(work === 'small' ? { small: SMALL } : {}), ...(CLOSE[work] ? { near: CLOSE[work]! } : {}), ...(work === 'run' ? WHOLE(cv.current?.clientWidth ?? 1000) : {}), ...(n ? { at: [mx / n, my / n] as [number, number] } : {}) });
       if (now - told > 120) { told = now; beat((b) => b + 1); }
       id = requestAnimationFrame(loop);
     };
@@ -172,7 +180,7 @@ function Viewer({ s, is, more }: { s: Session; is: number[]; /** where to go nex
       <div class="standings">
         {over && <div class="scroll"><Final s={s} is={is} /></div>}
         {reel && !whole && table(s, is, reel, t).map((x) => <div key={x.title}><h3>{x.title}</h3><ul>{x.rows.map((r) => <li key={r.id} class="row between small"><Who s={s} id={r.id} /><span class={`num nowrap ${r.n ? '' : 'haze'}`}>{r.n ? `${r.ok} of ${r.n}` : '-'}</span></li>)}</ul></div>)}
-        {reel && whole && !over && <div><h3>So far</h3>{gone.length ? <ul>{gone.slice(-9).reverse().map((q) => <li key={q.t} class="small">{q.text}</li>)}</ul> : <p class="small mist">{work === 'run' ? 'Nobody has stopped yet.' : 'No goals yet.'}</p>}</div>}
+        {reel && whole && !over && <div><h3>So far</h3>{gone.length ? <ul>{gone.slice(-9).reverse().map((q) => <li key={q.t} class="small">{q.text}</li>)}</ul> : <p class="small mist">{work === 'run' ? 'They have just set off.' : 'No goals yet.'}</p>}</div>}
       </div>
     </div>
   );
