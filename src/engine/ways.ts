@@ -6,79 +6,79 @@
  */
 export const WAYS = {
   /** Leaning towards short, as a log: what the odds alone do not tell him. */
-  like_short: 0.09508,
+  like_short: 0.08136,
   /** Leaning towards long, as a log: what the odds alone do not tell him. */
-  like_long: -0.03151,
+  like_long: -0.1523,
   /** Leaning towards switch, as a log: what the odds alone do not tell him. */
-  like_switch: 0.1335,
+  like_switch: -0.06768,
   /** Leaning towards through, as a log: what the odds alone do not tell him. */
-  like_through: 0.09524,
+  like_through: -0.1608,
   /** Leaning towards cross, as a log: what the odds alone do not tell him. */
-  like_cross: 2.102,
+  like_cross: 2.03,
   /** Leaning towards throw, as a log: what the odds alone do not tell him. */
-  like_throw: 0.06243,
+  like_throw: -0.07558,
   /** Leaning towards carry, as a log: what the odds alone do not tell him. */
-  like_carry: 1.904,
+  like_carry: 1.855,
   /** Leaning towards takeOn, as a log: what the odds alone do not tell him. */
-  like_takeOn: -0.7203,
+  like_takeOn: -0.5984,
   /** Leaning towards hold, as a log: what the odds alone do not tell him. */
-  like_hold: 0.15,
+  like_hold: 0.1026,
   /** Leaning towards trap, as a log: what the odds alone do not tell him. */
-  like_trap: 0.3654,
+  like_trap: 0.249,
   /** Leaning towards shot, as a log: what the odds alone do not tell him. */
-  like_shot: 0.0838,
+  like_shot: 0.1458,
   /** Leaning towards far, as a log: what the odds alone do not tell him. */
-  like_far: -0.144,
+  like_far: 0.1184,
   /** Leaning towards header, as a log: what the odds alone do not tell him. */
-  like_header: 0.07442,
+  like_header: -0.04946,
   /** Leaning towards headerPass, as a log: what the odds alone do not tell him. */
-  like_headerPass: -0.5281,
+  like_headerPass: -0.5418,
   /** Leaning towards clear, as a log: what the odds alone do not tell him. */
-  like_clear: 1.476,
+  like_clear: 1.322,
   /** How much more a big promise tempts him than it has proved to mean. */
-  bold: 0.2477,
+  bold: 0.1974,
   /** How much more he makes of a promise where the ball is already worth a lot. */
-  settle: -0.2192,
+  settle: -0.1409,
   /** How much more he makes of getting further up the pitch than it is worth. */
-  forward: 0.4544,
+  forward: 0.5273,
   /** How much sooner he wants rid of it with men round him, and how much longer he keeps it without, as a log. */
-  release: 2.913,
+  release: 2.91,
   /** How much he minds losing it, as a log. */
-  wary: 1.602,
+  wary: 2.007,
   /** Going to the man on the ball, as a log. */
-  press: 1.296,
+  press: 1.303,
   /** Backing up the man who goes. */
-  cover: 0.4147,
+  cover: 0.2505,
   /** Picking a man up. */
-  mark: -1.384,
+  mark: -1.053,
   /** Minding the place he would leave. */
-  hole: 0.565,
+  hole: 0.4906,
   /** How far off its own goal the back line stands, in metres. */
-  lineBase: 4.5,
+  lineBase: 4.557,
   /** And how much further for each metre the ball is away. */
-  lineRise: 0.58,
+  lineRise: 0.6344,
   /** How far goal side of the ball the midfield gets. */
-  behind: 12.24,
+  behind: 13.01,
   /** How much of the way back the forwards come. */
-  front: 0.9728,
+  front: 1,
   /** Metres from the back line to the front one. */
-  depth: 33.13,
+  depth: 35.57,
   /** Metres across the lot of them. */
-  width: 30.93,
+  width: 28.8,
   /** How hard a man runs who is the wrong side of the ball. */
-  hurry: 0.8393,
+  hurry: 0.8211,
   /** What it is worth to be there for a pass, wherever it is. */
-  pocket: 0.004976,
+  pocket: 0.00899,
   /** Getting into the box, as a log. */
-  box: 1.971,
+  box: 1.709,
   /** Running in behind, as a log. */
-  run: 0.3974,
+  run: 0.3953,
   /** Minding his place when his side has it, as a log. */
-  leave: 0.1568,
+  leave: -0.1893,
   /** How many metres further up everyone goes with the ball. */
-  up: 10.41,
+  up: 9.359,
   /** How much wider they stand with it. */
-  spread: -0.04406,
+  spread: -0.04562,
 };
 export type Ways = typeof WAYS;
 /** What each side plays by. The same for both, except in the lab. */
