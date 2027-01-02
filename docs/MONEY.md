@@ -49,6 +49,16 @@ A price is what people think of a player (`docs/SKILL.md`), which has not change
 
 Wages climb faster too, so First Division players are paid more than before beside Second Division ones.
 
+## Clubs outside the two divisions
+
+Rivals only buy a man who would improve their side, so the spare men of a Second Division club drew no bids at all: six listed at each of ten clubs, none wanted in a season. So clubs abroad and below us, which are only names (`src/world/elsewhere.ts`), deal with ours as well (`src/world/outsiders.ts`).
+
+- **They buy.** While the window is open, each of the player's men who is for sale has a one in four chance a week of a bid from outside, at 85% to 115% of the asking price. They leave alone anybody who joined this season, so a man signed for nothing cannot be sold on for a profit. Rivals sell them men too.
+- **They sell.** About six men a week come up for sale in the window and two a week while everybody waits for the next one, each with seasons behind him and a price made the same way as anybody's. They go when the window shuts. Half are of a standing to suit the player's club. Rivals can buy them.
+- **Two men a week are out of contract** and wait eight matchdays. They can be signed at any time of year.
+
+Over four seasons with matches decided by dice, in three worlds, no group of clubs ran short of money and squads kept their size. The biggest clubs hold somewhat more cash than before.
+
 ## Careers under way
 
 A career from before this is put right once, when it is opened (`oldPrices` in `src/world/market.ts`): everybody is priced again, a manager who bought this season gets the difference between the old price and the new one back, and other clubs' money is cut to match. Raise `PRICES` if prices change again.

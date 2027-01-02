@@ -20,8 +20,9 @@ import { goal, shake, type Deal } from './welcome.ts';
 import { assistantOf, hireStaff, staffId, trustOf, youthCoachOf } from './staff.ts';
 import { backroomSummer, leaveBehind, openBackroom } from './backroom.ts';
 import { commonLesson, takeHome } from './learning.ts';
-import { PRICES, story, transfer, summerWindow } from './market.ts';
+import { PRICES, openMarket, story, summerWindow, transfer } from './market.ts';
 import { blankBooks, leaguePrize, noteBalance } from './money.ts';
+import { goneAway } from './outsiders.ts';
 import { saysGoodbye, weMoved, weWon } from './minds.ts';
 import { ordinal, seasonTotal } from './week.ts';
 import type { Report } from './report.ts';
@@ -108,6 +109,7 @@ export function takeCharge(w: World, clubId: string, rename?: { name: string; sh
   w.offers = []; w.scouts = []; w.briefs = []; w.dossiers = []; w.spotted = {}; w.reports = [];
   if (deal) shake(w, c, deal); else w.board = target(w, c);
   noteBalance(w, true);
+  if (!Object.values(w.players).some((p) => p.until !== undefined)) openMarket(w);
   news(w, 'board', `Welcome to ${c.name}`, `The board want you to ${w.board.text.toLowerCase()}. You have ${c.cash >= 1000 ? `£${(c.cash / 1000).toFixed(1)}m` : `£${c.cash}k`} to spend and the window is ${w.md < 7 ? 'open' : 'closed'}.`, { club: c.id });
 }
 
@@ -140,6 +142,7 @@ export function offersForMe(w: World): string[] {
 
 export function nextSeason(w: World): void {
   trainNow(w);
+  for (const p of Object.values(w.players)) if (p.until !== undefined) goneAway(w, p);
   const R = w.rng, s = summarise(w), gates = lookBack(w);
   resetSerial(w.serial);
   w.past.push(s);
@@ -209,6 +212,7 @@ export function nextSeason(w: World): void {
   w.cupIn = w.clubs.map((c) => c.id);
   w.offers = [];
   summerWindow(w);
+  if (w.me) { w.serial = serialNow(); openMarket(w); }
   fixtures(w);
   w.state = 'playing'; w.jobs = []; w.summary = s;
   noteBalance(w, true);

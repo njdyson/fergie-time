@@ -14,7 +14,7 @@ import { HisGoals } from './film.tsx';
 import { Evidence, Scores } from './evidence.tsx';
 import { standsOut } from '../world/repute.ts';
 import { ScoutFilm } from './scoutfilm.tsx';
-import { agree, asking, bid, clubOfPlayer, demand, refuses, release, renew, sign, tidy, wageBill, willNotTalk, windowNote, windowOpen } from '../world/market.ts';
+import { agree, asking, bid, clubOfPlayer, demand, playsFor, refuses, release, renew, sign, tidy, wageBill, willNotTalk, windowNote, windowOpen } from '../world/market.ts';
 import { fingerprint, lessons, nature, natureSeen, readings, title } from '../world/style.ts';
 import { ordinal, seasonTotal } from '../world/week.ts';
 import { squadOf } from '../world/brains.ts';
@@ -36,20 +36,20 @@ export function PlayerSheet({ id }: { id: string }): JSX.Element {
   if (!p) return <p class="empty">He has left the game.</p>;
   const c = clubOfPlayer(w, id), mine = c?.id === w.me, nm = theNorms(), seen = natureSeen(p), nat = nature(p).filter((n) => !mine || (n.key !== 'temper' && n.key !== 'ego')), rd = p.known > 0.3 || mine ? readings(p, nm) : [], le = lessons(p).filter(() => p.known > 0.5), st = status(p);
   const bonds = Object.entries(p.bonds).filter(([q, v]) => v > 0.25 && w.players[q] && c?.squad.includes(q)).sort((a, b) => b[1] - a[1]).slice(0, 4), offer = w.offers.find((o) => o.player === id), word = standsOut(p);
-  const mood = mine ? moodOf(w, p) : null, t = mine || tab.value.player !== 'work' ? tab.value.player ?? 'look' : 'look';
+  const mood = mine ? moodOf(w, p) : null, at = playsFor(w, p, c), t = mine || tab.value.player !== 'work' ? tab.value.player ?? 'look' : 'look';
   return (
     <div class="stack">
       <div class="row top" style="gap:18px;margin-top:10px">
         <Face p={p} size={168} big />
         <div class="grow"><h1 style="font-size:1.75rem">{p.first} {p.last}</h1><p class="mist" style="margin:3px 0 8px">{title(p, nm)}</p>
           <div class="row wrap">{c && <Num p={p} />}{p.pos.map((x, i) => <PosTag key={x} pos={x} off={i > 0} />)}{st && <span class={`tag ${st.tone}`}>{st.text}</span>}{p.listed && <span class="tag warn">For sale</span>}{c && p.contract <= 1 && <span class="tag warn">Contract ends this summer</span>}{p.homegrown && <span class="tag good">Came through here</span>}</div>
-          <p class="small mist" style="margin-top:8px">{p.age} years old, {nationName(p.nation)}, {p.height.toFixed(2)}m, {p.foot > 0 ? 'right' : 'left'} footed{p.weakFoot > 0.6 ? ' but good with both' : ''}. {c ? mine ? 'Yours.' : <>Plays for <ClubLink c={c} />.</> : 'Without a club.'}</p></div>
+          <p class="small mist" style="margin-top:8px">{p.age} years old, {nationName(p.nation)}, {p.height.toFixed(2)}m, {p.foot > 0 ? 'right' : 'left'} footed{p.weakFoot > 0.6 ? ' but good with both' : ''}. {c ? mine ? 'Yours.' : <>Plays for <ClubLink c={c} />.</> : at ? `Plays for ${at}.` : 'Without a club.'}</p></div>
       </div>
-      {offer && <section class="panel lit row between wrap"><span><b>{w.clubs.find((x) => x.id === offer.from)?.name}</b> <span class="mist">have bid {money(offer.fee)}.</span></span><div class="row"><OfferButtons id={offer.id} /></div></section>}
+      {offer && <section class="panel lit row between wrap"><span><b>{clubName(w, offer.from)}</b> <span class="mist">have bid {money(offer.fee)}.</span></span><div class="row"><OfferButtons id={offer.id} /></div></section>}
       <div class="row wrap" style="gap:12px 26px"><Fact l="Last season" v={lastLine(p)} /><Fact l="Value" v={money(p.value)} /><Fact l="Form" v={p.form.length ? <span class="row" style="gap:3px">{p.form.map((x, i) => <Rate key={i} v={x} />)}</span> : 'None yet'} /></div>
       <Panes at={t} of={[['look', 'Overview'], ['skills', 'Figures'], ...(mine ? [['work', 'Training'] as [string, string]] : []), ['deal', 'Contract'], ['record', 'Record']]}>
         {t === 'look' && <>
-          <p class="note">{mine ? <b>{promise(p)}.</b> : word.good.length ? <><b>He stands out for {word.good.map((k) => SKILL_NAME[k].toLowerCase()).join(' and ')}.</b>{word.poor.length ? ` ${SKILL_NAME[word.poor[0]!]} lets him down.` : ''} That is from our scouts.</> : p.known >= 0.5 ? 'Our scouts say nothing stands out about him for his position.' : 'We hardly know him. Look at his figures, or send a scout.'}{mood && (mood.tone === 'warn' || mood.tone === 'bad') ? ` ${mood.head}.` : ''}</p>
+          <p class="note">{mine ? <b>{promise(p)}.</b> : word.good.length ? <><b>He stands out for {word.good.map((k) => SKILL_NAME[k].toLowerCase()).join(' and ')}.</b>{word.poor.length ? ` ${SKILL_NAME[word.poor[0]!]} lets him down.` : ''} That is from our scouts.</> : p.known >= 0.5 ? 'Our scouts say nothing stands out about him for his position.' : p.until !== undefined ? 'We hardly know him. Look at his seasons elsewhere under Record, or send a scout.' : 'We hardly know him. Look at his figures, or send a scout.'}{mood && (mood.tone === 'warn' || mood.tone === 'bad') ? ` ${mood.head}.` : ''}</p>
           {!mine && <Scout p={p} />}
           <Scores p={p} />
           {mine && <Himself p={p} />}
@@ -117,7 +117,7 @@ function Seasons({ p, tot }: { p: Player; tot: ReturnType<typeof seasonTotal> })
 
 /** What he is paid and until when. */
 function Terms({ p, more }: { p: Player; more?: Array<[string, string, string?]> }): JSX.Element {
-  const w = W(), c = clubOfPlayer(w, p.id), y = 2025 + w.season + p.contract;
+  const w = W(), c = playsFor(w, p), y = 2025 + w.season + p.contract;
   const of: Array<[string, string, string?]> = [['Wage', `${money(p.wage)} a week`], ['Contract', !c ? 'None' : p.contract <= 1 ? 'Ends this summer' : `Until summer ${y}`, c && p.contract > 1 ? `${p.contract} seasons left, with this one` : undefined], ...(more ?? [])];
   return <div class="tiles">{of.map(([l, v, sub]) => <div key={l} class="tile"><div class="tiny haze">{l}</div><b class="num">{v}</b>{sub && <div class="tiny mist">{sub}</div>}</div>)}</div>;
 }
@@ -150,7 +150,7 @@ function Mine({ p }: { p: Player }): JSX.Element {
         <Terms p={p} more={[['Share of the wages', `${Math.round((100 * p.wage) / Math.max(1, wageBill(w, me())))}%`, pay ? `${pay.at === 1 ? 'Our highest paid' : `${ordinal(pay.at)} highest of ${pay.of}`}` : undefined]]} />
         <ul class="list" style="margin-top:12px">
           <Step t="New contract" say={no ? 'He will not talk about one while he feels like this.' : `He would want ${money(d.wage)} a week for ${plural(d.years, 'season')}.`}><button class="btn" disabled={no} onClick={() => setAsk('deal')}>Offer a new contract</button></Step>
-          <Step t={p.listed ? 'For sale' : 'Not for sale'} say={p.listed ? 'Other clubs know you will listen to offers.' : 'Other clubs can still bid for him.'}><button class="btn" onClick={() => act((x) => putUpForSale(x, p, !p.listed))}>{p.listed ? 'Take him off the market' : 'Put him up for sale'}</button></Step>
+          <Step t={p.listed ? 'For sale' : 'Not for sale'} say={p.listed ? windowOpen(w) ? 'Clubs here and abroad know you will listen to offers.' : `Clubs know, but nobody can bid while the window is closed. ${windowNote(w)}.` : 'Other clubs can still bid for him.'}><button class="btn" onClick={() => act((x) => putUpForSale(x, p, !p.listed))}>{p.listed ? 'Take him off the market' : 'Put him up for sale'}</button></Step>
           <Step t="Release him" say={`He leaves for nothing, and it costs you ${money(p.wage * 8)}.`}><button class="btn quiet" onClick={() => setAsk('go')}>Release</button></Step>
         </ul>
       </section>
@@ -161,14 +161,14 @@ function Mine({ p }: { p: Player }): JSX.Element {
 }
 
 function Theirs({ p }: { p: Player }): JSX.Element {
-  const w = W(), c = clubOfPlayer(w, p.id), my = me(), [deal, setDeal] = useState(false), no = refuses(w, p, my), open = windowOpen(w);
+  const w = W(), c = clubOfPlayer(w, p.id), at = playsFor(w, p, c), my = me(), [deal, setDeal] = useState(false), no = refuses(w, p, my), open = windowOpen(w) || !at;
   return (
-    <section class="panel col" style="gap:14px"><h2>{c ? 'His contract' : 'No contract'}</h2>
-      <Terms p={p} more={no ? [] : [...(c ? [['They might ask', `About ${money(Math.round(asking(w, c, p) / 100) * 100)}`] as [string, string]] : []), ['He would want', `About ${money(demand(w, p, my))} a week`]]} />
+    <section class="panel col" style="gap:14px"><h2>{at ? 'His contract' : 'No contract'}</h2>
+      <Terms p={p} more={no ? [] : [...(at ? [['They might ask', `About ${money(Math.round(asking(w, c, p) / 100) * 100)}`] as [string, string]] : []), ['He would want', `About ${money(demand(w, p, my))} a week`]]} />
       <div class="row wrap">
-        <button class="btn main" disabled={!open || !!no} onClick={() => setDeal(true)}>{c ? 'Make an offer' : 'Sign him'}</button>
+        <button class="btn main" disabled={!open || !!no} onClick={() => setDeal(true)}>{at ? 'Make an offer' : 'Sign him'}</button>
       </div>
-      <p class="small mist">{no ? `${p.last} ${no}.` : !open ? `${windowNote(w)}.` : `You have ${money(my.cash)}.`}</p>
+      <p class="small mist">{no ? `${p.last} ${no}.` : !open ? `${windowNote(w)}.` : `You have ${money(my.cash)}.${p.until === undefined ? '' : at ? ` ${at} will keep him if nobody has bought him when the window shuts.` : ` He will find a club somewhere else after matchday ${p.until + 1}.`}`}</p>
       {deal && <Deal p={p} close={() => setDeal(false)} />}
     </section>
   );
@@ -184,14 +184,14 @@ function Scout({ p }: { p: Player }): JSX.Element {
   );
 }
 function Deal({ p, close }: { p: Player; close: () => void }): JSX.Element {
-  const w = W(), my = me(), c = clubOfPlayer(w, p.id), [fee, setFee] = useState(c ? Math.min(my.cash, tidy(asking(w, c, p) * 0.9)) : 0), [note, setNote] = useState(''), [yes, setYes] = useState(!c), want = demand(w, p, my);
+  const w = W(), my = me(), c = clubOfPlayer(w, p.id), at = playsFor(w, p, c), [fee, setFee] = useState(at ? Math.min(my.cash, tidy(asking(w, c, p) * 0.9)) : 0), [note, setNote] = useState(''), [yes, setYes] = useState(!at), want = demand(w, p, my);
   return (
     <Dialog title={yes ? `Terms for ${p.last}` : `Bid for ${p.last}`} onClose={close}>
       {!yes ? <form class="col" noValidate onSubmit={(e) => { e.preventDefault(); const r = bid(w, p.id, fee); setNote(r.say); if (r.ok) setYes(true); else if (r.counter) setFee(Math.min(my.cash, r.counter)); }}>
         <label class="field"><span>Fee, in thousands of pounds ({money(fee)})</span><input type="number" min={0} step={10} max={my.cash} value={fee} onInput={(e) => setFee(Math.max(0, Number(e.currentTarget.value) || 0))} /></label>
         <p class="small mist">We value him at about {money(p.value)}. You have {money(my.cash)}.</p>{note && <p class="amber" role="status">{note}</p>}
         <div class="row end"><button type="button" class="btn quiet" onClick={close}>Leave it</button><button class="btn main">Bid {money(fee)}</button></div></form>
-        : <><p class="note">{c ? `${c.name} accept ${money(fee)}. ` : ''}{p.last} wants {money(want)} a week.</p><div class="row end"><button class="btn quiet" onClick={close}>Walk away</button><button class="btn main" onClick={() => { const r = act((x) => sign(x, p.id, fee)); say(r.say, !r.ok); close(); }}>Sign him</button></div></>}
+        : <><p class="note">{at ? `${at} accept ${money(fee)}. ` : ''}{p.last} wants {money(want)} a week.</p><div class="row end"><button class="btn quiet" onClick={close}>Walk away</button><button class="btn main" onClick={() => { const r = act((x) => sign(x, p.id, fee)); say(r.say, !r.ok); close(); }}>Sign him</button></div></>}
     </Dialog>
   );
 }
