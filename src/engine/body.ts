@@ -4,39 +4,39 @@
  */
 export const BODY = {
   /** How much a man on his toes spoils a pass. */
-  pressPass: 0.2256,
+  pressPass: 0.2188,
   /** How much wilder a pass gets for every metre past 18. */
-  farPass: 0.1796,
+  farPass: 0.1806,
   /** And a shot, for every metre past 20. */
-  farShot: 0.06251,
+  farShot: 0.06529,
   /** How much a man on his toes spoils a shot. */
-  pressShot: 1.782,
+  pressShot: 1.832,
   /** How much harder a cross is to place than a pass as long. */
-  cross: 1.282,
+  cross: 1.283,
   /** How much harder it is to put one in front of a man than to his feet. */
-  thread: 1.557,
+  thread: 1.607,
   /** How much a man on his toes spoils a first touch. */
-  pressTouch: 0.1791,
+  pressTouch: 0.1772,
   /** How much harder it is to bring down a ball out of the air. */
-  dropTouch: 0.3818,
+  dropTouch: 0.3817,
   /** How often a man cuts out a ball that comes straight at him. */
-  read: 0.9762,
+  read: 0.9743,
   /** How much less for every metre it is away. */
-  readReach: 0.9222,
+  readReach: 0.8996,
   /** And for every metre a second it is moving. */
-  readPace: 0.04003,
+  readPace: 0.04023,
   /** How much less cleanly he takes what he has to reach for. */
-  stretch: 0.8515,
+  stretch: 0.8388,
   /** How often a man in the way of a shot stops it. */
-  block: 0.2131,
+  block: 0.2158,
   /** How often he can, stood right on top of the shooter. */
-  blockNear: 0.326,
+  blockNear: 0.3327,
   /** How readily a man goes in for the ball. */
   goIn: 0.02,
   /** How often a tackle that misses the ball is a foul. */
-  foul: 0.1754,
+  foul: 0.18,
   /** How much harder it is to go past a man than he thinks. */
-  beaten: 1.45,
+  beaten: 1.735,
   /** How well a man does who just sticks a foot in. */
   standing: 0.1,
   /** How much it helps to be nearer the ball. */

@@ -301,7 +301,8 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     const look = Math.exp(gauss(R) * 0.75 * Math.max(0, 1.05 - vis) * c01(d / 28));
     const foot = footCost(p, Math.atan2(dy, dx)) * (restart ? 1 : behindHim(p, Math.atan2(dy, dx)));
     // Offside men are usually spotted.
-    if (off && rand(R) < 0.72 + 0.27 * sk.anticipation) continue;
+    // he judges it by eye, and a yard is easy to miss
+    if (!noOffside && qx > W / 2 && qx + gauss(R) * 1.1 * (1.35 - sk.anticipation) > offX + 0.35) continue;
 
     const n0 = n;
     if (seen && !(restart === 'throw' && d > maxAir) && d < 44) {

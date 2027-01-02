@@ -269,9 +269,12 @@ export function holdLine(S: MatchState, p: MP): void {
   if (played) { p.think = S.tick + 3; return; }
   const line = offsideLine(S, p.side);
   const ax = fx(S, p.side, p.x);
-  const slack = -0.5 + 0.9 * (p.sk.anticipation - 0.35) - 0.5 * (rand(S.rng) - 0.5) * (1.5 - p.sk.concentration);
+  // how far short of it he stays: the sharper he is the finer he cuts it, and the less he concentrates the more it varies
+  const slack = 0.9 - 0.7 * (p.sk.anticipation - 0.5) + 1.2 * (rand(S.rng) - 0.5) * (1.5 - p.sk.concentration);
+  // it never came, and he is off: back he comes
+  if (ax > line + 0.5) { const x = Math.max(W / 2, line - 1.5); p.tx = S.dir[p.side] > 0 ? x : W - x; p.urg = 0.8; p.think = S.tick + 3; return; }
   const speed = Math.max(0, (S.dir[p.side] > 0 ? p.vx : -p.vx));
-  if (ax + speed * 0.35 > line - slack) p.urg = ax > line - slack * 0.3 ? 0.04 : 0.3;
+  if (ax + speed * 0.35 > line - slack) p.urg = ax > line - slack ? 0.04 : 0.3;
   p.think = S.tick + 1;
 }
 
