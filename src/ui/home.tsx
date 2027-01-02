@@ -14,7 +14,7 @@ import type { Taught } from '../world/learning.ts';
 import type { Report } from '../world/report.ts';
 import { watchCard } from './film.tsx';
 import { ours } from './cupboard.ts';
-import { CUP_NAME, LEAGUE_NAMES, type Club, type Fixture, type World } from '../world/types.ts';
+import { cupName, leagues, type Club, type Fixture, type World } from '../world/types.ts';
 import { Words } from './words.tsx';
 import { Inbox, Pressing } from './inbox.tsx';
 import { RivalGist } from './rival.tsx';
@@ -45,7 +45,7 @@ function LastTime(): JSX.Element | null {
   if (!l) return null;
   const key = `${w.season}-${l.f.id}`, h = clubOf(w, l.f.home), a = clubOf(w, l.f.away);
   return (
-    <section class="panel row between wrap lasttime" style="align-content:flex-start"><div class="row"><Crest club={h} size={34} /><div><b>{h.name} <span class="num">{l.f.score![0]} - {l.f.score![1]}</span> {a.name}</b><div class="small mist">Your last match. {compName(l.f)}</div></div><Crest club={a} size={34} /></div>
+    <section class="panel row between wrap lasttime" style="align-content:flex-start"><div class="row"><Crest club={h} size={34} /><div><b>{h.name} <span class="num">{l.f.score![0]} - {l.f.score![1]}</span> {a.name}</b><div class="small mist">Your last match. {compName(W(), l.f)}</div></div><Crest club={a} size={34} /></div>
       <div class="row">{ours().some((c) => c.match === key) && <button class="btn" onClick={() => void watchCard(key)}>Watch it back</button>}<button class="btn quiet" onClick={() => go('room', 'last')}>The figures</button></div></section>
   );
 }
@@ -59,7 +59,7 @@ function Next({ f }: { f: Fixture }): JSX.Element {
   const team = (x: Club): JSX.Element => <div class="col" style="align-items:center;text-align:center;gap:8px;min-width:0"><Crest club={x} size={72} /><h2 style="font-size:1.35rem">{x.id === w.me ? x.name : <ClubLink c={x} />}</h2><span class="small mist">{x.form ? ordinal(place(w, x.id)) : schoolOf(x).name}{x.div !== c.div ? ` in the ${x.div === 0 ? 'First' : 'Second'}` : ''}</span><Pips form={x.form} /></div>;
   return (
     <section class="panel lit">
-      <header><h3 class="mist">{compName(f)}</h3><span class="small mist">{f.comp === 'cup' && f.round === FINAL ? 'National stadium' : clubOf(w, f.home).ground}</span></header>
+      <header><h3 class="mist">{compName(w, f)}</h3><span class="small mist">{f.comp === 'cup' && f.round === FINAL ? 'National stadium' : clubOf(w, f.home).ground}</span></header>
       <div class="meet" style="display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center">{team(clubOf(w, f.home))}<span class="haze wide">v</span>{team(clubOf(w, f.away))}</div>
       <ul class="list" style="margin-top:14px">
         <li><b>{o.boss.name}</b> <span class="mist">sets up a side that {schoolOf(o).say}. Usually {o.tactic.name}.</span></li>
@@ -72,13 +72,13 @@ function Next({ f }: { f: Fixture }): JSX.Element {
 }
 function NoGame(): JSX.Element {
   const w = W(), d = w.calendar[w.md];
-  return <section class="panel lit"><h2>No match for you this time</h2><p class="note" style="margin-top:8px">{!d ? 'The season is over.' : d.kind === 'league' ? `Only the ${LEAGUE_NAMES[1 - me().div]} are playing this midweek. Your players get a rest.` : w.cupIn.includes(w.me) ? `It is the ${d.label.toLowerCase()} of the ${CUP_NAME}. You come in at the next one.` : `It is the ${d.label.toLowerCase()} of the ${CUP_NAME} and you are out of it. Your players get a rest.`}</p></section>;
+  return <section class="panel lit"><h2>No match for you this time</h2><p class="note" style="margin-top:8px">{!d ? 'The season is over.' : d.kind === 'league' ? `Only the ${leagues(w)[1 - me().div]} are playing this midweek. Your players get a rest.` : w.cupIn.includes(w.me) ? `It is the ${d.label.toLowerCase()} of the ${cupName(w)}. You come in at the next one.` : `It is the ${d.label.toLowerCase()} of the ${cupName(w)} and you are out of it. Your players get a rest.`}</p></section>;
 }
 
 function Around(): JSX.Element {
   const w = W(), c = me(), t = table(w, c.div), i = t.findIndex((r) => r.id === c.id), a = Math.max(0, Math.min(t.length - 5, i - 2));
   return (
-    <section class="panel flush"><header><h2>{c.div === 0 ? 'First' : 'Second'} Division</h2><button class="btn quiet small" onClick={() => go('league', 'table')}>Full table</button></header>
+    <section class="panel flush"><header><h2>{leagues(w)[c.div]}</h2><button class="btn quiet small" onClick={() => go('league', 'table')}>Full table</button></header>
       <table><tbody>{t.slice(a, a + 5).map((r, k) => { const x = clubOf(w, r.id); return <tr key={r.id} class={r.id === c.id ? 'mine' : ''}><td class="r" style="width:34px">{a + k + 1}</td><td><span class="row"><Crest club={x} size={22} /><ClubLink c={x} /></span></td><td class="r">{r.p}</td><td class="r">{r.gd > 0 ? `+${r.gd}` : r.gd}</td><td class="r"><b>{r.pts}</b></td></tr>; })}</tbody></table>
     </section>
   );

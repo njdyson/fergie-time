@@ -22,4 +22,6 @@ export const BELOW = make('low', LOWER);
 export const ABROAD = Object.fromEntries(Object.entries(LANDS).map(([k, v]) => [k, make(`${k.toLowerCase()}-`, v)])) as Partial<Record<Nation, Elsewhere[]>>;
 export const CLUBS: ReadonlyMap<string, Elsewhere> = new Map([...BELOW, ...Object.values(ABROAD).flat()].map((c) => [c.id, c]));
 /** The name of any club a player has been at, ours or not. */
-export const clubName = (w: World, id: string): string => w.clubs.find((c) => c.id === id)?.name ?? CLUBS.get(id)?.name ?? 'Another club';
+export const clubName = (w: World, id: string): string => w.clubs.find((c) => c.id === id)?.name ?? w.called?.others[id] ?? CLUBS.get(id)?.name ?? 'Another club';
+/** A club that is only a name, by what this career calls it. */
+export const outside = (w: World, id: string): Elsewhere | undefined => { const c = CLUBS.get(id); return c && { ...c, name: clubName(w, id) }; };

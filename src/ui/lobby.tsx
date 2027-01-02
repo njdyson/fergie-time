@@ -9,7 +9,7 @@ import { played, seasonName, table, winnerOf } from '../world/season.ts';
 import { ageOf, titleOf } from '../world/staff.ts';
 import { ordinal } from '../world/week.ts';
 import { canAim, chairman, goal, introduces, moneyFor, staffOf, type Aim } from '../world/welcome.ts';
-import { LEAGUE_NAMES, type Club, type World } from '../world/types.ts';
+import { leagues, type Club, type World } from '../world/types.ts';
 
 const wait = (s: number): string => (s < 50 ? 'less than a minute' : s < 90 ? 'about a minute' : `about ${Math.round(s / 60)} minutes`);
 /** How far last season has got. */
@@ -77,8 +77,8 @@ function Season({ w, c, over }: { w: World; c: Club; over: boolean }): JSX.Eleme
   // once the summer has come the fixtures are next season's, so what is left is where they finished
   if (over) {
     const h = c.history[c.history.length - 1], s = w.past[w.past.length - 1];
-    return <section class="panel"><header><h2>How it finished</h2></header>{h && <p><b>{ordinal(h.pos)}</b> in the {LEAGUE_NAMES[h.div]}, with {h.pts} points.{s?.up.includes(c.id) ? ` They are going up to the ${LEAGUE_NAMES[0]}.` : s?.down.includes(c.id) ? ` They are going down to the ${LEAGUE_NAMES[1]}.` : ''}</p>}
-      {s && <ul class="list small" style="margin-top:10px"><li><span class="mist">{LEAGUE_NAMES[0]} champions:</span> {clubOf(w, s.champion).name}</li><li><span class="mist">{LEAGUE_NAMES[1]} champions:</span> {clubOf(w, s.second).name}</li><li><span class="mist">Top scorer:</span> {s.scorer[0]}, {s.scorer[2]} goals</li><li><span class="mist">Player of the season:</span> {s.player[0]}</li></ul>}</section>;
+    return <section class="panel"><header><h2>How it finished</h2></header>{h && <p><b>{ordinal(h.pos)}</b> in the {leagues(w)[h.div]}, with {h.pts} points.{s?.up.includes(c.id) ? ` They are going up to the ${leagues(w)[0]}.` : s?.down.includes(c.id) ? ` They are going down to the ${leagues(w)[1]}.` : ''}</p>}
+      {s && <ul class="list small" style="margin-top:10px"><li><span class="mist">{leagues(w)[0]} champions:</span> {clubOf(w, s.champion).name}</li><li><span class="mist">{leagues(w)[1]} champions:</span> {clubOf(w, s.second).name}</li><li><span class="mist">Top scorer:</span> {s.scorer[0]}, {s.scorer[2]} goals</li><li><span class="mist">Player of the season:</span> {s.player[0]}</li></ul>}</section>;
   }
   const t = table(w, c.div), i = t.findIndex((r) => r.id === c.id), from = Math.max(0, Math.min(t.length - 5, i - 2)), games = played(w, c.id).slice(-4).reverse();
   return (

@@ -9,7 +9,7 @@ import type { Pos } from '../engine/types.ts';
 import { christen } from './academy.ts';
 import { clubOf } from './brains.ts';
 import { levelFor } from './clubs.ts';
-import { ABROAD, BELOW, CLUBS, type Elsewhere } from './elsewhere.ts';
+import { ABROAD, BELOW, outside, type Elsewhere } from './elsewhere.ts';
 import { dealFaces } from './faces.ts';
 import { nameFrom, type Nation } from './names.ts';
 import { news } from './news.ts';
@@ -19,7 +19,7 @@ import { famedAway } from './repute.ts';
 import type { World } from './types.ts';
 
 /** Where he plays, if that is a club outside the two divisions. */
-export const awayAt = (p: Player): Elsewhere | undefined => (p.away === undefined ? undefined : CLUBS.get(p.away));
+export const awayAt = (w: World, p: Player): Elsewhere | undefined => (p.away === undefined ? undefined : outside(w, p.away));
 const LAND = new Map<string, Nation>(Object.entries(ABROAD).flatMap(([n, cs]) => cs!.map((c) => [c.id, n as Nation] as const)));
 const ALL = [...BELOW, ...BELOW, ...Object.values(ABROAD).flat()];
 /** A club of about this standing: the nearest of a few. */
@@ -45,7 +45,7 @@ function arrive(w: World, free: boolean, until: number): void {
 }
 /** He signs for somebody else, or goes home. Nobody may be left looking for him. */
 export function goneAway(w: World, p: Player): void {
-  if (w.shortlist.includes(p.id)) news(w, 'market', `${p.first} ${p.last} is off the market`, p.away ? `${awayAt(p)!.name} are keeping him.` : 'He has found a club abroad.', { desk: 'club' });
+  if (w.shortlist.includes(p.id)) news(w, 'market', `${p.first} ${p.last} is off the market`, p.away ? `${awayAt(w, p)!.name} are keeping him.` : 'He has found a club abroad.', { desk: 'club' });
   w.shortlist = w.shortlist.filter((id) => id !== p.id); w.scouts = w.scouts.filter((s) => s.player !== p.id); w.offers = w.offers.filter((o) => o.player !== p.id);
   for (const b of w.briefs ?? []) b.finds = b.finds.filter((f) => f.player !== p.id);
   w.dossiers = w.dossiers?.filter((d) => d.player !== p.id);
@@ -66,5 +66,5 @@ export function newFaces(w: World, open: boolean, shuts: number, share = 1, roun
 }
 /** A club outside that would want him, and what it would pay as a share of the asking price. */
 export function suitor(w: World, p: Player): { club: Elsewhere; share: number } {
-  return { club: someClub(w.rng, (opinion(p) - 0.525) / 0.125 + 0.1 * gauss(w.rng)), share: 0.85 + 0.3 * rand(w.rng) };
+  return { club: outside(w, someClub(w.rng, (opinion(p) - 0.525) / 0.125 + 0.1 * gauss(w.rng)).id)!, share: 0.85 + 0.3 * rand(w.rng) };
 }

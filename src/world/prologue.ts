@@ -19,7 +19,10 @@ import { createWorld, nextSeason } from './world.ts';
 
 /** A world a year early. Careers begin in season 1, so this is season 0. */
 export function yearBefore(seed: string, manager: string, size?: Size): World {
-  const w = createWorld(seed, manager, size);
+  return asYearBefore(createWorld(seed, manager, size));
+}
+/** Put a new world back a year. */
+export function asYearBefore(w: World): World {
   w.season = 0;
   for (const c of w.clubs) c.boss.since = -int(w.rng, 0, 5);
   w.began = Object.fromEntries(w.clubs.flatMap((c) => squadOf(w, c).map((p) => [p.id, { club: c.id, joined: p.joined }])));

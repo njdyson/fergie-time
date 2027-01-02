@@ -10,7 +10,7 @@ import { talkTo } from './talk.tsx';
 import { place } from '../world/season.ts';
 import { titleOf } from '../world/staff.ts';
 import { ordinal } from '../world/week.ts';
-import { LEAGUE_NAMES } from '../world/types.ts';
+import { leagues } from '../world/types.ts';
 
 export interface Entry { page: Page; name: string; badge: JSX.Element | null }
 
@@ -48,7 +48,7 @@ function Panel({ of }: { of: Entry[] }): JSX.Element {
     <>
       <div class="veil" onClick={shut} />
       <div class="menu" ref={box} role="dialog" aria-modal="true" aria-label="Menu">
-        <header><Crest club={c} size={40} /><div class="grow"><b class="clip">{c.name}</b><div class="tiny mist">{ordinal(place(w, c.id))} in the {LEAGUE_NAMES[c.div]}</div></div><button class="shut" aria-label="Close the menu" onClick={shut}><Cross /></button></header>
+        <header><Crest club={c} size={40} /><div class="grow"><b class="clip">{c.name}</b><div class="tiny mist">{ordinal(place(w, c.id))} in the {leagues(w)[c.div]}</div></div><button class="shut" aria-label="Close the menu" onClick={shut}><Cross /></button></header>
         <nav aria-label="Main"><ul>{of.map((x) => <li key={x.page}><button aria-current={x.page === page.value ? 'page' : undefined} onClick={() => to(x.page)}>{x.name}{x.badge}</button></li>)}</ul></nav>
         <h2>Talk to your staff</h2>
         <ul class="people">{(w.staff ?? []).map((s) => <li key={s.id}><button onClick={() => { open.value = false; talkTo(s.id); }}><StaffFace s={s} size={34} plain /><span class="grow"><b>{s.first} {s.last}</b><span class="tiny mist">{titleOf(w, s)}</span>{s.inner?.warned && <span class="tiny amber">Thinking of leaving</span>}</span></button></li>)}</ul>

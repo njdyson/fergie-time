@@ -31,7 +31,7 @@ export function PostMatch({ f, side, r, taught, done, watch, film }: { f: Fixtur
   const others = w.fixtures.filter((q) => q.md === f.md && q.id !== f.id && (f.comp === 'cup' || q.comp === f.comp)), scorers = (s: Side): string => r.goals.filter((g) => g.side === s).map((g) => `${g.name} ${g.label}${g.pen ? ' (pen)' : ''}${g.own ? ' (og)' : ''}`).join(', ');
   const body = (
     <>
-      <section class="panel lit" style="text-align:center"><p class="mist small" style="margin-bottom:10px">{compName(f)}, {f.gate.toLocaleString('en-GB')} in the ground</p>
+      <section class="panel lit" style="text-align:center"><p class="mist small" style="margin-bottom:10px">{compName(w, f)}, {f.gate.toLocaleString('en-GB')} in the ground</p>
         <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:center"><div class="col" style="align-items:center;gap:6px"><Crest club={h} size={58} /><b class="wide">{h.name}</b><span class="tiny mist">{scorers(0)}</span></div><div><div class="big num" style="font-size:clamp(2.6rem,7vw,4.2rem)">{r.score[0]} - {r.score[1]}</div>{r.pens && <div class="mist small">{r.pens[0]} - {r.pens[1]} on penalties</div>}</div><div class="col" style="align-items:center;gap:6px"><Crest club={a} size={58} /><b class="wide">{a.name}</b><span class="tiny mist">{scorers(1)}</span></div></div>
         <div class="row wrap" style="margin-top:16px;justify-content:center">{done && <button class="btn main big" onClick={done}>Continue</button>}<button class="btn big" onClick={() => watch()}>Watch it back</button></div></section>
       <div ref={top} class="reports"><Tabs of={TABS} value={at} onPick={setAt} /><div class="stack pane" role="tabpanel" aria-label={TABS.find(([k]) => k === at)![1]}>

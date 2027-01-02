@@ -16,6 +16,8 @@ import type { Turn } from '../world/ground.ts';
 import { askCoach, landSession, sessionFor, training } from '../world/coaching.ts';
 import { askAcademy, landTrial, trialFor } from '../world/academy.ts';
 import { pool } from '../match/pool.ts';
+import { openReal } from '../world/real.ts';
+import { fetchReal } from './realfile.tsx';
 import { account, cloudSlots, exportFile, fetchCloud, isKept, loadSlot, overrule, save, saveState, settle, settled, standing, takeCloud, unpackFile } from './saves.ts';
 import { cards, discard, dropFilm, keep, openCupboard, putAll, syncFilm, takeAll } from './cupboard.ts';
 import { listed, openReel, type Card, type Reel } from '../match/film.ts';
@@ -137,12 +139,19 @@ export const year = signal<Year | null>(null);
 export const taking = signal<{ club: string; deal: Deal; /** what the club was called before you */ was: Rename } | null>(null);
 
 /** Build the world a year early and play that year in the background, while you choose a club and meet its people. */
-export function begin(seed: string, manager: string, size: Size): void {
-  const w = yearBefore(seed, manager, size);
+export function begin(seed: string, manager: string, size: Size): void { enter(yearBefore(seed, manager, size)); void playYear(); }
+/** The same with the real clubs and players, whose last season is already known. */
+export async function beginReal(seed: string, manager: string): Promise<void> {
+  const was = world, w = openReal((await unpackFile(await fetchReal())).world, seed, manager);
+  // another career was opened while it was coming
+  if (world !== was || mode.value !== 'start') return;
+  enter(w);
+  year.value = { done: 1, of: 1, left: 0, over: true };
+}
+function enter(w: World): void {
   world = w; norms = null; scoutsAt.value = {}; coachAt.value = null; groundAt.value = null; training_ = null; trialsAt.value = {};
   slot = `c${Date.now().toString(36)}`; working.value = null; taking.value = null;
   rev.value++;
-  void playYear();
 }
 /** Also picks up again from the last matchday finished, if it was cut short. */
 export async function playYear(): Promise<void> {
@@ -246,7 +255,7 @@ const MATCHES = 3;
 /** Put away what the scouts filmed today, and throw out what is no longer wanted. */
 async function keepScouted(w: World, season: number, md: number, day: Today, results: Played[]): Promise<void> {
   const club = (id: string): Card['home'] => { const c = clubOf(w, id); return { id, name: c.name, short: c.short, colours: c.colours }; };
-  const reels = results.flatMap(({ id, report, film }) => { const f = day.fixtures.find((x) => x.id === id)!; return (film ?? []).map(({ who, reel }) => ({ reel, card: { match: `${season}-${id}`, part: 'scouted' as const, who, season, md, comp: compName(f), home: club(f.home), away: club(f.away), side: null, score: report.score, pens: report.pens, scenes: listed(reel.passages) } })); });
+  const reels = results.flatMap(({ id, report, film }) => { const f = day.fixtures.find((x) => x.id === id)!; return (film ?? []).map(({ who, reel }) => ({ reel, card: { match: `${season}-${id}`, part: 'scouted' as const, who, season, md, comp: compName(world!, f), home: club(f.home), away: club(f.away), side: null, score: report.score, pens: report.pens, scenes: listed(reel.passages) } })); });
   const home = slot;
   if (reels.length) await keep(home, season, reels);
   if (world !== w) return;

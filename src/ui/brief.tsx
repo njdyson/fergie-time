@@ -8,13 +8,13 @@ import { readBrief, type Limits, type Reading } from '../world/brief.ts';
 import { nationName } from '../world/names.ts';
 import { cheapFor, field, jobsOf, modestFor, wanted } from '../world/scouting.ts';
 import { LOOKS } from '../world/seen.ts';
-import { LEAGUE_NAMES } from '../world/types.ts';
+import { leagues } from '../world/types.ts';
 
 export const limitWords = (l: Limits): Array<[keyof Limits, string]> => ([
   ['maxAge', l.maxAge && `${l.maxAge} or younger`], ['minAge', l.minAge && `${l.minAge} or older`], ['fee', l.fee !== undefined && `up to ${money(l.fee)}`], ['wage', l.wage !== undefined && `wants up to ${money(l.wage)} a week`],
   ['tall', l.tall && `${l.tall.toFixed(2)}m or taller`], ['small', l.small && `${l.small.toFixed(2)}m or shorter`], ['nations', l.nations?.length && `from ${l.nations.map(nationName).join(' or ')}`], ['foot', l.foot && (l.foot > 0 ? 'right footed' : 'left footed')], ['free', l.free && 'without a club'], ['sale', l.sale && 'could be available'],
   ['ends', l.ends && 'contract nearly up'], ['cheap', l.cheap && `cheap for us, up to ${money(cheapFor(W()))}`], ['modest', l.modest && `wants up to ${money(modestFor(W()))} a week, like most of our men`], ['both', l.both && 'good with both feet'],
-  ['better', l.better && 'better than our man'], ['league', l.league && (l.league === 'ours' ? 'plays in our division' : `plays in the ${LEAGUE_NAMES[l.league === 'top' ? 0 : 1]}`)], ['value', l.value && 'good value'],
+  ['better', l.better && 'better than our man'], ['league', l.league && (l.league === 'ours' ? 'plays in our division' : `plays in the ${leagues(W())[l.league === 'top' ? 0 : 1]}`)], ['value', l.value && 'good value'],
 ] as Array<[keyof Limits, string | false | undefined]>).filter((x): x is [keyof Limits, string] => !!x[1]);
 
 /** What he is going to look for, as he would say it. */

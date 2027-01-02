@@ -14,7 +14,7 @@ import { roundOn } from './season.ts';
 import { staffWages } from './staff.ts';
 import { blankBooks, settle } from './money.ts';
 import { awayAt, goneAway, newFaces, suitor } from './outsiders.ts';
-import { CLUBS } from './elsewhere.ts';
+import { outside } from './elsewhere.ts';
 import type { Club, Offer, World } from './types.ts';
 
 /** Two windows: before round 6, and around the turn of the year. */
@@ -62,7 +62,7 @@ export const clubOfPlayer = (w: World, id: string): Club | null => w.clubs.find(
 export const wageBill = (w: World, c: Club): number => squadOf(w, c).reduce((s, p) => s + p.wage, 0) + (c.id === w.me ? staffWages(w) : 0);
 
 /** Who he plays for, at home or away. Null for a man without a club. */
-export const playsFor = (w: World, p: Player, c: Club | null | undefined = clubOfPlayer(w, p.id)): string | null => c?.name ?? awayAt(p)?.name ?? null;
+export const playsFor = (w: World, p: Player, c: Club | null | undefined = clubOfPlayer(w, p.id)): string | null => c?.name ?? awayAt(w, p)?.name ?? null;
 /** What his club would want for him, in thousands. Nothing, if he has none. */
 export function asking(w: World, c: Club | null | undefined, p: Player): number {
   // they have put him up for sale, and want about what he is worth
@@ -83,7 +83,7 @@ export function demand(w: World, p: Player, to: Club): number {
 }
 /** Would he come? Returns the reason he would not. */
 export function refuses(w: World, p: Player, to: Club): string | null {
-  const from = clubOfPlayer(w, p.id), away = awayAt(p);
+  const from = clubOfPlayer(w, p.id), away = awayAt(w, p);
   if (away) return away.rep - to.rep > 0.35 + 0.25 * (0.5 - p.mind.ego) + (p.age > 30 ? 0.15 : 0) ? 'does not want to drop down to your level' : to.rep - away.rep < 0.15 && opinion(p) - levelFor(to.rep) > 0.14 + 0.1 * (0.5 - p.mind.ego) && p.age < 32 ? 'is waiting for a bigger club than yours' : null;
   // without a club he can afford to wait, until the weeks start to go by
   if (!from) return opinion(p) - levelFor(to.rep) > 0.07 + 0.004 * w.md ? 'is waiting for a bigger club than yours' : null;
@@ -266,7 +266,7 @@ export function sign(w: World, id: string, fee: number, wage?: number): { ok: bo
 export function answer(w: World, offerId: number, yes: boolean): string {
   const o = w.offers.find((x) => x.id === offerId);
   if (!o) return 'That offer has gone.';
-  const p = w.players[o.player]!, buyer = w.clubs.find((c) => c.id === o.from) ?? { ...CLUBS.get(o.from)!, cash: Infinity };
+  const p = w.players[o.player]!, buyer = w.clubs.find((c) => c.id === o.from) ?? { ...outside(w, o.from)!, cash: Infinity };
   w.offers = w.offers.filter((x) => x !== o);
   if (!yes) {
     if (p.unhappy || buyer.rep > clubOf(w, w.me).rep + 0.15) {

@@ -50,6 +50,8 @@ export interface Player extends Squaddie {
   look: number;
   /** his portrait in the library, once dealt */
   face?: number;
+  /** where his own portrait is, if he came with one: see real.ts */
+  mug?: string;
   joined: number;
   listed: boolean;
   /** a habit the coaches are working on, only for my players */

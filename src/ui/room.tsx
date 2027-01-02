@@ -25,6 +25,8 @@ const SAY: Record<string, string> = {
 };
 /** These set many things against each other at once, which an upright phone has no room for. */
 const WIDE = ['plot', 'worked'];
+/** What can be read from season totals alone. With real teams that is all there is of the season before. */
+const totals = (t: string): boolean => t === 'players' || t === 'plot';
 export function Room(): JSX.Element {
   const w = W(), want = tab.value.room ?? 'players', t = phone.value && WIDE.includes(want) ? 'players' : want, s = looking(), last = w.numbers?.last;
   return (
@@ -33,7 +35,7 @@ export function Room(): JSX.Element {
       {!(small.value && t === 'last') && <div class="row between wrap"><h1><span class="name">Analysis</span><Info about="this page" text={SAY[t]! + (phone.value ? '\nTurn the phone on its side, or use a bigger screen, for two more: Patterns, and Did it work?' : '')} /></h1>
         {last && t !== 'last' && <Seg label="Season" of={[['now', seasonName(w.season)], ['last', seasonName(last.season)]]} value={inPast() ? 'last' : 'now'} onPick={(k) => { asked.value = k === 'last'; }} />}</div>}
       <Tabs of={[['players', 'Players'], ['last', phone.value ? 'Last match' : 'Review last match'], ['plot', 'Patterns'], ['study', 'Opponent'], ['worked', 'Did it work?']].filter(([k]) => !phone.value || !WIDE.includes(k!)) as Array<[string, string]>} value={t} onPick={(k) => { tab.value = { ...tab.value, room: k }; }} />
-      {t === 'last' ? <LastMatch /> : !s.games.length ? <section class="panel"><p class="empty">{inPast() ? 'Nothing was kept from that season.' : 'Nothing to study yet. Every match in both divisions is counted from the next one on.'}{!inPast() && last ? ' Last season\'s figures are still here if you want them.' : ''}</p></section>
+      {t === 'last' ? <LastMatch /> : !s.games.length && !(totals(t) && Object.keys(s.men).length) ? <section class="panel"><p class="empty">{inPast() ? `Nothing was kept of the matches that season.${Object.keys(s.men).length ? ' Players has what everybody did in it.' : ''}` : 'Nothing to study yet. Every match in both divisions is counted from the next one on.'}{!inPast() && last ? ' Last season\'s figures are still here if you want them.' : ''}</p></section>
         : t === 'players' ? <Players s={s} /> : t === 'plot' ? <Plot s={s} /> : t === 'study' ? <Study s={s} /> : <Worked s={s} />}
       {t !== 'last' && s.from > 0 && s.games.length > 0 && <p class="tiny haze">Counted from matchday {s.from + 1}. Earlier matches were played before these figures were kept.</p>}
     </>

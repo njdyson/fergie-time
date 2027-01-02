@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { accept, begin, hasWorld, mode, W } from './store.ts';
+import { accept, begin, beginReal, hasWorld, mode, say, W } from './store.ts';
+import { owner } from './account.ts';
+import { RealFile, realReady } from './realfile.tsx';
 import { YearBar } from './lobby.tsx';
 import { Info } from './hint.tsx';
 import { Crest, money, Seg } from './kit.tsx';
@@ -9,17 +11,21 @@ import { target } from '../world/world.ts';
 import { schoolOf, squadOf } from '../world/brains.ts';
 import { title } from '../world/style.ts';
 import { onFresh } from './title.tsx';
-import type { Club } from '../world/types.ts';
-import { LEAGUE_NAMES } from '../world/types.ts';
+import { leagues, type Club } from '../world/types.ts';
 
-const fresh = (size: Size): void => begin(`${Date.now().toString(36)}${Math.floor(Math.random() * 1e9).toString(36)}`, 'The Gaffer', size);
+const seed = (): string => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e9).toString(36)}`;
+const fresh = (size: Size): void => begin(seed(), 'The Gaffer', size);
 onFresh(() => fresh(SMALL));
+const TEAMS = 'Who you will find when you get there.\nInvented | every career has different players, managers and stories, and finding out who is good is half the job.\nReal | the clubs and players of the 2026/27 season, as good at each thing as they are in life. They grow old and retire like anybody else, and those who come after them are invented.';
 const SIZES = { small: SMALL, full: FULL };
 const SIZE = 'How many clubs there are in this career. It cannot be changed once you have started.\n32 clubs | sixteen in each division, and 30 league matches a season.\n44 clubs | twenty in the First Division and twenty-four in the Second, as in England. That is 38 league matches or 46, with some in midweek, and a longer cup. The season before you arrive takes about twice as long to finish.';
 
 export function Start(): JSX.Element {
   const w = W();
-  const [name, setName] = useState(''), [pick, setPick] = useState<string>(''), [div, setDiv] = useState<0 | 1>(1), [edit, setEdit] = useState(false), [own, setOwn] = useState({ name: '', short: '', a: '#e23b4a', b: '#ffffff' });
+  const [name, setName] = useState(''), [pick, setPick] = useState<string>(''), [div, setDiv] = useState<0 | 1>(1), [edit, setEdit] = useState(false), [own, setOwn] = useState({ name: '', short: '', a: '#e23b4a', b: '#ffffff' }), [ready, setReady] = useState(false), [coming, setComing] = useState(false), [add, setAdd] = useState(false);
+  useEffect(() => { void realReady().then(setReady); }, []);
+  const real = !!w?.called, clear = (): void => { setPick(''); setEdit(false); };
+  const bring = (): void => { setComing(true); beginReal(seed(), 'The Gaffer').then(clear).catch((e: Error) => say(e.message, true)).finally(() => setComing(false)); };
   const clubs = useMemo(() => (hasWorld() ? w.clubs.filter((c) => c.div === div).sort((a, b) => b.rep - a.rep) : []), [w, div]);
   const c = w.clubs.find((x) => x.id === pick) ?? null;
   const go = (): void => {
@@ -30,11 +36,13 @@ export function Start(): JSX.Element {
   return (
     <div class="shell"><main class="page" style="max-width:1180px">
       <div class="row between wrap"><h1>Take a job</h1><button class="btn quiet" onClick={() => { mode.value = 'title'; }}>Back</button></div>
-      <p class="note">Every world is new: different players, different managers, different stories. Second division clubs are the best place to learn. The money and the expectations are smaller.</p>
-      <div class="row wrap"><span class="mist">League size<Info about="league size" text={SIZE} /></span><Seg label="League size" of={[['small', '32 clubs'], ['full', '44 clubs']]} value={w.clubs.length > 32 ? 'full' : 'small'} onPick={(k) => { if (SIZES[k][0] + SIZES[k][1] !== w.clubs.length) { setPick(''); setEdit(false); fresh(SIZES[k]); } }} /></div>
+      <p class="note">{real ? 'The clubs and players of 2026/27. What happens to them from here is up to you.' : 'Every world is new: different players, different managers, different stories.'} {real ? `${leagues(w)[1]} clubs` : 'Second division clubs'} are the best place to learn. The money and the expectations are smaller.</p>
+      {(ready || owner.value) && <div class="row wrap"><span class="mist">Teams<Info about="real teams" text={TEAMS} /></span><Seg label="Teams" of={[['made', 'Invented'], ['real', coming ? 'Getting them' : 'Real']]} value={real || coming ? 'real' : 'made'} onPick={(k) => { if (coming) return; if (k === 'real') { if (real) return; if (ready) bring(); else setAdd(true); } else if (real) { clear(); fresh(SMALL); } }} />{owner.value && ready && <button class="btn quiet small" onClick={() => setAdd(true)}>Change the file</button>}</div>}
+      {add && <RealFile ready={ready} close={() => setAdd(false)} done={(on) => { setAdd(false); setReady(on); if (on) bring(); else if (real) { clear(); fresh(SMALL); } }} />}
+      {!real && <div class="row wrap"><span class="mist">League size<Info about="league size" text={SIZE} /></span><Seg label="League size" of={[['small', '32 clubs'], ['full', '44 clubs']]} value={w.clubs.length > 32 ? 'full' : 'small'} onPick={(k) => { if (SIZES[k][0] + SIZES[k][1] !== w.clubs.length) { clear(); fresh(SIZES[k]); } }} /></div>}
       <YearBar />
       <div class="cols two">
-        <section class="panel flush"><header><h2>{LEAGUE_NAMES[div]}</h2><div class="seg" role="group" aria-label="Division"><button aria-pressed={div === 1} onClick={() => setDiv(1)}>Second</button><button aria-pressed={div === 0} onClick={() => setDiv(0)}>First</button></div></header>
+        <section class="panel flush"><header style="flex-wrap:wrap"><h2>{leagues(w)[div]}</h2><div class="seg" role="group" aria-label="Division" style="flex-wrap:nowrap"><button aria-pressed={div === 1} onClick={() => setDiv(1)}>{real ? leagues(w)[1] : 'Second'}</button><button aria-pressed={div === 0} onClick={() => setDiv(0)}>{real ? leagues(w)[0] : 'First'}</button></div></header>
           <div class="scroll"><table><thead><tr><th>Club</th><th class="hide-s">The board want</th><th class="r">Squad worth</th><th class="r">Money</th></tr></thead><tbody>{clubs.map((x) => <tr key={x.id} class="press" style={x.id === pick ? 'background:var(--steel);box-shadow:inset 3px 0 0 var(--lamp)' : ''} onClick={() => { setPick(x.id); if (innerWidth < 960) setTimeout(() => document.getElementById('offer')?.scrollIntoView({ behavior: 'smooth' }), 40); }}><td><button class="row" aria-pressed={x.id === pick}><Crest club={x} size={28} /><b>{x.name}</b></button></td><td class="hide-s mist">{target(w, x).text}</td><td class="r">{money(squadOf(w, x).reduce((a, p) => a + p.value, 0))}</td><td class="r">{money(x.cash)}</td></tr>)}</tbody></table></div>
         </section>
         <section id="offer" class="panel lit col" style="position:sticky;top:20px;align-self:start">

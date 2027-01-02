@@ -128,6 +128,8 @@ export interface World {
   calendar: Matchday[];
   me: string;
   manager: string;
+  /** the names that came with a world made from a file: its leagues, its cup, and clubs outside the two divisions: see real.ts */
+  called?: { leagues: [string, string]; cup: string; others: Record<string, string> };
   clubs: Club[];
   players: Record<string, Player>;
   /** where everybody was when the year before the career began. Gone once it does: see prologue.ts */
@@ -195,5 +197,6 @@ export interface World {
   settings: { autoSubs: boolean };
 }
 
-export const LEAGUE_NAMES = ['First Division', 'Second Division'] as const;
-export const CUP_NAME = 'League Cup';
+/** What the two divisions and the cup are called, unless this world has names of its own. */
+export const leagues = (w: Pick<World, 'called'>): readonly [string, string] => w.called?.leagues ?? ['First Division', 'Second Division'];
+export const cupName = (w: Pick<World, 'called'>): string => w.called?.cup ?? 'League Cup';
