@@ -30,6 +30,8 @@ The two disagree often enough to be worth reading. Over eight new careers, abili
 
 After four matchdays with us he is described in words, as the others are.
 
+Those words come from `src/world/manners.ts`: his manner, how careful or bold he is, and how good he is at his job, each from a list written by hand and the same for him wherever he appears. No two of our staff are ever given the same line (`setApart`). Nick asked for this after seeing "Knows the game well" on nearly all of them. They need no AI key. The chat is given them too, as what others say of him, and told not to repeat them.
+
 ## What each does
 
 | Job | What a better one changes |

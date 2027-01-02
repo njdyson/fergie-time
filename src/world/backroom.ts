@@ -11,6 +11,7 @@
 import { chance, gauss, makeRng, pick, rand, type Rng } from '../engine/rng.ts';
 import { clamp } from '../engine/pitch.ts';
 import { staffFace } from './faces.ts';
+import { setApart } from './manners.ts';
 import { money } from './market.ts';
 import { fullName, makeName, settleName } from './names.ts';
 import { aSeason, giveRecord, payFor, thoughtOf } from './records.ts';
@@ -57,6 +58,7 @@ export function openBackroom(w: World): void {
   if (!c || !w.staff) return;
   setRoles(w, c);
   for (const s of w.staff) if (s.wage === undefined) giveRecord(w, s, c.rep, s.since, c.id);
+  w.staff.forEach((s, i, all) => setApart(s, all.slice(0, i)));
   if (!w.hands) { w.hands = []; topUp(w, dice(w, 'hands')); }
 }
 
@@ -140,7 +142,9 @@ export function hire(w: World, id: string, outId?: string): { ok: boolean; say: 
   const duty = instead ?? wanting(w.staff!.filter((x) => !x.standIn), s);
   if (duty) s.duty = duty;
   // whoever was helping out makes way, unless this one has come for the academy
-  w.staff = inOrder([...w.staff!.filter((x) => !(x.standIn && x.job === s.job && duty !== 'youth')), s]);
+  const rest = w.staff!.filter((x) => !(x.standIn && x.job === s.job && duty !== 'youth'));
+  setApart(s, rest);
+  w.staff = inOrder([...rest, s]);
   return { ok: true, say: `${fullName(s)} joins your staff.` };
 }
 
@@ -150,7 +154,9 @@ export function hire(w: World, id: string, outId?: string): { ok: boolean; say: 
 function standIn(w: World, job: Job): Staff {
   const r = makeRng(`${w.seed}-standin-${w.ids++}`), n = { ...makeName(r, 2), name: '' }, look = Math.floor(rand(r) * 1e9), all = [...(w.hands ?? []), ...(w.staff ?? [])];
   settleName(r, n, new Set([...Object.values(w.players).map(fullName), ...all.map(fullName)]), new Set(all.map((s) => s.last)));
-  return { id: `t${w.ids}-${w.me}`, job, ...n, ...staffFace(w, { ...n, look }), since: w.season, look, manner: pick(r, MANNERS), bold: 0.5, eye: r2(0.15 + 0.1 * rand(r)), ...(job === 'coach' ? { field: pick(r, ['defence', 'attack', 'fitness'] as const), duty: 'first' as const } : {}), record: [], fame: 0.1, wage: 0, standIn: true };
+  const s: Staff = { id: `t${w.ids}-${w.me}`, job, ...n, ...staffFace(w, { ...n, look }), since: w.season, look, manner: pick(r, MANNERS), bold: 0.5, eye: r2(0.15 + 0.1 * rand(r)), ...(job === 'coach' ? { field: pick(r, ['defence', 'attack', 'fitness'] as const), duty: 'first' as const } : {}), record: [], fame: 0.1, wage: 0, standIn: true };
+  setApart(s, w.staff ?? []);
+  return s;
 }
 /** What he is in the middle of, if anything, which somebody else has to take over or nobody does. */
 export const midJob = (w: World, s: Staff): boolean => { const n = scoutsOf(w).indexOf(s); return n >= 0 && onJob(w, n); };

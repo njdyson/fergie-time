@@ -8,6 +8,7 @@ import { gauss, int, makeRng, rand, type Rng } from '../engine/rng.ts';
 import { clamp } from '../engine/pitch.ts';
 import type { SkillKey } from '../engine/types.ts';
 import { staffFace } from './faces.ts';
+import { setApart } from './manners.ts';
 import { fullName, makeName, settleName, type Nation } from './names.ts';
 import type { Club, World } from './types.ts';
 import type { Within } from './aides.ts';
@@ -34,6 +35,8 @@ export interface Staff {
   age: number; since: number;
   look: number; face: number;
   manner: Manner;
+  /** which of the many ways to put it he is described in: see manners.ts. Missing for the first */
+  tone?: number;
   /** 0 to 1: caution against ambition. It colours what he says when you talk to him. */
   bold: number;
   /** 0 to 1: how good he is at his job. Never shown: his record is what there is to go on */
@@ -74,6 +77,7 @@ export const staffId = (season: number, club: string, i: number): string => `s${
 export function hireStaff(w: World, c: Club, season = w.season): void {
   const r = makeRng(`${w.seed}-staff-${c.id}-${season}`), turn = int(r, 0, 3), all: Staff[] = [];
   TEAM.forEach(([job, duty], i) => all.push(newcomer(w, c, r, job, { id: staffId(season, c.id, i), season, manner: MANNERS[(turn + i) % 4]!, duty }, all)));
+  all.forEach((s, i) => setApart(s, all.slice(0, i)));
   w.staff = all;
 }
 /** Somebody as good as the club can expect. `mates` are those he must not be mistaken for. */
@@ -88,6 +92,7 @@ function newcomer(w: World, c: Club, r: Rng, job: Job, x: { id: string; season: 
 /** A youth coach for a club that has none, as every club has to begin with. */
 export function addYouthCoach(w: World, c: Club): Staff {
   const r = makeRng(`${w.seed}-youth-coach-${c.id}-${w.season}`), s = newcomer(w, c, r, 'coach', { id: `y${w.season}-${c.id}`, season: w.season, manner: MANNERS[int(r, 0, 3)]!, duty: 'youth' }, w.staff ?? []);
+  setApart(s, w.staff ?? []);
   w.staff = inOrder([...(w.staff ?? []), s]);
   return s;
 }
@@ -118,22 +123,6 @@ const FIELD_JOB: Record<Field, string> = { youth: 'Assistant coach', defence: 'D
 /** What he is called here. The coach in charge has the plain title. */
 export const titleOf = (w: World, s: Staff): string => (s.duty === 'youth' ? 'Youth coach' : s.duty === 'rivals' ? 'Opposition scout' : s.duty === 'talent' ? 'Talent scout' : s.job === 'coach' && s.field && w.staff?.includes(s) && coachOf(w) !== s ? FIELD_JOB[s.field] : JOB_NAME[s.job]);
 export const ageOf = (w: World, s: Staff): number => s.age + w.season - s.since;
-
-const TALKS: Record<Manner, string> = { warm: 'Puts an arm round people', blunt: 'Says it straight', dry: 'Never raises his voice', keen: 'Lives for match day' };
-/** What anybody in the game could tell you about him. */
-export function manner(s: Staff): string {
-  const nerve = s.job === 'scout'
-    ? s.bold > 0.62 ? 'and likes a gamble on talent' : s.bold < 0.38 ? 'and only backs players he is sure of' : 'and weighs talent against risk'
-    : s.bold > 0.62 ? 'and would always rather attack' : s.bold < 0.38 ? 'and likes things kept tight' : 'and has no favourite way to play';
-  return `${TALKS[s.manner]}, ${nerve}.`;
-}
-/** What you learn about him in a month of working together. */
-export function character(s: Staff): string {
-  if (s.standIn) return `${manner(s)} Helping out until you find somebody.`;
-  if (s.fresh) return `${manner(s)} He has only just joined.`;
-  const eye = s.eye > 0.72 ? 'Misses very little.' : s.eye > 0.5 ? 'Knows the game well.' : s.eye > 0.32 ? 'Sound, but he can be wrong.' : 'Still learning the job.';
-  return `${manner(s)} ${eye}`;
-}
 
 // ── What the coaches are worth ──────────────────────────────────────────────
 

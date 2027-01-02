@@ -11,7 +11,8 @@ import { onProspect, onTalent, PROSPECT, prospects, type Prospect } from '../wor
 import { Info } from './hint.tsx';
 import { FilmButton } from './scoutfilm.tsx';
 import { talkTo } from './talk.tsx';
-import { character, scoutNo, scoutsOf, type Staff } from '../world/staff.ts';
+import { scoutNo, scoutsOf, type Staff } from '../world/staff.ts';
+import { character } from '../world/manners.ts';
 import { asking } from '../world/market.ts';
 import type { Player } from '../world/player.ts';
 import { inBrief, judged, onRecord, SCOUTS, wanted } from '../world/scouting.ts';

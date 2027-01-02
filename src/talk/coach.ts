@@ -14,7 +14,8 @@ import { keySkills, SKILL_NAME, type Player } from '../world/player.ts';
 import { dateOf } from '../world/season.ts';
 import { coachOnLad, potAt } from '../world/academy.ts';
 import { ALL_POS } from '../engine/roles.ts';
-import { character, coachOf, titleOf, youthCoachOf } from '../world/staff.ts';
+import { coachOf, titleOf, youthCoachOf } from '../world/staff.ts';
+import { character } from '../world/manners.ts';
 import type { Drill, World } from '../world/types.ts';
 import { DRILL_NAMES, ordinal } from '../world/week.ts';
 import { arr, find, man, MANNERS, none, obj, pc, VOICE } from './assistant.ts';
@@ -26,7 +27,8 @@ export function coachBrief(w: World, s = coachOf(w)): string {
   const c = clubOf(w, w.me), boss = coachOf(w), help = s !== boss;
   return `You are ${s.first} ${s.last}, ${titleOf(w, s).toLowerCase()} of ${c.name}, a football club. You are talking to ${w.manager}, the manager. ${s.duty === 'youth' ? `You look after the academy and the young players, and ${boss.first} ${boss.last} runs the training` : help ? `${boss.first} ${boss.last} runs the training and you help him with it` : 'You run the training'}. The manager has the last word on it.
 
-Your character: ${character(s)} ${VOICE[s.manner]}
+What people say about you, which you never mention yourself: ${character(s)}
+${VOICE[s.manner]}
 ${lifeOf(w, s)}
 
 How you talk

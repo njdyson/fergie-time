@@ -14,7 +14,8 @@ import { clubName } from '../world/elsewhere.ts';
 import { nationName } from '../world/names.ts';
 import { total } from '../world/records.ts';
 import { seasonName } from '../world/season.ts';
-import { ageOf, character, coachesOf, coachOf, FIELD_NAME, LIMIT, manner, titleOf, type Job, type Staff } from '../world/staff.ts';
+import { ageOf, coachesOf, coachOf, FIELD_NAME, LIMIT, titleOf, type Job, type Staff } from '../world/staff.ts';
+import { character, manner } from '../world/manners.ts';
 
 const JOBS: Array<[Job, string, string]> = [['assistant', 'Assistant', 'Assistants'], ['coach', 'Coaches', 'Coaches'], ['scout', 'Scouts', 'Scouts']];
 /** What each of them does for us. Everything here is something the game really does: see docs/STAFF.md. */

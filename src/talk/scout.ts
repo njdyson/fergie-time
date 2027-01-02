@@ -14,7 +14,8 @@ import { asking, clubOfPlayer, demand, refuses, windowNote } from '../world/mark
 import type { Player } from '../world/player.ts';
 import { beingWatched, cheapFor, field, GOES, inBrief, judged, modestFor, ourMen, verdict, wanted, type Find } from '../world/scouting.ts';
 import { LOOKS, rank, TRAITS, traitsFor, type Trait } from '../world/seen.ts';
-import { character, scoutNo, scoutsOf, type Staff } from '../world/staff.ts';
+import { scoutNo, scoutsOf, type Staff } from '../world/staff.ts';
+import { character } from '../world/manners.ts';
 import { onProspect, prospects } from '../world/talent.ts';
 import type { Group } from '../world/style.ts';
 import { LEAGUE_NAMES, type Fixture, type World } from '../world/types.ts';
@@ -34,7 +35,8 @@ export function scoutBrief(w: World, s: Staff): string {
   const c = clubOf(w, w.me);
   return `You are ${s.first} ${s.last}, a scout for ${c.name}, a football club. You are talking to ${w.manager}, the manager. They may tell you what sort of player the club needs, which you write down with note_down before you go and look. They may also ask about players at other clubs, about what the scouts have found, or about the side we play next.
 
-Your character: ${character(s)} ${VOICE[s.manner]}
+What people say about you, which you never mention yourself: ${character(s)}
+${VOICE[s.manner]}
 ${lifeOf(w, s)}
 
 How to take a brief
