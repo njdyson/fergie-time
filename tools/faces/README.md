@@ -25,5 +25,5 @@ Look at every sheet and at `pairs.png` before building. Some sheets come back wi
 
 - `library/` holds what the next batch needs: every man's description (`plan.json`), his bones (`bones.json`) and the measurements of his finished face (`measured.npz`). The painted sheets themselves are not kept.
 - Saves remember a man by his number, so men are only ever added to the end.
-- The library is sized for about ten seasons of a career with 32 clubs, taking the most men of each kind that any of eight test careers needed, and then about 700 more for the men who come on to the market from outside the leagues. After that, players without a face get a plain silhouette until more are added.
+- The library is sized for about ten seasons, taking the most men of each kind that any of eight test careers needed. After that, players without a face get a plain silhouette until more are added.
 - Men who start older only have the pictures they need: one if they start past thirty, two if they start in their prime.
