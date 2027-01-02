@@ -79,6 +79,12 @@ export const WAYS = {
   up: 4.209,
   /** How much wider they stand with it. */
   spread: 0.1899,
+  /** How much more he looks for a team-mate who has the beating of his man, as a log. */
+  mismatch: 0.3,
+  /** How much more he looks to the side his manager wants to attack down, as a log. */
+  ordered: 0.4,
+  /** How much closer an eye they keep on the man who can hurt them most. */
+  marked: 3,
   /** How much less he fancies hanging on for each second after the first few, with somebody near, as a log. */
   linger: 0.7285,
 };

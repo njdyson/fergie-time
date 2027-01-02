@@ -103,7 +103,9 @@ How often is he right? `npm run lab:rivals -- claims <world>...` splits each sid
 
 ### Does it pay to change tactics for them?
 
-Hardly, on the engine as of January 2027. 7,000 matches in two worlds (`npm run lab:rivals -- orders` and `read`) gave one side random orders against an opponent playing its own way. The figures are expected goals, for moving an order from 10 to 90:
+More than it used to. This was measured twice.
+
+On the engine of 1 January 2027, hardly. 7,000 matches in two worlds (`npm run lab:rivals -- orders` and `read`) gave one side random orders against an opponent playing its own way. The figures are expected goals, for moving an order from 10 to 90:
 
 | Order | Against anybody | How much that differs from one opponent to the next |
 |---|---|---|
@@ -119,5 +121,22 @@ Hardly, on the engine as of January 2027. 7,000 matches in two worlds (`npm run 
 Each is give or take 0.04. The last column has the luck taken out, and its true value could be anything up to about 0.1 more. So the best plan is nearly the same whoever you play: knowing an opponent perfectly and setting every order to suit would be worth a few hundredths of a goal a match. Nothing on the report says which order to change either. The best candidate, a high line against a side that gets beaten one against one, showed in the first world and not in the second. Attacking the weaker full back's side gained nothing in the world where that was tried.
 
 That is why the scout gives no advice on tactics. If the engine changes so that a high line suffers against quick forwards, or a weak flank can be picked on, measure this again: the last column is the one to watch.
+
+**On the engine after the opponent round (2 January 2027)** the last column is two to four times as big. One world, 3,200 matches:
+
+| Order | Against anybody | How much that differs from one opponent to the next |
+|---|---|---|
+| Counter-pressing | 0.00 | 0.32 |
+| Pressing | -0.17 | 0.27 |
+| Mentality | +0.19 | 0.23 |
+| Defensive line | +0.16 | 0.20 |
+| Directness | +0.18 | 0.16 |
+| Width | -0.03 | 0.15 |
+| Compactness | +0.23 | 0.11 |
+| Marking | +0.33 | 0.11 |
+| Tempo | -0.24 | 0.00 |
+| Attack down the left rather than the right | +0.03 | 0.00 |
+
+The true values in the last column could be about 0.1 more. What the report says begins to point at the right order, too: a high line looked worth less against sides who play long or beat their man, and counter-pressing worth less against sides who keep the ball and more against those who go long. Each of those is two to three standard errors, out of 180 questions asked, in one world. So measure a second world before the scout says any of it. "Where to attack" was pulled harder in this run than in the version that was kept.
 
 Telling our men about theirs beforehand was tried too, through what the engine already has for it: a man is wary of one who has beaten him before (`foes`, `respect`). 400 matches, each played with nothing said, with the scout's view of each man, with the opposite of it, wary of everybody and afraid of nobody. None moved the balance of expected goals by more than luck (give or take 0.06), not even the opposite of the truth. So film of the next opponent would be for show, and was not built.

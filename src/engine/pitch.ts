@@ -177,7 +177,8 @@ export function pressureOn(S: MatchState, p: MP): number {
     if (q.off || q.down > S.tick) continue;
     const dx = q.x + q.vx * 0.2 - p.x, dy = q.y + q.vy * 0.2 - p.y;
     const d2 = dx * dx + dy * dy;
-    if (d2 < 49) sum += Math.exp(-Math.sqrt(d2) / 1.9);
+    // a man he has just gone past is behind it, for now
+    if (d2 < 49) sum += Math.exp(-Math.sqrt(d2) / 1.9) * (q.beat > S.tick ? 0.25 : 1);
   }
   return sum * 1.6;
 }

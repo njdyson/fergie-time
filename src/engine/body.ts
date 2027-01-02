@@ -67,4 +67,8 @@ export const BODY = {
   openField: 0.3,
   /** How far a man stood in front of him stops a runner in his tracks. */
   inTheWay: 0.75,
+  /** Tenths of a second he runs free with it once he has gone past somebody: he has knocked it on beyond him. */
+  burst: 12,
+  /** How much of his running a beaten man keeps while he gets his feet sorted out. */
+  stranded: 0.1,
 };
