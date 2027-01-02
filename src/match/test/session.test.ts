@@ -37,6 +37,19 @@ for (const watch of ['key', 'extended', 'full'] as const) {
     expect(s.stage).toBe('half');
   });
 }
+it('shows a goal again once, after the big letters, and only what has been seen', async () => {
+  const { due, goalFilm } = await import('../goalfilm.ts'), s = open('full'), g = GOALS[0]!, had = new Set<number>(); s.tape.n = 54000; s.t = s.seen = g - 20;
+  while (!due(s, had)) { expect(s.t).toBeLessThan(g + 40); s.advance(1 / 60); }
+  expect(s.t).toBeGreaterThan(g + 30);
+  const f = goalFilm(s, g)!; expect(f.p.goals.map((x) => x.t)).toEqual([g]); expect(f.p.from).toEqual([0, 0]);
+  for (const x of f.shots) { expect(x.from).toBeLessThan(g); expect(x.to).toBeGreaterThan(g); expect(x.to).toBeLessThanOrEqual(s.t); }
+  had.add(g); expect(due(s, had)).toBe(0);
+});
+it('does not stop to show a goal to somebody skipping to half-time', async () => {
+  const { due } = await import('../goalfilm.ts'), s = open('full'), had = new Set<number>(); s.t = s.seen = GOALS[0]! - 20; s.skip('break');
+  let shown = 0; for (let i = 0; i < 5000 && s.stage === 'play'; i++) { s.advance(1 / 60); if (s.stage === 'play' && due(s, had)) shown++; }
+  expect(s.stage).toBe('half'); expect(shown).toBe(0);
+});
 it('can show the last goal again when watching every minute', () => {
   const s = open('full'); s.t = s.seen = 12000; s.replay();
   expect(s.t).toBeLessThan(9000); expect(s.t).toBeGreaterThan(8800);
