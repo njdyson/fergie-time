@@ -6,7 +6,7 @@ import { dealFaces } from './faces.ts';
 import { blankTrace, makePlayer, price, rate, resetSerial, serialNow, wageFor, type Player } from './player.ts';
 import { makeBoss, makeClubs, levelFor, schoolTactic, shirt } from './clubs.ts';
 import { chooseFormation, clubOf, pickBench, pickEleven, selectSide, sheet, squadOf, bestRole } from './brains.ts';
-import { makeCalendar, makeLeague, seasonName, table, winnerOf } from './season.ts';
+import { FINAL, makeCalendar, makeLeague, roundsFor, seasonName, sizeOf, SMALL, table, winnerOf, type Size } from './season.ts';
 import { makeTactic } from '../engine/roles.ts';
 import { makeName, settleName } from './names.ts';
 import { trainNow } from './growing.ts';
@@ -27,18 +27,18 @@ import { ordinal, seasonTotal } from './week.ts';
 import type { Report } from './report.ts';
 import { CUP_NAME, LEAGUE_NAMES, type Club, type SeasonSummary, type World } from './types.ts';
 
-export function createWorld(seed: string, manager: string): World {
+export function createWorld(seed: string, manager: string, size: Size = SMALL): World {
   const r = makeRng(seed);
   resetSerial(0);
-  const { clubs, players } = makeClubs(r);
-  for (let i = 0; i < 26; i++) {
+  const { clubs, players } = makeClubs(r, size);
+  for (let i = 0; i < among(clubs, 26); i++) {
     const p = makePlayer(r, { level: levelFor(0.05 + 0.4 * rand(r)) - 0.02, pos: pick(r, ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as Pos[]), age: int(r, 19, 34) });
     p.contract = 0; players.push(p);
   }
   const taken = new Set(clubs.map((c) => c.boss.name)); for (const p of players) settleName(r, p, taken);
-  const refs = Array.from({ length: 14 }, () => { const n = makeName(r, 2); return { name: `${n.first} ${n.last}`, strict: round(clamp(0.5 + gauss(r) * 0.2, 0.08, 0.95)), cards: round(clamp(0.5 + gauss(r) * 0.2, 0.08, 0.95)), generous: round(clamp(0.5 + gauss(r) * 0.24, 0.05, 0.98)) }; });
+  const refs = Array.from({ length: among(clubs, 14) }, () => { const n = makeName(r, 2); return { name: `${n.first} ${n.last}`, strict: round(clamp(0.5 + gauss(r) * 0.2, 0.08, 0.95)), cards: round(clamp(0.5 + gauss(r) * 0.2, 0.08, 0.95)), generous: round(clamp(0.5 + gauss(r) * 0.24, 0.05, 0.98)) }; });
   const w: World = {
-    v: 2, seed, rng: r, ids: 1, serial: 0, season: 1, md: 0, calendar: makeCalendar(), me: '', manager, clubs,
+    v: 2, seed, rng: r, ids: 1, serial: 0, season: 1, md: 0, calendar: makeCalendar(size), me: '', manager, clubs,
     players: Object.fromEntries(players.map((p) => [p.id, p])), fixtures: [], cupIn: clubs.map((c) => c.id), refs,
     board: { text: '', target: 8, confidence: 55, warned: false }, offers: [], scouts: [], shortlist: [], inbox: [], past: [], reports: [], state: 'playing', jobs: [], summary: null,
     career: { p: 0, w: 0, d: 0, l: 0, honours: [] }, settings: { autoSubs: false }, prices: PRICES,
@@ -50,6 +50,8 @@ export function createWorld(seed: string, manager: string): World {
   dealFaces(w);
   return w;
 }
+/** So many in a world of thirty-two clubs, and more in a bigger one. */
+const among = (clubs: Club[], n: number): number => Math.round((n * clubs.length) / 32);
 const round = (v: number): number => Math.round(v * 100) / 100;
 
 function fixtures(w: World): void {
@@ -116,10 +118,10 @@ export const target = (w: World, c: Club): World['board'] => goal(w, c);
 
 export function summarise(w: World): SeasonSummary {
   const t0 = table(w, 0), t1 = table(w, 1);
-  const cup = w.fixtures.find((f) => f.comp === 'cup' && f.round === 4);
+  const cup = w.fixtures.find((f) => f.comp === 'cup' && f.round === FINAL);
   const all = Object.values(w.players).map((p) => ({ p, s: seasonTotal(p, w.season) })).filter((x) => x.s.apps > 0);
   const top = all.filter((x) => clubOf(w, x.s.club)?.div === 0).sort((a, b) => b.s.goals - a.s.goals || a.s.mins - b.s.mins)[0];
-  const best = all.filter((x) => x.s.apps >= 18 && clubOf(w, x.s.club)?.div === 0).sort((a, b) => b.s.rating - a.s.rating)[0];
+  const best = all.filter((x) => x.s.apps >= 0.6 * roundsFor(t0.length) && clubOf(w, x.s.club)?.div === 0).sort((a, b) => b.s.rating - a.s.rating)[0];
   const me = w.clubs.find((c) => c.id === w.me), mt = me?.div === 0 ? t0 : t1, pos = mt.findIndex((r) => r.id === me?.id) + 1;
   return {
     season: w.season, champion: t0[0]!.id, second: t1[0]!.id, cup: cup ? winnerOf(cup) ?? '' : '', up: t1.slice(0, 3).map((r) => r.id), down: t0.slice(-3).map((r) => r.id),
@@ -143,13 +145,14 @@ export function nextSeason(w: World): void {
   w.past.push(s);
   // money and memory
   for (const div of [0, 1] as const) {
-    table(w, div).forEach((row, i) => {
+    const t = table(w, div), last = t.length - 1;
+    t.forEach((row, i) => {
       const c = clubOf(w, row.id);
       c.history.push({ season: w.season, div, pos: i + 1, pts: row.pts });
-      const prize = leaguePrize(div, i + 1);
+      const prize = leaguePrize(div, i + 1, t.length);
       c.cash += prize; c.books.league += prize;
       if (i === 0) { c.honours.push(`${LEAGUE_NAMES[div]} ${seasonName(w.season)}`); if (c.id === w.me) { w.career.honours.push(`${LEAGUE_NAMES[div]}, season ${w.season}`); weWon(w, LEAGUE_NAMES[div]); } }
-      const deserved = div === 0 ? 1 - 0.52 * (i / 15) : 0.56 - 0.44 * (i / 15);
+      const deserved = div === 0 ? 1 - 0.52 * (i / last) : 0.56 - 0.44 * (i / last);
       c.rep = Math.round(clamp(c.rep + (deserved - c.rep) * 0.16, 0.05, 1) * 1000) / 1000;
     });
   }
@@ -198,11 +201,11 @@ export function nextSeason(w: World): void {
     c.coaching = round(clamp(c.coaching + (c.rep - 0.45) * 0.03, 0.1, 1)); c.youth = round(clamp(c.youth + (c.rep - 0.45) * 0.03, 0.1, 1));
     selectSide(w, c);
   }
-  while (Object.values(w.players).filter((p) => !w.clubs.some((c) => c.squad.includes(p.id))).length < 18) {
+  while (Object.values(w.players).filter((p) => !w.clubs.some((c) => c.squad.includes(p.id))).length < among(w.clubs, 18)) {
     const p = makePlayer(R, { level: levelFor(0.05 + 0.4 * rand(R)) - 0.02, pos: pick(R, ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as Pos[]), age: int(R, 19, 33), season: w.season });
     christen(w.rng, w, p); p.contract = 0; w.players[p.id] = p;
   }
-  w.calendar = makeCalendar();
+  w.calendar = makeCalendar(sizeOf(w.clubs));
   w.cupIn = w.clubs.map((c) => c.id);
   w.offers = [];
   fixtures(w);

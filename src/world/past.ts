@@ -15,6 +15,7 @@ import { levelFor } from './clubs.ts';
 import { ABROAD, BELOW, type Elsewhere } from './elsewhere.ts';
 import { FORM, LEVEL, TIME } from './past.data.ts';
 import { MIND_KEYS, rate, SKILL_KEYS, type Player, type SeasonLine } from './player.ts';
+import { roundsFor, sizeOf } from './season.ts';
 import { groupOf, type Group } from './style.ts';
 import type { World } from './types.ts';
 
@@ -85,11 +86,13 @@ export function younger(p: Player, age: number, quick: number): Skills {
   }
   return s;
 }
-interface Place { id: string; level: number; mid: number }
+interface Place { id: string; level: number; mid: number; /** matches in a season there */ games: number }
+/** The league and a run in the cup. */
+const games = (clubs: number): number => roundsFor(clubs) + 5;
 /** How much of a season he plays: more the better he is than his team-mates, and less as a boy or after an injury. */
-function outings(r: Rng, edge: number, age: number): number {
+function outings(r: Rng, edge: number, age: number, most: number): number {
   const share = 1 / (1 + Math.exp(-(0.55 + 32 * edge + 0.7 * gauss(r)))) * (age < 21 ? 0.4 + 0.15 * (age - 17) : 1) * (chance(r, 0.14) ? 0.25 + 0.55 * rand(r) : 1);
-  return Math.round(35 * clamp(share, 0, 1));
+  return Math.round(most * clamp(share, 0, 1));
 }
 const BRITISH = new Set(['ENG', 'SCO', 'IRL', 'WAL']);
 
@@ -97,8 +100,8 @@ const BRITISH = new Set(['ENG', 'SCO', 'IRL', 'WAL']);
 export function givePasts(w: World, reps: Record<string, number>): void {
   const ours = w.clubs.map((c) => ({ id: c.id, level: levelFor(reps[c.id] ?? c.rep) })), sorted = ours.map((c) => c.level).sort((a, b) => b - a), mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
   // who was in which division is only known for the year that was played, so the better half are taken to have been in the first
-  const top = mean(sorted.slice(0, 16)), second = mean(sorted.slice(16)), cut = sorted[15]!, home: Place[] = ours.map((c) => ({ ...c, mid: c.level >= cut ? top : second }));
-  const there = (xs: Elsewhere[]): Place[] => xs.map((c) => ({ id: c.id, level: levelFor(c.rep), mid: levelFor(c.mid) })), below = there(BELOW), at = new Map(home.map((c) => [c.id, c]));
+  const [n] = sizeOf(w.clubs), top = mean(sorted.slice(0, n)), second = mean(sorted.slice(n)), cut = sorted[n - 1]!, home: Place[] = ours.map((c) => ({ ...c, ...(c.level >= cut ? { mid: top, games: games(n) } : { mid: second, games: games(w.clubs.length - n) }) }));
+  const there = (xs: Elsewhere[]): Place[] => xs.map((c) => ({ id: c.id, level: levelFor(c.rep), mid: levelFor(c.mid), games: games(16) })), below = there(BELOW), at = new Map(home.map((c) => [c.id, c]));
   const lines = Object.values(w.players).map((p) => past(w, p, at, [...home, ...below], p.nation in ABROAD ? there(ABROAD[p.nation]!) : []));
   Object.values(w.players).forEach((p, i) => { p.lines = [...lines[i]!, ...p.lines]; });
 }
@@ -120,7 +123,7 @@ function past(w: World, p: Player, at: Map<string, Place>, near: Place[], far: P
       const aim = (age < 21 ? 0.5 * level + 0.5 * (peak - 0.02) : level) - 0.008, pool = abroad ? far : near, last = spot;
       spot = pool.filter((c) => c.id !== last?.id).map((c) => ({ c, d: Math.abs(c.level - aim + 0.016 * gauss(r)) })).sort((a, b) => a.d - b.d)[0]!.c;
     }
-    const apps = outings(r, level - spot.level, age), t = TIME[g], mins = Math.round(apps * clamp(t.a + t.b * apps + t.sd * gauss(r), 12, 95));
+    const apps = outings(r, level - spot.level, age, spot.games), t = TIME[g], mins = Math.round(apps * clamp(t.a + t.b * ((apps * 35) / spot.games) + t.sd * gauss(r), 12, 95));
     out.push({ season: s, club: spot.id, ...(apps ? invent(r, FORM, g, traits(p, skills, spot.level, spot.mid), spot.id === played?.club ? own : less, apps, mins) : { ...NONE }) });
   }
   return out.reverse();

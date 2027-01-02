@@ -3,7 +3,7 @@ import { clubOf, selectSide, squadOf } from '../brains.ts';
 import { agree, bid, clubOfPlayer, sign, windowOpen } from '../market.ts';
 import { blankTrace, type Player } from '../player.ts';
 import { runMatch } from '../run.ts';
-import { ROUNDS, table } from '../season.ts';
+import { table } from '../season.ts';
 import { landGround } from '../growing.ts';
 import type { World } from '../types.ts';
 import { closeMatchday, openMatchday } from '../week.ts';
@@ -63,9 +63,9 @@ describe('a career', () => {
   it('plays a complete, fair season', () => {
     const w = fresh('season');
     while (w.state !== 'seasonEnd') week(w);
-    for (const d of [0, 1] as const) { const t = table(w, d); expect(t).toHaveLength(16); for (const r of t) expect(r.p).toBe(ROUNDS); }
+    for (const d of [0, 1] as const) { const t = table(w, d); expect(t).toHaveLength(16); for (const r of t) expect(r.p).toBe(30); }
     const league = w.fixtures.filter((f) => f.comp !== 'cup');
-    for (const c of w.clubs) { expect(league.filter((f) => f.home === c.id)).toHaveLength(ROUNDS / 2); expect(league.filter((f) => f.away === c.id)).toHaveLength(ROUNDS / 2); }
+    for (const c of w.clubs) { expect(league.filter((f) => f.home === c.id)).toHaveLength(15); expect(league.filter((f) => f.away === c.id)).toHaveLength(15); }
     expect(w.fixtures.filter((f) => f.comp === 'cup')).toHaveLength(31);
     const up = table(w, 1).slice(0, 3).map((r) => r.id), down = table(w, 0).slice(-3).map((r) => r.id);
     nextSeason(w);

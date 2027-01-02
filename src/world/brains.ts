@@ -9,6 +9,7 @@ import { asJudged } from './repute.ts';
 import { assistantOf, trustOf } from './staff.ts';
 import { roleFit } from './style.ts';
 import { SCHOOLS, schoolTactic } from './clubs.ts';
+import { FINAL } from './season.ts';
 import type { Club, Fixture, World } from './types.ts';
 
 export const clubOf = (w: World, id: string): Club => w.clubs.find((c) => c.id === id)!;
@@ -186,7 +187,7 @@ export function tacticFor(w: World, f: Fixture): Tactic {
 export function setupFor(w: World, f: Fixture, usual = false): MatchSetup {
   const h = clubOf(w, f.home), a = clubOf(w, f.away);
   const side = (c: Club, o: Club, home: boolean): TeamSheet => (c.id === w.me ? sheet(w, c, usual ? structuredClone(c.tactic) : tacticFor(w, f), w.settings.autoSubs) : sheet(w, c, prepare(w, c, o, home).tactic, true));
-  const final = f.comp === 'cup' && f.round === 4;
+  const final = f.comp === 'cup' && f.round === FINAL;
   return {
     seed: `${w.seed}-${w.season}-${f.id}`, home: side(h, a, true), away: side(a, h, false),
     referee: w.refs[(f.id * 7 + w.season) % w.refs.length]!, crowd: final ? 0.1 : c01(0.3 + 0.7 * (f.gate / h.seats)), ...(f.comp === 'cup' ? { extraTime: true } : {}),

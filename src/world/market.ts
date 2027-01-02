@@ -80,7 +80,7 @@ export function refuses(w: World, p: Player, to: Club): string | null {
   const drop = from.rep - to.rep;
   if (drop > 0.22 + 0.25 * (0.5 - p.mind.ego) + (p.unhappy ? 0.2 : 0) + (p.age > 30 ? 0.15 : 0)) return 'does not want to drop down to your level';
   if (to.rep - from.rep < 0.15 && opinion(p) - levelFor(to.rep) > 0.14 + 0.1 * (0.5 - p.mind.ego) && p.age < 32) return 'is waiting for a bigger club than yours';
-  if (p.joined === w.season && w.md < 20 && from.id !== w.me) return `has only just joined ${from.name}`;
+  if (p.joined === w.season && w.md < (4 * w.calendar.length) / 7 && from.id !== w.me) return `has only just joined ${from.name}`;
   return null;
 }
 
