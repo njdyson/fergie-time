@@ -29,9 +29,9 @@ The code is in `src/world/ground.ts` (the drills) and `src/world/growing.ts` (wh
 
 | Every session | Growth, under 26 | Energy on match day |
 |---|---|---|
-| The coach's own | +0.31 | 92% |
+| The coach's own | +0.32 | 92% |
 | The coach's, filled to 90 minutes | +0.32 | 92% |
-| One mixture of eight drills, always | +0.32 | 93% |
+| One mixture of eight drills, always | +0.34 | 93% |
 | Nothing but passing | +0.14 | 93% |
 
 So changing the drills is about what they learn, not how much.
@@ -48,7 +48,7 @@ Sprints, the long run and the gym each leave a figure for every man (`src/world/
 | Squat | 51, 102, 140 kilos | Strength | 0.96, 0.99, 0.99 |
 | Box jump | 31, 44, 58 centimetres | Jumping | 0.96, 0.99, 0.99 |
 | Long throw | 14, 20, 25 metres | Strength | 0.91, 0.97, 0.98 |
-| Hardest shot | 91, 102, 113 km/h | Long shots | 0.50, 0.67, 0.76 (strength 0.48) |
+| Hardest shot | 90, 101, 112 km/h | Long shots | 0.56, 0.64, 0.71 (strength 0.52) |
 
 The sprints and the long run are the engine's own legs, lungs and tiredness (`move` in `move.ts`). A time over a fixed distance was tried first and dropped: it agreed with pace at 0.97 and with stamina at only 0.33. The hardest shot is the speed of the ball in the long shots drill. The gym is the one place the engine does not play out, because there is nothing to lift in it: what a man can squat is worked out from his strength and how he feels that day. His box jump is how high the engine lets him get in the air, and his long throw how far it lets him throw the ball in (`BARS` in `ground.ts`). A shuttle run with turns was tried as a test of agility and left out: it agreed with acceleration at 0.93 and with agility at 0.35, so it said nothing that ten metres does not.
 
@@ -173,10 +173,12 @@ When box jumps and long throws joined the gym and sessions were fitted to 90 min
 
 With small-sided games, long shots and set pieces added, and the passing drill put right (every receiver past halfway had been given offside), ten matchdays gave the same growth to within 0.03 at every age.
 
+After the engine learned its own judgements (PRs 108 and 110), how readily passing, technique, dribbling and heading come was set again (`USUAL`). Heading had slowed by 30% and the other three had sped up by 10 to 25%. Ten matchdays now give the same growth as before to within 0.04 at every age and skill, apart from jumping (0.09 slower).
+
 Over two whole seasons the average first division side went from 68.9 to 70.4 and the second from 63.7 to 64.9. Under the old formula both ended within 0.3 of that. Habits stayed as varied as they were.
 
 `npm run lab:growth` shows what people try and how long training takes. When the engine changes how often things come off, check this table again.
 
 ## Who he trains against
 
-On the engine after PR 90, where players are solid, 15 attackers from five clubs got past their club's best tackler 31% of the time and its weakest 57%, and learned about as much dribbling from six goes against either (3% less from the best one). Men learn most from what comes off about half the time, and the two are now on either side of that. So the partner to choose is one he beats about as often as not. After PR 36 it was 59%, 83% and about 15% more from the best one.
+On the engine after PR 110, 15 attackers from five clubs got past their club's best tackler 38% of the time and its weakest 57%, and learned about as much dribbling from six goes against either (2% less from the best one). Men learn most from what comes off about half the time, and the two are now on either side of that. So the partner to choose is one he beats about as often as not. After PR 36 it was 59%, 83% and about 15% more from the best one.

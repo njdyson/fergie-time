@@ -28,7 +28,7 @@ describe('the match in 3D', () => {
     three = [p, play('f2'), play('f3')];
     // off the shelf, where there is nothing to go on but positions
     film = openReel(packReel({ half: p.half, kits: [{ body: '#f00', trim: '#fff', ink: '#fff' }, { body: '#00f', trim: '#fff', ink: '#fff' }], seed: 1, passages: passages(p, 'extended') })).passages;
-  });
+  }, 60_000);
   const every = (f: (mo: Motion, i: number, m: Move, x: Passage) => void): void => { for (const x of film) { const mo = new Motion(x); for (let i = 0; i < 22; i++) for (const m of mo.moves(i, x.a)) if (m.t >= x.a && m.t <= x.b) f(mo, i, m, x); } };
 
   it('finds who struck every shot, from the positions alone', () => {
