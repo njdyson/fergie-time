@@ -185,7 +185,7 @@ Later engine rounds build on the new one, so undo those first, newest first. Eac
 
 Undoing the opponent round alone also brings back a fault in training, where the ball was struck the instant it arrived: keep `give` in `src/world/drills.ts` as it is now.
 
- Careers and film are stored the same way in both: a career was played on in the new engine, then the old one, then the new one again, saved and opened each time.
+Careers and film are stored the same way in both: a career was played on in the new engine, then the old one, then the new one again, saved and opened each time.
 
 ## The lab
 
