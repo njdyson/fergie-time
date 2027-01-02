@@ -5,8 +5,11 @@
  * node --import tsx lab/rivals.ts claims <file>...                   seconds. For each thing he can say: how many matches it
  *                                                                    takes to settle, and how often it is still so in matches he did not see
  * node --import tsx lab/rivals.ts orders <file> <matches> <out>      a random club with random orders against a random club playing
- *                                                                    its own way. Five matches a second on four cores
+ *                                                                    its own way. Three or four matches a second on four cores
  * node --import tsx lab/rivals.ts read <file:out>...                 which orders pay more against which kind of side
+ * node --import tsx lab/rivals.ts act <file> <fixtures> <out>        sides clearly better or worse than their opponent: their usual
+ *                                                                    tactics, bolder or more careful to suit, and the opposite.
+ *                                                                    Three matches a fixture. Prints the answer as it goes
  */
 import { deserialize, serialize } from 'node:v8';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
@@ -18,7 +21,7 @@ import type { MatchSetup } from '../src/engine/types.ts';
 import { pickBench, pickEleven, sheet, squadOf } from '../src/world/brains.ts';
 import { allTurns, landGround } from '../src/world/growing.ts';
 import { hold, type Held, type Turn } from '../src/world/ground.ts';
-import { DIALS, views, type View } from '../src/world/numbers.ts';
+import { cell, DIALS, views, type View } from '../src/world/numbers.ts';
 import type { Report } from '../src/world/report.ts';
 import { rate } from '../src/world/player.ts';
 import { SIGNS, value } from '../src/world/rivals.ts';
@@ -113,7 +116,32 @@ function reading(pairs: string[]): void {
   for (const x of rest.slice(0, 20)) console.log(line(x));
 }
 
+// ── Is it worth doing? ──────────────────────────────────────────────────────
+
+interface Tried { g: number; res: Array<[xg: number, points: number]> }
+const held = (v: number, m: number): number => Math.max(-m, Math.min(m, v));
+export const suited = ({ f, seed }: { f: string; seed: string }): Tried => {
+  const w = rested(f), r = makeRng(seed), made = (id: string): number => mean(views(w.numbers!.now, id).slice(-8).map((v) => cell(v.own, 'xg') - cell(v.opp, 'xg')));
+  let c = w.clubs[0]!, o = c, g = 0;
+  for (let n = 0; n < 50 && Math.abs(g) < 0.7; n++) { c = pick(r, w.clubs); const ds = w.clubs.filter((x) => x.div === c.div); o = pick(r, ds.filter((x) => x !== c)); g = (made(c.id) - made(o.id)) / sd(ds.map((x) => made(x.id))); }
+  for (const x of [c, o]) { x.xi = pickEleven(squadOf(w, x), x.tactic.slots); x.bench = pickBench(squadOf(w, x), x.xi); }
+  const home = rand(r) < 0.5, k = home ? 0 : 1, by = { mentality: held(0.15 * g, 0.25), line: held(0.08 * g, 0.13) };
+  return { g, res: [0, 1, -1].map((way) => {
+    const t = structuredClone(c.tactic); for (const d of ['mentality', 'line'] as const) t[d] = Math.max(0.05, Math.min(0.95, t[d] + way * by[d]));
+    const us = sheet(w, c, t, true), them = sheet(w, o, structuredClone(o.tactic), true), m = runMatch({ seed, home: home ? us : them, away: home ? them : us, referee: w.refs[0]!, crowd: 0.7 }), d = m.score[k] - m.score[1 - k]!;
+    return [m.xg[k] - m.xg[1 - k]!, d > 0 ? 3 : d ? 0 : 1];
+  }) };
+};
+async function act(f: string, n: number, out: string): Promise<void> {
+  const from = Date.now().toString(36);
+  for (let i = 0; i < n; i += 100) {
+    appendFileSync(out, `${(await runAll<object, Tried>(import.meta.url, 'suited', Array.from({ length: Math.min(100, n - i) }, (_, j) => ({ f, seed: `${from}${i + j}` })))).map((x) => JSON.stringify(x)).join('\n')}\n`);
+    const all = readFileSync(out, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Tried);
+    for (const [name, xs] of [['the better side', all.filter((x) => x.g > 0)], ['the weaker side', all.filter((x) => x.g < 0)]] as const) for (const [way, a, b] of [['to suit, over usual', 1, 0], ['the opposite, over usual', 2, 0]] as const) console.log(`${name}, ${xs.length}: ${way}`.padEnd(52), ...[0, 1].map((u) => { const ds = xs.map((x) => x.res[a]![u]! - x.res[b]![u]!); return `${u ? 'points' : 'expected goals'} ${mean(ds).toFixed(2)} give or take ${(sd(ds) / Math.sqrt(ds.length)).toFixed(2)}  `; }));
+  }
+}
+
 if (isMainThread) {
   const [what, ...a] = process.argv.slice(2);
-  if (what === 'world') await world(a[0]!, Number(a[1]), a[2]!); else if (what === 'claims') claims(a); else if (what === 'orders') await orders(a[0]!, Number(a[1]), a[2]!); else if (what === 'read') reading(a); else console.log('world, claims, orders or read: see the top of the file');
+  if (what === 'world') await world(a[0]!, Number(a[1]), a[2]!); else if (what === 'claims') claims(a); else if (what === 'orders') await orders(a[0]!, Number(a[1]), a[2]!); else if (what === 'read') reading(a); else if (what === 'act') await act(a[0]!, Number(a[1]), a[2]!); else console.log('world, claims, orders, read or act: see the top of the file');
 }
