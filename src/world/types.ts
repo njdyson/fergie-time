@@ -136,6 +136,8 @@ export interface World {
   began?: Record<string, { club: string; joined: number }>;
   /** every portrait this career has used, retired men included */
   faces?: number[];
+  /** faces of men nobody signed, and the season they left the market: see faces.ts */
+  lent?: Array<[number, number]>;
   /** who works for me: see staff.ts */
   staff?: Staff[];
   /** coaches, scouts and assistants elsewhere who would listen to an offer: see backroom.ts */

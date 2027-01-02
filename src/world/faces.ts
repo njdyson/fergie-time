@@ -42,9 +42,12 @@ export const stageOf = (age: number): 0 | 1 | 2 => (age < 22 ? 0 : age < 30 ? 1 
 const men = [...LIBRARY].map((c) => { const n = c.charCodeAt(0) - 65; return { group: FACE_GROUPS[Math.floor(n / 3)]!, from: n % 3 }; });
 export const FACES = men.length;
 
+/** Seasons before the face of a man who came on to the market and went again unsigned may be seen on somebody else: one whole season has to pass. */
+const AWAY = 2;
 /** Give a face to everybody who has none yet. Safe to call at any time, on any save. */
 export function dealFaces(w: World): void {
-  const used = new Set(w.faces ?? []), all = [...Object.values(w.players), ...ladsOf(w)], waiting = all.filter((p) => p.face === undefined && !p.mug);
+  w.lent = w.lent?.filter(([, s]) => w.season - s < AWAY);
+  const lent = new Set((w.lent ?? []).map(([f]) => f)), used = new Set([...(w.faces ?? []), ...lent]), all = [...Object.values(w.players), ...ladsOf(w)], waiting = all.filter((p) => p.face === undefined && !p.mug);
   for (const p of all) if (p.face !== undefined) used.add(p.face);
   if (waiting.length) {
     const free = new Map<string, number[]>();
@@ -63,7 +66,7 @@ export function dealFaces(w: World): void {
       if (i !== undefined) { p.face = i; used.add(i); }
     }
   }
-  w.faces = [...used].sort((a, b) => a - b);
+  w.faces = [...used].filter((f) => !lent.has(f)).sort((a, b) => a - b);
 }
 // ── The staff ───────────────────────────────────────────────────────────────
 

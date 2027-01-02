@@ -56,6 +56,8 @@ export interface Player extends Squaddie {
   listed: boolean;
   /** a habit the coaches are working on, only for my players */
   coach?: { habit: number; dir: 1 | -1 } | null;
+  /** the club outside the two divisions that is selling him, and the matchdays he came on to the market and goes off it: see outsiders.ts */
+  away?: string; came?: number; until?: number;
   /** wants away */
   unhappy?: boolean;
   story?: Array<{ s: number; md: number; text: string }>;

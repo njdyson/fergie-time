@@ -13,7 +13,7 @@ import { FilmButton } from './scoutfilm.tsx';
 import { talkTo } from './talk.tsx';
 import { scoutNo, scoutsOf, type Staff } from '../world/staff.ts';
 import { character } from '../world/manners.ts';
-import { asking } from '../world/market.ts';
+import { asking, playsFor } from '../world/market.ts';
 import type { Player } from '../world/player.ts';
 import { inBrief, judged, onRecord, SCOUTS, wanted } from '../world/scouting.ts';
 import { grade, LOOKS, matchesIn, rank, type Mark, type Trait } from '../world/seen.ts';
@@ -69,7 +69,7 @@ function Young({ x, open, flip }: { x: Prospect; open: boolean; flip: () => void
   const w = W(), p = x.p, c = w.clubs.find((y) => y.squad.includes(p.id)), listed = w.shortlist.includes(p.id), ms = judged(w, p);
   return (
     <li><button style="width:100%" aria-expanded={open} onClick={flip}><span class="row"><Face p={p} size={52} /><span class="grow"><b>{p.first} {p.last}</b> <PosTag pos={p.pos[0]!} /> {x.special && <span class="tag good">Something special</span>}
-      <div class="small mist">{title(p, theNorms())}, {p.age}{c ? `, ${c.name}` : ', no club'}</div><div class="small" style="margin-top:3px">{onProspect(w, x).slice(1).join(' ')}</div></span><span class="small mist num nowrap">{c ? money(asking(w, c, p)) : 'Free'}</span></span></button>
+      <div class="small mist">{title(p, theNorms())}, {p.age}{`, ${playsFor(w, p, c) ?? 'no club'}`}</div><div class="small" style="margin-top:3px">{onProspect(w, x).slice(1).join(' ')}</div></span><span class="small mist num nowrap">{playsFor(w, p, c) ? money(asking(w, c, p)) : 'Free'}</span></span></button>
       {open && <div class="col" style="padding:12px 0 4px">
         <div class="note"><Words s={x.by} x={onYoung(w, x)} plain={null} /></div>
         <div class="marks">{ms.map((m) => <div key={m.k} class="row between small"><span>{LOOKS[m.k].name}</span><Grade m={m} k={m.k} /></div>)}</div>
@@ -96,7 +96,7 @@ function One({ p, by, done, open, flip }: { p: Player; by: string; done: boolean
   const w = W(), c = w.clubs.find((x) => x.squad.includes(p.id)), ms = judged(w, p), listed = w.shortlist.includes(p.id);
   return (
     <li><button style="width:100%" aria-expanded={open} onClick={flip}><span class="row"><Face p={p} size={52} /><span class="grow"><b>{p.first} {p.last}</b> <PosTag pos={p.pos[0]!} /> {c?.id === w.me ? <span class="tag good">Ours now</span> : done ? <span class="tag good">Report in</span> : <span class="tag">Still watching</span>}
-      <div class="small mist">{title(p, theNorms())}, {p.age}{c ? `, ${c.name}` : ', no club'}</div><div class="small" style="margin-top:3px">{inBrief(ms)}</div></span><span class="small mist num nowrap">{c ? money(asking(w, c, p)) : 'Free'}</span></span></button>
+      <div class="small mist">{title(p, theNorms())}, {p.age}{`, ${playsFor(w, p, c) ?? 'no club'}`}</div><div class="small" style="margin-top:3px">{inBrief(ms)}</div></span><span class="small mist num nowrap">{playsFor(w, p, c) ? money(asking(w, c, p)) : 'Free'}</span></span></button>
       {open && <div class="col" style="padding:12px 0 4px">
         <div class="note"><Words s={w.staff?.find((s) => s.job === 'scout' && s.last === by)} x={onFollowed(w, p, done)} plain={null} /></div>
         <div class="marks">{ms.map((m) => <div key={m.k} class="row between small"><span>{LOOKS[m.k].name}</span><Grade m={m} k={m.k} /></div>)}</div>

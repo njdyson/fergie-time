@@ -54,6 +54,8 @@ export function makeName(r: Rng, homeGrown = 0): { nation: Nation; first: string
   return { nation, first: pick(r, NAMES[nation].f), last: pick(r, NAMES[nation].l) };
 }
 
+export const nameFrom = (r: Rng, nation: Nation): { nation: Nation; first: string; last: string } => ({ nation, first: pick(r, NAMES[like(nation)].f), last: pick(r, NAMES[like(nation)].l) });
+
 export interface Named { nation: Nation; first: string; last: string; name: string }
 export const fullName = (p: { first: string; last: string }): string => `${p.first} ${p.last}`;
 /** Nobody in the game shares a full name, and nobody shares a surname with a team-mate. Adds him to `taken`. */

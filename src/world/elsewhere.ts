@@ -1,4 +1,4 @@
-/** Clubs that are only names: abroad, or below the two divisions. Nobody plays for them now, but plenty once did. All invented. */
+/** Clubs that are only names: abroad, or below the two divisions. Nobody is seen playing for them, but plenty once did, and some are sold by them: see outsiders.ts. All invented. */
 import type { Nation } from './names.ts';
 import type { World } from './types.ts';
 
@@ -20,6 +20,8 @@ const make = (key: string, [lo, hi, xs]: Land): Elsewhere[] => xs.map((name, i) 
 export const BELOW = make('low', LOWER);
 /** Where a man of this nation starts out, if it is not with us. */
 export const ABROAD = Object.fromEntries(Object.entries(LANDS).map(([k, v]) => [k, make(`${k.toLowerCase()}-`, v)])) as Partial<Record<Nation, Elsewhere[]>>;
-const NAMED = new Map([...BELOW, ...Object.values(ABROAD).flat()].map((c) => [c.id, c.name]));
+export const CLUBS: ReadonlyMap<string, Elsewhere> = new Map([...BELOW, ...Object.values(ABROAD).flat()].map((c) => [c.id, c]));
 /** The name of any club a player has been at, ours or not. */
-export const clubName = (w: World, id: string): string => w.clubs.find((c) => c.id === id)?.name ?? w.called?.others[id] ?? NAMED.get(id) ?? 'Another club';
+export const clubName = (w: World, id: string): string => w.clubs.find((c) => c.id === id)?.name ?? w.called?.others[id] ?? CLUBS.get(id)?.name ?? 'Another club';
+/** A club that is only a name, by what this career calls it. */
+export const outside = (w: World, id: string): Elsewhere | undefined => { const c = CLUBS.get(id); return c && { ...c, name: clubName(w, id) }; };

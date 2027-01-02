@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeRng } from '../../engine/rng.ts';
-import { clubName } from '../elsewhere.ts';
+import { BELOW, clubName, outside } from '../elsewhere.ts';
 import { dealFaces, portrait } from '../faces.ts';
 import { makeName, NATIONS, nationName } from '../names.ts';
 import { rate } from '../player.ts';
@@ -31,5 +31,10 @@ describe('a world from a file', () => {
   it('can have players from anywhere, though nobody is invented from just anywhere', () => {
     expect(new Set(NATIONS.map(nationName)).size).toBe(NATIONS.length); expect(NATIONS.length).toBeGreaterThan(90);
     const r = makeRng('n'), from = new Set(Array.from({ length: 3000 }, () => makeName(r).nation)); expect(from.size).toBe(22);
+  });
+  it('calls the clubs outside the two divisions by the names it came with, sellers and buyers too', () => {
+    const w = createWorld('named', 'Tester'), id = BELOW[0]!.id, was = outside(w, id)!;
+    w.called = { leagues: ['One', 'Two'], cup: 'Cup', others: { [id]: 'Somewhere Town' } };
+    expect(outside(w, id)).toEqual({ ...was, name: 'Somewhere Town' });
   });
 });
