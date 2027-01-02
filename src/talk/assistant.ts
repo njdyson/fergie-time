@@ -143,8 +143,8 @@ function match(n: Now): string {
   const { w, live: l } = n;
   if (!l) return 'There is no match on at the moment.';
   if (!l.sample) return `${whereWeAre(n)} It has only just started, so there is nothing to go on yet.`;
-  const s = l.sample, k = l.side, [a, b] = [s.teams[k], s.teams[1 - k]!], t = l.plan, man = (m: Man, i: number): string => {
-    const look = heart(m);
+  const s = l.sample, k = l.side, [a, b] = [s.teams[k], s.teams[1 - k]!], t = l.plan, man = (m: Man): string => {
+    const look = heart(m), i = m.slot;
     return m.off ? `${m.name}: sent off` : `${m.name}: ${t.slots[i]!.pos}, ${ROLES[t.slots[i]!.role].name}${w.players[m.id] ? homely(w.players[m.id]!, t.slots[i]!.pos) : ''}, energy left ${pc(m.energy)}, rating ${m.rating.toFixed(1)}${m.goals ? `, goals ${m.goals}` : ''}${m.assists ? `, assists ${m.assists}` : ''}${m.yellow ? ', booked' : ''}${look ? `, ${look.t.toLowerCase()}` : ''}${l.asked.some((x) => x.out === m.id) ? ', already coming off' : ''}`;
   };
   const row = (name: string, x: number | string, y: number | string): string => `${name}: us ${x}, them ${y}`, found = (x: typeof a): string => pc(x.ok / Math.max(1, x.passes));
