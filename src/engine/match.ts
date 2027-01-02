@@ -78,6 +78,8 @@ function act(S: MatchState, p: MP, o: Option, press: number, first: boolean): vo
       if (p.act !== Act.CARRY) p.st.carries++;
       p.act = Act.CARRY; p.tx = o.x; p.ty = o.y;
       p.urg = clamp(0.62 + 0.3 * p.md.directness + 0.25 * Math.min(1, press) - (p.md.composure - 0.5) * 0.2, 0.45, 1);
+      // nobody jogs when he is through
+      if (o.sort === 'drive') p.urg = 1;
       p.think = S.tick + 4 + Math.round(rand(R) * 3);
       return;
     }
@@ -281,7 +283,7 @@ function inTheWay(S: MatchState, c: MP): number {
     if (d < 0.01) continue;
     const square = (rx * dx + ry * dy) / (l * d);
     // a man at his shoulder hurries him as well
-    if (square > 0.3 || (d < 2.5 && square > -0.3)) ahead = Math.min(ahead, d);
+    if (square > 0.3) ahead = Math.min(ahead, d); else if (d < 2.5 && square > -0.3) ahead = Math.min(ahead, d + 4);
     if (d > 2.6) continue;
     if (square > 0.3) most = Math.max(most, c01((2.6 - d) / 1.6) * c01((square - 0.3) / 0.5));
   }

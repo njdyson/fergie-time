@@ -54,7 +54,7 @@ export const BODY = {
   /** How far a running man knocks it ahead of himself. */
   heavy: 0.7,
   /** Share of his own pace a man keeps with the ball at his feet, before his dribbling is added. */
-  withBall: 0.33,
+  withBall: 0.27,
   /** How often a man on his back gets a foot to a pass before he does. */
   poke: 0.05,
   /** The same in front of his own goal, where he goes for everything: anywhere will do. */
@@ -64,7 +64,7 @@ export const BODY = {
   /** How much wilder a ball is struck the moment it comes to him than once it is set. */
   unset: 0.6,
   /** How much more of it he keeps with nobody near. */
-  openField: 0.3,
+  openField: 0.39,
   /** How far a man stood in front of him stops a runner in his tracks. */
   inTheWay: 0.75,
   /** Tenths of a second he runs free with it once he has gone past somebody: he has knocked it on beyond him. */

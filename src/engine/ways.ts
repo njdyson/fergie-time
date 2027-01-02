@@ -14,23 +14,25 @@ export const WAYS = {
   /** Leaning towards through, as a log: what the odds alone do not tell him. */
   like_through: -0.2727,
   /** Leaning towards cross, as a log: what the odds alone do not tell him. */
-  like_cross: 3.152,
+  like_cross: 3.5,
   /** Leaning towards throw, as a log: what the odds alone do not tell him. */
   like_throw: 0.3427,
   /** Leaning towards carry, as a log: what the odds alone do not tell him. */
-  like_carry: 1.764,
+  like_carry: 1.3,
+  /** Leaning towards running at goal when the way is open, as a log: what the odds alone do not tell him. */
+  like_drive: 0,
   /** Leaning towards takeOn, as a log: what the odds alone do not tell him. */
-  like_takeOn: -0.2278,
+  like_takeOn: -0.12,
   /** Leaning towards hold, as a log: what the odds alone do not tell him. */
   like_hold: 0.039,
   /** Leaning towards trap, as a log: what the odds alone do not tell him. */
   like_trap: 0.4597,
   /** Leaning towards shot, as a log: what the odds alone do not tell him. */
-  like_shot: 0.1554,
+  like_shot: 0.055,
   /** Leaning towards far, as a log: what the odds alone do not tell him. */
   like_far: 0.4077,
   /** Leaning towards header, as a log: what the odds alone do not tell him. */
-  like_header: 0.1182,
+  like_header: -0.48,
   /** Leaning towards headerPass, as a log: what the odds alone do not tell him. */
   like_headerPass: -0.8144,
   /** Leaning towards clear, as a log: what the odds alone do not tell him. */
