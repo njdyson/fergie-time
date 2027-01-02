@@ -20,7 +20,7 @@ interface Man { p: Player; c: Club | null; as: Group; t: Tally }
 interface Ask { g: Group | ''; div: '' | '0' | '1' | 'me'; mins: number; age: number; q: string }
 /** Both tabs look at the same men. A least number of minutes of 0 means a third of what could have been played. */
 const ask = signal<Ask>({ g: 'ST', div: '', mins: 0, age: 0, q: '' });
-const most = (s: Season): number => { const n = new Map<string, number>(); for (const g of s.games) for (const id of [g.h, g.a]) n.set(id, (n.get(id) ?? 0) + 1); return Math.max(0, ...n.values()); };
+const most = (s: Season): number => { const n = new Map<string, number>(); for (const g of s.games) for (const id of [g.h, g.a]) n.set(id, (n.get(id) ?? 0) + 1); return n.size ? Math.max(0, ...n.values()) : Math.max(0, ...Object.values(s.men).map((t) => Object.values(t).reduce((a, x) => a + cell(x.n, 'mins'), 0))) / 90; };
 const least = (s: Season, a: Ask): number => a.mins || Math.round((most(s) * 90) / 3);
 
 function gather(w: World, s: Season, a: Ask): Man[] {

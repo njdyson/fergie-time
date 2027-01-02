@@ -7,14 +7,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { deserialize } from 'node:v8';
 import { gzipSync } from 'node:zlib';
-import { gauss, int } from '../../src/engine/rng.ts';
+import { gauss, int, pick } from '../../src/engine/rng.ts';
 import { selectSide, squadOf } from '../../src/world/brains.ts';
 import { schoolTactic, shirt } from '../../src/world/clubs.ts';
 import { christen } from '../../src/world/academy.ts';
 import { ABROAD, BELOW } from '../../src/world/elsewhere.ts';
 import { dealFaces } from '../../src/world/faces.ts';
 import { cell, type Tally } from '../../src/world/numbers.ts';
-import { groupIn } from '../../src/world/past.ts';
+import { givePasts, groupIn } from '../../src/world/past.ts';
 import { makePlayer, price, rate, resetSerial, serialNow, wageFor, type Player } from '../../src/world/player.ts';
 import { endYear } from '../../src/world/prologue.ts';
 import { makeCalendar, sizeOf } from '../../src/world/season.ts';
@@ -24,6 +24,7 @@ import { fixtures } from '../../src/world/world.ts';
 import { reader, SIGNS, whole } from './fit.ts';
 import { GROUPS, type Pack } from './pack.ts';
 import type { Played } from './play.ts';
+import { settle } from './seat.ts';
 import { lastYear, pastOf, tallyFor, type Scale } from './record.ts';
 
 const [file, from, faces, out] = process.argv.slice(2) as [string, string, string, string];
@@ -64,6 +65,15 @@ for (const c of w.clubs) {
     christen(R, w, lad, c); lad.num = shirt(R, lad.pos[0]!, new Set(squadOf(w, c).map((q) => q.num))); w.players[lad.id] = lad; c.squad.push(lad.id); console.log('made up', lad.pos[0], 'for', c.name);
   }
 }
+// men without a club, so that somebody can be signed for nothing
+const idle: Player[] = [];
+while (Object.keys(w.players).length - w.clubs.reduce((a, c) => a + c.squad.length, 0) < 25) {
+  const p = makePlayer(R, { level: 0.55, pos: pick(R, ['GK', 'CB', 'LB', 'RB', 'DM', 'CM', 'AM', 'LW', 'RW', 'ST'] as const), age: int(R, 20, 33), season: 1 });
+  settle(p, 0.56 + 0.025 * gauss(R)); p.ceiling = Math.max(rate(p), Math.min(p.ceiling, rate(p) + 0.04)); p.fame = rate(p); price(p); p.wage = wageFor(p);
+  christen(R, w, p); p.contract = 1; w.players[p.id] = p; idle.push(p);
+}
+givePasts({ ...w, players: Object.fromEntries(idle.map((p) => [p.id, p])) }, Object.fromEntries(w.clubs.map((c) => { const best = squadOf(w, c).map((p) => rate(p)).sort((a, b) => b - a).slice(0, 15); return [c.id, (best.reduce((a, v) => a + v, 0) / best.length - 0.525) / 0.125]; })));
+for (const p of idle) p.contract = 0;
 // clubs elsewhere: the real ones these players have been at, and real names for those the invented ones have
 const others: Record<string, string> = {};
 for (const p of men) for (const l of w.players[p.id]!.lines) if (!w.clubs.some((c) => c.id === l.club)) others[l.club] = pack.teams[l.club.slice(1)] ?? 'Another club';
@@ -79,7 +89,7 @@ const usual = new Map<Group, Tally>();
 for (const g of GROUPS) { const ts = Object.values(played).flatMap((t) => (t[g] && cell(t[g]!.n, 'mins') > 900 ? [t[g]!] : [])); if (ts.length) usual.set(g, { n: ts[0]!.n.map((_, i) => ts.reduce((a, t) => a + (t.n[i] ?? 0), 0) / ts.length), q: ts[0]!.q.map((_, i) => ts.reduce((a, t) => a + (t.q[i] ?? 0), 0) / ts.length) }); }
 const last = w.numbers!.last!; last.men = {}; last.games = []; last.mine = {};
 let full = 0;
-for (const p of men) { const g = groupOf(p.pos[0]!), t = tallyFor(played[p.id]?.[g] && cell(played[p.id]![g]!.n, 'mins') > 270 ? played[p.id]![g]! : usual.get(g)!, lastYear(of.get(p.id)!), pack); if (t) { last.men[p.id] = { [g]: t }; full++; } }
+for (const p of men) { const g = groupOf(p.pos[0]!), t = tallyFor(played[p.id]?.[g] && cell(played[p.id]![g]!.n, 'mins') > 270 ? played[p.id]![g]! : usual.get(g)!, lastYear(of.get(p.id)!), w.players[p.id]!.lines.filter((l) => l.season === 0), pack); if (t) { last.men[p.id] = { [g]: t }; full++; } }
 console.log(full, 'men with figures for last season');
 
 w.calendar = makeCalendar(sizeOf(w.clubs)); w.cupIn = w.clubs.map((c) => c.id); w.md = 0; w.offers = []; w.inbox = []; w.summary = null; w.state = 'playing'; w.me = '';
