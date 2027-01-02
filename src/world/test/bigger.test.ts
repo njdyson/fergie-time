@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { dice } from '../../../lab/dice.ts';
 import { clubOf, selectSide, squadOf } from '../brains.ts';
 import { landGround } from '../growing.ts';
-import { result } from '../money.ts';
+import { earned, result } from '../money.ts';
 import { cupRound, early, FINAL, FULL, makeCalendar, roundOn, sizeOf, SMALL, table, winnerOf } from '../season.ts';
 import { closeMatchday, openMatchday } from '../week.ts';
 import { goal } from '../welcome.ts';
@@ -45,7 +45,7 @@ describe('a career with forty-four clubs', () => {
     expect(w.clubs.every((c) => c.rep >= 0.05 && c.rep <= 1)).toBe(true);
   });
   it('lets an ordinary club about pay its way', () => {
-    for (const d of [0, 1] as const) { const cs = over.clubs.filter((c) => c.div === d), share = cs.reduce((s, c) => s + result(c.books), 0) / cs.reduce((s, c) => s + c.books.wages, 0); expect(Math.abs(share)).toBeLessThan(0.3); }
+    for (const d of [0, 1] as const) { const cs = over.clubs.filter((c) => c.div === d), share = cs.reduce((s, c) => s + result(c.books), 0) / cs.reduce((s, c) => s + earned(c.books), 0); expect(share).toBeGreaterThan(-0.06); expect(share).toBeLessThan(0.12); }
   });
   it('asks for places that fit the division', () => {
     for (const d of [0, 1] as const) {
