@@ -53,6 +53,8 @@ export const BODY = {
   settle: 18,
   /** How much wilder a ball is struck the moment it comes to him than once it is set. */
   unset: 0.6,
+  /** How much more of it he keeps with nobody near. */
+  openField: 0.3,
   /** How far a man stood in front of him stops a runner in his tracks. */
   inTheWay: 1,
 };

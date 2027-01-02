@@ -18,6 +18,7 @@ import { COST, ODDS, TRUST, type Sort } from './worth.data.ts';
 import { ef, occasion, steadiness, wrongWay, behindHim, unset } from './mind.ts';
 import { ROLES, flankOf } from './roles.ts';
 import { footCost } from './kick.ts';
+import { roomAt, withBall } from './move.ts';
 
 export interface Option {
   kind: KickKind | 'carry' | 'takeOn' | 'hold';
@@ -406,7 +407,7 @@ export function decide(S: MatchState, p: MP, first: boolean, restart: '' | 'thro
     const o = nearestOpp(S, p);
     const opp = o.i >= 0 ? S.P[o.i]! : null;
     const fCarry = fancy(S, p, 'carry');
-    const speed = p.vmax * (0.6 + 0.2 * ef(p, 'dribbling'));
+    const speed = p.vmax * withBall(p, roomAt(o.d));
     const base = Math.atan2(CY + (p.y - CY) * 0.6 - p.y, gx - p.x);
     const s1 = from((1 - side) as Side);
     const c0 = n, lost = wrongWay(p) * flankOf(p.pos) * S.dir[side];

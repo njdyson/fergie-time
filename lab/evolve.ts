@@ -27,12 +27,12 @@ const WAY: Record<string, [sd: number, lo: number, hi: number]> = {
 } as never;
 const FLESH: Record<keyof typeof BODY, [sd: number, lo: number, hi: number, log?: 1]> = {
   pressPass: [0.15, 0.2, 2.5, 1], farPass: [0.2, 0.02, 0.35, 1], farShot: [0.2, 0.02, 0.3, 1], pressShot: [0.15, 0.3, 3, 1], cross: [0.15, 0.4, 2.5, 1], thread: [0.15, 0.7, 3, 1], pressTouch: [0.2, 0.05, 1.5, 1], dropTouch: [0.2, 0.05, 1, 1], read: [0.04, 0.6, 1.08], readReach: [0.08, 0.1, 1.2], stretch: [0.1, 0, 1], readPace: [0.15, 0.01, 0.1, 1],
-  block: [0.07, 0.02, 0.8], blockNear: [0.1, 0, 1], goIn: [0.25, 0.0003, 0.02, 1], foul: [0.03, 0.02, 0.5], beaten: [0.3, 0.5, 5], standing: [0.3, -3, 1.5], nearer: [0.25, 0, 3], nick: [0.12, 0, 1.3], heavy: [0.15, 0.12, 1.4, 1], withBall: [0.03, 0.28, 0.7], inTheWay: [0.1, 0, 1], poke: [0.06, 0, 0.8], settle: [4, 5, 40], unset: [0.12, 0, 1.5],
+  block: [0.07, 0.02, 0.8], blockNear: [0.1, 0, 1], goIn: [0.25, 0.0003, 0.02, 1], foul: [0.03, 0.02, 0.5], beaten: [0.3, 0.5, 5], standing: [0.3, -3, 1.5], nearer: [0.25, 0, 3], nick: [0.12, 0, 1.3], heavy: [0.15, 0.12, 1.4, 1], withBall: [0.03, 0.28, 0.7], openField: [0.05, 0, 0.5], inTheWay: [0.1, 0, 1], poke: [0.06, 0, 0.8], settle: [4, 5, 40], unset: [0.12, 0, 1.5],
 };
 /** What a manager can order has to sit where it wins most, or the best order would be as far as it goes. Nothing leans on these but winning. */
 const ORDERS = new Set(['lineBase', 'lineRise', 'up', 'press', 'depth', 'width', 'wary', 'forward', 'behind', 'front', 'hurry', 'mark']);
 /** What changes how men play, and not just how it comes out, is set by hand: steered on what a nudge does today, it runs off the wrong way once they have got used to it. */
-const FIXED = new Set<string>(['goIn', 'standing', 'nearer', 'nick', 'heavy', 'withBall', 'inTheWay', 'poke', 'settle', 'unset']);
+const FIXED = new Set<string>(['goIn', 'standing', 'nearer', 'nick', 'heavy', 'withBall', 'openField', 'inTheWay', 'poke', 'settle', 'unset']);
 /** What real matches look like, and how much each counts. Checked figures and loose guides alike are in lab/realism.ts. */
 const REAL: [name: string, lo: number, hi: number, weight: number, of: (t: Nums, e: Nums, s: ReturnType<typeof playOut>) => number][] = [
   ['goals', 2.4, 3.2, 3, (t, e, s) => s.score[0] + s.score[1]], ['shots', 22, 29, 3, (t) => t.shots!], ['onTarget', 7.5, 10.5, 1, (t) => t.onTarget!], ['blocked', 5, 9, 1.5, (t) => t.blocks!], ['xg', 2.4, 3.2, 1, (t) => t.xg!],

@@ -1,6 +1,6 @@
 import { BODY } from './body.ts';
 import { Act, type MatchState, type MP } from './types.ts';
-import { DT, W, clamp, hyp } from './pitch.ts';
+import { DT, W, c01, clamp, hyp } from './pitch.ts';
 
 /** Top speed right now. */
 export function refreshLegs(p: MP): void {
@@ -13,16 +13,21 @@ function settled(p: MP): number {
   return hyp(p.vx, p.vy) < 0.4 ? 0.3 + 1.5 * Math.max(0, 1 - p.urg) : 0.15;
 }
 
+/** Share of his pace he keeps with the ball: little steps with a man near him, and his head down and off when there is grass in front of him. */
+export const withBall = (p: MP, room: number): number => BODY.withBall + 0.2 * p.sk.dribbling + BODY.openField * room;
+/** How much room that is, from how far off the nearest of them is. */
+export const roomAt = (d: number): number => c01((d - 2.5) / 6);
+
 /**
  * Bodies have mass: nobody turns on a sixpence at full tilt. A man going to a spot slows down to stop there; a man
  * going with somebody (`gx`, `gy` is how that man is moving) slows down only to his pace, or he would never get round him.
  */
-export function move(p: MP, holdBall: boolean, gx = 0, gy = 0): void {
+export function move(p: MP, holdBall: boolean, gx = 0, gy = 0, room = 0): void {
   const dx = p.tx - p.x, dy = p.ty - p.y;
   const d = hyp(dx, dy);
   const acc = (4.5 + 1.55 * p.sk.accel) * (0.75 + 0.25 * p.energy);
   const brake = acc * 1.45;
-  let want = p.vmax * p.urg * (holdBall ? BODY.withBall + 0.2 * p.sk.dribbling : 1);
+  let want = p.vmax * p.urg * (holdBall ? withBall(p, room) : 1);
   let wx: number, wy: number;
   if (gx || gy) {
     const near = Math.min(Math.sqrt(2 * brake * 0.8 * d), d / DT);

@@ -12,7 +12,7 @@ import { homeSpot, thinkAttack } from './offball.ts';
 import { assignChase, holdBack, steer, thinkDefend } from './defend.ts';
 import { checkOut, dangerous, runRestart, setRestart } from './rules.ts';
 import { applySubs, manage, meetFor, remember, toPlayer } from './manager.ts';
-import { bodies, move, refreshLegs, turn } from './move.ts';
+import { bodies, move, refreshLegs, roomAt, turn } from './move.ts';
 import { emit } from './log.ts';
 
 const HALF = 45 * 60;
@@ -194,8 +194,9 @@ export function step(S: MatchState): void {
     // the ball is out in front of him: he has to go and get it before he can take it anywhere else
     const tx = p.tx, ty = p.ty;
     if (mine && !p.kick && !b.hands && !phaseDead && b.toucher === i && b.knock >= 0.5 && t < b.touchAt + b.touchFor) { const l = Math.max(2, hyp(tx - p.x, ty - p.y)); p.tx = p.x + Math.cos(b.touchDir) * l; p.ty = p.y + Math.sin(b.touchDir) * l; }
+    ahead = 99;
     if (mine && !p.kick && !b.hands && !phaseDead) p.urg *= 1 - BODY.inTheWay * inTheWay(S, p);
-    if (!phaseDead && p.who >= 0 && (p.act === Act.PRESS || p.act === Act.COVER || p.act === Act.MARK)) move(p, mine, p.gx, p.gy); else move(p, mine);
+    if (!phaseDead && p.who >= 0 && (p.act === Act.PRESS || p.act === Act.COVER || p.act === Act.MARK)) move(p, mine, p.gx, p.gy); else move(p, mine, 0, 0, mine ? roomAt(ahead) : 0);
     p.tx = tx; p.ty = ty;
     p.urg = u;
     const v = hyp(p.vx, p.vy);
@@ -237,17 +238,22 @@ export function step(S: MatchState): void {
   whistle(S);
 }
 
+/** How far off the nearest of them is who could stop the man on the ball getting on. */
+let ahead = 99;
 /** Nobody runs the ball through a man. How much of his way is barred by somebody on his feet and ready for him? */
 function inTheWay(S: MatchState, c: MP): number {
   const dx = c.tx - c.x, dy = c.ty - c.y, l = hyp(dx, dy);
-  if (l < 0.3) return 0;
+  if (l < 0.3) { ahead = 0; return 0; }
   let most = 0;
   for (let i = from((1 - c.side) as Side), e = i + 11; i < e; i++) {
     const q = S.P[i]!;
     if (q.off || q.down > S.tick || q.busy > S.tick) continue;
     const rx = q.x - c.x, ry = q.y - c.y, d = hyp(rx, ry);
-    if (d > 2.6 || d < 0.01) continue;
+    if (d < 0.01) continue;
     const square = (rx * dx + ry * dy) / (l * d);
+    // a man at his shoulder hurries him as well
+    if (square > 0.3 || d < 2.5) ahead = Math.min(ahead, d);
+    if (d > 2.6) continue;
     if (square > 0.3) most = Math.max(most, c01((2.6 - d) / 1.6) * c01((square - 0.3) / 0.5));
   }
   return most;
