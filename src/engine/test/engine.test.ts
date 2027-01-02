@@ -76,8 +76,8 @@ describe('the engine keeps its promises', () => {
   it('lets every defender keep his own line, and good readers keep it straighter', () => {
     const ragged = (skill: number): number => {
       let sum = 0, n = 0;
-      // in any one match the good readers are straighter about three times in four, so it takes a dozen to be sure
-      for (let i = 1; i <= 12; i++) {
+      // in any one match the good readers are straighter about seven times in ten (400 matches), so it takes fifty to be sure
+      for (let i = 1; i <= 50; i++) {
         const seed = `l${i}`;
         const h = labTeam(`${seed}h`, 0.63, '4-4-2');
         for (const p of h.xi) { p.skills.positioning = skill; p.skills.concentration = skill; }
