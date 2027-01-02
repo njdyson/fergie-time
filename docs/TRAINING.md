@@ -49,7 +49,7 @@ Sprints, the 5 km run and the gym each leave a figure for every man (`src/world/
 | 5 km | 17:15, 18:48, 20:36 | Stamina | 0.98, 0.99, 1.00 |
 | Squat | 78, 141, 182 kilos | Strength | 0.95, 0.98, 0.99 |
 | Box jump | 75, 88, 102 centimetres | Jumping | 0.83, 0.93, 0.97 |
-| Long throw | 14, 20, 25 metres | Strength | 0.91, 0.97, 0.98 |
+| Long throw | 14, 21, 26 metres | Strength | 0.91, 0.97, 0.99 |
 | Hardest shot | 90, 101, 112 km/h | Long shots | 0.56, 0.64, 0.71 (strength 0.52) |
 
 The sprints are the engine's own legs (`move` in `move.ts`). In the 5 km run the engine moves the men and tires them, but how fast a man can go for that long is worked out from his stamina (`cruise` in `ground.ts`), because the engine only knows pace as a share of his top speed, and a time run that way showed who was quick and not who was fit. The hardest shot is the speed of the ball in the long shots drill. The gym is the one place the engine does not play out, because there is nothing to lift in it: what a man can squat is worked out from his strength and how he feels that day. The box he can jump onto is how high the engine lets him get in the air and 47 centimetres for pulling his feet up, and his long throw how far it lets him throw the ball in (`BARS` in `ground.ts`). A shuttle run with turns was tried as a test of agility and left out: it agreed with acceleration at 0.93 and with agility at 0.35, so it said nothing that ten metres does not.
