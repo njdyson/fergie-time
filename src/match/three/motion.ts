@@ -66,6 +66,8 @@ class Reach {
   seen: Float32Array;
   /** whether the game is going on, without a sudden edge to it */
   on: Float32Array;
+  /** where each man is in his stride before it is fitted to his touches on the ball, to carry on from */
+  base: Float32Array = new Float32Array(0);
   /** the referee: where he is, which way he faces, and what he is telling everybody */
   ref: Record<'x' | 'y' | 'face' | 'phase' | 'v' | 'vx' | 'vy', Float32Array>; calls: Call[] = [];
   /** for each man: how hard he is up against an opponent, and that much of the way to him */
@@ -109,10 +111,11 @@ export class Motion {
     const r = this.build(lo, Math.min(this.p.tape.n, to + TAIL));
     // carry on in step with the stretch before
     if (w && lo > w.a && from < w.a + w.n) for (let i = 0; i < N; i++) {
-      const d = w.phase[(from - w.a) * N + i]! - r.phase[(from - lo) * N + i]!;
+      const d = w.base[(from - w.a) * N + i]! - r.phase[(from - lo) * N + i]!;
       for (let k = i; k < r.phase.length; k += N) r.phase[k] = r.phase[k]! + d;
     }
     if (w && lo > w.a && from < w.a + w.n) { const d = w.ref.phase[from - w.a]! - r.ref.phase[from - lo]!; for (let k = 0; k < r.n; k++) r.ref.phase[k] = r.ref.phase[k]! + d; }
+    r.base = r.phase.slice(); this.dribble(r, this.touches(r)); this.attend(r);
     this.now = r; this.kept = [r, ...this.kept.slice(0, 2)];
     return r;
   }
@@ -248,8 +251,6 @@ export class Motion {
     this.turn(r, raw);
     this.tussle(r);
     this.officiate(r, raw);
-    this.dribble(r);
-    this.attend(r);
     return r;
   }
 
@@ -547,14 +548,41 @@ const [ex, ey] = this.spot(m), z = k * N + i, cx = ex - x[z]!, cy = ey - y[z]!;
     for (let k = 0; k < r.n; k++) { let s = 0; for (let j = -4; j <= 4; j++) s += tape.playing(clamp(r.a + k + j, 1, tape.n)) ? 1 : 0; on[k] = s / 9; }
   }
 
+  /**
+   * Where the tape has him really knock the ball on and catch it up, his stride is hurried or held back a little so that
+   * there is a boot at the ball each time. Answers how much of each moment is like that.
+   */
+  private touches(r: Reach): Float32Array {
+    const { tape } = this.p, real = new Float32Array(r.n), { ball } = r, off = (k: number, i: number): number => Math.hypot(ball[k * 3]! - r.x[k * N + i]!, ball[k * 3 + 1]! - r.y[k * N + i]!), pace = (k: number): number => Math.hypot(ball[k * 3]! - ball[k * 3 - 3]!, ball[k * 3 + 1]! - ball[k * 3 - 2]!) * 10;
+    const all: Array<Array<{ k: number; d: number }>> = Array.from({ length: N }, () => []);
+    for (let k = 2; k < r.n - 2; k++) {
+      const i = tape.owner(clamp(r.a + k, 1, tape.n)); if (i < 0 || !tape.playing(clamp(r.a + k, 1, tape.n)) || ball[k * 3 + 2]! > 0.05 || r.v[k * N + i]! < 3) continue;
+      const d = off(k, i); if (d > 0.95 || d > off(k - 1, i) || d >= off(k + 1, i) || pace(k + 1) < pace(k) + 1 || r.moves[i]!.some((m) => Math.abs(m.t - r.a - k) < 3)) continue;
+      const list = all[i]!, last = list[list.length - 1], was = last && k - last.k < STRIDE * 2 ? last.d : 0, at = r.base[k * N + i]!;
+      // either boot will do: whichever asks less of him, and never more than half a stride in all
+      let by = was + ((((0.45 - at - was) % 0.5) + 0.75) % 0.5) - 0.25; if (by > 0.5) by -= 0.5; if (by < -0.5) by += 0.5;
+      list.push({ k, d: by });
+    }
+    all.forEach((list, i) => list.forEach((c, j) => {
+      const before = list[j - 1], after = list[j + 1], joined = before && c.k - before.k < STRIDE * 2, on = after && after.k - c.k < STRIDE * 2;
+      const put = (k: number, d: number): void => { if (k >= 0 && k < r.n) r.phase[k * N + i] = r.base[k * N + i]! + d; };
+      const mark = (k: number, w: number): void => { if (k >= 0 && k < r.n) real[k] = Math.max(real[k]!, w); };
+      put(c.k, c.d); mark(c.k, 1);
+      if (!joined) for (let q = 1; q < STRIDE; q++) { put(c.k - q, c.d * ease(1 - q / STRIDE)); mark(c.k - q, ease(1 - q / 8)); }
+      if (on) for (let k = c.k + 1; k < after.k; k++) { put(k, c.d + (after.d - c.d) * ((k - c.k) / (after.k - c.k))); mark(k, 1); }
+      else for (let q = 1; q < STRIDE; q++) { put(c.k + q, c.d * ease(1 - q / STRIDE)); mark(c.k + q, ease((14 - q) / 6)); }
+    }));
+    return real;
+  }
+
   /** On the tape a man on the run has the ball a fixed way in front of him. He really pushes it on with one foot and catches it up. */
-  private dribble(r: Reach): void {
+  private dribble(r: Reach, real: Float32Array): void {
     const { tape } = this.p, own = (k: number): number => tape.owner(clamp(r.a + k, 1, tape.n)), on = new Float32Array(r.n);
     for (let k = 0; k < r.n; k++) {
       const i = own(k); if (i < 0 || !tape.playing(clamp(r.a + k, 1, tape.n)) || r.ball[k * 3 + 2]! > 0.05) continue;
       let free = 6; for (let q = 1; q < 6; q++) if (own(k - q) !== i || own(k + q) !== i) { free = q; break; }
       for (const m of r.moves[i]!) free = Math.min(free, Math.abs(m.t - r.a - k));
-      on[k] = ease((free - 1) / 5) * ease((r.v[k * N + i]! - 2) / 3);
+      on[k] = ease((free - 1) / 5) * ease((r.v[k * N + i]! - 2) / 3) * (1 - real[k]!);
     }
     for (let k = 0; k < r.n; k++) {
       if (!on[k]) continue;
@@ -671,6 +699,8 @@ const [ex, ey] = this.spot(m), z = k * N + i, cx = ex - x[z]!, cy = ey - y[z]!;
   }
 }
 
+/** how long he takes to fall into step with the ball, and out again */
+const STRIDE = 12;
 /** how long, either side, it takes them to find a ball that has been moved */
 const FIND = 5;
 /** how long after the goal he goes down on his knees */
