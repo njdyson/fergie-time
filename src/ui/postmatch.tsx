@@ -52,11 +52,10 @@ export function PostMatch({ f, side, r, taught, done, watch, film }: { f: Fixtur
         </div>
       </div>}
       </div></div>
-      {done && <div class="row end"><button class="btn main big" onClick={done}>Continue</button></div>}
     </>
   );
   // on its own after the whistle, or inside the analysis room later on
-  return done ? <main class="page">{body}</main> : body;
+  return done ? <main class="page whistle">{body}</main> : body;
 }
 
 /** Both sides to pick from, best first. A phone has the list above the picture instead. */

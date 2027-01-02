@@ -4,6 +4,7 @@
  */
 import type { CornerPlan, Focus, Pos, RoleId, Tactic } from '../engine/types.ts';
 import { atHome, ROLES, ROLES_FOR } from '../engine/roles.ts';
+import { standing } from '../match/standing.ts';
 import { clubOf, available, planFor } from '../world/brains.ts';
 import { CORNERS, FOCUS, LEVERS } from '../world/levers.ts';
 import { DIALS, type Dial } from '../world/numbers.ts';
@@ -25,7 +26,7 @@ export function sideNow(n: Now): { ids: Array<string | null>; t: Tactic } {
   const c = clubOf(n.w, n.w.me), l = n.live;
   if (!l) return { ids: [...c.xi], t: { ...((n.f && planFor(n.w, n.f)?.tactic) || c.tactic), slots: c.tactic.slots, name: c.tactic.name } };
   const sheet = l.side === 0 ? l.setup.home : l.setup.away;
-  return { ids: l.sample ? l.sample.men.slice(l.side * 11, l.side * 11 + 11).map((m) => (m.off ? null : m.id)) : sheet.xi.map((q) => q.id), t: l.plan };
+  return { ids: l.sample ? standing(l.sample, l.side).map((m) => m?.id ?? null) : sheet.xi.map((q) => q.id), t: l.plan };
 }
 const nameOf = (w: World, id: string): string => w.players[id]?.last ?? 'he';
 const after = (n: Now, o: Offer): Array<string | null> => o.players.reduce<Array<string | null>>((xs, p) => xs.map((id) => (id === p.off ? p.on : id === p.on ? p.off : id)), sideNow(n).ids);

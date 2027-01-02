@@ -88,6 +88,7 @@ h3 { font-size: 1.02rem; }
 .dot { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: var(--trail); color: #2b0310; font-size: 0.72rem; font-weight: 750; } .dot.new { min-width: 8px; width: 8px; height: 8px; padding: 0; background: var(--lamp); }
 .page { width: 100%; max-width: 1760px; margin: 0 auto; padding: 24px 24px 60px; }
 .page > * + * { margin-top: var(--gap); }
+@media (min-width: 961px) { .page.whistle { padding-bottom: 24px; } }
 .subnav { display: flex; gap: 22px; border-bottom: 1px solid var(--seat); overflow-x: auto; scrollbar-width: none; }
 .subnav button { padding: 9px 0 10px; color: var(--haze); font-weight: 620; border-bottom: 2px solid transparent; white-space: nowrap; }
 .subnav button:disabled { opacity: .55; cursor: default; } .subnav button:not(:disabled):hover { color: var(--ink); } .subnav button[aria-selected="true"] { color: var(--ink); border-color: var(--lamp); }
