@@ -22,12 +22,30 @@ const offline: Plugin = {
     this.emitFile({ type: 'asset', fileName: 'sw.js', source: readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8').replace('__ID__', version.id).replace('__FILES__', () => JSON.stringify(files)) });
   },
 };
+/** Which files the sign-in page needs. They are all the server gives to somebody who has not signed in, so the page must not import the game. */
+const door: Plugin = {
+  name: 'door',
+  generateBundle: { order: 'post', handler(_, bundle) {
+    const files = new Set<string>(), add = (name: string): void => {
+      const c = bundle[name]; if (files.has(name) || c?.type !== 'chunk') return;
+      files.add(name);
+      for (const f of [...c.viteMetadata?.importedCss ?? [], ...c.viteMetadata?.importedAssets ?? []]) files.add(f);
+      for (const m of Object.keys(c.modules)) if (/\/src\/(engine|world|match|talk)\//.test(m)) this.error(`The sign-in page would give away ${m}`);
+      c.imports.forEach(add);
+    };
+    for (const c of Object.values(bundle)) if (c.type === 'chunk' && c.facadeModuleId?.endsWith('/door.html')) add(c.fileName);
+    if (!files.size) this.error('The sign-in page is missing');
+    for (const f of [...files]) { const a = bundle[f]; if (f.endsWith('.css') && a?.type === 'asset') for (const [, u] of String(a.source).matchAll(/url\(["']?\/(assets\/[^"')]+)/g)) files.add(u!); }
+    this.emitFile({ type: 'asset', fileName: 'door.json', source: JSON.stringify([...files].map((f) => `/${f}`)) });
+  } },
+};
 
 export default defineConfig({
   define: { __VERSION__: JSON.stringify(version) },
-  plugins: [versionFile, offline],
+  plugins: [versionFile, offline, door],
   build: {
     target: 'es2022',
+    rollupOptions: { input: ['index.html', 'door.html'] },
     // somebody in the middle of a season still has the last version open, and it fetches its match engine as it goes
     emptyOutDir: false,
   },

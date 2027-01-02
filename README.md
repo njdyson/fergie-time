@@ -11,12 +11,20 @@ npm install
 npm run dev        # the game on http://localhost:5173, the save server on port 3001
 ```
 
-You do not need the server to play. Careers are saved in the browser, and can be exported to a file from the Settings page. Signing in keeps a second copy on the server, and the career carries on from whichever device went furthest. If it was carried on separately on two, the title screen asks which to keep (`src/ui/copies.ts`).
+Under `npm run dev` you can play without an account. The live game cannot be reached without one: see below. Careers are saved in the browser, and can be exported to a file from the Settings page. Being signed in keeps a second copy on the server, and the career carries on from whichever device went furthest. If it was carried on separately on two, the title screen asks which to keep (`src/ui/copies.ts`).
 
 ```bash
 npm run build && npm start   # what the live server runs
 npm test                     # engine, match, career and server tests
 ```
+
+## Who can play
+
+An account needs an invite code, and each code makes one account. The owner makes codes, and can shut people out, under "Invite people" on the title screen. `npm run invite -- "who it is for"` makes one from the command line, which is how to get into a copy you run yourself (on the built game, or `/door.html` under `npm run dev`).
+
+`server/gate.ts` stands in front of everything that is built. Somebody who is not signed in gets `door.html` and the files listed in `dist/door.json`, which the build works out; any other file is refused, portraits included. So whatever goes into `dist` is only for people who are signed in. The sign-in page (`src/door.tsx`) must not import the game, and the build stops if it does. None of this hides what is in the repository itself.
+
+The first signed-in account to open the game with the owner's link becomes the owner. Only a fingerprint of the code in that link is kept (`server/routes/invites.ts`).
 
 ## On a phone
 

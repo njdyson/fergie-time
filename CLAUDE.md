@@ -28,6 +28,8 @@ Pushing to `main` deploys to the live site within a couple of minutes (`.github/
 
 Anyone with the game open is told a new version is out, between matches only (`src/ui/version.tsx`). Until they refresh they are still running the old one, which is why a build leaves the previous files in `dist`.
 
+Nobody gets the live game without an account, and accounts need an invite code (README, "Who can play"). The server refuses every built file to strangers, so keep `src/door.tsx`, `src/ui/signin.tsx` and `src/ui/account.ts` free of anything from the game. The repository is public: nothing private belongs in it, whatever the gate does.
+
 ## Player faces
 
 1,803 invented men, enough for about ten seasons of a career. Nobody's face is used twice in one career, and players get a silhouette once the faces run out. The manager's staff have 95 pictures of their own, aged 35 to 70, in `public/staff`. Adding more is described in [tools/faces/README.md](tools/faces/README.md); it costs money on an image account, about half a cent a man, so ask first. Never reorder or remove men: saves remember them by number.
